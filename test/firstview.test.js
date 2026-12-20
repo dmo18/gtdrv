@@ -1,5 +1,5 @@
 // The first view (docs/REVAMP.md 6.8): the start spot on the road network,
-// the moving cars and parked cars in the counts, the 17:30 clear clock at a
+// the moving cars and parked cars in the counts, the 10:30 clear clock at a
 // new start (and the time a Continue or a fixed Settings time keeps), the
 // title camera shot and its blend to the chase camera.
 import test from 'node:test';
@@ -96,13 +96,13 @@ test('parked cars fill the start curb spots first, at least 6 in the cone', () =
   assert.ok(filled >= 6 && filled <= 40 && start >= 1, `${filled} parked cars in the cone, ${start} on start spots`);
 });
 
-test('a new start is at 17:30 clear (the title at dusk glides back); Continue and a fixed Settings time keep theirs', () => {
+test('a new start is at 10:30 clear (the title at dusk glides back); Continue and a fixed Settings time keep theirs', () => {
   const mk = (settings) => {
     const g = { clock: 9, events: { emit() {} }, progress: { settings } };
     const dn = createDayNight(g);
     return { g, dn };
   };
-  // New start: the title at dusk (titleTime) clear, play at 17:30.
+  // New start: the title at dusk (titleTime) clear, play at 10:30.
   assert.ok(sv.titleTime > 19 && sv.titleTime < 19.6, 'the title shows dusk');
   let { g, dn } = mk({});
   dn.setWeather('rain', true);
@@ -114,17 +114,17 @@ test('a new start is at 17:30 clear (the title at dusk glides back); Continue an
   dn.leaveTitle('start');
   assert.equal(g.weather.name, 'clear');
   assert.ok(!g.timeLocked);
-  // The clock glides down to 17:30 over the camera blend, never past it.
+  // The clock glides down to 10:30 over the camera blend, never past it.
   let prev = g.clock, steps = 0;
-  while (Math.abs(g.clock - 17.5) > 1e-9 && steps < 600) {
+  while (Math.abs(g.clock - sv.time) > 1e-9 && steps < 600) {
     dn.fixedUpdate(1 / 60);
     steps++;
-    assert.ok(g.clock <= prev + 1e-9 && g.clock >= 17.5 - 1e-9, 'monotone glide');
+    assert.ok(g.clock <= prev + 1e-9 && g.clock >= sv.time - 1e-9, 'monotone glide');
     prev = g.clock;
   }
   assert.ok(Math.abs(steps / 60 - TITLE_GLIDE_S) < 0.05, `glide took ${steps / 60} s`);
   dn.fixedUpdate(1 / 60);
-  assert.ok(g.clock > 17.5, 'runs on after Start');
+  assert.ok(g.clock > sv.time, 'runs on after Start');
   // Continue: the time from before the title.
   ({ g, dn } = mk({}));
   g.clock = 8;
@@ -243,7 +243,7 @@ test('title and start frames: no prop in the 8 degree cone within 40 m; no post 
 
 // ---- Every region has a start view (docs/PLAN_V2.md 3.3) ----
 // Built like Downtown's: the spawn on a named street 300 m or more from
-// every crop edge, the same camera and 17:30 clear sky, moving cars on the
+// every crop edge, the same camera and 10:30 clear sky, moving cars on the
 // street ahead and parked cars on the curb.
 import { regionCity, NEW_REGIONS } from './regionfixture.js';
 import { regionFor, START_EDGE } from '../src/world/regions.js';
@@ -267,7 +267,7 @@ test('each other region: a start view on its named street, 300 m from every edge
     assert.equal(sp.street, REGION_STARTS[id].street, id);
     assert.deepEqual([sp.x, sp.z, sp.heading], [c.spawn.x, c.spawn.z, c.spawn.heading], id);
     assert.deepEqual(v.camera, MIAMI_SPOTS.startView.camera, id);
-    assert.equal(v.time, 17.5);
+    assert.equal(v.time, 10.5);
     assert.equal(v.titleTime, MIAMI_SPOTS.startView.titleTime);
     assert.equal(v.tour, REGION_STARTS[id].street === 'Ocean Drive', id + ': the Ocean Drive starts fly the tour');
     assert.equal(v.weather, 'clear');

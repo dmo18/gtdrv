@@ -105,27 +105,35 @@ const PROFILE_AVENUE = [[-9, 0.66], [-8.6, 0.92], [-6.1, 0.86], [-4.35, 1], [-2.
 // factor, faded out with the fog so distant ground is not smudged.
 function makeAoMaterial() {
   const mat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uStrength: { value: 1 } }]),
+    // uFadeFar (realcity.js): contact and Low building shadows fade out by
+    // this distance from the camera (m), so a street tile's middle level
+    // (which hides them) never shows as a block of shade popping in.
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uStrength: { value: 1 }, uFadeFar: { value: 0 } }]),
     vertexShader: `
       varying vec3 vAo;
       varying float vDepth;
+      varying float vDist;
       ${CAST_GLSL_VERT}
       void main() {
         vAo = color;
         vec4 mv = modelViewMatrix * vec4(castPos(position), 1.0);
         vDepth = -mv.z;
+        vDist = length(mv.xyz);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
       uniform float fogNear;
       uniform float fogFar;
       uniform float uStrength;
+      uniform float uFadeFar;
       uniform vec4 uCast;
       varying vec3 vAo;
       varying float vDepth;
+      varying float vDist;
       varying float vCast;
       void main() {
         float f = smoothstep(fogNear * 0.5, fogFar * 0.6, vDepth);
+        if (uFadeFar > 0.0) f = max(f, smoothstep(uFadeFar * 0.7, uFadeFar, vDist));
         vec3 c = vCast > 0.5 ? vec3(1.0 - uCast.w) : vAo;
         gl_FragColor = vec4(mix(vec3(1.0), c, uStrength * (1.0 - f)), 1.0);
       }`,
@@ -187,10 +195,10 @@ export function makeMaterials(T) {
     glass: std({ map: T.glass.map, emissiveMap: T.glass.emissiveMap, roughnessMap: T.glass.roughnessMap, metalnessMap: T.glass.metalnessMap, normalMap: T.glass.normalMap, normalScale: ns(0.6), roughness: 1, metalness: 0.6, emissive: 0xffffff, emissiveIntensity: 0, envMapIntensity: 1.7 }),
     // Brick, stucco and havana take neutral roughness and metalness maps:
     // one program with glass and office.
-    brick: std({ map: T.brick.map, emissiveMap: T.brick.emissiveMap, normalMap: T.brick.normalMap, normalScale: ns(0.5), roughnessMap: N.white, metalnessMap: N.white, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.9 }),
+    brick: std({ map: T.brick.map, emissiveMap: T.brick.emissiveMap, normalMap: T.brick.normalMap, normalScale: ns(0.5), roughnessMap: T.brick.roughnessMap || N.white, metalnessMap: T.brick.metalnessMap || N.white, metalness: 0.55, envMapIntensity: 1.5, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1 }),
     office: std({ map: T.office.map, emissiveMap: T.office.emissiveMap, roughnessMap: T.office.roughnessMap, metalnessMap: T.office.metalnessMap, normalMap: T.office.normalMap, normalScale: ns(0.7), roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
-    stucco: std({ map: T.stucco.map, emissiveMap: T.stucco.emissiveMap, normalMap: T.stucco.normalMap, normalScale: ns(0.8), roughnessMap: N.white, metalnessMap: N.white, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.92 }),
-    havana: std({ map: T.havana.map, emissiveMap: T.havana.emissiveMap, normalMap: T.havana.normalMap, normalScale: ns(0.9), roughnessMap: N.white, metalnessMap: N.white, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.92 }),
+    stucco: std({ map: T.stucco.map, emissiveMap: T.stucco.emissiveMap, normalMap: T.stucco.normalMap, normalScale: ns(0.8), roughnessMap: T.stucco.roughnessMap || N.white, metalnessMap: T.stucco.metalnessMap || N.white, metalness: 0.55, envMapIntensity: 1.5, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1 }),
+    havana: std({ map: T.havana.map, emissiveMap: T.havana.emissiveMap, normalMap: T.havana.normalMap, normalScale: ns(0.9), roughnessMap: T.havana.roughnessMap || N.white, metalnessMap: T.havana.metalnessMap || N.white, metalness: 0.55, envMapIntensity: 1.5, emissive: 0xffffff, emissiveIntensity: 0, roughness: 1 }),
     siding: std({ map: T.siding.map, roughness: 0.8 }),
     corrugated: std({ map: T.corrugated.map, roughness: 0.55, metalness: 0.35 }),
     roofing: std({ map: T.roofing.map, roughness: 0.9 }),

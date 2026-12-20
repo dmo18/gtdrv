@@ -112,7 +112,7 @@ export const DAY_SECONDS_PER_MINUTE = 2;
 export const NIGHT_SECONDS_PER_MINUTE = 1;
 export const DAY_FROM = 6, DAY_TO = 20;
 export const DAY_MINUTES = ((DAY_TO - DAY_FROM) * 60 * DAY_SECONDS_PER_MINUTE + (24 - DAY_TO + DAY_FROM) * 60 * NIGHT_SECONDS_PER_MINUTE) / 60;
-export const FIRST_START_HOUR = 17.5;
+export const FIRST_START_HOUR = 10.5;
 
 // ---- Trip meter (miles, one decimal) ----
 // t: { meters, x, z, on } (made once by the caller); step it with the car's

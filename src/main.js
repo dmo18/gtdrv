@@ -260,15 +260,22 @@ function runQualityBench(game) {
       requestAnimationFrame(tick);
       return;
     }
+    // While it measures, the title draws on every refresh as it used to
+    // (game.js TITLE_FPS), so the frames it times are the device's own.
+    game.benchActive = true;
     const dt = last ? now - last : 0;
     last = now;
     if (dt > 0 && bench.push(dt)) {
+      game.benchActive = false;
       const r = bench.result();
       if (r) apply(pickTier(dev, r.quality));
       return;
     }
     // Play began: no more measuring (the load changes).
-    if (!title.isShown()) return;
+    if (!title.isShown()) {
+      game.benchActive = false;
+      return;
+    }
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -386,12 +393,19 @@ async function startUp() {
   // raster (the minimap needs it once play begins; it is not drawn at start).
   if (!autostart) {
     runQualityBench(game);
+    // A few ms a frame (it was 0.4 s in one piece on a slow phone, a
+    // freeze of the title 3.6 s in).
     setTimeout(() => {
-      try {
-        if (game.map && game.map.renderer && game.map.renderer.ensure) game.map.renderer.ensure();
-      } catch (e) {
-        console.error(e);
-      }
+      const r = game.map && game.map.renderer;
+      if (!r || !r.prepare) return;
+      const more = () => {
+        try {
+          if (r.prepare(3)) requestAnimationFrame(more);
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      requestAnimationFrame(more);
     }, 3600);
   }
   title.onStart(() => {

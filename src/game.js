@@ -138,7 +138,10 @@ export const START_AT = [0, 40, 80, 5, 160, 5];
 export const START_VIEW_M = 70;
 // Tile building time a frame (ms): while the title shows (nothing to
 // steer yet) the streamer gets more, so the near tiles are done sooner.
-const STREAM_MS = 3, STREAM_TITLE_MS = 6;
+// (The title draws 30 pictures a second, TITLE_FPS: 10 ms a picture keeps
+// about the 6 ms a refresh it had at 60.)
+const STREAM_MS = 3, STREAM_TITLE_MS = 10;
+export const TITLE_FPS = 30;
 // In play the streamer gets only the room left in a 60 a second frame (the
 // frame's steps and render work so far, plus the last draws' time), at
 // least STREAM_MIN_MS: on a slow phone tiles come in a little later
@@ -734,7 +737,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.helipilot = game.addSystem(createHeliPilots(game));
   game.missions = game.addSystem(createMissions(game, uiRoot));
   game.score = game.addSystem(createScore(game));
-  game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality); } }); // SB:B3
+  game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality, game.daynight && game.daynight.sky); } }); // SB:B3
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
   game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
@@ -1577,7 +1580,13 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // twice the GPU work (and heat, and battery) on in-between pictures of
   // 60 steps a second. High (a phone the first-run probe found fast) draws
   // on every refresh.
-  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (game.quality > 1 ? 0 : 1 / 60) });
+  // The title (owner 2026-12-20, 0.58.46: "the opening screen is very very
+  // choppy and slow") draws at most TITLE_FPS pictures a second: its slow
+  // dolly or tour reads smooth at an even 30, and every other refresh is
+  // left free for the work done behind it (street tiles, car and people
+  // bodies, the sound bank), which made uneven 60 a second frames. Not
+  // while the first-run probe times frames (main.js runQualityBench).
+  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (titleCam.state === 'title' && !game.benchActive ? 1 / TITLE_FPS : game.quality > 1 ? 0 : 1 / 60) });
   game.resize = resize;
   game.checkRotation = checkRotation; // start() re-runs it once the title is gone
   game.step = fixedUpdate; // for tests

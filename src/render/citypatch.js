@@ -70,6 +70,7 @@ const VERT_BODY = `
 
 const FRAG_HEAD = `
 #define RW_CARS ${CARS}
+uniform float uRwFadeFar;
 varying vec3 vRwWp;
 varying vec3 vRwN;
 varying float vRwWin;
@@ -424,6 +425,7 @@ const GLASS_LIGHT = `
 #ifdef USE_ENVMAP
 if ( rwGlass > 0.0 ) {
 	float rwPane = uRwGround < -0.5 ? 1.0 - smoothstep( 0.1, 0.3, roughnessFactor ) : rwGlass;
+	if ( rwPane > 0.001 ) {
 	float rwNdv = saturate( dot( nonPerturbedNormal, geometryViewDir ) );
 	float rwFr = ( 0.3 + 0.7 * pow( 1.0 - rwNdv, 3.0 ) ) * mix( 0.8, 1.2, smoothstep( 10.0, 170.0, vRwWp.y ) );
 	vec3 rwRef = getIBLRadiance( geometryViewDir, normalize( mix( nonPerturbedNormal, normal, 0.3 ) ), 0.03 );
@@ -432,6 +434,7 @@ if ( rwGlass > 0.0 ) {
 	float rwDim = 1.0 - 0.45 * rwPane;
 	reflectedLight.directDiffuse *= rwDim;
 	reflectedLight.indirectDiffuse *= rwDim;
+	}
 }
 #endif
 `;
@@ -490,6 +493,12 @@ if ( uRwFx.w > 0.5 ) {
 	reflectedLight.indirectDiffuse += max( material.diffuseColor, vec3( 0.07, 0.065, 0.06 ) ) * rwL;
 }`;
 
+// Road paint and decals fade out with distance (cityFade): gone by
+// uRwFadeFar m from the camera, from 70 % of it on. 0: no fade.
+const DETAIL_FADE = `
+	if ( uRwFadeFar > 0.0 ) diffuseColor.a *= 1.0 - smoothstep( uRwFadeFar * 0.7, uRwFadeFar, length( vViewPosition ) );
+`;
+
 // The patch itself; `extra(shader)` (optional) runs after it.
 function compileCity(mat, shader) {
   const ud = mat.userData;
@@ -497,12 +506,14 @@ function compileCity(mat, shader) {
   shader.uniforms.uRwFx = ud.rwFx;
   shader.uniforms.uRwWetOn = ud.rwWetOn;
   shader.uniforms.uRwGround = ud.rwGround;
+  shader.uniforms.uRwFadeFar = ud.rwFadeFar;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>' + VERT_HEAD)
     .replace('#include <project_vertex>', '#include <project_vertex>' + VERT_BODY);
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>' + FRAG_HEAD)
     .replace('#include <color_fragment>', '#include <color_fragment>' + FAR_COLOR + GRASS_COLOR + FACADE_COLOR + GROUND_COLOR)
+    .replace('#include <alphatest_fragment>', DETAIL_FADE + '#include <alphatest_fragment>')
     .replace('#include <roughnessmap_fragment>', WET_ROUGHNESS)
     .replace('#include <normal_fragment_maps>', WET_NORMAL)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( uRwFx.x > 0.5 ) totalEmissiveRadiance *= rwFarLit;')
@@ -523,6 +534,7 @@ export function cityPatch(mat, features = {}) {
     ud.rwFx = { value: new THREE.Vector4(fx ? fx.x : 0, fx ? fx.y : 0, fx ? fx.z : 0, fx ? fx.w : 0) };
     ud.rwWetOn = { value: ud.rwWetOn ? ud.rwWetOn.value : 0 };
     ud.rwGround = { value: ud.rwGround ? ud.rwGround.value : 0 };
+    ud.rwFadeFar = { value: ud.rwFadeFar ? ud.rwFadeFar.value : 0 };
     ud.rwCityKey = ud.rwCityKey || 'rw-city';
     mat.onBeforeCompile = (shader) => compileCity(mat, shader);
     mat.customProgramCacheKey = () => ud.rwCityKey;
@@ -538,6 +550,13 @@ export function cityFeature(mat, name, on = true) {
   if (name === 'wet') ud.rwWetOn.value = on ? 1 : 0;
   else if (name === 'ground') ud.rwGround.value = on ? +on : 0;
   else if (FX[name]) ud.rwFx.value[FX[name]] = on ? 1 : 0;
+}
+
+// The distance (m) by which a patched material's pixels have faded out
+// (DETAIL_FADE; 0 turns it off). A uniform: no recompile.
+export function cityFade(mat, far) {
+  if (!patched.has(mat)) cityPatch(mat);
+  mat.userData.rwFadeFar.value = far > 0 ? far : 0;
 }
 
 export function cityPatched(mat) {
@@ -602,7 +621,9 @@ export function patchCityMaterials(M) {
   for (const k in kinds) if (M[k]) cityFeature(M[k], 'ground', kinds[k]);
   for (const k of ['glass', 'brick', 'office', 'stucco', 'havana', 'siding', 'corrugated', 'roofing', 'shopfront']) if (M[k]) cityFeature(M[k], 'facade');
   // The facade glass is curtain-wall glass (GLASS_LIGHT): ground kind -1.
-  if (M.glass) cityFeature(M.glass, 'ground', -1);
+  // So are the painted facades' window panes (textures.js paneCanvas):
+  // their roughness map marks the panes, the walls stay matte.
+  for (const k of ['glass', 'brick', 'stucco', 'havana']) if (M[k]) cityFeature(M[k], 'ground', -1);
   // Normal-mapped ground: the asphalt's maps.
   for (const k of ['sidewalkMat', 'woodMat', 'groundMat', 'sandMat', 'lotSandMat']) {
     const m = M[k];

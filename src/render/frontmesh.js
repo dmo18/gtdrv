@@ -17,6 +17,42 @@ export const NEAR_R = [110, 170, 240];
 export const FAR_R = [260, 400, 520];
 const DAY_WIN = [0.15, 0.21, 0.3], NIGHT_WIN = [0.86, 0.84, 0.8];
 
+// Day glass (2026-12-20, D's reference videos: windows read as glass, not
+// flat dark panels). By day each window shows the sky it faces: the
+// horizon low, the zenith high, the street's gray below, stronger at a
+// glancing view, with a pane-to-pane shade so a row never reads as one
+// sheet. At night the windows' own lit colors, as before. ALU only: no
+// texture, no new draw.
+function glassWindows(mat) {
+  const G = {
+    uGlassDay: { value: 1 },
+    uGlassZen: { value: new THREE.Color(0.1, 0.32, 0.75) },
+    uGlassHor: { value: new THREE.Color(0.55, 0.72, 0.85) },
+  };
+  mat.userData.glass = G;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, G);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlWp;\nvarying vec3 vGlN;')
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvGlWp = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\nvGlN = normalize( mat3( modelMatrix ) * normal );');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGlWp;\nvarying vec3 vGlN;\nuniform float uGlassDay;\nuniform vec3 uGlassZen;\nuniform vec3 uGlassHor;')
+      .replace('#include <opaque_fragment>', `if ( uGlassDay > 0.01 ) {
+	vec3 glV = normalize( vGlWp - cameraPosition );
+	vec3 glN = normalize( vGlN );
+	vec3 glR = reflect( glV, glN );
+	float glFr = 0.35 + 0.65 * pow( 1.0 - abs( dot( glV, glN ) ), 2.0 );
+	vec3 glSky = mix( uGlassHor, uGlassZen, smoothstep( 0.0, 0.7, glR.y ) );
+	glSky = mix( vec3( 0.16, 0.16, 0.17 ) + uGlassHor * 0.12, glSky, smoothstep( -0.12, 0.02, glR.y ) );
+	float glH = fract( sin( dot( floor( vGlWp.xz * 0.7 ) + floor( vGlWp.y * 0.4 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+	vec3 glC = mix( outgoingLight, glSky * ( 0.78 + 0.3 * glH ), glFr );
+	outgoingLight = mix( outgoingLight, glC, uGlassDay );
+}
+#include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'front-glass';
+}
+
 /** The street fronts of `city` (city.fronts) as a group with update(camera, night, quality). */
 export function createFrontMesh(city, cityMesh, quality = 1) {
   const fronts = city.fronts || [];
@@ -32,6 +68,7 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
   const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   glowMat.name = 'front-neon-glow';
   winMat.name = 'front-windows';
+  glassWindows(winMat);
   neonMat.name = 'front-neon';
   const chunks = [];
   const stats = { fronts: fronts.length, chunks: 0, triangles: 0, neonSigns: 0, shopNeon: 0, buildMs: 0, tier: '' };
@@ -127,7 +164,7 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
   }
 
   /** Each frame: which chunks show at which detail, and how bright the windows and neon are. */
-  function update(camera, night, q) {
+  function update(camera, night, q, sky) {
     if (!fronts.length && !shopFaces.length) return;
     if (tierName(q) !== built) build(q);
     const ti = q < 1 ? 0 : q > 1 ? 2 : 1;
@@ -145,6 +182,11 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
       for (let k = 0; k < c.glow.length; k++) c.glow[k].visible = isNear && glowOn;
     }
     winMat.color.setRGB(DAY_WIN[0] + (NIGHT_WIN[0] - DAY_WIN[0]) * n, DAY_WIN[1] + (NIGHT_WIN[1] - DAY_WIN[1]) * n, DAY_WIN[2] + (NIGHT_WIN[2] - DAY_WIN[2]) * n);
+    const G = winMat.userData.glass;
+    if (G) {
+      G.uGlassDay.value = 1 - n;
+      if (sky && sky.zenith) { G.uGlassZen.value.copy(sky.zenith); G.uGlassHor.value.copy(sky.horizon); }
+    }
     neonMat.color.setScalar(0.72 + 0.58 * n);
     glowMat.color.setScalar(n);
   }

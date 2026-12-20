@@ -162,6 +162,10 @@ physical, or implemented with verified.
 - [decision] Every required check must run; a missing check fails the
   summary. Keep thresholds; do not loosen a test to get green.
 - [fact] `test/us-english.test.js` enforces US spelling in `docs/*.md`.
+- [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`, 0.58.47):
+  title pacing on a played 60 Hz refresh, starter car paint Low vs Normal,
+  car color across distance levels, road detail pop when far tiles switch.
+  Built after D found these on 0.58.46 by hand; `--dist` checks old builds.
 
 ## 12. Android emulator lab
 - [fact] Six profiles: Android 11, 13, 15, each compact and large, software
@@ -198,6 +202,12 @@ physical, or implemented with verified.
   merge the default branch before the next push there.
 
 ## 15. Proven solutions
+- Shared live cap (core/spatial.js LIVE_CAP 80): berth craft count against it,
+  so the fleet holds craft only within FLEET_LIVE_M 700 m (put away untouched
+  past 900 m; map still shows empty berths). Before 0.58.47 every berth (41
+  craft) was alive and only 8 of 40 parked cars spawned. Check:
+  `scripts/exit-car-lab.mjs` (Exit Lab workflow), median nearest enterable car
+  after exit must stay under 40 m.
 - People geometry stored compact (normals and colors 16 bit, bone data in
   bytes, colors at half value with the material color 2): 7.0 to 4.2 MB for
   every look's two bodies, pixel-identical. People v2 (pedestrians on the
@@ -215,11 +225,27 @@ physical, or implemented with verified.
   harness: `scripts/look-shots.mjs` + `look-sheet.py` (hold the tier, set
   the hour again after a tier change or the Low look is stale).
 
+- Pop-free road detail (0.58.47): paint, decals and AO/Low building
+  shadows fade by `cityFade`/`uFadeFar` before the tile middle level
+  (`realcity.js` fadeR), so no 300 m block appears at once. On Low the cars'
+  own sky map runs at the scene's environmentIntensity (`carEnvIntensity`);
+  at 1 it washed paint out. The tone lift works on luminance only.
+  The title draws at 30 fps (`TITLE_FPS`); sound bank slices and the map
+  raster run a slice a frame.
+
+- [decision] D 2026-12-20 (reference videos are bright noon street play):
+  new games start at 10:30 (`miami-spots.js startView.time`); the title
+  stays at dusk. Window glass by day: `frontmesh.js glassWindows`, facade
+  pane maps `textures.js paneCanvas`.
+
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
   input-to-response benchmark; keep normal cornering.
 - [open] Memory +12.7% vs +10% target.
+- [open] First run only: the quality probe switching tier behind the title
+  compiles about 15 programs in one frame (0.5 s in headless); sound bank
+  jobs up to 26 ms each on desktop.
 - [open] Emulator and CI defects of the moment: see `docs/ACTIVE_WORK.md`.
 - [open] Title About text may still claim "no ads and no purchases"; verify.
 

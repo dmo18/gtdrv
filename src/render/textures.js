@@ -783,6 +783,28 @@ function rmCanvas(size, baseRough, baseMetal) {
   return { c, g, set };
 }
 
+// Window glass on a painted facade (stucco, brick, Havana): a 256 px
+// roughness (G) and metalness (B) map drawn in the facade's own 512 px
+// coordinates. Panes are smooth and glassy, so the city patch's glass
+// light (citypatch.js GLASS_LIGHT) shows the sky in them; walls, frames,
+// curtains and blinds stay matte. No random draws: the facade picture
+// itself is unchanged. (2026-12-20, D's reference videos: windows read
+// as glass, not flat gray.)
+function paneCanvas(S) {
+  const rm = rmCanvas(256, 0.92, 0);
+  rm.g.setTransform(256 / S, 0, 0, 256 / S, 0, 0);
+  return {
+    g: rm.g,
+    set(glass) { rm.set(glass ? 0.06 : 0.92, glass ? 1 : 0); },
+    pane(x, y, w, h) { rm.set(0.06, 1); rm.g.fillRect(x, y, w, h); },
+    wall(x, y, w, h) { rm.set(0.92, 0); rm.g.fillRect(x, y, w, h); },
+    maps() {
+      const t = toTexture(rm.c, { srgb: false, aniso: 4 });
+      return { roughnessMap: t, metalnessMap: t };
+    },
+  };
+}
+
 function makeGlassFacade(rng, N) {
   const S = 512, n = 4, cw = S / n;
   const c = canvas(S);
@@ -846,6 +868,7 @@ function makeBrickFacade(rng, N) {
   const g = c.getContext('2d');
   brickPattern(g, S, rng, 16, 6.4);
   const win = [0.26, 0.2, 0.48, 0.58];
+  const rm = paneCanvas(S);
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const px = x * cw + win[0] * cw, py = y * cw + win[1] * cw, w = win[2] * cw, h = win[3] * cw;
@@ -864,13 +887,18 @@ function makeBrickFacade(rng, N) {
       gr.addColorStop(1, rgb(v - 8, v, v + 10));
       g.fillStyle = gr;
       g.fillRect(px + 4, py + 4, w - 8, h - 8);
+      rm.pane(px + 4, py + 4, w - 8, h - 8);
       if (rng.chance(0.4)) {
         g.fillStyle = rgb(226, 220, 204, 0.85);
-        g.fillRect(px + 4, py + 4, w - 8, rng.range(8, h * 0.6));
+        const bh = rng.range(8, h * 0.6);
+        g.fillRect(px + 4, py + 4, w - 8, bh);
+        rm.wall(px + 4, py + 4, w - 8, bh);
       }
       g.fillStyle = gray(250);
       g.fillRect(px + w / 2 - 1.5, py, 3, h);
       g.fillRect(px, py + h * 0.48, w, 3);
+      rm.wall(px + w / 2 - 1.5, py, 3, h);
+      rm.wall(px, py + h * 0.48, w, 3);
     }
   }
   // Soot streaks under the sills.
@@ -885,7 +913,7 @@ function makeBrickFacade(rng, N) {
   grain(c, N.fine, 512, 0.16, rng, 0.08);
   grain(c, N.coarse, 512, 0.14, rng);
   const emissiveMap = windowMask(rng, 8, 8, () => [win[0] + 0.03, win[1] + 0.03, win[2] - 0.06, win[3] - 0.06], 0.36, false, 3);
-  return { map: toTexture(c), emissiveMap, normalMap: normalFromHeight(heightOf(c), S, 1.6) };
+  return { map: toTexture(c), emissiveMap, ...rm.maps(), normalMap: normalFromHeight(heightOf(c), S, 1.6) };
 }
 
 function makeConcreteFacade(rng, N) {
@@ -949,11 +977,13 @@ function makeStuccoFacade(rng, N) {
   grain(c, N.fine, 512, 0.1, rng, 0.05);
   grain(c, N.coarse, 512, 0.1, rng);
   const win = [0.2, 0.2, 0.6, 0.66];
+  const rm = paneCanvas(S);
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const px = x * cw + win[0] * cw, py = y * cw + win[1] * cw, w = win[2] * cw, h = win[3] * cw;
       g.fillStyle = gray(252);
       g.fillRect(px - 3, py - 3, w + 6, h + 3);
+      rm.pane(px, py, w, h);
       const v = rng.range(56, 96);
       const gr = g.createLinearGradient(0, py, 0, py + h);
       gr.addColorStop(0, rgb(v + 36, v + 48, v + 60));
@@ -965,10 +995,15 @@ function makeStuccoFacade(rng, N) {
         g.fillStyle = rgb(240, 232, 214, 0.9);
         const k = rng.range(0.2, 0.5);
         g.fillRect(px, py, w * k, h);
-        if (rng.chance(0.5)) g.fillRect(px + w * (1 - k), py, w * k, h);
+        rm.wall(px, py, w * k, h);
+        if (rng.chance(0.5)) {
+          g.fillRect(px + w * (1 - k), py, w * k, h);
+          rm.wall(px + w * (1 - k), py, w * k, h);
+        }
       }
       g.fillStyle = gray(250);
       g.fillRect(px + w / 2 - 1.5, py, 3, h);
+      rm.wall(px + w / 2 - 1.5, py, 3, h);
       // Recessed: the reveal throws a shadow at the top and one side;
       // a sill stands out below with its own shadow.
       g.fillStyle = gray(20, 0.42);
@@ -986,7 +1021,7 @@ function makeStuccoFacade(rng, N) {
     g.fillRect(0, y * cw, S, 8);
   }
   const emissiveMap = windowMask(rng, 8, 8, () => [win[0] + 0.01, win[1] + 0.01, win[2] - 0.02, win[3] - 0.03], 0.38, false, 1);
-  return { map: toTexture(c), emissiveMap, normalMap: normalFromHeight(heightOf(c), S, 1.4) };
+  return { map: toTexture(c), emissiveMap, ...rm.maps(), normalMap: normalFromHeight(heightOf(c), S, 1.4) };
 }
 
 // Low-rise Miami stucco (Little Havana and the like): tall windows with
@@ -1003,6 +1038,7 @@ function makeHavanaFacade(rng, N) {
   grain(c, N.fine, 512, 0.12, rng, 0.05);
   grain(c, N.coarse, 512, 0.12, rng);
   const w = cw * 0.36, top = cw * 0.2, bot = cw * 0.84, r = w / 2;
+  const rm = paneCanvas(S);
   const arch = (ctx, x, y0, y1, rr) => {
     ctx.beginPath();
     ctx.moveTo(x - rr, y1);
@@ -1032,6 +1068,12 @@ function makeHavanaFacade(rng, N) {
         ge.fillStyle = '#fff';
         arch(ge, mx, y0 + 2, y1 - 2, r - 2);
         ge.fill();
+        rm.set(true);
+        arch(rm.g, mx, y0 + 2, y1 - 2, r - 2);
+        rm.g.fill();
+        // Glazing bars stay frame.
+        rm.wall(mx - 1.5, y0 + r, 3, y1 - y0 - r);
+        rm.wall(mx - r, y0 + r, w, 3);
       }
       // Reveal shadow, glazing bars.
       g.strokeStyle = gray(20, 0.45);
@@ -1088,7 +1130,7 @@ function makeHavanaFacade(rng, N) {
     g.fillStyle = gr;
     g.fillRect(x, y, rng.range(3, 10), 60);
   }
-  return { map: toTexture(c), emissiveMap: toTexture(e, { aniso: 4 }), normalMap: normalFromHeight(heightOf(c), S, 1.5) };
+  return { map: toTexture(c), emissiveMap: toTexture(e, { aniso: 4 }), ...rm.maps(), normalMap: normalFromHeight(heightOf(c), S, 1.5) };
 }
 
 function makeSiding(rng, N) {

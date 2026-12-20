@@ -37,8 +37,11 @@ const KEYS = [
   { h: 12.5, sky: 0x176ade, horizon: 0x98cff2, fog: 0xa6cbe6, sunColor: 0xfff1da, sunIntensity: 1.8, hemiSky: 0xaed0ff, hemiGround: 0x9a8468, hemiIntensity: 1.9, night: 0, windowGlow: 0 },
   { h: 16.5, sky: 0x1e6cda, horizon: 0xacd2ee, fog: 0xb4cde0, sunColor: 0xffe4b8, sunIntensity: 1.7, hemiSky: 0xb0ccf8, hemiGround: 0x9a8064, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
   // Golden afternoon: the sun turns honey gold well before sunset.
-  { h: 17.5, sky: 0x2a5ac4, horizon: 0xeec49a, fog: 0xd6bca6, sunColor: 0xffcc8a, sunIntensity: 1.72, hemiSky: 0xc4c0e0, hemiGround: 0x8c6c54, hemiIntensity: 1.65, night: 0, windowGlow: 0.1 },
-  { h: 18.5, sky: 0x3a4ca8, horizon: 0xff9a4c, fog: 0xe6a282, sunColor: 0xffa458, sunIntensity: 1.7, hemiSky: 0xd8b4c4, hemiGround: 0x7c5c48, hemiIntensity: 1.75, night: 0, windowGlow: 0.3 },
+  // (2026-12-20, D's reference videos: the ground light stays near neutral
+  // and the fog gray, so streets, lawns and sidewalks keep their own
+  // colors instead of turning brown and olive; the sky keeps the glow.)
+  { h: 17.5, sky: 0x2a5ac4, horizon: 0xeec49a, fog: 0xc8c6c2, sunColor: 0xffd8a4, sunIntensity: 1.72, hemiSky: 0xb8c4e8, hemiGround: 0x8e8474, hemiIntensity: 1.65, night: 0, windowGlow: 0.1 },
+  { h: 18.5, sky: 0x3a4ca8, horizon: 0xff9a4c, fog: 0xd6b4a2, sunColor: 0xffb878, sunIntensity: 1.7, hemiSky: 0xc4c0dc, hemiGround: 0x80705f, hemiIntensity: 1.75, night: 0, windowGlow: 0.3 },
   { h: 19.6, sky: 0x18206a, horizon: 0xff8448, fog: 0x5c4a70, sunColor: 0xff8a50, sunIntensity: 0.55, hemiSky: 0x7a82c4, hemiGround: 0x4a3848, hemiIntensity: 1.3, night: 0.5, windowGlow: 0.85 },
   { h: 20.8, sky: 0x0c0c32, horizon: 0x2a2c66, fog: 0x1e2048, sunColor: 0xa6aaf4, sunIntensity: 0.6, hemiSky: 0x6466c8, hemiGround: 0x24202e, hemiIntensity: 1.1, night: 1, windowGlow: 1 },
 ];
