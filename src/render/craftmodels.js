@@ -44,7 +44,7 @@ function paintOf(g) {
  * shell, fitted to the donor's static bounding box. Rig attributes (aHng,
  * aHax) are kept when the donor has them. Cached per donor geometry.
  */
-export function graftCraft(donor, model, keepMoving = true, color = null) {
+export function graftCraft(donor, model, keepMoving = true, color = null, glassApart = false) {
   let out = grafts.get(donor);
   if (out) return out;
   const dp = donor.attributes.position.array, nv = dp.length / 3;
@@ -55,9 +55,12 @@ export function graftCraft(donor, model, keepMoving = true, color = null) {
     for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], dp[i * 3 + k]); hi[k] = Math.max(hi[k], dp[i * 3 + k]); }
   }
   // Generated parts in one list, scaled into the donor's box.
-  const parts = ['body', 'glass', 'lamps'].map((n) => model[n]).filter(Boolean);
+  const all = ['body', 'glass', 'lamps'].map((n) => model[n]).filter(Boolean);
+  // glassApart: the generated glass becomes its own see-through mesh
+  // (out.userData.glass, same fit) instead of opaque glass-class triangles.
+  const parts = glassApart ? all.filter((g) => g !== model.glass) : all;
   const glo = [Infinity, Infinity, Infinity], ghi = [-Infinity, -Infinity, -Infinity];
-  for (const g of parts) {
+  for (const g of all) {
     const p = g.attributes.position.array;
     for (let i = 0; i < p.length; i += 3) for (let k = 0; k < 3; k++) { glo[k] = Math.min(glo[k], p[i + k]); ghi[k] = Math.max(ghi[k], p[i + k]); }
   }
@@ -105,6 +108,22 @@ export function graftCraft(donor, model, keepMoving = true, color = null) {
   out.computeBoundingSphere();
   out.userData.generated = true;
   out.userData.genStart = keep.length / 3; // triangles before this index are the donor's moving parts
+  if (glassApart && model.glass) {
+    const g = model.glass, p = g.attributes.position.array, q = g.attributes.normal.array, m = p.length / 3;
+    const GP = new Float32Array(m * 3), GN = new Float32Array(m * 3);
+    for (let i = 0; i < m; i++) {
+      let l = 0;
+      for (let a = 0; a < 3; a++) { GP[i * 3 + a] = lo[a] + (p[i * 3 + a] - glo[a]) * s[a]; GN[i * 3 + a] = q[i * 3 + a] / s[a]; l += GN[i * 3 + a] ** 2; }
+      l = Math.sqrt(l) || 1;
+      for (let a = 0; a < 3; a++) GN[i * 3 + a] /= l;
+    }
+    const gg = new THREE.BufferGeometry();
+    gg.setAttribute('position', new THREE.BufferAttribute(GP, 3));
+    gg.setAttribute('normal', new THREE.BufferAttribute(GN, 3));
+    gg.setIndex(new THREE.BufferAttribute(g.index.array, 1));
+    gg.computeBoundingSphere();
+    out.userData.glass = gg;
+  }
   grafts.set(donor, out);
   return out;
 }
