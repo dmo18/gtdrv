@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { setCarGloss, setVehicleEnvMap, tickVehicleFades, carEnvIntensity } from './vehiclemats.js';
-import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
+import { prebuildInWorker, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
 // cars around you should look like the real thing, not toys).
@@ -1312,27 +1312,14 @@ export function createGraphics(game) {
 
   // ---- car shapes ahead of time ----
   // Lofting a car body takes tens of milliseconds the first time each
-  // model is seen (the police car at the first wanted star, say). Build
-  // any model not built yet, one per idle slot, while the title screen
-  // shows, so none of them costs a frame in play.
-  const prebuild = Object.keys(VEHICLE_SPECS).sort((a, b) => (a === 'police' ? -1 : b === 'police' ? 1 : 0));
-  function prebuildNext() {
-    if (game.titleCam && !game.titleCam.active) return;
-    const id = prebuild.shift();
-    if (!id) return;
-    try {
-      vehicleStats(VEHICLE_SPECS[id]);
-    } catch {
-      /* drawn on first use instead */
-    }
-    schedule();
+  // model is seen (the police car at the first wanted star, say). Every
+  // model not built yet is built in a worker while the title shows
+  // (vehiclemesh.js prebuildInWorker): built here, one body was a 75 to
+  // 90 ms task at 4x CPU on GitHub's runner, a whole car up to 335 ms
+  // (glitch-lab title).
+  if (typeof window !== 'undefined') {
+    prebuildInWorker(Object.keys(VEHICLE_SPECS).sort((a, b) => (a === 'police' ? -1 : b === 'police' ? 1 : 0)).map((id) => VEHICLE_SPECS[id]));
   }
-  function schedule() {
-    if (!prebuild.length || typeof window === 'undefined') return;
-    if (window.requestIdleCallback) window.requestIdleCallback(prebuildNext, { timeout: 2000 });
-    else setTimeout(prebuildNext, 30);
-  }
-  schedule();
 
   const HEAD_K = 0.5, TAIL_K = 0.75;
   const HOLD_UP_MPS = 12; // about 27 mph: faster than this, no probe up (res.holdUp)
