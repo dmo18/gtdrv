@@ -27,7 +27,7 @@ test('speedometer: ground speed in m/s times 2.23694; 30 mph over 1,000 m takes 
 
 test('day clock: 2 s a game minute by day, 1 s by night, a 38 minute day; first start 5:30 PM', () => {
   assert.equal(DAY_MINUTES, 38);
-  assert.equal(FIRST_START_HOUR, 17.5);
+  assert.equal(FIRST_START_HOUR, 10.5);
 });
 
 test('walk and run: the player walks 1.6 m/s and runs 5.0 on open ground; people 1.4, 1.8, 5.0', () => {

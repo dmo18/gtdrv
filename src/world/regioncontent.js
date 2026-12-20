@@ -160,7 +160,7 @@ function startView(city) {
   return {
     spawn: { street: st ? st.street : base.spawn.street, x: city.spawn.x, z: city.spawn.z, heading: city.spawn.heading },
     camera: { ...base.camera },
-    time: base.time, // 17:30 clear at every new start (REVAMP 6.8)
+    time: base.time, // 10:30 clear at every new start (D 2026-12-20: daylight, as the reference videos)
     titleTime: base.titleTime, // the title itself at dusk (the neon and the sky)
     // The Ocean Drive starts fly the postcard tour (render/titlecam.js TOUR).
     tour: !!(st && st.street === 'Ocean Drive'),
