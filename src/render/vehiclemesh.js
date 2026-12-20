@@ -29,7 +29,7 @@ import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, 
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
-import { shellPaint, paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
+import { CLS, shellPaint, paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
 const specCache = new Map();
@@ -284,6 +284,30 @@ function labGeometry(m) {
   g.computeBoundingBox();
   return g;
 }
+// A reduced level without its glass triangles (class CLS_GLASS on all three
+// corners); the vertices stay (unreferenced), the index shrinks.
+const CLS_GLASS = CLS.GLASS;
+export function withoutGlass(m) {
+  const I = m.index, K = m.cls, keep = [];
+  for (let t = 0; t < I.length; t += 3) {
+    if (K[I[t]] === CLS_GLASS && K[I[t + 1]] === CLS_GLASS && K[I[t + 2]] === CLS_GLASS) continue;
+    keep.push(I[t], I[t + 1], I[t + 2]);
+  }
+  return { ...m, index: I instanceof Uint32Array ? Uint32Array.from(keep) : Uint16Array.from(keep) };
+}
+// The reduction averages vertex colors across the window edges, so the
+// one-draw levels' glass came out pale (light blue-gray windows that went
+// dark as the car came near: glitch-lab levels). Their glass vertices take
+// the model glass's own mean color again.
+export function glassTint(m, glass) {
+  const K = glass.attributes.aCls.array, C = glass.attributes.color.array;
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < K.length; i++) if (K[i] === CLS_GLASS) { r += C[i * 3]; g += C[i * 3 + 1]; b += C[i * 3 + 2]; n++; }
+  if (!n) return m;
+  const col = Float32Array.from(m.color);
+  for (let i = 0; i < m.cls.length; i++) if (m.cls[i] === CLS_GLASS) { col[i * 3] = r / n; col[i * 3 + 1] = g / n; col[i * 3 + 2] = b / n; }
+  return { ...m, color: col };
+}
 function labPart(g, extra) {
   const a = g.attributes;
   return { position: a.position.array, normal: a.normal.array, color: a.color.array, cls: a.aCls.array, index: g.index.array, ...extra };
@@ -351,6 +375,7 @@ function bakedLevels(key) {
     }))
     .catch(() => null);
 }
+const nextTask = () => new Promise((r) => setTimeout(r, 0));
 function attemptModel(spec, key, n) {
   const run = tail.then(async () => {
     if (isFleetModel(spec) && typeof Worker === 'undefined') return;
@@ -361,12 +386,18 @@ function attemptModel(spec, key, n) {
     // Levels made at build time (render/lodpack.js) when the build has them:
     // no reduction on the phone. Otherwise the worker makes them.
     const baked = await bakedLevels(key);
+    // Each step its own task (the cabin measure, then the level meshes): in
+    // one they were a 150 ms task at 4x CPU behind the title (glitch-lab).
+    await nextTask();
     if (baked) {
       seatsBehindDriver(spec, model); // as reductionInput does
+      await nextTask();
       labEntry(spec, baked);
       return;
     }
-    const levels = await reduceAsync(reductionInput(spec, model), STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
+    const input = reductionInput(spec, model);
+    await nextTask();
+    const levels = await reduceAsync(input, STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
     labEntry(spec, levels);
   });
   tail = run.catch(() => {});
@@ -398,19 +429,21 @@ export function labEntry(spec, levels = null) {
   const e = specEntry(spec);
   crumpleLamps(model.lamps, spec.length / 2);
   if (!levels) levels = reduceFleet(reductionInput(spec, model));
-  const noGlass = new THREE.BufferGeometry();
-  for (const [n, s] of [['position', 3], ['normal', 3], ['color', 3], ['aCls', 1], ['uv', 2]]) noGlass.setAttribute(n, new THREE.BufferAttribute(new Float32Array(0), s));
-  noGlass.setIndex(new THREE.BufferAttribute(new Uint16Array(0), 1));
+  // The near level keeps the model's own see-through glass: its reduced
+  // copy of the panes (baked into the body, opaque) is left out. Low draws
+  // no hero car, so before 0.58.51 the starter car there had no windshield
+  // to see through, only flat panels (owner 2026-12-20: "it has no
+  // windshield and the window is just white"; scripts/glitch-lab.mjs glass).
   l = {
     model,
-    near: labGeometry(levels.near),
+    near: labGeometry(withoutGlass(levels.near)),
     wheel: labGeometry(levels.wheel),
-    glass: withShadow(noGlass, e.glass),
+    glass: withShadow(model.glass, e.glass),
     lamps: model.lamps,
-    mid: labGeometry(levels.mid),
+    mid: labGeometry(glassTint(levels.mid, model.glass)),
     // Low tier's medium level (Low draws no hero cars and keeps a smaller triangle budget).
-    low: labGeometry(levels.low),
-    far: labGeometry(levels.far),
+    low: labGeometry(glassTint(levels.low, model.glass)),
+    far: labGeometry(glassTint(levels.far, model.glass)),
   };
   labCache.set(key, l);
   if (t0) LAB_STATS.ms += performance.now() - t0;

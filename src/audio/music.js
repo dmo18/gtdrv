@@ -33,16 +33,19 @@ export function saw(out, f, amp, from = 0, top = 7000, detune = 0) {
 }
 
 export const MUSIC_SHOTS = {
-  'm:bass'() {
+  *'m:bass'() {
     const n = len(0.7);
     const out = z(n);
     saw(out, 55, 0.7, 0, 2000);
+    yield;
     for (let i = 0; i < n; i++) out[i] += Math.sin((TAU * 55 * i) / R.sr) * 0.8;
+    yield;
     const f = svf(out, z(n), (u) => 180 + 1400 * Math.exp(-u * 9), 1.2, 'lp');
     for (let i = 0; i < n; i++) {
       const t = i / R.sr;
       f[i] *= Math.min(1, t / 0.004) * Math.exp(-t / 0.35);
     }
+    yield;
     warm(f, 1.6, 0.2);
     return fadeEdges(normalize(removeDC(f), 0.8), 8, 1500);
   },
@@ -59,15 +62,19 @@ export const MUSIC_SHOTS = {
     }
     return fadeEdges(normalize(out, 0.7), 4, 1200);
   },
-  'm:pad'() {
+  *'m:pad'() {
     const n = len(4);
     const out = z(n);
-    for (const d of [-0.006, 0, 0.007]) saw(out, 220, 0.35, 0, 3000, d);
+    for (const d of [-0.006, 0, 0.007]) {
+      saw(out, 220, 0.35, 0, 3000, d);
+      yield;
+    }
     const f = svf(out, z(n), (u) => 700 + 500 * Math.sin(Math.PI * u), 0.9, 'lp');
     for (let i = 0; i < n; i++) {
       const t = i / R.sr;
       f[i] *= Math.min(1, t / 0.5) * (t > 2.8 ? Math.max(0, 1 - (t - 2.8) / 1.2) : 1);
     }
+    yield;
     return fadeEdges(normalize(removeDC(f), 0.6), 64, 2000);
   },
   'm:kick'() {

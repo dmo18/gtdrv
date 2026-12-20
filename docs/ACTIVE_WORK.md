@@ -27,6 +27,34 @@ after D's Master Engineering Directive.
 | Rollback | tags `v0.58.x` |
 | Known red outside the publish gate | Glitch Lab title test (worst main-thread task behind the title at 4x CPU 172 to 365 ms against 150) on every branch since 0.58.51; PR 253 owns the fix. Threshold unchanged. |
 
+## PR 253: starter glass, paint, level shade, title hitch (2026-12-20)
+- Branch `claude/project-thread-qoxvcr`. Low drew the player's car with no
+  glass (panes baked opaque in the reduced body); far traffic windows were
+  sky-blue then dark up close (glass shader never bound uSkyRefl; the baked
+  glass took metal, clear coat and skyline). Starter paint is a clear blue.
+- Glitch Lab: new glass check, levels check repaired and in the default run.
+  0.58.50 fails both (Low glass 0.3% of the car; shade change 27 at 27 m);
+  PR 253 passes all five locally. Evidence: project files `glitch-fix/`.
+- Title check had failed on every GitHub run (185 to 293 ms tasks): heavy
+  sounds (tank boom, tracks, blast, birds) were one task each, now
+  generator sounds made a stage a job (same samples); model arrival split
+  into tasks; cabin measure uses `clearOf` and a memo. A browser-run frame
+  at the window's start was miscounted by the lab (fixed). D chose to
+  publish only with every check green (2026-12-20). Second pass: 30 more
+  sounds sliced, reverb and offline-filter setup sliced, model base64 and
+  roof pass a slice a task (byte-identical); GitHub went 172 to 152 ms.
+  Glass check now hides the car's shadow mesh (its dusk shadow counted as
+  car). Version left to the integration owner.
+
+## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
+- Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,
+  sound bank and map raster a slice a frame, Low car paint reflection fixed,
+  luminance-only tone lift, road paint/decal/shadow distance fade, far car
+  paint color. New Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`).
+- Look thread (PR 246) publishes as 0.58.49 after this one is recorded.
+- On-foot traffic and RUN button: their own threads (draft patch in project
+  files `glitch-fix/`).
+
 PR 254 (0.58.55): Tern Roadster, Merlin RS and Cartway, approved by D
 2026-12-20 (Brigham declined: "ok, not wow"). Cartway mirrors pulled to 5 cm
 proud so the van fits its collision box; probe tests use the old van as a

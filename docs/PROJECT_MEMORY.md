@@ -192,8 +192,18 @@ physical, or implemented with verified.
 - [fact] `test/us-english.test.js` enforces US spelling in `docs/*.md`.
 - [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`, 0.58.47):
   title pacing on a played 60 Hz refresh, starter car paint Low vs Normal,
-  car color across distance levels, road detail pop when far tiles switch.
-  Built after D found these on 0.58.46 by hand; `--dist` checks old builds.
+  player car glass (present, not pale, 2 hours, 3 views), traffic car pop
+  and shade at each distance level switch (same spot, both levels), road
+  detail pop when far tiles switch. Built after D found these on 0.58.46 and
+  0.58.50 by hand; `--dist` checks old builds.
+- [fact] Lab near level (Low's own car, close traffic) draws the model's
+  see-through glass mesh; reduced L1/L2 bake glass opaque, lit to match
+  (no metal, no clear coat, no skyline). Starter paint 0x1d4f9c (was indigo
+  0x392965; `starterPaint` maps saved old paint).
+- [fact] A bank sound may be a generator (`*name(rng)`, `yield` between
+  stages, `yield* harmonizeParts`): banks.js runs a stage a job, same
+  samples. Keep any single main-thread task under ~10 ms on a desktop:
+  GitHub's runner at 4x CPU is about 10x (glitch-lab title, limit 150 ms).
 
 ## 12. Android emulator lab
 - [fact] Six profiles: Android 11, 13, 15, each compact and large, software
