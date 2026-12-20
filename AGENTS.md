@@ -13,8 +13,16 @@ Shared memory:
 6. Update `docs/ACTIVE_WORK.md` at significant milestones and handoffs.
 7. Leave enough there for another agent to resume without redoing work.
 
-Integration: send PRs to the integration branch named in
-`docs/ACTIVE_WORK.md`, one branch per assignment, after `npm run lint`,
+Owner communication (permanent, D 2026-12-20): follow
+`docs/OWNER_COMMUNICATION.md` whenever D's input is needed (bold capital
+heading with a red marker, recommendation first, lettered choices, replies
+like `1A, 2B`; silence is never approval). Include it in every handoff.
+Current campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`.
+
+Integration: send PRs to the default branch named in `docs/ACTIVE_WORK.md`
+(the old integration branch is QA only), one branch per assignment, after `npm run lint`,
 `npm run test:ci` and `npm run smoke`. Only the integration owner pushes to
-the default (publishing) branch or changes the `package.json` version.
+the default (publishing) branch or changes the version: development branches
+never claim a future version number; the integration owner sets the next free
+one just before publishing.
 Markdown-only pushes do not run Check and publish.

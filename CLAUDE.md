@@ -30,6 +30,22 @@ Conventions:
   side-by-side gameplay comparison shows a visible improvement and D approves
   it. Automated geometry checks alone are not enough (`--approved <image>`).
 
+Owner communication (permanent, D 2026-12-20): follow
+`docs/OWNER_COMMUNICATION.md` whenever D's input is needed: a bold capital
+heading with a red marker (🔴 ACTION REQUIRED FROM D, READY FOR YOUR REVIEW,
+IMPORTANT BLOCKER), a recommendation with its reason, lettered or clickable
+choices with the recommended one first, replies like `1A, 2B`. Silence is
+never approval. Include this rule in every handoff.
+
+Current campaign: `docs/directives/2026-12-20-master-engineering-directive.md`
+(shared generation engine before mass regeneration, one vehicle identity at
+every distance, Low budgets never raised, GitHub Actions does the heavy work).
+
+Release versions: development branches never change the version (package.json,
+package-lock, android, version.properties). Only the integration owner sets
+the next free version, just before publishing, on top of the live release
+(`release/last.json`). Live means verified on the site, not merged.
+
 Shared memory (Claude, Codex and every agent):
 1. Read `docs/PROJECT_MEMORY.md` at the start of substantial work.
 2. Read `docs/ACTIVE_WORK.md` before starting parallel development.

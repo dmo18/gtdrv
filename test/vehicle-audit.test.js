@@ -2,13 +2,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {checkModel, compareCandidate, checkLevels, loadModel} from '../scripts/vehicle-lab/audit.mjs';
-import {measureProduction} from '../scripts/vehicle-lab/profile.mjs';
+import {measureProduction, measureModel} from '../scripts/vehicle-lab/profile.mjs';
 import {recipe} from '../scripts/asset-lab/auto.mjs';
 
 const codes = (r) => r.issues.map((i) => i.code);
 
+// The probes are checked on a fixed classic closed van (the Blender Cartway that
+// shipped until 0.58.53): the production van is now the V6 Cartway.
+const classicVan = () => measureModel('test/fixtures/cartway-blender.gen.js', 'van');
+
 test('equipment probes read the body type from geometry', async () => {
-  assert.equal((await measureProduction('van')).equipment.box, 'van');
+  assert.equal((await classicVan()).equipment.box, 'van');
   assert.equal((await measureProduction('truck')).equipment.box, 'truck');
   assert.equal((await measureProduction('pickup')).equipment.bed, true);
   const suv = (await measureProduction('suv')).equipment;
@@ -17,7 +21,7 @@ test('equipment probes read the body type from geometry', async () => {
 });
 
 test('load bodies fit as a closed van and a box behind a truck cab', async () => {
-  const van = await measureProduction('van');
+  const van = await classicVan();
   assert.ok(van.blind > 0 && van.cabin[0] < -2.5, 'roof runs to the tail, sides closed behind the cab');
   const truck = {...await measureProduction('truck'), specId: 'truck'};
   const c = recipe('box-truck', 'refresh-truck', 0, Buffer.alloc(32, 3), 'Stockman', 1, truck);
