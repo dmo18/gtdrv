@@ -46,8 +46,8 @@ function basis(az, el) {
  * larger is nearer; -Infinity where nothing is drawn).
  */
 function raster(mesh, v, w, h, out) {
-  const { position: P, cls: K, index: I } = mesh;
-  const depth = out.depth, cl = out.cls;
+  const { position: P, cls: K, index: I, color: C } = mesh;
+  const depth = out.depth, cl = out.cls, rgb = C && out.rgb;
   depth.fill(-Infinity);
   cl.fill(-1);
   const sx = new Float64Array(3), sy = new Float64Array(3), sz = new Float64Array(3);
@@ -62,6 +62,8 @@ function raster(mesh, v, w, h, out) {
     const area = (sx[1] - sx[0]) * (sy[2] - sy[0]) - (sx[2] - sx[0]) * (sy[1] - sy[0]);
     if (area <= 1e-9) continue;
     const c = K[I[t]];
+    let cr = 0, cg = 0, cb = 0;
+    if (rgb) for (let j = 0; j < 3; j++) { const o = I[t + j] * 3; cr += C[o] / 3; cg += C[o + 1] / 3; cb += C[o + 2] / 3; }
     const x0 = Math.max(0, Math.floor(Math.min(sx[0], sx[1], sx[2]))), x1 = Math.min(w - 1, Math.ceil(Math.max(sx[0], sx[1], sx[2])));
     const y0 = Math.max(0, Math.floor(Math.min(sy[0], sy[1], sy[2]))), y1 = Math.min(h - 1, Math.ceil(Math.max(sy[0], sy[1], sy[2])));
     for (let py = y0; py <= y1; py++) {
@@ -74,7 +76,10 @@ function raster(mesh, v, w, h, out) {
         if (b0 < 0 || b1 < 0 || b2 < 0) continue;
         const z = b0 * sz[0] + b1 * sz[1] + b2 * sz[2];
         const k = py * w + px;
-        if (z > depth[k]) { depth[k] = z; cl[k] = c; }
+        if (z > depth[k]) {
+          depth[k] = z; cl[k] = c;
+          if (rgb) { rgb[k * 3] = cr; rgb[k * 3 + 1] = cg; rgb[k * 3 + 2] = cb; }
+        }
       }
     }
   }
@@ -126,6 +131,7 @@ export function mergeParts(parts) {
     nt += p.index.length * k;
   }
   const position = new Float32Array(nv * 3), cls = new Float32Array(nv), index = new Uint32Array(nt);
+  const color = parts.every((p) => p.color) ? new Float32Array(nv * 3) : null;
   let v0 = 0, t0 = 0;
   for (const p of parts) {
     const n = p.position.length / 3;
@@ -136,12 +142,13 @@ export function mergeParts(parts) {
         position[(v0 + i) * 3 + 1] = p.position[i * 3 + 1] + (at ? at.y : 0);
         position[(v0 + i) * 3 + 2] = s * p.position[i * 3 + 2] + (at ? at.z : 0);
         cls[v0 + i] = p.lamps ? 8 : p.cls ? p.cls[i] : 0;
+        if (color) for (let j = 0; j < 3; j++) color[(v0 + i) * 3 + j] = p.color[i * 3 + j];
       }
       for (let t = 0; t < p.index.length; t++) index[t0 + t] = p.index[t] + v0;
       v0 += n; t0 += p.index.length;
     }
   }
-  return { position, cls, index };
+  return color ? { position, cls, index, color } : { position, cls, index };
 }
 
 /** One view of a mesh (tools: pictures of where two levels differ). */
@@ -149,5 +156,55 @@ export function rasterView(mesh, az, el, size = 3.2) {
   const w = Math.ceil((2 * size) / PIX), n = w * w;
   const out = { w, h: w, depth: new Float64Array(n), cls: new Int8Array(n) };
   raster(mesh, basis(az, el), w, w, out);
+  return out;
+}
+
+// ---- consistency between levels (owner directive, section 10) ----------------
+// Does a car stay the same car as it swaps level? For two meshes seen from
+// the same views (a level and the full model, or two neighboring levels:
+// the swap the player watches), per view and then the worst view:
+// - silhouette: 1 - intersection / union of the drawn pixels (outline change);
+// - shift:      distance (m) between the two outlines' centers (position jump);
+// - paint:      mean color difference (0..1, RGB distance / sqrt 3) where both
+//               draw paint, linear colors (needs mesh.color on both);
+// - parts:      share of pixels drawn by both where the part changes between
+//               paint, window, lamp and wheel (lamps or windows moving).
+const PAINT = 0, LIVERY = 1, GLOW = 8, TIRE_C = 5, ALLOY_C = 6;
+const family = (c) => (c === PAINT || c === LIVERY ? 0 : c === GLASS || c === CABIN ? 1 : c === GLOW ? 2 : c === TIRE_C || c === ALLOY_C ? 3 : 4);
+export function levelConsistency(a, b, size = 3.2, views = VIEWS) {
+  const w = Math.ceil((2 * size) / PIX), n = w * w;
+  const colors = !!(a.color && b.color);
+  const mk = () => ({ depth: new Float64Array(n), cls: new Int8Array(n), rgb: colors ? new Float32Array(n * 3) : null });
+  const A = mk(), B = mk();
+  const out = { silhouette: 0, shift: 0, paint: 0, parts: 0, worst: { view: null, silhouette: 0 } };
+  let paintN = 0, paintSum = 0, bothN = 0, partsN = 0;
+  for (const [az, el] of views) {
+    const v = basis(az, el);
+    raster(a, v, w, w, A);
+    raster(b, v, w, w, B);
+    let inter = 0, uni = 0, ax = 0, ay = 0, an = 0, bx = 0, by = 0, bn = 0;
+    for (let k = 0; k < n; k++) {
+      const da = A.depth[k] > -Infinity, db = B.depth[k] > -Infinity;
+      if (!da && !db) continue;
+      uni++;
+      const px = k % w, py = (k - px) / w;
+      if (da) { ax += px; ay += py; an++; }
+      if (db) { bx += px; by += py; bn++; }
+      if (!da || !db) continue;
+      inter++; bothN++;
+      const fa = family(A.cls[k]), fb = family(B.cls[k]);
+      if (fa !== fb && fa !== 4 && fb !== 4) partsN++;
+      if (colors && fa === 0 && fb === 0) {
+        const dr = A.rgb[k * 3] - B.rgb[k * 3], dg = A.rgb[k * 3 + 1] - B.rgb[k * 3 + 1], dbl = A.rgb[k * 3 + 2] - B.rgb[k * 3 + 2];
+        paintSum += Math.sqrt(dr * dr + dg * dg + dbl * dbl) / Math.sqrt(3); paintN++;
+      }
+    }
+    const sil = uni ? 1 - inter / uni : 0;
+    const shift = an && bn ? Math.hypot(ax / an - bx / bn, ay / an - by / bn) * PIX : 0;
+    if (sil > out.silhouette) { out.silhouette = sil; out.worst = { view: [az, el], silhouette: sil }; }
+    if (shift > out.shift) out.shift = shift;
+  }
+  out.paint = paintN ? paintSum / paintN : 0;
+  out.parts = bothN ? partsN / bothN : 0;
   return out;
 }

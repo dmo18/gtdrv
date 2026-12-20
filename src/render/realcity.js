@@ -1600,8 +1600,17 @@ export function buildRealCity(city, collision, opts = {}) {
     stats.fast = fast;
     let budget = rush ? Math.max(budgetMs, CATCH_MS)
       : !hold && (soon || behind) ? Math.max(budgetMs, SOON_MS) : budgetMs;
-    // (Fast: no slice starts within SLICE_MS of the cap.)
-    if (fast) budget = Math.min(budget, FAST_DRIVE.ms) - SLICE_MS;
+    // Ordinary driving (below FAST_DRIVE.speed) is capped the same way
+    // unless the street under the car itself is unbuilt or a broken prop's
+    // tile waits: a tile only on the lead (next, ahead) or to the side was
+    // an 8 ms burst a frame on a 40 mph drive (stream-drive --rail --fast 1.8
+    // --cpu 4, Low: 67 of 3600 frames over 8 ms), with seconds still in hand.
+    const hereBare = driving && !tiles[here].group;
+    const capped = fast || (driving && !hereBare && !urgent && !(jobTile && jobUrgent));
+    stats.capped = capped;
+    stats.why = capped ? '' : urgent ? 'urgent' : jobTile && jobUrgent ? 'jobUrgent' : hereBare ? 'here' : !driving ? 'notDriving' : '?';
+    // (Capped: no slice starts within SLICE_MS of the cap.)
+    if (capped) budget = Math.min(budget, FAST_DRIVE.ms) - SLICE_MS;
     const t0 = workNow(), real0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';

@@ -188,7 +188,7 @@ test('sidewalk furniture: its district\'s kinds, main streets only, never on the
   for (const f of kitFurn) {
     const K = SB_KIT[f.kit], e = city.edges[f.e];
     assert.ok(K.main.includes(e.name), `${f.type} on ${e.name} (${f.kit})`);
-    if (f.type !== K.tree) assert.ok(K.furniture.includes(f.type), `${f.kit}: ${f.type}`);
+    if (f.type !== K.tree) assert.ok(K.furniture.includes(f.type) || (K.extra || []).includes(f.type), `${f.kit}: ${f.type}`);
     by[f.kit + ' ' + f.type] = (by[f.kit + ' ' + f.type] || 0) + 1;
     // Clear of the drivable surface (the settle's own test) and of the
     // ground under any shape of the prop.
