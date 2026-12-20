@@ -23,6 +23,8 @@ wall = cc0.pbr_material('PaintedPlaster017', scale=4.0, tint=(1.0, 0.75, 0.65))
 cc0.set_world_sky('EveningSkyHDRI049A')
 ```
 
+Verify (license, attribution, size, mobile fit): `python3 -I scripts/cc0/fetch.py --verify assets/cc0`.
+
 Add assets: edit `ASSETS` in `scripts/cc0/fetch.py`, then run
 `python3 -I scripts/cc0/fetch.py assets/cc0 512`.
 

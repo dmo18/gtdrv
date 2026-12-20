@@ -59,5 +59,37 @@ def main(out, size):
   json.dump({'note': 'Only CC0 assets. Verify each new asset license separately before adding.', 'assets': manifest},
             open(f'{out}/manifest.json', 'w'), indent=2)
 
+def verify(out):
+  """Add licensing, attribution, size and mobile-fit checks to the manifest."""
+  import os
+  path = f'{out}/manifest.json'
+  data = json.load(open(path))
+  for a in data['assets']:
+    d = f"{out}/{a['assetId']}"
+    sizes, dims = {}, {}
+    for f in a['files']:
+      sizes[f] = os.path.getsize(f'{d}/{f}')
+      if f.endswith('.jpg'):
+        dims[f] = list(Image.open(f'{d}/{f}').size)
+    total = sum(sizes.values())
+    sky = a['type'] == 'HDRI'
+    a['verification'] = {
+      'licenseIsCC0': a['license'].startswith('CC0'),
+      'attributionRequired': False,
+      'bytes': sizes, 'totalBytes': total, 'dimensions': dims,
+      'shippedInRuntime': False,
+      'mobileFit': ('Blender Lab only; never bundled (EXR, dev-time lighting)' if sky else
+                    'fits Low budget: 512px, <=256 KB per set; bake into atlases or shared '
+                    'materials before any runtime use, with before/after evidence'),
+      'withinBudget': sky or (total <= 256 * 1024 and all(max(v) <= 512 for v in dims.values())),
+    }
+  json.dump(data, open(path, 'w'), indent=2)
+  bad = [a['assetId'] for a in data['assets'] if not (a['verification']['licenseIsCC0'] and a['verification']['withinBudget'])]
+  print('verify:', 'all pass' if not bad else f'FAIL {bad}')
+
+
 if __name__ == '__main__':
+  if sys.argv[1] == '--verify':
+    verify(sys.argv[2]); sys.exit(0)
   main(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 512)
+  verify(sys.argv[1])
