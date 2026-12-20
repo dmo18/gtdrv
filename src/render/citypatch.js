@@ -214,11 +214,13 @@ const GRASS_COLOR = `
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.2, 1.05, 0.6 ), rwDry * 0.95 );
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.7, 0.85, 0.8 ), rwLush * 0.85 );
 		// (0.46.2) A little less saturated: Miami turf, not a lime carpet from the air.
-		diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.86 );
+		// (2026-12-20, D's reference videos) Less again, a touch deeper.
+		diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.8 ) * vec3( 0.62, 0.68, 0.6 );
 		// Mow stripes (plan 4.2: a lawn read as one flat green field): soft light and dark
 		// bands 3 m wide, slanted to the street grid, faded where the grass runs dry.
 		float rwS = smoothstep( 0.3, 0.7, abs( fract( ( rwG.x * 0.92 + rwG.y * 0.39 ) / 6.0 ) * 2.0 - 1.0 ) );
-		diffuseColor.rgb *= 1.0 + ( rwS - 0.5 ) * 0.42 * ( 1.0 - 0.6 * rwDry );
+		// (2026-12-20) Faint: strong bands read as a sports field, not a park.
+		diffuseColor.rgb *= 1.0 + ( rwS - 0.5 ) * 0.14 * ( 1.0 - 0.6 * rwDry );
 	}`;
 
 // Ground detail (uRwGround, per material; docs in makeMaterials): world

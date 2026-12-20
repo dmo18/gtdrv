@@ -63,15 +63,19 @@ owner.
   a sedan starter (now Baywood Grand); H1 budget timing test noisy here.
 
 ## Look matched to D's reference videos (2026-12-20, thread "Match visuals to reference videos")
-- Live in **0.58.49** (PR 246, merged bc7e302): new games start at 10:30
-  (was 17:30), golden hour keeps neutral ground light, street-front and
-  stucco/brick/Havana windows show the sky by day.
-- Held back: ladder crosswalks at signals (branch
-  `claude/crosswalk-ladder-wip`): +1.3k triangles at the Downtown start on
-  Low (77.9k of 78k). Next: draw the stripes in the paint shader (one quad
-  per crosswalk), then `node scripts/glitch-lab.mjs --only road`.
-- Remaining plan: fuller palms and street trees; shopfront and wall detail.
-  Sheets: project files `reference-match/`.
+- All live and verified: **0.58.49** 10:30 start, neutral golden hour,
+  sky in street-front windows; **0.58.51** darker natural palms (frond and
+  fanleaf atlas cells); **0.58.52** bold ladder crosswalks (one striped
+  quad each, `citypatch.js` CW_UV), weathered street-front walls;
+  **0.58.53** park lawn deeper green, faint mow stripes (GRASS_COLOR);
+  **0.58.54** street-level shop windows show a lit shop by day
+  (`frontmesh.js` glassWindows, y < 3.6 m). All shader or atlas only.
+- Checked, no change: street trees render fine (the "hollow ring" from
+  above is a fan palm); road tone already near the reference.
+- Remaining gap vs the clips is street life (people, traffic, props):
+  owned by the traffic and characters threads. Sheets: project files
+  `reference-match/` (1 to 9). Branch `claude/crosswalk-ladder-wip` is
+  superseded, can be deleted.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
