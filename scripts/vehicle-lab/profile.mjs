@@ -144,7 +144,11 @@ export function probeEquipment(parts, {minX, maxX, maxY, maxZ, gMin, gTop, belt}
 
 export async function measureProduction(specId) {
   const file = productionModelFile(specId);
-  if (!file) return null;
+  return file ? measureModel(file, specId) : null;
+}
+
+/** measureProduction for any packed model file (repository-relative), measured against specId's spec. */
+export async function measureModel(file, specId) {
   const m = await import(new URL('../../' + file, import.meta.url).href);
   const out = measureParts(decodeModel(m.HEAD, m.DATA));
   out.file = file;

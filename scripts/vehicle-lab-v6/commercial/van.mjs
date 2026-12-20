@@ -92,11 +92,12 @@ export function makeVan(V) {
     // Rub strips (between and behind the arches) and the rocker trim.
     const rs = [[xR + 0.06, -ax - archR - 0.06], [-ax + archR + 0.06, ax - archR - 0.06], [ax + archR + 0.06, xn - 0.02]];
     for (const [x0, x1] of rs) rbox(B, [(x0 + x1) / 2, V.rub, s * (hw + 0.008)], [(x1 - x0) / 2, 0.045, 0.012], 0.01, CLS.TRIM, DARK, 1);
-    // Large van mirror on an arm at the door's front corner (within spec width + 0.16).
-    const mx = W.x0 - 0.16, my = belt + 0.16, mz = s * (hw + 0.09);
-    rbox(B, [mx, my - 0.1, s * (hw + 0.03)], [0.04, 0.025, 0.04], 0.012, CLS.TRIM, BLACK, 1);
-    rbox(B, [mx, my, mz], [0.05, 0.15, 0.07], 0.035, CLS.TRIM, BLACK, 2);
-    rbox(B, [mx - 0.045, my, mz], [0.008, 0.13, 0.055], 0.006, CLS.CHROME, CHROME, 1);
+    // Tall van mirror at the door's front corner, kept within spec width + 0.1
+    // (the collision box; test/authored.test.js): 5 cm proud of the side.
+    const mx = W.x0 - 0.16, my = belt + 0.16, mz = s * (hw + 0.024);
+    rbox(B, [mx, my - 0.1, s * (hw + 0.01)], [0.04, 0.025, 0.012], 0.006, CLS.TRIM, BLACK, 1);
+    rbox(B, [mx, my, mz], [0.05, 0.15, 0.024], 0.012, CLS.TRIM, BLACK, 2);
+    rbox(B, [mx - 0.045, my, mz], [0.008, 0.13, 0.02], 0.004, CLS.CHROME, CHROME, 1);
     // Arches: black flares and dark wheelhouse liners.
     for (const [wx] of arches) {
       revolve(B, [wx, wr, s * hw], 'z', side(s, [[archR + 0.06, -0.035], [archR + 0.06, 0.006], [archR + 0.03, 0.016], [archR - 0.005, 0.01]]), CLS.TRIM, DARK, 20, a0, Math.PI - a0);

@@ -77,7 +77,7 @@ physical, or implemented with verified.
   Old box truck design rejected. None of PR 194 is approved either. Keep
   all code, generators and candidates.
 - [decision] D 2026-12-20: approved Cartway van, Tern Roadster and Merlin RS
-  (bikes promoted in PR 254; Cartway waits on a mirror-width fix); Brigham declined. D's bar: candidates must be "wow",
+  (all three promoted in PR 254, live from 0.58.53); Brigham declined. D's bar: candidates must be "wow",
   not merely better than production ("just ok, not wow").
 - [decision] Review sequence: Claude engineers the generator; GitHub
   generates, validates and renders matched comparisons (gameplay plus a
