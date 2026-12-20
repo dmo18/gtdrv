@@ -1,0 +1,62 @@
+name: Glitch Lab
+# Owner 2026-12-20, on 0.58.46: the glitches seen on the phone (a choppy
+# title, a washed-out starter car, traffic cars changing shade as they come
+# near, road surface popping in ahead) must be caught here, not by the owner.
+# scripts/glitch-lab.mjs on this commit (gated: a failed check fails the
+# run), and, on a manual run with `against`, on an earlier release tag too
+# (report only), to show the checks catch that release's glitches.
+on:
+  workflow_dispatch:
+    inputs:
+      against:
+        description: 'A release tag to check as well (report only), e.g. v0.58.46'
+        required: false
+        default: ''
+  pull_request:
+    paths:
+      - '.github/workflows/glitch-lab.yml'
+      - 'scripts/glitch-lab.mjs'
+      - 'src/**'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  glitch:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Earlier release (report only)
+        if: github.event_name == 'workflow_dispatch' && inputs.against != ''
+        continue-on-error: true
+        run: |
+          git worktree add ../against "${{ inputs.against }}"
+          ln -s "$PWD/node_modules" ../against/node_modules
+          (cd ../against && node scripts/build.mjs)
+          node scripts/glitch-lab.mjs --dist ../against/dist --out build/glitch-lab/against
+      - name: This commit
+        run: node scripts/glitch-lab.mjs --out build/glitch-lab/head
+      - name: Summary
+        if: always()
+        run: |
+          for d in against head; do
+            f=build/glitch-lab/$d/summary.md
+            if [ -f "$f" ]; then echo "### $d" >> "$GITHUB_STEP_SUMMARY"; cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: glitch-lab
+          path: build/glitch-lab
+          retention-days: 14

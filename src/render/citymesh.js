@@ -105,27 +105,35 @@ const PROFILE_AVENUE = [[-9, 0.66], [-8.6, 0.92], [-6.1, 0.86], [-4.35, 1], [-2.
 // factor, faded out with the fog so distant ground is not smudged.
 function makeAoMaterial() {
   const mat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uStrength: { value: 1 } }]),
+    // uFadeFar (realcity.js): contact and Low building shadows fade out by
+    // this distance from the camera (m), so a street tile's middle level
+    // (which hides them) never shows as a block of shade popping in.
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uStrength: { value: 1 }, uFadeFar: { value: 0 } }]),
     vertexShader: `
       varying vec3 vAo;
       varying float vDepth;
+      varying float vDist;
       ${CAST_GLSL_VERT}
       void main() {
         vAo = color;
         vec4 mv = modelViewMatrix * vec4(castPos(position), 1.0);
         vDepth = -mv.z;
+        vDist = length(mv.xyz);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
       uniform float fogNear;
       uniform float fogFar;
       uniform float uStrength;
+      uniform float uFadeFar;
       uniform vec4 uCast;
       varying vec3 vAo;
       varying float vDepth;
+      varying float vDist;
       varying float vCast;
       void main() {
         float f = smoothstep(fogNear * 0.5, fogFar * 0.6, vDepth);
+        if (uFadeFar > 0.0) f = max(f, smoothstep(uFadeFar * 0.7, uFadeFar, vDist));
         vec3 c = vCast > 0.5 ? vec3(1.0 - uCast.w) : vAo;
         gl_FragColor = vec4(mix(vec3(1.0), c, uStrength * (1.0 - f)), 1.0);
       }`,

@@ -293,7 +293,13 @@ test('premium craft are at their berths from the start', () => {
   };
   const fleet = createFleet(game);
   for (let i = 0; i < 600 && !fleet.ready; i++) fleet.fixedUpdate(1 / 60);
-  assert.ok(fleet.ready, 'every berth filled within ten seconds');
+  assert.ok(fleet.ready, 'the near berths filled within ten seconds');
+  // The far berths fill as the player comes near (systems/fleet.js FLEET_LIVE_M).
+  for (const s of fleet.spots) {
+    game.player.x = s.x;
+    game.player.z = s.z;
+    for (let i = 0; i < 20; i++) fleet.fixedUpdate(2.1);
+  }
   const specs = new Set(added.map((v) => v.spec.id));
   for (const id of PREMIUM) {
     const wanted = [...city.aircraftSpots, ...city.boatSpots].some((s) => s.spec === id);
