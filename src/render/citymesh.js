@@ -843,6 +843,13 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
     return false;
   };
   const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  // Far (s > 1): a full run with the same span, kind and color as one in
+  // the row above grows that rectangle instead of drawing its own (up to
+  // 24 rows, like the runs along a row): the same flat color, fewer
+  // triangles (Low budget, directive section 12).
+  const merge = s > 1;
+  let open = merge ? new Map() : null, next = merge ? new Map() : null;
+  const emit = (R) => R.bld.at((R.xa + R.xb) / 2, R.za).flat(R.xa, R.za, R.xb, R.zb, y, R.col);
   for (let j = j0; j < j1; j++) {
     const za = cz(j), zb = cz(j + 1);
     let run = -1, runPark = false, runCol = 0, runSand = false;
@@ -850,7 +857,16 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       if (run < 0) return;
       const xa = cx(run), xb = cx(iEnd);
       const bld = runSand && sandB ? sandB : runPark ? B.land : B.ground;
-      bld.at((xa + xb) / 2, za).flat(xa, za, xb, zb, y, runCol);
+      if (merge) {
+        const key = run * 65536 + iEnd;
+        const R = open.get(key);
+        if (R && R.bld === bld && R.col === runCol && R.rows < 24) {
+          R.zb = zb;
+          R.rows++;
+          open.delete(key);
+          next.set(key, R);
+        } else next.set(key, { xa, xb, za, zb, bld, col: runCol, rows: 1 });
+      } else bld.at((xa + xb) / 2, za).flat(xa, za, xb, zb, y, runCol);
       run = -1;
     };
     for (let i = i0; i < i1; i++) {
@@ -931,7 +947,15 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       }
     }
     flush(i1);
+    if (merge) {
+      for (const R of open.values()) emit(R);
+      open.clear();
+      const t = open;
+      open = next;
+      next = t;
+    }
   }
+  if (merge) for (const R of open.values()) emit(R);
 }
 
 const BEACH_T = LOT_TYPES.indexOf('beach') + 1;
