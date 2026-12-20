@@ -28,22 +28,59 @@ after D's Master Engineering Directive.
 | Known red outside the publish gate | Glitch Lab title test (worst main-thread task behind the title at 4x CPU 172 to 365 ms against 150) on every branch since 0.58.51; PR 253 owns the fix. Threshold unchanged. |
 
 ## Visual regression, ImageMagick (thread "Build ImageMagick visual regression testing", 2026-12-20)
-- Branch `claude/project-thread-umfplo`, own PR, no version claim (tooling
+- PR 266, branch `claude/project-thread-umfplo`, no version claim (tooling
   only, no game code). `scripts/visual-regress/`, `visual-regress.yml`,
   `docs/VISUAL_REGRESSION.md`. Hand to the integration owner when CI is green.
 - After merge: no baselines exist yet. Seed them with a manual run
   (`mode: propose`, `from_run` = a full run, review link, reason), then
   create the `visual-baselines` branch from the proposal branch.
-- First finding for the wheels and levels owner (PR 252): the starter car's
-  detail levels at one camera. On GitHub: Low near to medium changes 52.7 %
-  of the car (fails the 35 % limit); Normal 33.2 % and High 32.5 % with mean
-  color moving 12 to 13 (ambiguous). Medium-level glass reads teal. The
-  Visual regression run stays red on Low until this is fixed; the limit
-  stays where it is.
+- Finding for the levels owner: the starter car's detail levels at one
+  camera (GitHub): near to medium changes 33 to 35 % of the car and its mean
+  color 12 to 13 on every tier (ambiguous, just under the 35 % limit).
 - Also seen: the studio views (vehicle review's neutral studio) show large
-  white patches on the paint and white tires in software GL; look at it
+  white patches on the paint and white tires in software GL; look at them
   before seeding those baselines.
 
+## Streaming and frame pacing (thread "Fix streaming overruns and frame pacing", 2026-12-20)
+- PR 262 merged (in 0.58.58 per the integration commit). Stream audit run
+  50660172162 (GitHub, 4x CPU, 60 s, head vs base): frames with over 4 ms of
+  streaming down 26 to 50 percent in all six scenarios (ordinary 322 to 192,
+  sudden turns 555 to 277, max Low 909 to 566); over 8 ms turns 241 to 73;
+  bare street under the car, 60 m ahead and undrawn solids 0 in both.
+- Open, other owners: (1) vehicle graphics: solstice, vesper, outlaw factory
+  finishes compile mid-drive; warming them made smoke 61 programs (cap 60),
+  so fold into the shared paint program or compile ahead in background.
+  (2) Glitch Lab glitch job fails with an empty "Failed:" list on many branches.
+- Next for this area: garbage (V8 full collections are the 36 to 55 ms
+  steps); largest sites in PROJECT_MEMORY section 16.
+
+## PR 253: starter glass, paint, level shade, title hitch (2026-12-20)
+- Branch `claude/project-thread-qoxvcr`. Low drew the player's car with no
+  glass (panes baked opaque in the reduced body); far traffic windows were
+  sky-blue then dark up close (glass shader never bound uSkyRefl; the baked
+  glass took metal, clear coat and skyline). Starter paint is a clear blue.
+- Glitch Lab: new glass check, levels check repaired and in the default run.
+  0.58.50 fails both (Low glass 0.3% of the car; shade change 27 at 27 m);
+  PR 253 passes all five locally. Evidence: project files `glitch-fix/`.
+- Title check had failed on every GitHub run (185 to 293 ms tasks): heavy
+  sounds (tank boom, tracks, blast, birds) were one task each, now
+  generator sounds made a stage a job (same samples); model arrival split
+  into tasks; cabin measure uses `clearOf` and a memo. A browser-run frame
+  at the window's start was miscounted by the lab (fixed). D chose to
+  publish only with every check green (2026-12-20). Second pass: 30 more
+  sounds sliced, reverb and offline-filter setup sliced, model base64 and
+  roof pass a slice a task (byte-identical); GitHub went 172 to 152 ms.
+  Glass check now hides the car's shadow mesh (its dusk shadow counted as
+  car). Version left to the integration owner.
+
+## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
+- Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,
+  sound bank and map raster a slice a frame, Low car paint reflection fixed,
+  luminance-only tone lift, road paint/decal/shadow distance fade, far car
+  paint color. New Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`).
+- Look thread (PR 246) publishes as 0.58.49 after this one is recorded.
+- On-foot traffic and RUN button: their own threads (draft patch in project
+  files `glitch-fix/`).
 
 PR 254 (0.58.55): Tern Roadster, Merlin RS and Cartway, approved by D
 2026-12-20 (Brigham declined: "ok, not wow"). Cartway mirrors pulled to 5 cm

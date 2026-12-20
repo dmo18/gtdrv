@@ -70,31 +70,58 @@ export function loadAuthored(specId = null) {
   return Promise.all(ids.map((id) => {
     if (!hasAuthored(id) || cache.has(id)) return null;
     cache.set(id, null);
-    return SOURCES[id]().then((m) => {
-      const model = decodeModel(m.HEAD, m.DATA);
-      opaqueRoof(model);
-      cache.set(id, model);
+    // Decode a part a task, then the roof pass in its own (together about
+    // 100 ms in one task at 4x CPU behind the title: glitch-lab).
+    return SOURCES[id]().then(async (m) => {
+      const parts = decodeParts(m.HEAD, m.DATA);
+      let s = parts.next();
+      while (!s.done) {
+        await nextTask();
+        s = parts.next();
+      }
+      const roof = opaqueRoofParts(s.value);
+      do await nextTask();
+      while (!roof.next().done);
+      cache.set(id, s.value);
       version++;
-    }, () => cache.delete(id));
+    }).catch(() => cache.delete(id));
   }));
 }
 
-function bytesOf(b64) {
-  if (typeof atob === 'function') {
-    const s = atob(b64);
-    const u = new Uint8Array(s.length);
-    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-    return u;
+const nextTask = () => new Promise((r) => (typeof setTimeout === 'function' ? setTimeout(r, 0) : r()));
+
+// Base64 to bytes, a slice at a time (one atob of a whole model was a
+// 100 ms task at 4x CPU). Slices are whole 4-character groups.
+const B64_SLICE = 4 * 65536;
+function* bytesOf(b64) {
+  if (typeof atob !== 'function') return new Uint8Array(Buffer.from(b64, 'base64'));
+  if (/[^A-Za-z0-9+/=]/.test(b64)) b64 = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  const pad = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  const u = new Uint8Array((b64.length / 4) * 3 - pad);
+  let o = 0;
+  for (let at = 0; at < b64.length; at += B64_SLICE) {
+    if (at) yield;
+    const s = atob(b64.slice(at, at + B64_SLICE));
+    for (let i = 0; i < s.length; i++) u[o++] = s.charCodeAt(i);
   }
-  return new Uint8Array(Buffer.from(b64, 'base64'));
+  return u;
 }
 
 /** Decode a packed model (scripts/pack-model.mjs) into BufferGeometries. */
 export function decodeModel(head, data) {
-  const bytes = bytesOf(data);
+  const parts = decodeParts(head, data);
+  for (;;) {
+    const s = parts.next();
+    if (s.done) return s.value;
+  }
+}
+// The same, yielding after the bytes and after each part.
+function* decodeParts(head, data) {
+  const bytes = yield* bytesOf(data);
   const buf = bytes.buffer;
   const out = {};
   for (const name in head.parts) {
+    yield;
     const p = head.parts[name];
     const n = p.n;
     if (!n) continue; // an empty part (a bike has no glass) has no bounds: leave it out
@@ -171,11 +198,20 @@ function lampCells(g) {
 // craftmodels.js decodes its own). Returns the number of triangles moved.
 export const ROOF_NY = 0.5, ROOF_BAND_M = 0.15, ROOF_MID_M = 0.25;
 export function opaqueRoof(model) {
+  const r = opaqueRoofParts(model);
+  for (;;) {
+    const s = r.next();
+    if (s.done) return s.value;
+  }
+}
+// The same, yielding between its stages (loadAuthored: a task each).
+function* opaqueRoofParts(model) {
   const body = model && model.body, glass = model && model.glass;
   if (!body || !glass || !glass.index || !body.index) return 0;
   const bp = body.attributes.position, bk = body.attributes.aCls, gp = glass.attributes.position;
+  const P = bp.array; // plain float arrays from decodeModel: bp.getY(i) === P[i * 3 + 1]
   let top = -Infinity;
-  for (let i = 0; i < bp.count; i++) if (bp.getY(i) > top) top = bp.getY(i);
+  for (let i = 0; i < bp.count; i++) if (P[i * 3 + 1] > top) top = P[i * 3 + 1];
   const gi = glass.index.array, nt = gi.length / 3;
   const cx = new Float32Array(nt), up = new Float32Array(nt);
   let x0 = Infinity, x1 = -Infinity;
@@ -194,13 +230,17 @@ export function opaqueRoof(model) {
       x1 = Math.max(x1, cx[t]);
     }
   }
+  yield;
   const move = [], keep = [];
   for (let t = 0; t < nt; t++) (up[t] > ROOF_NY && cx[t] >= x0 && cx[t] <= x1 ? move : keep).push(gi[t * 3], gi[t * 3 + 1], gi[t * 3 + 2]);
   if (!move.length) return 0;
   // Painted vertices near the top: the roof skin around the panel.
   const near = [];
-  for (let i = 0; i < bp.count; i++) if (bk.getX(i) < 0.5 && bp.getY(i) > top - 0.25) near.push(i);
+  const K = bk.array;
+  for (let i = 0; i < bp.count; i++) if (K[i] < 0.5 && P[i * 3 + 1] > top - 0.25) near.push(i);
+  const byX = Uint32Array.from(near).sort((i, j) => P[i * 3] - P[j * 3]);
   const bc = body.attributes.color;
+  yield;
   const n0 = bp.count, remap = new Map();
   for (const v of move) if (!remap.has(v)) remap.set(v, n0 + remap.size);
   const n = n0 + remap.size;
@@ -211,25 +251,40 @@ export function opaqueRoof(model) {
     attrs[name] = arr;
   }
   const gn = glass.attributes.normal;
+  let done = 0;
   for (const [v, at] of remap) {
+    if (++done % 1024 === 0) yield;
     const x = gp.getX(v), y = gp.getY(v), z = gp.getZ(v);
     attrs.position.set([x, y, z], at * 3);
     attrs.normal.set([gn.getX(v), gn.getY(v), gn.getZ(v)], at * 3);
+    // The nearest painted vertex (the lowest index on a tie, as a plain
+    // scan in index order gives), searched outward along x from a sorted
+    // list: a full scan per vertex was 70 ms in one task at 4x CPU.
     let best = -1, bd = Infinity;
-    for (const i of near) {
-      const d = (bp.getX(i) - x) ** 2 + (bp.getY(i) - y) ** 2 + (bp.getZ(i) - z) ** 2;
-      if (d < bd) { bd = d; best = i; }
+    let lo = 0, hi = byX.length;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (P[byX[m] * 3] < x) lo = m + 1;
+      else hi = m;
     }
+    const test = (i) => {
+      const d = (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - y) ** 2 + (P[i * 3 + 2] - z) ** 2;
+      if (d < bd || (d === bd && i < best)) { bd = d; best = i; }
+    };
+    for (let j = lo; j < byX.length && (P[byX[j] * 3] - x) ** 2 <= bd; j++) test(byX[j]);
+    for (let j = lo - 1; j >= 0 && (P[byX[j] * 3] - x) ** 2 <= bd; j--) test(byX[j]);
     if (best >= 0) attrs.color.set([bc.getX(best), bc.getY(best), bc.getZ(best)], at * 3);
     else attrs.color.set([1, 1, 1], at * 3);
     attrs.aCls[at] = 0;
   }
+  yield;
   for (const name in attrs) body.setAttribute(name, new THREE.BufferAttribute(attrs[name], body.attributes[name].itemSize));
   const bi = body.index.array, I = new Uint32Array(bi.length + move.length);
   I.set(bi);
   for (let i = 0; i < move.length; i++) I[bi.length + i] = remap.get(move[i]);
   body.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1));
   glass.setIndex(new THREE.BufferAttribute(gi instanceof Uint32Array ? new Uint32Array(keep) : new Uint16Array(keep), 1));
+  yield;
   body.computeBoundingSphere();
   body.computeBoundingBox();
   return move.length / 3;

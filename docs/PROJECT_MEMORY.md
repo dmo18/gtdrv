@@ -129,6 +129,12 @@ physical, or implemented with verified.
   `sb*.js`, `data/`); `src/render/realcity.js` streams lots and caches.
 - [decision] Verify streaming at 80 m/s. Keep normal traffic audits separate
   from collision stress tests; do not rely only on ghost drivers.
+- [fact] Street stream budget (realcity.js update): ground driving at any
+  speed is capped at FAST_DRIVE.ms (3) a frame; only an unbuilt tile under
+  the car or a broken prop's tile gets the CATCH_MS (8) burst (PR 262).
+  Check: Stream audit workflow, six scenarios (ordinary, 40 mph, sudden
+  turns, rapid camera, max Low and Normal), head vs base; stream-drive
+  also reports shader programs made mid-drive.
 
 ## 7. Audio
 - [fact] Synthesized sound in `src/audio/`; Audio Lab workflow renders
@@ -192,8 +198,18 @@ physical, or implemented with verified.
 - [fact] `test/us-english.test.js` enforces US spelling in `docs/*.md`.
 - [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`, 0.58.47):
   title pacing on a played 60 Hz refresh, starter car paint Low vs Normal,
-  car color across distance levels, road detail pop when far tiles switch.
-  Built after D found these on 0.58.46 by hand; `--dist` checks old builds.
+  player car glass (present, not pale, 2 hours, 3 views), traffic car pop
+  and shade at each distance level switch (same spot, both levels), road
+  detail pop when far tiles switch. Built after D found these on 0.58.46 and
+  0.58.50 by hand; `--dist` checks old builds.
+- [fact] Lab near level (Low's own car, close traffic) draws the model's
+  see-through glass mesh; reduced L1/L2 bake glass opaque, lit to match
+  (no metal, no clear coat, no skyline). Starter paint 0x1d4f9c (was indigo
+  0x392965; `starterPaint` maps saved old paint).
+- [fact] A bank sound may be a generator (`*name(rng)`, `yield` between
+  stages, `yield* harmonizeParts`): banks.js runs a stage a job, same
+  samples. Keep any single main-thread task under ~10 ms on a desktop:
+  GitHub's runner at 4x CPU is about 10x (glitch-lab title, limit 150 ms).
 
 - [fact] Visual regression (`scripts/visual-regress/`, `visual-regress.yml`,
   `docs/VISUAL_REGRESSION.md`, 2026-12-20, D's spec 15A): ImageMagick (pinned
@@ -218,8 +234,11 @@ physical, or implemented with verified.
   cost needs a matching saving); Normal 210 calls, 295k; High 270, 425k.
 - [decision] Never raise budgets or move baselines to pass a check.
 - [decision] Two-hour memory growth target +10% (original conditions).
-  [open] Last +12.7% (bounded caches, no leak); needs distance eviction.
-  D authorized continued memory optimization and detailed investigation.
+  [open] Two-hour soak on live da54fd9 (run 50654245678, 2026-12-20):
+  +11.57% (85.2 to 95.1 MB); without V8 compiled code (soak.mjs
+  growthNoCode, diagnostic only) +6.67%; compiled code alone 27.9 to 33.9 MB.
+  Plateau after 50 min, no leak. Target stays on the total. D authorized
+  continued memory optimization; no repeat soak without a new question.
 - [decision] Target at least 30 FPS sustained on lower-end supported phones,
   60 where practical.
 - [decision] Responsiveness first: measure frame pacing, input latency, sim
@@ -280,7 +299,11 @@ physical, or implemented with verified.
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
   input-to-response benchmark; keep normal cornering.
-- [open] Memory +12.7% vs +10% target.
+- [open] Memory +11.6% vs +10% target (code warm-up is most of it, see 13).
+- [open] Frame pacing: the 36 to 55 ms steps at 4x CPU are V8 full
+  collections (stream-drive --trace-gc), about two a minute, landing in
+  whichever system runs; garbage about 375 KB a frame on Normal
+  (--alloc: ground net1Job, vehicle step, realcity update, traffic).
 - [open] First run only: the quality probe switching tier behind the title
   compiles about 15 programs in one frame (0.5 s in headless); sound bank
   jobs up to 26 ms each on desktop.

@@ -21,7 +21,7 @@ export const CAR_LOOPS = {
       return normalize(removeDC(out), 0.3);
     });
   },
-  birds(rng) {
+  *birds(rng) {
     const n = len(4);
     const out = z(n);
     const calls = 9 + Math.floor(rng.next() * 4);
@@ -44,7 +44,9 @@ export const CAR_LOOPS = {
         }
         t0 += L + Math.floor((0.02 + rng.next() * 0.03) * R.sr);
       }
+      if (c % 3 === 2) yield; // a few calls a slice (audio/banks.js)
     }
+    yield;
     filter(out, out, biquad('hp', 1800, 0.7), { loop: true });
     return normalize(removeDC(out), 0.6);
   },
