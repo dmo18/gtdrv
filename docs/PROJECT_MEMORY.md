@@ -233,6 +233,11 @@ physical, or implemented with verified.
   The title draws at 30 fps (`TITLE_FPS`); sound bank slices and the map
   raster run a slice a frame.
 
+- [decision] D 2026-12-20 (reference videos are bright noon street play):
+  new games start at 10:30 (`miami-spots.js startView.time`); the title
+  stays at dusk. Window glass by day: `frontmesh.js glassWindows`, facade
+  pane maps `textures.js paneCanvas`.
+
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
