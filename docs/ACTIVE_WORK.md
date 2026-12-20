@@ -29,15 +29,20 @@ owner.
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
   QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.47.
 
-## 0.58.52: same thread, starter glass, paint and level shade (2026-12-20)
+## 0.58.53: same thread, starter glass, paint, level shade, title hitch (2026-12-20)
 - Branch `claude/project-thread-qoxvcr`. Low drew the player's car with no
   glass (panes baked opaque in the reduced body); far traffic windows were
   sky-blue then dark up close (glass shader never bound uSkyRefl; the baked
   glass took metal, clear coat and skyline). Starter paint is a clear blue.
 - Glitch Lab: new glass check, levels check repaired and in the default run.
   0.58.50 fails both (Low glass 0.3% of the car; shade change 27 at 27 m);
-  0.58.52 passes all five. Evidence: project files `glitch-fix/`.
-- Still open: first-run tier switch compile hitch behind the title.
+  0.58.53 passes all five. Evidence: project files `glitch-fix/`.
+- Title check had failed on every GitHub run (185 to 293 ms tasks): heavy
+  sounds (tank boom, tracks, blast, birds) were one task each, now
+  generator sounds made a stage a job (same samples); model arrival split
+  into tasks; cabin measure uses `clearOf` and a memo. A browser-run frame
+  at the window's start was miscounted by the lab (fixed). D chose to
+  publish only with every check green (2026-12-20).
 
 ## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
 - Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,

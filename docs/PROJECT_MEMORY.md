@@ -172,6 +172,10 @@ physical, or implemented with verified.
   see-through glass mesh; reduced L1/L2 bake glass opaque, lit to match
   (no metal, no clear coat, no skyline). Starter paint 0x1d4f9c (was indigo
   0x392965; `starterPaint` maps saved old paint).
+- [fact] A bank sound may be a generator (`*name(rng)`, `yield` between
+  stages, `yield* harmonizeParts`): banks.js runs a stage a job, same
+  samples. Keep any single main-thread task under ~10 ms on a desktop:
+  GitHub's runner at 4x CPU is about 10x (glitch-lab title, limit 150 ms).
 
 ## 12. Android emulator lab
 - [fact] Six profiles: Android 11, 13, 15, each compact and large, software
