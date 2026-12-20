@@ -16,9 +16,10 @@ from mathutils.bvhtree import BVHTree
 import kit
 from kit import block, cylinder
 
-# restrained dark satin wheels (Codex review: no bright starbursts). The game's
-# ALLOY class always mirrors the street; the satin TRIM class keeps them dark.
-kit.MATS['rim'] = ('TRIM', (0.11, 0.112, 0.12))
+# restrained dark wheels (Codex review: no bright starbursts). In game the
+# ALLOY class mirrors the street and TRIM still takes a sky sheen (lab run
+# 50687302633); the matte RUBBER class keeps the rims a dark graphite.
+kit.MATS['rim'] = ('RUBBER', (0.12, 0.122, 0.13))
 
 LEN, WID, HT = 5.35 - 0.011, 2.06, 1.92   # LEN: shell; splitter and tips add 11 mm to reach 5.35
 AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.35
