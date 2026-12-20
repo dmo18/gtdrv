@@ -36,6 +36,7 @@ jobs:
           npm ci --no-audit --no-fund
           python -m pip install bpy==5.3.1 pillow
           npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq imagemagick >/dev/null
       - name: Build candidate and measure
         run: |
           python scripts/blender-kit/cage.py --out build/blender-kit/tallgrass.json
