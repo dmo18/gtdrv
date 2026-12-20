@@ -1,0 +1,191 @@
+{
+  "note": "Only CC0 assets. Verify each new asset license separately before adding.",
+  "assets": [
+    {
+      "assetId": "Asphalt031",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Asphalt031",
+      "download": "https://ambientcg.com/get?file=Asphalt031_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "street asphalt (roads)",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "Road007",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Road007",
+      "download": "https://ambientcg.com/get?file=Road007_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "lane-marked road reference",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "PaintedPlaster017",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=PaintedPlaster017",
+      "download": "https://ambientcg.com/get?file=PaintedPlaster017_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "Art Deco stucco walls",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "Plaster001",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Plaster001",
+      "download": "https://ambientcg.com/get?file=Plaster001_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "plain stucco walls",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "Ground054",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Ground054",
+      "download": "https://ambientcg.com/get?file=Ground054_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "beach sand",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "PavingStones138",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=PavingStones138",
+      "download": "https://ambientcg.com/get?file=PavingStones138_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "sidewalks / plazas",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "Tiles141",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Tiles141",
+      "download": "https://ambientcg.com/get?file=Tiles141_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "pool deck / hotel tiles",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "Rubber004",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Rubber004",
+      "download": "https://ambientcg.com/get?file=Rubber004_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "tire sidewalls (vehicle kit)",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "DaySkyHDRI069A",
+      "type": "HDRI",
+      "source": "https://ambientcg.com/view?id=DaySkyHDRI069A",
+      "download": "https://ambientcg.com/get?file=DaySkyHDRI069A_1K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "sky.exr"
+      ],
+      "resolution": "1K EXR",
+      "intendedUse": "daytime sky lighting (Blender Lab renders)",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "EveningSkyHDRI049A",
+      "type": "HDRI",
+      "source": "https://ambientcg.com/view?id=EveningSkyHDRI049A",
+      "download": "https://ambientcg.com/get?file=EveningSkyHDRI049A_1K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "sky.exr"
+      ],
+      "resolution": "1K EXR",
+      "intendedUse": "sunset sky lighting (Blender Lab renders)",
+      "usedIn": [],
+      "promoted": false
+    }
+  ]
+}
