@@ -1,0 +1,318 @@
+# Subdivision-cage SUV (D 2026-12-20: the lofted V6 shells read "like a 1980s
+# British concept car, not South Florida kick-ass"; the bar is a car a TikTok
+# millennial would pay to drive). Real car modelers shape a coarse cage and
+# let subdivision smooth it, with creased edges for crisp character lines.
+# This does the same from numbers: a cage of cross sections (one per station
+# along the car), Catmull-Clark subdivision with creases on the shoulder,
+# belt, rocker and roof edges, boxy fender haunches over each wheel, arches
+# cut by boolean, then the kit details (light bars, grille, intakes, wheels).
+#   python scripts/blender-kit/cage.py --out build/blender-kit/tallgrass.json [--fast] [--studio /tmp/c.png]
+# Spec 'suv' (Tallgrass): 5.35 x 2.06 x 1.92 m, wheelbase 3.07, wheel radius 0.41.
+import json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import bmesh
+from mathutils.bvhtree import BVHTree
+import kit
+from kit import block, cylinder
+
+LEN, WID, HT = 5.35, 2.06, 1.92
+AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.29, 0.345
+HW = 0.93            # body side half width between the haunches
+FLARE = 0.15         # haunch over each wheel (to WID/2 with the arch lip)
+ARCH = 0.48
+
+
+def sm(a, b, t):
+    t = max(0.0, min(1.0, (t - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+
+
+def haunch(x):
+    return max(math.exp(-((x - a) / 0.72) ** 6) for a in (AX, -AX))
+
+
+# Stations: x, floor z, side scale (plan rounding at the ends), belt z,
+# top kind ('hood', 'ws' windshield line, 'cabin', 'bl' back glass, 'deck')
+# and top z. Front is +x.
+X_F, X_R = 2.62, -2.62
+WS_B, WS_T = 1.58, 0.5      # windshield base and top x
+BL_T, BL_B = -1.2, -2.5    # back glass top and base x
+ROOF = 1.82
+STATIONS = [
+    (-2.64, 0.44, 0.95, 'deck'), (-2.6, 0.38, 0.985, 'deck'), (-2.5, 0.34, 1.0, 'bl'), (-2.0, 0.3, 1.0, 'bl'),
+    (-1.2, 0.29, 1.0, 'cabin'), (-0.5, 0.29, 1.0, 'cabin'), (0.1, 0.29, 1.0, 'cabin'), (0.5, 0.29, 1.0, 'cabin'),
+    (1.05, 0.29, 1.0, 'ws'), (1.58, 0.29, 1.0, 'hood'), (2.1, 0.3, 1.0, 'hood'), (2.45, 0.32, 1.0, 'hood'),
+    (2.6, 0.34, 0.99, 'hood'), (2.66, 0.38, 0.965, 'hood'),
+]
+NP = 10   # profile points per side, bottom center (0) to top center (9)
+
+
+def belt_z(x):
+    return 1.03 + 0.1 * sm(0.8, -2.0, x)       # wedge: the belt kicks up toward the tail
+
+
+def hood_z(x):
+    return belt_z(x) + 0.05 - 0.07 * sm(1.9, 2.66, x)
+
+
+def roof_z(x):
+    return ROOF - 0.1 * sm(-0.3, -1.3, x) - 0.03 * sm(0.3, 0.5, x)
+
+
+def profile(x, zf, k, kind):
+    """One side's section, bottom center to top center: (y, z) pairs."""
+    fl = FLARE * haunch(x)
+    hw = HW * k
+    zb = belt_z(x)
+    zs = zb - 0.17          # shoulder crease (top of the haunch)
+    p = [(0.0, zf), ((hw - 0.2) * k, zf), (hw - 0.09, zf + 0.12), (hw + 0.02 + fl * 0.8, 0.64), (hw + fl, zs), (hw - 0.03, zb)]
+    if kind == 'hood':
+        zh = hood_z(x)
+        p += [(hw - 0.07, zb + 0.015), (hw - 0.22, zh), (hw - 0.5, zh + 0.012), (0.0, zh + 0.02)]
+    elif kind == 'deck':
+        p += [(hw - 0.07, zb + 0.02), (hw - 0.22, zb + 0.05), (hw - 0.5, zb + 0.06), (0.0, zb + 0.065)]
+    else:
+        zr = roof_z(x)
+        if kind == 'ws':
+            t = (WS_B - x) / (WS_B - WS_T)
+            zr = hood_z(WS_B) + (roof_z(WS_T) - hood_z(WS_B)) * t
+        if kind == 'bl':
+            t = (x - BL_B) / (BL_T - BL_B)
+            zr = belt_z(BL_B) + 0.06 + (roof_z(BL_T) - belt_z(BL_B) - 0.06) * max(0.0, t)
+        inset = 0.06 + 0.06 * sm(zb, ROOF, zr)       # tumblehome
+        p += [(hw - 0.07, zb + 0.03), (hw - inset - 0.03, zr - 0.05), (hw - inset - 0.12, zr), (0.0, zr + 0.02)]
+    return p
+
+
+def build_cage():
+    bm = bmesh.new()
+    rows = []
+    for (x, zf, k, kind) in STATIONS:
+        pr = profile(x, zf, k, kind)
+        left = [bm.verts.new((x, y, z)) for (y, z) in pr]
+        right = [left[0]] + [bm.verts.new((x, -y, z)) for (y, z) in pr[1:-1]] + [left[-1]]
+        rows.append((left, right, kind, x))
+    faces = []
+    for i in range(len(rows) - 1):
+        for side in (0, 1):
+            a, b = rows[i][side], rows[i + 1][side]
+            for j in range(NP - 1):
+                q = (a[j], a[j + 1], b[j + 1], b[j]) if side == 0 else (a[j], b[j], b[j + 1], a[j + 1])
+                f = bm.faces.new(q)
+                faces.append((f, i, j))
+    # end caps (front fascia, tailgate)
+    for idx, rev in ((0, False), (len(rows) - 1, True)):
+        left, right = rows[idx][0], rows[idx][1]
+        ring = left + right[-2:0:-1]
+        bm.faces.new(ring[::-1] if rev else ring)
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    # creases: rocker (2), shoulder (4), belt (5), glass base (6), roof edge (7)
+    cl = bm.edges.layers.float.get('crease_edge') or bm.edges.layers.float.new('crease_edge')
+    CR = {2: 0.75, 4: 0.9, 5: 1.0, 6: 0.85, 7: 0.7}
+    # crease edges that run along the car at one profile index
+    vid = {}
+    for (left, right, kind, x) in rows:
+        for j in range(NP):
+            vid[left[j]] = j
+            vid[right[j]] = j
+    for e in bm.edges:
+        a, b = e.verts
+        if a in vid and b in vid and vid[a] == vid[b] and vid[a] in CR and abs(a.co.x - b.co.x) > 1e-4:
+            e[cl] = CR[vid[a]]
+    # cap borders: crisp face and tailgate edges
+    for idx in (0, len(rows) - 1):
+        ring = set(rows[idx][0] + rows[idx][1])
+        for e in bm.edges:
+            if e.verts[0] in ring and e.verts[1] in ring:
+                e[cl] = 1.0
+    # materials per cage face
+    mat_of = {}
+    for (f, i, j) in faces:
+        kind = rows[i][2] if rows[i][2] == rows[i + 1][2] else (rows[i][2] + rows[i + 1][2])
+        top = j >= 6
+        m = 0                                     # paint
+        if j <= 1 or (j == 2 and abs(rows[i][3]) < 2.4):
+            m = 1                                 # black underbody / sill
+        if top:
+            kinds = {rows[i][2], rows[i + 1][2]}
+            glassy = j == 6 and kinds & {'cabin', 'ws', 'bl'} and kinds != {'hood', 'ws'} and 'deck' not in kinds
+            if kinds <= {'cabin', 'ws'} and 'ws' in kinds and j >= 6:
+                glassy = True                     # windshield
+            if kinds <= {'bl', 'cabin'} and 'bl' in kinds and j >= 6:
+                glassy = True                     # back glass
+            if kinds == {'hood'} or 'deck' in kinds or kinds == {'hood', 'ws'} and j > 6:
+                m = 0
+            elif glassy:
+                m = 2
+            else:
+                m = 3                             # gloss black roof (floating roof)
+            if kinds == {'hood', 'ws'}:
+                m = 0 if j > 6 else 0
+        f.material_index = m
+    me = bpy.data.meshes.new('cage')
+    bm.to_mesh(me)
+    bm.free()
+    ob = kit.new_obj('body', me)
+    for name in ('paint', 'black', 'glass', 'gloss_black'):
+        ob.data.materials.append(kit.get_mat(name))
+    sub = ob.modifiers.new('sub', 'SUBSURF')
+    sub.levels = sub.render_levels = 3
+    kit.apply_all(ob)
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    return ob
+
+
+def strip(name, mat, bvh, facing, zc, h, y0, y1, off=0.004, n=20, mirror=True):
+    """A thin band laid on the front (facing 1) or rear (-1) face, following
+    the surface found by ray casts, from y0 to y1 (mirrored to -y)."""
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for sgn in ((1, -1) if mirror else (1,)):
+        cols = []
+        last = None
+        for i in range(n + 1):
+            y = sgn * (y0 + (y1 - y0) * i / n)
+            col = []
+            for z in (zc - h / 2, zc + h / 2):
+                loc = bvh.ray_cast((facing * 6.0, y, z), (-facing, 0, 0))[0]
+                if loc is not None:
+                    last = loc.x
+                x = (last if last is not None else facing * 2.5) + facing * off
+                col.append(bm.verts.new((x, y, z)))
+            cols.append(col)
+        for i in range(n):
+            (a0, a1), (b0, b1) = cols[i], cols[i + 1]
+            q = (a0, b0, b1, a1) if facing * sgn > 0 else (a0, a1, b1, b0)
+            bm.faces.new(q)
+    bm.to_mesh(me)
+    bm.free()
+    return kit._finish(kit.new_obj(name, me), mat, True)
+
+
+def details(body):
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    out, glow = [], []
+    zn = hood_z(2.62) - 0.04
+    # front: a full-width light bar over slim lamp blades, a big dark grille,
+    # corner intakes and a splitter
+    out.append(strip('drl_h', 'gloss_black', bvh, 1, zn, 0.05, 0.0, 0.82, 0.003))
+    glow.append(strip('drl', 'head', bvh, 1, zn, 0.016, 0.0, 0.8, 0.006))
+    out.append(strip('lamp_h', 'gloss_black', bvh, 1, zn - 0.07, 0.08, 0.5, 0.8, 0.003))
+    glow.append(strip('lamp', 'head', bvh, 1, zn - 0.07, 0.03, 0.53, 0.78, 0.006))
+    out.append(strip('grille', 'gloss_black', bvh, 1, 0.7, 0.3, 0.0, 0.52, 0.004))
+    for k in range(4):
+        out.append(strip('gbar', 'alu_dark', bvh, 1, 0.6 + 0.065 * k, 0.012, 0.0, 0.5, 0.008))
+    out.append(strip('intake', 'gloss_black', bvh, 1, 0.5, 0.16, 0.56, 0.8, 0.004))
+    out.append(strip('chin', 'black', bvh, 1, 0.4, 0.06, 0.0, 0.78, 0.004))
+    # rear: a full-width tail bar, a black diffuser, quad tips
+    zt = belt_z(-2.6) - 0.06
+    out.append(strip('tail_h', 'gloss_black', bvh, -1, zt, 0.07, 0.0, 0.84, 0.003))
+    glow.append(strip('tail', 'tail', bvh, -1, zt, 0.03, 0.0, 0.82, 0.006))
+    out.append(strip('diff', 'black', bvh, -1, 0.46, 0.18, 0.0, 0.78, 0.004))
+    for y in (0.42, 0.58):
+        for s in (1, -1):
+            loc = bvh.ray_cast((-6.0, s * y, 0.44), (1, 0, 0))[0]
+            x = loc.x if loc else -2.65
+            out.append(cylinder('tip', 'chrome', (x - 0.03, s * y, 0.44), 0.042, 0.1, 'X', 18))
+            out.append(cylinder('tip_in', 'black', (x - 0.075, s * y, 0.44), 0.032, 0.02, 'X', 16))
+    # mirrors and door handles
+    for s in (1, -1):
+        out.append(block('mirror', 'gloss_black', (1.08, s * (HW + 0.02) - 0.1, belt_z(1.1) + 0.06), (1.26, s * (HW + 0.02) + 0.1, belt_z(1.1) + 0.17), 0.03, 2))
+        for x in (0.32, -0.9):
+            loc = bvh.ray_cast((x, s * 3.0, belt_z(x) - 0.09), (0, -s, 0))[0]
+            yy = loc.y if loc else s * HW
+            out.append(block('handle', 'chrome', (x - 0.09, yy - 0.012, belt_z(x) - 0.105), (x + 0.09, yy + 0.012, belt_z(x) - 0.08), 0.008, 2))
+    return out, glow
+
+
+def side_glass_pillars(body):
+    """Black pillars between the side windows: the B and C pillars."""
+    out = []
+    for (x0, x1) in ((-0.08, 0.04), (-1.28, -1.16)):
+        for s in (1, -1):
+            out.append(block('pillar', 'gloss_black', (x0, s * 0.66 - 0.2, belt_z(x0) + 0.04), (x1, s * 0.66 + 0.2, roof_z(x0) - 0.04)))
+    return out
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    body = build_cage()
+    # scale the subdivided cage to the spec box (subdivision shrinks it)
+    bb = [body.matrix_world @ v.co for v in body.data.vertices]
+    xs = [v.x for v in bb]; ys = [v.y for v in bb]; zs = [v.z for v in bb]
+    sx = LEN / (max(xs) - min(xs)); sy = (WID - 0.02) / (max(ys) - min(ys))
+    for v in body.data.vertices:
+        v.co.x *= sx
+        v.co.y *= sy
+    # plan sweep at the corners and a raked face, front and rear
+    for v in body.data.vertices:
+        x, y, z = v.co
+        if x > 1.8:
+            v.co.x -= 0.3 * sm(1.8, 2.7, x) * (y / HW) ** 2 + 0.14 * sm(0.5, 1.05, z) * sm(2.1, 2.7, x)
+        if x < -1.9:
+            v.co.x += 0.22 * sm(-1.9, -2.7, x) * (y / HW) ** 2 + 0.12 * sm(0.7, 1.2, z) * sm(-2.2, -2.7, x)
+    bb = [v.co.copy() for v in body.data.vertices]
+    xs = [v.x for v in bb]
+    sx2 = LEN / (max(xs) - min(xs))
+    for v in body.data.vertices:
+        v.co.x *= sx2
+    print(json.dumps({'cage_scale': [round(sx, 3), round(sy, 3)], 'height': round(max(zs), 3)}))
+    # wheel arches
+    for x in (AX, -AX):
+        c = cylinder('archcut', 'black', (x, 0, WR), ARCH, 3.0, 'Y', 48)
+        kit.cut(body, c)
+    parts = [body]
+    extra, glow = details(body)
+    parts += extra + glow
+    for x in (AX, -AX):
+        for s in (1, -1):
+            parts.append(cylinder('liner', 'black', (x, s * (HW - 0.12), WR), ARCH - 0.005, 0.2, 'Y', 40))
+    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=6, split=False, spoke_w=0.045)
+    corners = []
+    for x in (AX, -AX):
+        for s in (1, -1):
+            c = wheel.copy()
+            c.data = wheel.data
+            c.location = (x, s * AZ, WR)
+            if s > 0:
+                c.rotation_euler = (0, 0, math.pi)
+            bpy.context.scene.collection.objects.link(c)
+            corners.append(c)
+    return parts, wheel, corners
+
+
+def split_glass(body):
+    gi = [i for i, m in enumerate(body.data.materials) if m.name.split('.')[0] == 'glass']
+    glass = body.copy()
+    glass.data = body.data.copy()
+    bpy.context.scene.collection.objects.link(glass)
+    for ob, keep in ((body, False), (glass, True)):
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if (f.material_index in gi) != keep], context='FACES')
+        bm.to_mesh(ob.data)
+        bm.free()
+    return glass
+
+
+if __name__ == '__main__':
+    parts, wheel, corners = main()
+    body = parts[0]
+    glass = split_glass(body)
+    lamps = [o for o in parts if o.name.split('.')[0] in ('drl', 'lamp', 'tail')]
+    rest = [o for o in parts if o not in lamps]
+    if '--fast' not in sys.argv:
+        kit.bake_ao(rest + [wheel], samples=int(os.environ.get('AO_SAMPLES', '64')))
+    if '--out' in sys.argv:
+        for c in corners:
+            c.hide_set(True)
+        kit.export({'body': rest, 'glass': [glass], 'lamps': lamps, 'wheel': [wheel]}, sys.argv[sys.argv.index('--out') + 1])
+        for c in corners:
+            c.hide_set(False)
+    if '--studio' in sys.argv:
+        wheel.hide_render = True
+        kit.studio_render(sys.argv[sys.argv.index('--studio') + 1],
+                          [('f3q', (7.5, -5.6, 2.0)), ('r3q', (-7.5, -5.6, 2.1)), ('side', (0, -10, 1.3)), ('front', (10, 0, 1.4))], target=(0, 0, 1.0), samples=8)
