@@ -134,3 +134,16 @@ test('pace: head on into a parked car end or a post, the walker slides on at mos
   assert.ok(lo2 > W * 0.58, `past a post: lowest ${lo2.toFixed(2)} m/s (was 0.88)`);
   assert.ok(w2.x > 4, 'got past it');
 });
+
+test('pace: winded with the stick still asking, a fresh RUN press runs again (owner 2026-12-20)', () => {
+  const w = createWalker(0, 0, 0);
+  const world = emptyWorld();
+  // The stick held at its ring all along: input.sprint stays true.
+  const held = { moveX: 0, moveY: 1, sprint: true, pressed: () => false };
+  const tap = { moveX: 0, moveY: 1, sprint: true, pressed: (n) => n === 'run' };
+  for (let i = 0; i < 60 * 26; i++) stepWalker(w, held, DT, world, 0);
+  assert.ok(w.winded && !w.sprinting && w.stamina === 1, 'held at the ring: walks on, full of breath');
+  stepWalker(w, tap, DT, world, 0); // RUN pressed (one step)
+  for (let i = 0; i < 60; i++) stepWalker(w, held, DT, world, 0);
+  assert.ok(w.sprinting && Math.abs(w.speed - R) < R * 0.02, `RUN runs again ${w.speed}`);
+});

@@ -10,14 +10,15 @@
 //   controls across pause and resume, held controls when the app goes to the
 //   background, pause menu and Back, left-handed controls, and every craft
 //   (car, boat, helicopter, plane, tank, on foot): each hold control pressed
-//   and released with nothing left held, and the throttle held while steering.
+//   and released with nothing left held, and the throttle held while steering;
+//   RUN on foot runs (alone, and again after running out of breath).
 // It fails on stuck input (anything still held after every finger lifted or
 // after pause/background), lost multitouch (a second finger dropping the
 // first), accidental exits, controls under 40 px, and page errors.
 // Also writes the control-accessibility matrix: per craft, every visible
 // control, its size, and whether it is on screen or behind MORE.
 // Writes build/touch-lab/report.json and matrix.md.
-// Usage: node scripts/touch-lab.mjs [--sizes 568x320,960x432]
+// Usage: node scripts/touch-lab.mjs [--sizes 568x320,960x432] [--only car|crafts|foot-run]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { buildGame, serve } from './build.mjs';
@@ -30,6 +31,7 @@ try {
 }
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const sizes = arg('--sizes', '568x320,640x360,740x360,844x390,915x412,960x432').split(',').map((s) => s.split('x').map(Number));
+const only = arg('--only', ''); // car | crafts | foot-run: one group of scenarios (a quick re-run)
 const out = 'build/touch-lab';
 const MIN_TARGET = 40;
 const CRAFTS = ['car', 'boat', 'heli', 'plane', 'tank', 'foot'];
@@ -390,6 +392,38 @@ async function craftScenarios(L) {
   await L.page.evaluate(board, 'car');
 }
 
+// RUN on foot (owner 2026-12-20, "the run button doesn't do anything"; failed on 0.58.46):
+// RUN alone runs straight ahead, and after a long run with the stick still held at its
+// ring (winded, walking) a fresh press of RUN runs again. Real touches on the stick and RUN.
+const walkerState = () => { const w = window.__rw.player.walker; return { speed: +w.speed.toFixed(2), sprinting: w.sprinting, winded: w.winded, stamina: +w.stamina.toFixed(2) }; };
+async function footRunScenarios(L) {
+  if (!check(await L.page.evaluate(board, 'foot'), 'foot run: on foot')) return;
+  await L.page.evaluate(() => { const w = window.__rw.player.walker; w.stamina = 1; w.winded = false; w.letGo = true; if (w.arms) w.arms.weapon = 'pistol'; });
+  await L.steps(20);
+  const cs = await L.controls();
+  const runB = cs.find((c) => /rw-a-run/.test(c.cls) && !c.sec), st = cs.find((c) => /rw-stick/.test(c.cls));
+  if (!check(runB && st, 'foot run: RUN and the stick on screen', cs.map((c) => c.label).join(', '))) return;
+  // RUN alone, no stick.
+  const p0 = await L.page.evaluate(() => { const w = window.__rw.player.walker; return [w.x, w.z]; });
+  await L.down(3, runB.x, runB.y); await L.steps(60);
+  let w = await L.page.evaluate(walkerState);
+  const moved = await L.page.evaluate((p) => { const w = window.__rw.player.walker; return +Math.hypot(w.x - p[0], w.z - p[1]).toFixed(2); }, p0);
+  check(w.sprinting && moved > 2.5, 'foot run: RUN alone runs', JSON.stringify({ ...w, moved }));
+  await L.up(3); await L.steps(30);
+  // Out of breath with the stick held at full (its ring asks for the sprint all along).
+  await L.down(2, st.x, st.y); await L.move(2, st.x, st.y - 70); await L.steps(10);
+  await L.page.evaluate(() => { window.__rw.player.walker.stamina = 0.02; }); // skip most of the 20 s run
+  await L.steps(150);
+  w = await L.page.evaluate(walkerState);
+  check(w.winded && !w.sprinting && w.stamina >= 0.25, 'foot run: winded, walking, breath back (setup)', JSON.stringify(w));
+  await L.down(3, runB.x, runB.y); await L.steps(40);
+  w = await L.page.evaluate(walkerState);
+  check(w.sprinting && w.speed > 4.5, 'foot run: a RUN press runs again while the stick holds its ring', JSON.stringify(w));
+  await L.upAll(); await L.steps(5);
+  check(idle(await L.state()), 'foot run: nothing held after both fingers lift', fmt(await L.state()));
+  await L.page.evaluate(board, 'car');
+}
+
 try {
   for (const [w, h] of sizes) {
     size = `${w}x${h}`;
@@ -397,11 +431,14 @@ try {
     // First-time hint cards pause the game: mark them seen (as scripts/burnin.mjs does).
     await L.page.evaluate(() => { const g = window.__rw; for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first', 'stores', 'mapkey']) g.progress.medals['hint_' + k] = 'bronze'; });
     await L.steps(30);
-    await carScenarios(L, 'car');
-    await L.page.evaluate(() => window.__rw.touch.setLeftHanded(true)); await L.steps(5);
-    await carScenarios(L, 'lefty');
-    await L.page.evaluate(() => window.__rw.touch.setLeftHanded(false)); await L.steps(5);
-    await craftScenarios(L);
+    if (!only || only === 'car') {
+      await carScenarios(L, 'car');
+      await L.page.evaluate(() => window.__rw.touch.setLeftHanded(true)); await L.steps(5);
+      await carScenarios(L, 'lefty');
+      await L.page.evaluate(() => window.__rw.touch.setLeftHanded(false)); await L.steps(5);
+    }
+    if (!only || only === 'crafts') await craftScenarios(L);
+    if (!only || only === 'foot-run') await footRunScenarios(L);
     check(L.errors.length === 0, `no page errors`, L.errors.slice(0, 2).join(' | '));
     await L.ctx.close();
   }
