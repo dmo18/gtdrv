@@ -176,6 +176,11 @@ export function clusterLod(parts, target, lo = target * 0.7, hi = target * 1.3) 
 // pins open borders and the seams between surface classes (paint to glass,
 // lamp to body), so windows, lamps and the outline stay where they were.
 const SEAM_W = 8, FLIP_COS = 0.2;
+// Paint darker than TONE_SPLIT (luminance) keeps its colors apart as group
+// TONE. The edge between the tones is not pinned like a class seam: pinned
+// it held the truck's paint (18% to 5% off) but cost every two-tone car
+// outline at the far level (levelcheck consistency, 0.58.54).
+const TONE_SPLIT = 0.6, TONE = 16;
 // Small parts that carry a car's identity cost more to move: lamps (GLOW),
 // plates, chrome trim and windows keep their area at the lighter levels.
 const CLS_W = [1, 1, 1, 2, 2, 1, 1, 3, 6, 1, 1, 1, 1, 1, 1, 1];
@@ -214,10 +219,17 @@ function collapse(src, targets) {
     const a = wid[idx[f * 3]], b = wid[idx[f * 3 + 1]], c = wid[idx[f * 3 + 2]];
     F[f * 3] = a; F[f * 3 + 1] = b; F[f * 3 + 2] = c;
     FK[f] = cls[idx[f * 3]] | 0;
+    // Paint in two tones (a white cab over gray trim) keeps two colors per
+    // vertex, so a merge no longer spreads the gray over the white.
+    if (FK[f] === 0) {
+      let lum = 0;
+      for (let j = 0; j < 3; j++) { const s = idx[f * 3 + j] * 3; lum += col[s] * 0.3 + col[s + 1] * 0.59 + col[s + 2] * 0.11; }
+      if (lum < 3 * TONE_SPLIT) FK[f] = TONE;
+    }
     if (a === b || b === c || a === c) continue;
     live[f] = 1; faces++;
     for (let j = 0; j < 3; j++) {
-      const s = idx[f * 3 + j], v = F[f * 3 + j], key = v * 16 + FK[f];
+      const s = idx[f * 3 + j], v = F[f * 3 + j], key = v * 32 + FK[f];
       let e = attr.get(key);
       if (!e) attr.set(key, e = [0, 0, 0, 0]);
       e[0] += col[s * 3]; e[1] += col[s * 3 + 1]; e[2] += col[s * 3 + 2]; e[3]++;
@@ -225,9 +237,9 @@ function collapse(src, targets) {
   }
   // Output: one vertex per (vertex, class, smoothed normal), as cluster() does.
   const colorOf = (v, k) => {
-    const e = attr.get(v * 16 + k);
+    const e = attr.get(v * 32 + k);
     if (e) return e;
-    for (let j = 0; j < 16; j++) { const g = attr.get(v * 16 + j); if (g) return g; }
+    for (let j = 0; j < 32; j++) { const g = attr.get(v * 32 + j); if (g) return g; }
     return [1, 1, 1, 1];
   };
   const Q = new Float64Array(nv * 10), vf = Array.from({ length: nv }, () => []);
@@ -246,7 +258,7 @@ function collapse(src, targets) {
     if (l > 1e-12) {
       const a = n3[0] / l, b = n3[1] / l, c = n3[2] / l, o = F[f * 3] * 3;
       const d = -(a * P[o] + b * P[o + 1] + c * P[o + 2]);
-      for (let j = 0; j < 3; j++) planeQ(Q, F[f * 3 + j] * 10, a, b, c, d, (l / 2) * CLS_W[FK[f]]);
+      for (let j = 0; j < 3; j++) planeQ(Q, F[f * 3 + j] * 10, a, b, c, d, (l / 2) * CLS_W[FK[f] & 15]);
     }
     for (let j = 0; j < 3; j++) {
       const u = F[f * 3 + j], v = F[f * 3 + (j + 1) % 3];
@@ -254,7 +266,7 @@ function collapse(src, targets) {
       const key = u < v ? u * nv + v : v * nv + u;
       const e = edges.get(key);
       if (!e) edges.set(key, [u < v ? u : v, u < v ? v : u, 1, FK[f], f]);
-      else { e[2]++; if (e[3] !== FK[f]) e[3] = 255; }
+      else { e[2]++; if ((e[3] & 15) !== (FK[f] & 15)) e[3] = 255; }
     }
   }
   // Open borders and class seams: a plane through the edge, upright on its face.
@@ -353,12 +365,12 @@ function collapse(src, targets) {
       if (a === u) F[f * 3] = v; else if (b === u) F[f * 3 + 1] = v; else F[f * 3 + 2] = v;
       vf[v].push(f);
     }
-    for (let k = 0; k < 16; k++) {
-      const eu = attr.get(u * 16 + k);
+    for (let k = 0; k < 32; k++) {
+      const eu = attr.get(u * 32 + k);
       if (!eu) continue;
-      const ev = attr.get(v * 16 + k);
+      const ev = attr.get(v * 32 + k);
       if (ev) for (let j = 0; j < 4; j++) ev[j] += eu[j];
-      else attr.set(v * 16 + k, eu);
+      else attr.set(v * 32 + k, eu);
     }
     dead[u] = 1; vf[u] = [];
     ver[v]++;
@@ -414,12 +426,12 @@ function finish(P, tri, tk, colorOf) {
       let x = 0, y = 0, z = 0;
       for (let q = deg[k]; q < deg[k + 1]; q++) {
         const g = inc[q];
-        if (tk[g] === tk[f] && U[f * 3] * U[g * 3] + U[f * 3 + 1] * U[g * 3 + 1] + U[f * 3 + 2] * U[g * 3 + 2] >= CREASE) { x += Fn[g * 3]; y += Fn[g * 3 + 1]; z += Fn[g * 3 + 2]; }
+        if ((tk[g] & 15) === (tk[f] & 15) && U[f * 3] * U[g * 3] + U[f * 3 + 1] * U[g * 3 + 1] + U[f * 3 + 2] * U[g * 3 + 2] >= CREASE) { x += Fn[g * 3]; y += Fn[g * 3 + 1]; z += Fn[g * 3 + 2]; }
       }
       let l = Math.hypot(x, y, z);
       if (l < 1e-12) { x = U[f * 3]; y = U[f * 3 + 1]; z = U[f * 3 + 2]; l = Math.hypot(x, y, z) || 1; }
       x /= l; y /= l; z /= l;
-      const key = (k * 16 + tk[f]) * 1e6 + Math.round((x + 1) * 49) * 1e4 + Math.round((y + 1) * 49) * 100 + Math.round((z + 1) * 49);
+      const key = (k * 32 + tk[f]) * 1e6 + Math.round((x + 1) * 49) * 1e4 + Math.round((y + 1) * 49) * 100 + Math.round((z + 1) * 49);
       let v = split.get(key);
       if (v === undefined) {
         v = outK.length;
@@ -428,7 +440,7 @@ function finish(P, tri, tk, colorOf) {
         outP.push(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
         outC.push(c[0] / c[3], c[1] / c[3], c[2] / c[3]);
         outN.push(x, y, z);
-        outK.push(tk[f]);
+        outK.push(tk[f] & 15);
       }
       out[f * 3 + j] = v;
     }
