@@ -45,7 +45,7 @@ export const TURBINE_SHOTS = {
     filter(nz, out, biquad('hp', 2500, 0.7), { gain: 0.6, add: true, loop: false });
     return fadeEdges(normalize(out, 0.7));
   },
-  shockThump(rng) {
+  *shockThump(rng) {
     const n = len(0.9);
     const out = z(n);
     for (const at of [0, 0.11]) {
@@ -57,6 +57,7 @@ export const TURBINE_SHOTS = {
         ph += (TAU * f) / R.sr;
         out[i] += Math.sin(ph) * Math.min(1, t / 0.003) * Math.exp(-t / 0.18) * (at ? 0.7 : 1);
       }
+      yield;
     }
     const nz = z(n);
     addBurst(nz, 0, 0.3, 0.5, rng);

@@ -1,3 +1,4 @@
+import { LAB_FLEET } from '../entities/labfleet.js';
 // Points as currency (docs/DESIGN_SB.md 2.8 and D3, owner decision of
 // 2026-12-01 in docs/PLAN_SB.md). The lifetime score (systems/score.js)
 // never drops, so records and medals keep working; the wallet stores what
@@ -109,6 +110,16 @@ export const JOB_PAY = { min: 900, max: 1800 };
 export const STARTER_CARS = ['car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup'];
 // The car a new game, and a fresh start without a favorite, puts the player in.
 export const STARTER_SPEC = 'baywood-grand';
+// The starter's factory paint was an indigo (0x392965) until 0.58.51; on a
+// phone it read purple (owner 2026-12-20: "the first car ... is still
+// purple"), so it is a clear blue now. A car a save kept in the old factory
+// paint comes back in the new one (finish and decal bits kept); any other
+// color is the player's own and stays.
+export const OLD_STARTER_RGB = 0x392965;
+export function starterPaint(specId, color) {
+  if (specId !== STARTER_SPEC || typeof color !== 'number' || color % 0x1000000 !== OLD_STARTER_RGB) return color;
+  return color - OLD_STARTER_RGB + LAB_FLEET[STARTER_SPEC].color;
+}
 // Owned from the start and never sold: the player always has something in hand.
 export const FREE = ['weapon-wrench', 'outfit-street', ...STARTER_CARS];
 // Story things that no shop sells (docs/DESIGN_PLAY.md 3.3, owner decision 1):

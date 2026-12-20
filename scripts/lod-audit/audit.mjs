@@ -41,7 +41,11 @@ for (const id of ids) {
     : mergeParts([part(ud.body.geometry), part(ud.glass.geometry), part(ud.lamps.geometry, { lamps: true }), part(ud.wheels[0].geometry, { at })].filter(Boolean));
   const levels = { mid: part(ud.bodyMid.geometry), far: part(ud.far.geometry) };
   if (L) {
-    levels.near = mergeParts([part(L.near), part(full.lamps, { lamps: true }), part(L.wheel, { at })]);
+    // The near level's see-through glass is its own mesh (0.58.51): its
+    // panes, not the contact shadow (class 9) on the ground.
+    const g = part(L.glass), keep = [];
+    for (let t = 0; t < g.index.length; t += 3) if (g.cls[g.index[t]] < 8.5) keep.push(g.index[t], g.index[t + 1], g.index[t + 2]);
+    levels.near = mergeParts([part(L.near), { ...g, index: Uint32Array.from(keep) }, part(full.lamps, { lamps: true }), part(L.wheel, { at })]);
     levels.low = part(L.low);
   }
   const size = spec.length / 2 + 0.6;
