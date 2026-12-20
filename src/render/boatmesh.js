@@ -538,11 +538,12 @@ export function createBoatMesh(spec, color) {
   const near = new THREE.Group();
   // A generated hull (craftmodels.js) in place of the static body, rig parts kept.
   const gm = craftFor(spec.id);
-  const body = new THREE.Mesh(gm ? graftCraft(e.body, gm, true, col) : e.body, skin);
+  const body = new THREE.Mesh(gm ? graftCraft(e.body, gm, true, col, true) : e.body, skin);
   near.add(body);
   let glass = null;
-  if (e.glass && !gm) {
-    glass = new THREE.Mesh(e.glass, glassMaterial());
+  const gGlass = gm ? body.geometry.userData.glass : e.glass;
+  if (gGlass) {
+    glass = new THREE.Mesh(gGlass, glassMaterial());
     glass.renderOrder = 2;
     near.add(glass);
   }
