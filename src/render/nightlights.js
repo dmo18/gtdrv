@@ -45,7 +45,8 @@ const WINDOW_FRAG = `
 	float rwW = rwHash( rwCell );
 	float rwW2 = rwHash( rwCell + vec2( 0.5, 91.0 ) );
 	// Offices light most of a floor or almost none of it; homes window by window.
-	float rwOcc = mix( 0.18, 0.62, rwB ) * uWinStyle.x;
+	// (2026-12-20, D's night reference clip) Busier buildings: 30 to 75 % (was 18 to 62).
+	float rwOcc = mix( 0.3, 0.75, rwB ) * uWinStyle.x;
 	float rwOn = uWinStyle.y > 0.5
 		? ( rwF < rwOcc * 1.25 ? step( rwW, 0.86 ) : step( rwW, 0.05 ) )
 		: step( rwW, rwOcc * ( 0.55 + 0.9 * rwF ) );
