@@ -3,7 +3,7 @@
 // ImageMagick 7 (`magick`) and 6 (`convert`, `compare`, `identify`); CI pins
 // the version in scripts/visual-regress/imagemagick.json.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,12 @@ function run(name, args, { allow = [0] } = {}) {
   if (!allow.includes(r.status)) throw new Error(`${name} ${args.join(' ')} failed (${r.status}): ${(r.stderr || '').trim().slice(0, 300)}`);
   return { out: r.stdout || '', err: r.stderr || '', status: r.status };
 }
+
+// Labels need a real font file: a bare runner has no default font for
+// -annotate (ImageMagick 6 fails with "unable to read font (null)").
+const FONTS = ['/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/dejavu/DejaVuSans.ttf', '/usr/share/fonts/TTF/DejaVuSans.ttf'];
+const FONT = FONTS.find((f) => existsSync(f)) || null;
+const labelArgs = (t) => (FONT ? ['-font', FONT, '-gravity', 'NorthWest', '-fill', 'white', '-undercolor', '#000000a0', '-pointsize', '15', '-annotate', '+6+4', t] : []);
 
 /** "6.9.12-98" or "7.1.1-43", or null when ImageMagick is missing. */
 export function magickVersion() {
@@ -118,7 +124,7 @@ export function boxShare(base, cur, box, fuzz) {
 export function evidenceSheet(base, cur, mask, regions, out, { title = '', quality = 82 } = {}) {
   const draw = [];
   for (const r of regions.slice(0, 24)) draw.push('-draw', `rectangle ${r.x - 2},${r.y - 2} ${r.x + r.w + 1},${r.y + r.h + 1}`);
-  const label = (t) => ['-gravity', 'NorthWest', '-fill', 'white', '-undercolor', '#000000a0', '-pointsize', '15', '-annotate', '+6+4', t];
+  const label = labelArgs;
   run('convert', [
     '(', base, ...label('baseline'), ')',
     '(', cur, ...label('current'), ')',
@@ -132,7 +138,7 @@ export function evidenceSheet(base, cur, mask, regions, out, { title = '', quali
 /** Side-by-side of pictures with labels (level groups, contact sheets). */
 export function strip(files, labels, out, { quality = 82 } = {}) {
   const parts = [];
-  files.forEach((f, i) => parts.push('(', f, '-gravity', 'NorthWest', '-fill', 'white', '-undercolor', '#000000a0', '-pointsize', '15', '-annotate', '+6+4', labels[i] || '', ')'));
+  files.forEach((f, i) => parts.push('(', f, ...labelArgs(labels[i] || ''), ')'));
   run('convert', [...parts, '+append', '-quality', String(quality), out]);
   return out;
 }

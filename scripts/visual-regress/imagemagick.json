@@ -1,6 +1,6 @@
 {
   "version": "6.9.12-98",
   "runner": "ubuntu-24.04",
-  "install": "sudo apt-get install -y --no-install-recommends imagemagick",
+  "install": "sudo apt-get install -y --no-install-recommends imagemagick fonts-dejavu-core",
   "note": "The ImageMagick of the pinned runner image's Ubuntu archive. compare.mjs reports a mismatch in the summary; the workflow fails on it so a new version is a reviewed change of this file, not a silent one."
 }

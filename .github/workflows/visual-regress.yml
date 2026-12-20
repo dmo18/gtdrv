@@ -116,7 +116,7 @@ jobs:
       - name: Determinism (selftest; a second capture of the same build)
         if: needs.plan.outputs.selftest == 'true'
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core
           node scripts/visual-regress/capture.mjs --tiers ${{ matrix.tier }} --dist build/visual-regress-dist --out build/vr/again
           node scripts/visual-regress/compare.mjs --base build/vr/current --current build/vr/again --self-baseline --out build/vr/determinism-${{ matrix.tier }} --scope determinism
           cat build/vr/determinism-${{ matrix.tier }}/summary.md >> "$GITHUB_STEP_SUMMARY"
@@ -143,7 +143,7 @@ jobs:
           node-version: '22'
       - name: ImageMagick (pinned)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core
           node -e "import('./scripts/visual-regress/magick.mjs').then((m) => { const r = m.checkPinnedVersion(); console.log(r); if (!r.ok) { console.log('::error::ImageMagick ' + r.have + ' is not the pinned ' + r.want + ' (scripts/visual-regress/imagemagick.json)'); process.exit(1); } })"
       - uses: actions/download-artifact@v4
         with:
@@ -207,7 +207,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core
       - run: node scripts/visual-regress/capture.mjs --tiers normal --scenes ${{ matrix.scenes }} --out build/vr/clean
       - run: node scripts/visual-regress/capture.mjs --tiers normal --scenes ${{ matrix.scenes }} --defect ${{ matrix.defect }} --dist build/visual-regress-dist --out build/vr/defect
       - name: The comparison must fail with a ${{ matrix.expect }} finding
@@ -237,7 +237,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core
       - uses: actions/download-artifact@v4
         with:
           pattern: vr-capture-*

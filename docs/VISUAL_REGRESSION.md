@@ -91,6 +91,12 @@ well below the smallest canary defect.
 | Canary HUD control moved 36x24 px | 0.76 %, a 2,419 px region named "More controls", interface finding |
 | Starter car detail levels (day-medium camera, 16 degrees) | near to medium 27.1 % of the zone, mean color 9; medium to distant 32.5 %, 14: ambiguous (limits 35 % and 16), escalated |
 
+On GitHub (run 50668163032, ubuntu-24.04, 2 cores): every tier captured
+twice gave 0 changed pixels on all 19 scenes (Low, Normal, High); a tier takes
+96 s (Low), 238 s (Normal), 320 s (High); all four canaries failed with their
+own finding. The starter car's detail levels: Low near to medium 52.7 % of the
+zone (fails), Normal 33.2 % and color 13, High 32.5 % and 12 (ambiguous).
+
 So the limits (0.1 to 0.4 % of the picture, 250 to 900 px regions, paint 10
 to 14) sit above the measured repeat noise (0 px) and 2 to 100 times below
 the smallest canary. A small HUD difference (about 970 px near the screen

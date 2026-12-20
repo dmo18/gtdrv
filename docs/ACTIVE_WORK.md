@@ -34,9 +34,15 @@ after D's Master Engineering Directive.
 - After merge: no baselines exist yet. Seed them with a manual run
   (`mode: propose`, `from_run` = a full run, review link, reason), then
   create the `visual-baselines` branch from the proposal branch.
-- First finding for the wheels and levels owner (PR 252): starter car medium
-  to distant level at the medium camera changes 32.5 % of the car and mean
-  color by 14 (ambiguous, just under the limits); medium level glass reads teal.
+- First finding for the wheels and levels owner (PR 252): the starter car's
+  detail levels at one camera. On GitHub: Low near to medium changes 52.7 %
+  of the car (fails the 35 % limit); Normal 33.2 % and High 32.5 % with mean
+  color moving 12 to 13 (ambiguous). Medium-level glass reads teal. The
+  Visual regression run stays red on Low until this is fixed; the limit
+  stays where it is.
+- Also seen: the studio views (vehicle review's neutral studio) show large
+  white patches on the paint and white tires in software GL; look at it
+  before seeding those baselines.
 
 
 PR 254 (0.58.55): Tern Roadster, Merlin RS and Cartway, approved by D

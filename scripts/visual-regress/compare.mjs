@@ -95,7 +95,9 @@ for (const tier of TIER_NAMES) {
     }
     rep.results.push(row);
   }
-  // Detail levels of one vehicle, same camera: neighbors must match.
+  // Detail levels of one vehicle, same camera: neighbors must match. (Not in
+  // a determinism run: that one judges only whether two captures agree.)
+  if (selfBase && rep.scope === 'determinism') continue;
   const groups = {};
   for (const f of files) {
     const meta = readJson(join(dir, f.slice(0, -4) + '.json'));
