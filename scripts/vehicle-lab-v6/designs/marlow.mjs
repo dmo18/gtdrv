@@ -5,7 +5,9 @@ import { makeCar, design } from '../car.mjs';
 
 export const SPEC = 'compact';
 export const COLOR = 0xe0645a;
+export const CATEGORY = 'compact';
 export const P = design({
+  rear_: { lampH: 0.12, wrap: 0.16, trunkLine: true, bumper: true },
   fascia: { bumper: { width: 0.56 }, fog: true }, liner: true,
   flare: 0.025, hipRise: 0.01,
   hw: 0.88, waist: 0.008, axle: 1.35, wr: 0.32, archR: 0.37, p: 2.6,

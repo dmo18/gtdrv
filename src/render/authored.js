@@ -124,6 +124,7 @@ function* decodeParts(head, data) {
     yield;
     const p = head.parts[name];
     const n = p.n;
+    if (!n) continue; // an empty part (a bike has no glass) has no bounds: leave it out
     const qp = new Int16Array(buf, bytes.byteOffset + p.p, n * 3);
     const qn = new Int8Array(buf, bytes.byteOffset + p.nr, n * 3);
     const qc = new Uint8Array(buf, bytes.byteOffset + p.c, n * 3);
