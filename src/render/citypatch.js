@@ -361,6 +361,11 @@ const FACADE_COLOR = `
 		float rwStreak = step( 0.6, rwCol ) * rwRun * rwRun * 0.2 * rwFar;
 		float rwPatch = sin( rwAlong * 0.21 + rwY * 0.13 ) * sin( rwAlong * 0.067 - rwY * 0.05 + 1.7 );
 		diffuseColor.rgb *= ( 1.0 - rwStreak ) * ( 1.0 + 0.06 * rwPatch ) * mix( 0.84, 1.0, smoothstep( 0.4, 3.2, rwY ) );
+		#ifndef USE_MAP
+		// Untextured walls (the street fronts): a stucco grain near by.
+		float rwGr = rwgNoise( vec2( rwAlong, rwY ) * 2.3 ) * 0.6 + rwgNoise( vec2( rwAlong, rwY ) * 7.9 + 3.1 ) * 0.4;
+		diffuseColor.rgb *= 1.0 + ( rwGr - 0.5 ) * 0.12 * rwFar;
+		#endif
 	}`;
 
 // Wet roads: in the rain the asphalt goes dark and glossy, with standing
@@ -493,11 +498,27 @@ if ( uRwFx.w > 0.5 ) {
 	reflectedLight.indirectDiffuse += max( material.diffuseColor, vec3( 0.07, 0.065, 0.06 ) ) * rwL;
 }`;
 
+// Crosswalk strips (world/junctions.js paint kind 2, citymesh.js): u is
+// CW_UV plus the distance across the road (m); bars 0.6 m wide every
+// 1.2 m, antialiased (the paint has alpha to coverage). No other surface
+// has a u that large (the map is at most about 3.3k uv units across).
+export const CW_UV = 8192;
+const CROSSWALK_BARS = `
+	#ifdef USE_MAP
+	if ( vMapUv.x > ${CW_UV - 100}.0 ) {
+		float rwCw = vMapUv.x - ${CW_UV}.0;
+		float rwS = mod( rwCw, 1.2 );
+		float rwE = max( fwidth( rwCw ), 1e-4 );
+		diffuseColor.a *= smoothstep( 0.0, rwE, rwS ) * ( 1.0 - smoothstep( 0.6 - rwE, 0.6, rwS ) );
+	}
+	#endif
+`;
+
 // Road paint and decals fade out with distance (cityFade): gone by
 // uRwFadeFar m from the camera, from 70 % of it on. 0: no fade.
 const DETAIL_FADE = `
 	if ( uRwFadeFar > 0.0 ) diffuseColor.a *= 1.0 - smoothstep( uRwFadeFar * 0.7, uRwFadeFar, length( vViewPosition ) );
-`;
+` + CROSSWALK_BARS;
 
 // The patch itself; `extra(shader)` (optional) runs after it.
 function compileCity(mat, shader) {

@@ -12,6 +12,7 @@ import { addProps } from './props.js';
 import { fillCollision } from '../world/collision.js';
 import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND, LAWN_GROUND_T } from './lotmesh.js';
 import { CURB_H, MEDIAN_PLANT, divideOf } from '../world/roadprofile.js';
+import { CW_UV } from './citypatch.js';
 import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
 import { groundFn, groundOf, FILL_STEP, isInnerDeck } from '../world/ground.js';
 // (Q1) An inner deck's strip: under the junctions' asphalt (-0.004), their
@@ -1610,7 +1611,15 @@ export function* realEdgeJob(city, B, e, own, over, DR = null) {
     const dx = PT2.x - PT.x, dz = PT2.z - PT.z, L = Math.hypot(dx, dz);
     if (L < 0.05) continue;
     const hw = PAINT6[k + 4], nx = (-dz / L) * hw, nz = (dx / L) * hw;
-    orientedQuad(lb, PT.x + nx, PT.z + nz, PT2.x + nx, PT2.z + nz, PT2.x - nx, PT2.z - nz, PT.x - nx, PT.z - nz, 0.015, PAINT6[k + 5] ? COL.yellow : COL.line);
+    orientedQuad(lb, PT.x + nx, PT.z + nz, PT2.x + nx, PT2.z + nz, PT2.x - nx, PT2.z - nz, PT.x - nx, PT.z - nz, 0.015, PAINT6[k + 5] === 1 ? COL.yellow : COL.line);
+    // A crosswalk strip (kind 2): u is CW_UV plus the distance across it
+    // (m), v along it; the paint shader (citypatch.js CROSSWALK) cuts the
+    // bars from u.
+    if (PAINT6[k + 5] === 2 && lb.uv) {
+      const u = lb.uv, o = u.length - 8, w = 2 * hw;
+      u[o] = CW_UV + w; u[o + 1] = 0; u[o + 2] = CW_UV + w; u[o + 3] = L * 0.5;
+      u[o + 4] = CW_UV; u[o + 5] = L * 0.5; u[o + 6] = CW_UV; u[o + 7] = 0;
+    }
   }
   if (DR && DR.stain1 && B.decal && !e.bridge && !e.causeway) oilStains(city, B.decal.at((a.x + b.x) / 2, (a.z + b.z) / 2), e, DR);
   // Bridges and the causeway over water: concrete deck sides.
