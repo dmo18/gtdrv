@@ -156,7 +156,8 @@ const FAR_COLOR = `
 			diffuseColor.rgb *= mix( 1.0, 0.86 + 0.24 * rwPh, rwPane * ( 1.0 - rwFade ) );
 			diffuseColor.rgb = mix( diffuseColor.rgb * 1.18, diffuseColor.rgb * vec3( 0.78, 0.86, 0.94 ), rwPane );
 			vec2 rwSeg = vec2( floor( rwAlong / 12.0 ), floor( rwC.y ) ) + floor( vRwWp.xz * 0.02 );
-			float rwOn = step( 0.58, rwgHash( rwSeg + vec2( 5.0, 11.0 ) ) );
+			// (2026-12-20, D's night reference clip) More of a tower lit at night: 58 % of the floor stretches, was 42 %.
+			float rwOn = step( 0.42, rwgHash( rwSeg + vec2( 5.0, 11.0 ) ) );
 			float rwT = rwgHash( rwSeg + vec2( 23.0, 7.0 ) );
 			vec3 rwTint = rwT < 0.6 ? vec3( 0.8, 1.0, 1.35 ) : rwT < 0.85 ? vec3( 1.0 ) : vec3( 1.2, 0.95, 0.7 );
 			rwFarLit = rwTint * mix( rwOn * rwPane, 0.22, rwFade ) * step( 5.0, vRwWp.y ) * 0.9;
