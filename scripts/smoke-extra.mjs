@@ -66,6 +66,19 @@ export default async function extra(page, check) {
         g.setPlayerMode('foot');
       }
     });
+    // Only the berths near the player hold a craft (systems/fleet.js
+    // FLEET_LIVE_M): walk to a far one's berth and wait for it to be made.
+    const far = await page.evaluate(([k, id]) => {
+      const g = window.__rw;
+      if (g.vehicles.some((v) => v.kind === k && (!id || v.spec.id === id))) return false;
+      const s = g.fleet && g.fleet.spots.find((b) => b.kind === k && (!id || b.spec === id));
+      if (!s) return false;
+      const w = g.player.walker;
+      w.x = w.px = g.player.x = s.x;
+      w.z = w.pz = g.player.z = s.z;
+      return true;
+    }, [kind, specId]);
+    if (far) await page.waitForFunction(([k, id]) => window.__rw.vehicles.some((v) => v.kind === k && (!id || v.spec.id === id)), [kind, specId], { timeout: 15000 }).catch(() => {});
     const found = await page.evaluate(([k, id]) => {
       const g = window.__rw;
       const c = g.vehicles.find((v) => v.kind === k && (!id || v.spec.id === id));
@@ -737,7 +750,19 @@ export default async function extra(page, check) {
     }
     // An existing craft of that type, repaired and moved to the spot
     // (spawnCar makes cars only).
-    const c = g.vehicles.find((v) => v.spec.id === id && v.home && !v.driver);
+    let c = g.vehicles.find((v) => v.spec.id === id && v.home && !v.driver);
+    // Only the berths near the player hold a craft (systems/fleet.js
+    // FLEET_LIVE_M): stand at a far one's berth until it is made.
+    const berth = !c && g.fleet && g.fleet.spots.find((b) => b.spec === id);
+    if (berth) {
+      const w = g.player.walker;
+      for (let i = 0; i < 600 && !c; i++) {
+        w.x = w.px = g.player.x = berth.x;
+        w.z = w.pz = g.player.z = berth.z;
+        g.step(1 / 60);
+        c = g.vehicles.find((v) => v.spec.id === id && v.home && !v.driver);
+      }
+    }
     if (!c) return false;
     c.wrecked = false;
     c.exploded = false;
@@ -1257,7 +1282,20 @@ export default async function extra(page, check) {
         };
         const board = (pick) => {
           leave();
-          const c = g.vehicles.find(pick);
+          let c = g.vehicles.find(pick);
+          // Only the berths near the player hold a craft (systems/fleet.js
+          // FLEET_LIVE_M): visit the empty berths until one is made that fits.
+          const berths = (g.fleet && g.fleet.spots) || [];
+          for (let i = 0; i < berths.length && !c; i++) {
+            if (berths[i].made) continue;
+            const w = g.player.walker;
+            for (let k = 0; k < 150 && !c; k++) {
+              w.x = w.px = g.player.x = berths[i].x;
+              w.z = w.pz = g.player.z = berths[i].z;
+              g.step(1 / 60);
+              if (k % 30 === 29) c = g.vehicles.find(pick);
+            }
+          }
           if (!c) return null;
           c.wrecked = false;
           c.health = c.spec.health;

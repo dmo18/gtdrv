@@ -276,6 +276,24 @@ export function createMapUi(game, uiRoot) {
         b.dim = false;
         b.craft = !v.driver; // a craft waiting to be taken: drawn as its icon
       }
+      // A far berth's craft is put away until the player comes near
+      // (systems/fleet.js FLEET_LIVE_M): the map still shows it waiting.
+      const berths = game.fleet && game.fleet.spots;
+      for (let i = 0; berths && i < berths.length && n < 30; i++) {
+        const s = berths[i];
+        if (s.made || !BLIP_COLORS[s.kind] || s.kind === 'car') continue;
+        const b = blips[n++];
+        b.x = s.x;
+        b.z = s.z;
+        b.type = s.kind;
+        b.color = BLIP_COLORS[s.kind];
+        b.h = s.kind === 'tank' ? s.heading || 0 : 0;
+        b.label = '';
+        b.r = 0;
+        b.text = '';
+        b.dim = false;
+        b.craft = true;
+      }
       all.length = 0;
       for (let i = 0; i < markers.length; i++) all.push(markers[i]);
       const reach2 = (state.zoomMeters * LAYER_REACH) ** 2;

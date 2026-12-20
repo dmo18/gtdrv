@@ -1,0 +1,47 @@
+name: Exit Lab
+# D 2026-12-20: "when you exit your car you have to go a mile running trying
+# to find another car". The real game in headless Chromium on South Beach:
+# 12 seeded drives of about 320 m, stop, step out, and the distance to the
+# nearest car the player could get into (scripts/exit-car-lab.mjs), on the
+# Normal and Low tiers. Fails when the median is over 40 m or any sample
+# has none within 120 m. Runs when the spawning systems change.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/exit-lab.yml'
+      - 'scripts/exit-car-lab.mjs'
+      - 'src/systems/traffic.js'
+      - 'src/systems/parked.js'
+      - 'src/systems/fleet.js'
+      - 'src/core/spatial.js'
+      - 'src/core/quietstart.js'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+jobs:
+  exit:
+    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: ['1', '0.75']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/exit-car-lab.mjs --quality=${{ matrix.quality }} --out=exit-lab-${{ matrix.quality }}.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exit-lab-${{ matrix.quality }}
+          path: exit-lab-${{ matrix.quality }}.json
+          retention-days: 14
