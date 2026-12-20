@@ -125,9 +125,13 @@ async function captureTier(browser, base, tier, failures) {
           spot[0].color = await page.evaluate(() => window.__vr.paintOf());
           await page.evaluate((p) => window.__lab.place(p), spot);
           // The generated model loads on its own: wait, then park it again.
-          if (await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 30000, polling: 250 }).then(() => true, () => false)) {
-            await page.evaluate((p) => window.__lab.place(p), spot);
+          // Never a picture of a stand-in body (a substitute would move the
+          // camera and every pixel, as a slow runner showed).
+          if (!(await page.waitForFunction(() => window.__lab.modelReady(), null, { timeout: 120000, polling: 250 }).then(() => true, () => false))) {
+            parked = null;
+            throw new Error(`the ${sc.spec} model was not ready in 120 s (a stand-in body would be drawn)`);
           }
+          await page.evaluate((p) => window.__lab.place(p), spot);
           parked = sc.spec;
         }
         const box = await page.evaluate((h) => { window.__lab.hour(h); window.__lab.level('near', true); window.__lab.camera(null); window.__rw.time = 600; window.__vr.isolate(); window.__vr.applyDefect(); window.__lab.draw(); return window.__review.box(); }, frame.hour);
