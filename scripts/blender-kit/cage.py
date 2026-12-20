@@ -31,16 +31,16 @@ def sm(a, b, t):
 
 
 def haunch(x):
-    return max(math.exp(-((x - a) / 0.6) ** 10) for a in (AX, -AX))
+    return max(math.exp(-((x - a) / float(os.environ.get('HAUNCH_W', '0.8'))) ** int(os.environ.get('HAUNCH_P', '4'))) for a in (AX, -AX))
 
 
 # Stations: x, floor z, side scale (plan rounding at the ends), belt z,
 # top kind ('hood', 'ws' windshield line, 'cabin', 'bl' back glass, 'deck')
 # and top z. Front is +x.
 X_F, X_R = 2.62, -2.62
-WS_B, WS_T = 1.58, 0.5      # windshield base and top x
+WS_B, WS_T = 1.55, 0.3      # windshield base and top x
 BL_T, BL_B = -1.75, -2.5    # back glass top and base x
-ROOF = 1.82
+ROOF = 1.76
 def _kind(x):
     if x < BL_B:
         return 'deck'
@@ -54,24 +54,25 @@ def _kind(x):
 
 
 def _station(x):
-    zf = 0.29 + 0.15 * sm(2.3, 2.66, x) ** 1.5 + 0.17 * sm(-2.3, -2.64, x) ** 1.5
+    zf = 0.26 + 0.15 * sm(2.3, 2.66, x) ** 1.5 + 0.17 * sm(-2.3, -2.64, x) ** 1.5
     k = 1.0 - 0.035 * sm(2.5, 2.66, x) - 0.05 * sm(-2.5, -2.64, x)
     return (x, zf, k, _kind(x))
 
 
 # dense stations at the haunch edges so each fender reads as its own volume
-XS = [-2.64, -2.6, -2.5, -2.3, -2.2, -2.1, -1.9, -1.535, -1.15, -0.98, -0.86, -0.5, 0.0, 0.5, 0.86, 0.98,
-      1.15, 1.535, 1.9, 2.1, 2.2, 2.35, 2.5, 2.6, 2.66]
+# stations spaced by curvature: tighter only at the ends, even along the body
+XS = [-2.64, -2.6, -2.52, -2.4, -2.2, -1.9, -1.55, -1.2, -0.85, -0.45, 0.0, 0.45, 0.85, 1.2, 1.55, 1.9, 2.2,
+      2.4, 2.52, 2.6, 2.66]
 STATIONS = [_station(x) for x in XS]
 NP = 10   # profile points per side, bottom center (0) to top center (9)
 
 
 def belt_z(x):
-    return 1.13 + 0.08 * sm(0.8, -2.0, x)       # wedge: the belt kicks up toward the tail
+    return 1.06 + 0.09 * sm(0.8, -2.0, x)       # wedge: the belt kicks up toward the tail
 
 
 def hood_z(x):
-    return belt_z(x) + 0.05 - 0.07 * sm(1.9, 2.66, x)
+    return belt_z(x) + 0.04 - 0.1 * sm(1.7, 2.66, x)
 
 
 def roof_z(x):
@@ -120,9 +121,20 @@ def build_cage():
                 f = bm.faces.new(q)
                 faces.append((f, i, j))
     # end caps (front fascia, tailgate)
+    # Concentric inner rings in the end plane, so the big flat fascia and
+    # tailgate are quads; one n-gon pole there shades blotchy after subdivision.
     for idx, rev in ((0, False), (len(rows) - 1, True)):
         left, right = rows[idx][0], rows[idx][1]
         ring = left + right[-2:0:-1]
+        zc = sum(v.co.z for v in ring) / len(ring)
+        x = ring[0].co.x
+        for t in (0.55, 0.22):
+            inner = [bm.verts.new((x, v.co.y * t, zc + (v.co.z - zc) * t)) for v in ring]
+            n = len(ring)
+            for a in range(n):
+                q = (ring[a], ring[(a + 1) % n], inner[(a + 1) % n], inner[a])
+                bm.faces.new(q[::-1] if rev else q)
+            ring = inner
         bm.faces.new(ring[::-1] if rev else ring)
     bm.normal_update()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -194,7 +206,8 @@ def strip(name, mat, bvh, facing, zc, h, y0, y1, off=0.004, n=20, mirror=True):
         for i in range(n + 1):
             y = sgn * (y0 + (y1 - y0) * i / n)
             col = []
-            for z in (zc - h / 2, zc + h / 2):
+            nz = max(1, int(round(h / 0.025)))
+            for z in [zc - h / 2 + h * r / nz for r in range(nz + 1)]:
                 loc = bvh.ray_cast((facing * 6.0, y, z), (-facing, 0, 0))[0]
                 if loc is not None:
                     last = loc.x
@@ -202,9 +215,10 @@ def strip(name, mat, bvh, facing, zc, h, y0, y1, off=0.004, n=20, mirror=True):
                 col.append(bm.verts.new((x, y, z)))
             cols.append(col)
         for i in range(n):
-            (a0, a1), (b0, b1) = cols[i], cols[i + 1]
-            q = (a0, b0, b1, a1) if facing * sgn > 0 else (a0, a1, b1, b0)
-            bm.faces.new(q)
+            for r in range(len(cols[i]) - 1):
+                a0, a1, b0, b1 = cols[i][r], cols[i][r + 1], cols[i + 1][r], cols[i + 1][r + 1]
+                q = (a0, b0, b1, a1) if facing * sgn > 0 else (a0, a1, b1, b0)
+                bm.faces.new(q)
     bm.to_mesh(me)
     bm.free()
     return kit._finish(kit.new_obj(name, me), mat, True)
@@ -255,9 +269,14 @@ def side_glass_pillars(body):
     return out
 
 
-def main():
+def build_body(upto='C'):
+    """The painted shell, stage by stage (diagnostics stop early):
+    A subdivided cage, B scaled, swept and raked, C wheel arches cut."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
+    kit.K._mats.clear()          # the reset freed the cached materials
     body = build_cage()
+    if upto == 'A':
+        return body
     # scale the subdivided cage to the spec box (subdivision shrinks it)
     bb = [body.matrix_world @ v.co for v in body.data.vertices]
     xs = [v.x for v in bb]; ys = [v.y for v in bb]; zs = [v.z for v in bb]
@@ -269,7 +288,7 @@ def main():
     for v in body.data.vertices:
         x, y, z = v.co
         if x > 1.8:
-            v.co.x -= 0.3 * sm(1.8, 2.7, x) * (y / HW) ** 2 + 0.14 * sm(0.5, 1.05, z) * sm(2.1, 2.7, x)
+            v.co.x -= 0.16 * sm(2.0, 2.7, x) * (y / HW) ** 2 + 0.1 * sm(0.5, 1.05, z) * sm(2.2, 2.7, x)
         if x < -1.9:
             v.co.x += 0.22 * sm(-1.9, -2.7, x) * (y / HW) ** 2 + 0.12 * sm(0.7, 1.2, z) * sm(-2.2, -2.7, x)
     bb = [v.co.copy() for v in body.data.vertices]
@@ -277,12 +296,22 @@ def main():
     sx2 = LEN / (max(xs) - min(xs))
     for v in body.data.vertices:
         v.co.x *= sx2
+    body.data.update()
     print(json.dumps({'cage_scale': [round(sx, 3), round(sy, 3)], 'height': round(max(zs), 3)}))
+    if upto == 'B':
+        return body
     # wheel arches
     for x in (AX, -AX):
         c = cylinder('archcut', 'black', (x, 0, WR), ARCH, 3.0, 'Y', 48)
         kit.cut(body, c)
+    return body
+
+
+def main():
+    body = build_body('C')
     parts = [body]
+    # dark cabin volume behind the tinted glass (no see-through to the far body side)
+    parts.append(block('cabin_box', 'dash', (-1.9, -HW + 0.28, 0.6), (0.9, HW - 0.28, ROOF - 0.26), 0.1, 2))
     extra, glow = details(body)
     parts += extra + glow
     for x in (AX, -AX):
