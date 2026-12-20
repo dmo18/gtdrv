@@ -10,6 +10,7 @@ import { MeshBuilder } from './meshbuilder.js';
 import { emitFront, emitOutline } from '../world/sbfronts.js';
 import { emitShopNeon } from '../world/sbkit.js';
 import { tierFor, tierName } from '../core/tiers.js';
+import { cityPatch, cityPatched } from './citypatch.js';
 
 export const CHUNK = 220; // m of street a chunk
 // Per tier (Low, Normal, High): full detail inside NEAR_R, the cheap face to FAR_R, nothing past it.
@@ -45,7 +46,28 @@ function glassWindows(mat) {
 	vec3 glSky = mix( uGlassHor, uGlassZen, smoothstep( 0.0, 0.7, glR.y ) );
 	glSky = mix( vec3( 0.16, 0.16, 0.17 ) + uGlassHor * 0.12, glSky, smoothstep( -0.12, 0.02, glR.y ) );
 	float glH = fract( sin( dot( floor( vGlWp.xz * 0.7 ) + floor( vGlWp.y * 0.4 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-	vec3 glC = mix( outgoingLight, glSky * ( 0.78 + 0.3 * glH ), glFr );
+	vec3 glBase = outgoingLight;
+	// (2026-12-20, D's reference videos) Shop windows at street level show
+	// the shop: a dim room, a lit ceiling, shelves of goods in a few
+	// colors, each shop bay its own. Less sky in them, more at a glance.
+	if ( vGlWp.y < 3.6 ) {
+		vec2 glT = normalize( vec2( - glN.z, glN.x ) + 1e-4 );
+		float glA = dot( vGlWp.xz, glT );
+		float glBay = floor( glA * 0.25 );
+		float glK = fract( sin( glBay * 91.7 + floor( vGlWp.y * 0.2 ) * 7.1 ) * 43758.5453 );
+		vec3 glRoom = mix( vec3( 0.018, 0.016, 0.015 ), vec3( 0.04, 0.03, 0.022 ), glK );
+		glRoom += vec3( 0.3, 0.24, 0.15 ) * smoothstep( 2.4, 3.4, vGlWp.y ) * ( 0.5 + 0.5 * glK );
+		float glShelf = step( 0.72, fract( vGlWp.y * 1.45 ) ) * step( 0.5, vGlWp.y ) * step( vGlWp.y, 2.3 );
+		float glItem = fract( sin( floor( glA * 3.3 ) * 12.9 + floor( vGlWp.y * 1.45 ) * 4.7 + glBay ) * 24634.6345 );
+		vec3 glGood = mix( vec3( 0.75, 0.3, 0.22 ), vec3( 0.2, 0.55, 0.6 ), glItem );
+		glGood = mix( glGood, vec3( 0.85, 0.75, 0.4 ), step( 0.66, glItem ) );
+		float glFill = step( 0.35, fract( glItem * 7.3 ) ) * step( 0.5, vGlWp.y ) * step( vGlWp.y, 2.3 ) * ( 1.0 - glShelf ) * ( 1.0 - smoothstep( 25.0, 60.0, length( vGlWp - cameraPosition ) ) );
+		glRoom = mix( glRoom, glGood * glGood * ( 0.3 + 0.2 * glK ), glFill * 0.85 );
+		glRoom = mix( glRoom, vec3( 0.09, 0.08, 0.07 ), glShelf );
+		glBase = mix( outgoingLight, glRoom, uGlassDay );
+		glFr = 0.08 + 0.5 * pow( 1.0 - abs( dot( glV, glN ) ), 4.0 );
+	}
+	vec3 glC = mix( glBase, glSky * ( 0.78 + 0.3 * glH ), glFr );
 	outgoingLight = mix( outgoingLight, glC, uGlassDay );
 }
 #include <opaque_fragment>`);
@@ -60,7 +82,14 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
   const group = new THREE.Group();
   group.name = 'street-fronts';
   const M = cityMesh && cityMesh.userData && cityMesh.userData.materials;
-  const bodyMat = (M && M.plainMat) || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  // The walls: the city's plain material, cloned with the facade wear on
+  // (citypatch.js FACADE_COLOR: grime at the foot, streaks under the
+  // ledges, sun-faded patches; 2026-12-20, D's reference videos: walls
+  // that read as stucco, not flat paint). The clone keeps the plain
+  // one's other switches (lamps, wet) each frame, and the same program.
+  const plain = M && M.plainMat;
+  const bodyMat = plain ? cityPatch(plain.clone(), { facade: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  if (plain) bodyMat.name = 'front-walls';
   const winMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   // The tubes' glow bands: the neon material's own program (a second
@@ -182,6 +211,12 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
       for (let k = 0; k < c.glow.length; k++) c.glow[k].visible = isNear && glowOn;
     }
     winMat.color.setRGB(DAY_WIN[0] + (NIGHT_WIN[0] - DAY_WIN[0]) * n, DAY_WIN[1] + (NIGHT_WIN[1] - DAY_WIN[1]) * n, DAY_WIN[2] + (NIGHT_WIN[2] - DAY_WIN[2]) * n);
+    if (plain && cityPatched(plain)) {
+      const a = plain.userData, b = bodyMat.userData;
+      b.rwFx.value.copy(a.rwFx.value);
+      b.rwFx.value.z = 1;
+      b.rwWetOn.value = a.rwWetOn.value;
+    }
     const G = winMat.userData.glass;
     if (G) {
       G.uGlassDay.value = 1 - n;

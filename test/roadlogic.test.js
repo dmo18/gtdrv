@@ -172,10 +172,16 @@ test('road the ground calls road is drawn as asphalt, with no lawn or sidewalk o
       const a = c.nodes[e.a];
       for (let k = 0; k + 5 < P.length; k += 6) {
         const n = Math.max(1, Math.ceil(Math.hypot(P[k + 2] - P[k], P[k + 3] - P[k + 1])));
+        // A crosswalk strip (kind 2) is wide: its points across it too,
+        // every 0.5 m (its bars reach curb to curb).
+        const hw = P[k + 5] === 2 ? P[k + 4] : 0, na = Math.ceil(hw / 0.5);
         for (let m = 0; m <= n; m++) {
-          const d = P[k] + ((P[k + 2] - P[k]) * m) / n, o = P[k + 1] + ((P[k + 3] - P[k + 1]) * m) / n;
-          pts++;
-          if (G.surfaceAt(a.x + e.ux * d - e.uz * o, a.z + e.uz * d + e.ux * o) !== 1) off++;
+          const d = P[k] + ((P[k + 2] - P[k]) * m) / n, oc = P[k + 1] + ((P[k + 3] - P[k + 1]) * m) / n;
+          for (let s = -na; s <= na; s++) {
+            const o = oc + (na ? (hw * s) / na : 0);
+            pts++;
+            if (G.surfaceAt(a.x + e.ux * d - e.uz * o, a.z + e.uz * d + e.ux * o) !== 1) off++;
+          }
         }
       }
     }
