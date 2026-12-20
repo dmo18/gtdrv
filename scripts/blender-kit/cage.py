@@ -20,6 +20,9 @@ from kit import block, cylinder
 # ALLOY class mirrors the street and TRIM still takes a sky sheen (lab run
 # 50687302633); the matte RUBBER class keeps the rims a dark graphite.
 kit.MATS['rim'] = ('RUBBER', (0.12, 0.122, 0.13))
+# the wheel dish behind the spokes (lab run 50689987859: the bright part was this
+# chrome-class disc, not the spokes): dark, so the spokes read against depth
+kit.MATS['disc'] = ('RUBBER', (0.045, 0.046, 0.05))
 
 LEN, WID, HT = 5.35 - 0.011, 2.06, 1.92   # LEN: shell; splitter and tips add 11 mm to reach 5.35
 AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.35
