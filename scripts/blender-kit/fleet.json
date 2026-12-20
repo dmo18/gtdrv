@@ -21,6 +21,19 @@
      "w": 0.55,
      "len": 1.1
     }
+   },
+   "kit": {
+    "TW": 0.29,
+    "AZ": 0.895,
+    "RIM": 0.335,
+    "SPOKES": 6,
+    "rim": [
+     0.62,
+     0.63,
+     0.66
+    ],
+    "rails": true,
+    "two_tone": true
    }
   },
   {
@@ -39,6 +52,148 @@
      "w": 0.45,
      "len": 0.9
     }
+   },
+   "kit": {
+    "TW": 0.25,
+    "AZ": 0.83,
+    "RIM": 0.285,
+    "SPOKES": 5,
+    "rim": [
+     0.16,
+     0.165,
+     0.18
+    ],
+    "rails": true,
+    "two_tone": true
+   }
+  }
+ ],
+ "sedan": [
+  {
+   "spec": "sedan",
+   "model": "brigham",
+   "shell": {
+    "lampBar": true,
+    "tailBar": true
+   },
+   "kit": {
+    "TW": 0.245,
+    "SPOKES": 5,
+    "rim": [
+     0.6,
+     0.61,
+     0.63
+    ]
+   },
+   "studio": {
+    "axle": 1.475,
+    "track": 0.8,
+    "wr": 0.35,
+    "len": 5.1,
+    "height": 1.47
+   }
+  }
+ ],
+ "muscle": [
+  {
+   "spec": "muscle",
+   "model": "redtail",
+   "shell": {
+    "tailBar": true,
+    "hoodBulge": {
+     "h": 0.045,
+     "w": 0.35,
+     "len": 1.2
+    }
+   },
+   "kit": {
+    "TW": 0.28,
+    "SPOKES": 5,
+    "rim": [
+     0.16,
+     0.165,
+     0.18
+    ]
+   },
+   "studio": {
+    "axle": 1.36,
+    "track": 0.82,
+    "wr": 0.36,
+    "len": 4.8,
+    "height": 1.38
+   }
+  }
+ ],
+ "sports": [
+  {
+   "spec": "sports",
+   "model": "kestrel",
+   "shell": {
+    "tailBar": true
+   },
+   "kit": {
+    "TW": 0.29,
+    "SPOKES": 10,
+    "rim": [
+     0.2,
+     0.205,
+     0.22
+    ]
+   },
+   "studio": {
+    "axle": 1.36,
+    "track": 0.82,
+    "wr": 0.34,
+    "len": 4.55,
+    "height": 1.23
+   }
+  }
+ ],
+ "pickup": [
+  {
+   "spec": "pickup",
+   "model": "fieldhand",
+   "shell": {},
+   "kit": {
+    "TW": 0.29,
+    "SPOKES": 6,
+    "rim": [
+     0.6,
+     0.61,
+     0.63
+    ],
+    "tips": 1
+   },
+   "studio": {
+    "axle": 1.56,
+    "track": 0.86,
+    "wr": 0.42,
+    "len": 5.3,
+    "height": 1.85
+   }
+  }
+ ],
+ "van": [
+  {
+   "spec": "van",
+   "model": "cartway",
+   "shell": {},
+   "kit": {
+    "TW": 0.25,
+    "SPOKES": 6,
+    "rim": [
+     0.6,
+     0.61,
+     0.63
+    ],
+    "tips": 1
+   },
+   "studio": {
+    "axle": 1.65,
+    "track": 0.895,
+    "wr": 0.38,
+    "len": 5.95,
+    "height": 2.1
    }
   }
  ]

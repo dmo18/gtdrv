@@ -8,7 +8,7 @@
 #   - a two-tone black roof,
 #   - ambient occlusion baked with the wheels and every part in place.
 # Output is the game's packed-part JSON (body, glass, lamps, wheel).
-#   python scripts/blender-kit/shellkit.py <shell.json> <out.json> --family tallgrass [--fast]
+#   python scripts/blender-kit/shellkit.py <shell.json> <out.json> --family tallgrass [--opts '{"TW":0.29,"rails":true}'] [--fast]
 import json, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -17,18 +17,19 @@ from mathutils.bvhtree import BVHTree
 import kit
 from kit import block, cylinder, tube
 
-FAMILY = {
-    'tallgrass': dict(TW=0.29, AZ=0.895, RIM=0.335, SPOKES=6, rim=(0.62, 0.63, 0.66), rails=True, two_tone=True, tips=2),
-    'sandpiper': dict(TW=0.25, AZ=0.83, RIM=0.285, SPOKES=5, rim=(0.16, 0.165, 0.18), rails=True, two_tone=True, tips=2),
-}
+# Kit options per model come from fleet.json ('kit'), over these defaults.
+DEFAULTS = dict(TW=0.25, RIM=None, SPOKES=5, rim=(0.55, 0.56, 0.58), rails=False, two_tone=False, tips=2)
 GAIN = 0.35  # how dark full occlusion gets on the shell (to 65 percent; more read as dirt on light paint)
 
 src, dst = sys.argv[1], sys.argv[2]
-fam = sys.argv[sys.argv.index('--family') + 1] if '--family' in sys.argv else 'tallgrass'
-F = FAMILY[fam]
+fam = sys.argv[sys.argv.index('--family') + 1] if '--family' in sys.argv else 'model'
+F = {**DEFAULTS, **(json.loads(sys.argv[sys.argv.index('--opts') + 1]) if '--opts' in sys.argv else {})}
 data = json.load(open(src))
 M = data.pop('meta')
 AX, WR = M['axle'], M['wr']
+F['RIM'] = F['RIM'] or round(WR * 0.76, 3)
+F['AZ'] = F.get('AZ') or round(M['hw'] - F['TW'] / 2 - 0.01, 3)
+F['rim'] = tuple(F['rim'])
 kit.MATS['rim'] = ('ALLOY', F['rim'])
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

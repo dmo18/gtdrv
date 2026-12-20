@@ -56,7 +56,7 @@ for (const fam of families) {
   for (const e of entries) {
     if (e.shell) {
       run(process.execPath, ['scripts/blender-kit/shell-dump.mjs', e.model, `build/blender-kit/${e.model}.shell.json`, JSON.stringify(e.shell)]);
-      run(py, ['scripts/blender-kit/shellkit.py', `build/blender-kit/${e.model}.shell.json`, `build/blender-kit/${e.model}.json`, '--family', e.model]);
+      run(py, ['scripts/blender-kit/shellkit.py', `build/blender-kit/${e.model}.shell.json`, `build/blender-kit/${e.model}.json`, '--family', e.model, '--opts', JSON.stringify(e.kit || {})]);
     } else {
       run(py, [join('scripts/blender-kit', e.script), ...e.args, '--out', `build/blender-kit/${e.model}.json`]);
     }
