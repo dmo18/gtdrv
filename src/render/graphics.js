@@ -28,6 +28,7 @@ import { patchWindows, bakeLampLight, patchLampLight, setSpotLight, CARS } from 
 import { CITY_U } from './citypatch.js';
 import { setBeamDaylight, BEAM_TAN } from './aircraftmesh.js';
 import { SHADOW_LAYER } from './realcity.js';
+import { setTierRange } from './meshbuilder.js';
 import { groundFn } from '../world/ground.js';
 import { groundUnder } from '../world/stunts.js';
 import { createShadowFrame, shadowFrame } from './shadowframe.js';
@@ -1003,10 +1004,7 @@ export function createGraphics(game) {
     setHeroDetail(tier > 0);
     heroNearMax = HERO_NEAR_TIER[tier];
     if (seaNear && seaNear.userData.setCoarse) seaNear.userData.setCoarse(tier === 0);
-    for (const m of ud.tiered || []) {
-      const c = m.userData.tierCounts;
-      if (c) m.geometry.setDrawRange(0, c[tier]);
-    }
+    for (const m of ud.tiered || []) setTierRange(m, tier);
     const sh = shadowSettings(tierName(q));
     setShadowSize(sh.map, sh.radius);
     // The Low setting itself (not a shed step, which must not recompile

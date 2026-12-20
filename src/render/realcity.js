@@ -24,7 +24,7 @@
 // whatever is drawn: only meshes stream, never collision shapes, so the
 // simulation does not depend on when a frame happened.
 import * as THREE from 'three';
-import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic } from './meshbuilder.js';
+import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic, TIER_PARTS, TIER_ORDER, tierRanges, setTierRange } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
 import { CAST_REACH } from './castshade.js';
@@ -224,12 +224,11 @@ export function* boundsOf(pos, n, bb, over) {
   }
   bb[6] = Math.sqrt(bb[6]);
 }
-// The parts of builder cb for the given quarters (subs), by tier:
-// [[tier 0 builders], [tier 1], [tier 2]] (tier-major, so the tiers'
-// draw ranges stay contiguous).
+// The parts of builder cb for the given quarters (subs), by quality part
+// (meshbuilder.js TIER_PARTS): [[part 0 builders], [1], [2], [Low only]].
 function partsOf(cb, subs) {
-  const out = [[], [], []];
-  for (let t = 0; t < 3; t++) for (const sub of subs) { const p = cb.map.get(sub * 3 + t); if (p && p.count) out[t].push(p); }
+  const out = [[], [], [], []];
+  for (let t = 0; t < TIER_PARTS; t++) for (const sub of subs) { const p = cb.map.get(sub * TIER_PARTS + t); if (p && p.count) out[t].push(p); }
   return out;
 }
 // One mesh from tier lists of builders. posOnly: positions and indices
@@ -251,10 +250,11 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
   if (over()) yield 'mesh';
   const idx = takeIndices(ni, nv > 65535);
   if (over()) yield 'mesh';
-  const tiered = tiers[1].length > 0 || tiers[2].length > 0;
-  const counts = [];
+  const tiered = tiers[1].length > 0 || tiers[2].length > 0 || tiers[3].length > 0;
+  const counts = [0, 0, 0, 0];
   let v = 0, k = 0;
-  for (const list of tiers) {
+  for (const q of TIER_ORDER) {
+    const list = tiers[q], k0 = k;
     for (const p of list) {
       yield* copyInto(pos, p.P, p.count * 3, v * 3, over);
       if (!posOnly) {
@@ -270,7 +270,7 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
       k += p.ni;
       if (!posOnly) p.release();
     }
-    counts.push(k);
+    counts[q] = k - k0;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', pooledAttr(pos, nv * 3, 3));
@@ -289,8 +289,8 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
   const m = new THREE.Mesh(geo, material);
   m.matrixAutoUpdate = false;
   if (tiered) {
-    m.userData.tierCounts = counts;
-    geo.setDrawRange(0, counts[1]);
+    m.userData.tierRanges = tierRanges(counts);
+    setTierRange(m, 1);
   }
   m.renderOrder = o.order || 0;
   m.castShadow = !!o.cast;
@@ -313,7 +313,7 @@ class QuarterBuilder {
     this.map = new Map();
   }
   at(x, z, q = 0) {
-    const k = ((z < this.cz ? 0 : 2) + (x < this.cx ? 0 : 1)) * 3 + q;
+    const k = ((z < this.cz ? 0 : 2) + (x < this.cx ? 0 : 1)) * TIER_PARTS + q;
     let b = this.map.get(k);
     if (!b) this.map.set(k, (b = new MeshBuilder(this.withUv, this.uvScale)));
     return b;
@@ -1155,8 +1155,8 @@ export function buildRealCity(city, collision, opts = {}) {
       g.add(m);
       meshes.push(m);
       if (isSmall) small.push(m);
-      if (m.userData.tierCounts) {
-        m.geometry.setDrawRange(0, m.userData.tierCounts[ud.tier ?? 1]);
+      if (m.userData.tierRanges) {
+        setTierRange(m, ud.tier ?? 1);
         tiered.push(m);
       }
     };
@@ -1164,10 +1164,10 @@ export function buildRealCity(city, collision, opts = {}) {
     // drawn meshes then take and release).
     if (proxies) {
       for (let q = 0; q < 4; q++) {
-        const tiersQ = [[], [], []];
+        const tiersQ = [[], [], [], []];
         for (const key of CAST_KEYS) {
           const pq = partsOf(B[key], [q]);
-          for (let k = 0; k < 3; k++) tiersQ[k].push(...pq[k]);
+          for (let k = 0; k < TIER_PARTS; k++) tiersQ[k].push(...pq[k]);
         }
         const holder = [];
         for (const step of buildParts(tiersQ, false, proxyMat, { cast: true, name: 'shadow-proxy' }, over, holder, true)) { yield step; ts = workNow(); }
@@ -1190,7 +1190,7 @@ export function buildRealCity(city, collision, opts = {}) {
           // Building trim (cornices, sills, roof edges) is Normal detail:
           // the Low tier's draw range ends before it (A2: 120k triangles).
           const up = e === 'trim' ? 1 : 0;
-          for (let k = 0; k < 3; k++) parts[Math.max(k, up)].push(...pe[k]);
+          for (let k = 0; k < TIER_PARTS; k++) parts[k === 3 ? k : Math.max(k, up)].push(...pe[k]);
         }
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = workNow(); }
         if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)

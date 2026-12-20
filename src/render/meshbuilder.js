@@ -463,10 +463,29 @@ export class MeshBuilder {
   }
 }
 
+// Quality parts of one mesh: 0 drawn on every tier, 1 Normal and High,
+// 2 High, and LOW_ONLY a cheaper stand-in that only the Low tier draws
+// (for what parts 0 to 2 draw at length on the others). Laid out as
+// 2 | 1 | 0 | 3 in the index, so each tier's draw is one range:
+// Low 0 and 3, Normal 1 and 0, High 2, 1 and 0.
+export const TIER_PARTS = 4, LOW_ONLY = 3;
+export const TIER_ORDER = [2, 1, 0, 3];
+// [start, count] of tiers Low, Normal, High from the index count of each
+// part (n[q]), as a flat array of six (userData.tierRanges).
+export function tierRanges(n) {
+  const s1 = n[2], s0 = s1 + n[1];
+  return [s0, n[0] + n[3], s1, n[1] + n[0], 0, n[2] + n[1] + n[0]];
+}
+// Show a tiered mesh's share for `tier` (0 Low, 1 Normal, 2 High).
+export function setTierRange(m, tier) {
+  const r = m.userData.tierRanges;
+  if (r) m.geometry.setDrawRange(r[2 * tier], r[2 * tier + 1]);
+}
+
 // A set of builders split over a grid of map tiles, so tiles outside
-// the camera's view are skipped when drawing. Each tile can hold up to
-// three quality tiers (0 always drawn, 1 normal, 2 high): they share one
-// mesh and the draw range decides how much of it is shown.
+// the camera's view are skipped when drawing. Each tile can hold the
+// quality parts above: they share one mesh and the draw range decides
+// how much of it is shown.
 export class ChunkedBuilder {
   constructor(size, tiles, withUv = false, uvScale = 1) {
     this.size = size;
@@ -480,7 +499,7 @@ export class ChunkedBuilder {
     const t = this.tiles, s = this.size;
     const cx = Math.max(0, Math.min(t - 1, Math.floor(((x + s) / (2 * s)) * t)));
     const cz = Math.max(0, Math.min(t - 1, Math.floor(((z + s) / (2 * s)) * t)));
-    const k = (cz * t + cx) * 3 + q;
+    const k = (cz * t + cx) * TIER_PARTS + q;
     let b = this.map.get(k);
     if (!b) this.map.set(k, (b = new MeshBuilder(this.withUv, this.uvScale)));
     return b;
@@ -492,23 +511,23 @@ export class ChunkedBuilder {
     const made = [];
     const n = this.tiles * this.tiles;
     for (let k = 0; k < n; k++) {
-      const parts = [this.map.get(k * 3), this.map.get(k * 3 + 1), this.map.get(k * 3 + 2)];
-      let b = parts[0];
-      let counts = null;
-      if (parts[1] || parts[2]) {
+      const parts = TIER_ORDER.map((q) => this.map.get(k * TIER_PARTS + q));
+      let b = parts[2];
+      let ni = null;
+      if (parts[0] || parts[1] || parts[3]) {
         b = new MeshBuilder(this.withUv, this.uvScale);
-        counts = [];
-        for (const p of parts) {
-          if (p) b.add(p, 0, 0, 0);
-          counts.push(b.ni);
+        ni = [0, 0, 0, 0];
+        for (let j = 0; j < TIER_PARTS; j++) {
+          const p = parts[j];
+          if (p) { b.add(p, 0, 0, 0); ni[TIER_ORDER[j]] = p.ni; }
         }
       }
       const m = b ? b.build(material) : null;
-      if (counts) b.release();
+      if (ni) b.release();
       if (!m) continue;
-      if (counts) {
-        m.userData.tierCounts = counts;
-        m.geometry.setDrawRange(0, counts[1]);
+      if (ni) {
+        m.userData.tierRanges = tierRanges(ni);
+        setTierRange(m, 1);
       }
       m.renderOrder = o.order || 0;
       m.castShadow = !!o.cast;
