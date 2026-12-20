@@ -16,10 +16,10 @@ from mathutils.bvhtree import BVHTree
 import kit
 from kit import block, cylinder
 
-kit.MATS['rim'] = ('ALLOY', (0.36, 0.365, 0.385))  # gunmetal performance alloys (black discs at range)
+kit.MATS['rim'] = ('ALLOY', (0.15, 0.155, 0.17))  # restrained dark satin alloys (Codex review: no bright starbursts)
 
-LEN, WID, HT = 5.35, 2.06, 1.92
-AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.37
+LEN, WID, HT = 5.35 - 0.011, 2.06, 1.92   # LEN: shell; splitter and tips add 11 mm to reach 5.35
+AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.35
 HW = 0.87            # body side half width between the haunches
 FLARE = 0.2         # haunch over each wheel (to WID/2 with the arch lip)
 ARCH = 0.48
@@ -61,14 +61,18 @@ def _station(x):
 
 # dense stations at the haunch edges so each fender reads as its own volume
 # stations spaced by curvature: tighter only at the ends, even along the body
-XS = [-2.64, -2.6, -2.52, -2.4, -2.2, -1.9, -1.55, -1.2, -0.85, -0.45, 0.0, 0.45, 0.85, 1.2, 1.55, 1.9, 2.2,
+# 1.5: the windshield foot sits right on the hood's rear edge (a tight cowl
+# shut line) instead of a tall painted cowl that twisted between 1.2 and 1.55
+XS = [-2.64, -2.6, -2.52, -2.4, -2.2, -1.9, -1.55, -1.2, -0.85, -0.45, 0.0, 0.45, 0.85, 1.2, 1.5, 1.55, 1.9, 2.2,
       2.4, 2.52, 2.6, 2.66]
 STATIONS = [_station(x) for x in XS]
 NP = 10   # profile points per side, bottom center (0) to top center (9)
 
 
 def belt_z(x):
-    return 1.06 + 0.09 * sm(0.8, -2.0, x)       # wedge: the belt kicks up toward the tail
+    # wedge: the belt kicks up toward the tail, and eases down over the nose
+    # with the hood so no valley forms between fender peak and hood
+    return 1.06 + 0.09 * sm(0.8, -2.0, x) - 0.06 * _hood_u(x) ** 2
 
 
 def _hood_u(x):
@@ -78,11 +82,17 @@ def _hood_u(x):
 def hood_z(x):
     # one smooth parabolic droop from the cowl to the nose (C1 at the cowl):
     # a smoothstep over uneven stations rippled the reflections
-    return belt_z(x) + 0.04 - 0.09 * _hood_u(x) ** 2
+    return belt_z(x) + 0.04 - 0.03 * _hood_u(x) ** 2
 
 
 def roof_z(x):
     return ROOF - 0.07 * sm(-0.6, -1.75, x) - 0.03 * sm(0.3, 0.5, x)
+
+
+def _glass_top(x):
+    """z of the side-glass head (profile point 7) before subdivision."""
+    st = _station(x)
+    return profile(*st)[7][1]
 
 
 def profile(x, zf, k, kind):
@@ -99,7 +109,8 @@ def profile(x, zf, k, kind):
         # at the cowl the hood points sit under the A-pillar base, then fan in toward
         # the nose: no sideways shear between the last windshield station and the hood
         c = (1 - u) ** 2
-        p += [(hw - 0.07, zb + 0.015 - 0.05 * u * u), (hw - 0.22 + 0.1 * c, zh), (hw - 0.48 + 0.26 * c, zh + 0.012 + dome * 0.4),
+        p += [(hw - 0.07, zb + 0.015 - 0.02 * u * u), (hw - 0.22 + 0.1 * c, zh - 0.012),   # hood edge just under the crown: convex across, no valley
+              (hw - 0.48 + 0.26 * c, zh + 0.012 + dome * 0.4),
               (0.0, zh + 0.02 + dome)]
     elif kind == 'deck':
         p += [(hw - 0.07, zb + 0.02), (hw - 0.22, zb + 0.05), (hw - 0.5, zb + 0.06), (0.0, zb + 0.065)]
@@ -141,7 +152,8 @@ def build_cage():
         zc = sum(v.co.z for v in ring) / len(ring)
         x = ring[0].co.x
         for t in (0.55, 0.22):
-            inner = [bm.verts.new((x, v.co.y * t, zc + (v.co.z - zc) * t)) for v in ring]
+            inner = [bm.verts.new((x, v.co.y * t,
+                                   zc + (v.co.z - zc) * t)) for v in ring]
             n = len(ring)
             for a in range(n):
                 q = (ring[a], ring[(a + 1) % n], inner[(a + 1) % n], inner[a])
@@ -152,7 +164,7 @@ def build_cage():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     # creases: rocker (2), shoulder (4), belt (5), glass base (6), roof edge (7)
     cl = bm.edges.layers.float.get('crease_edge') or bm.edges.layers.float.new('crease_edge')
-    CR = {2: 0.9, 4: 1.0, 5: 1.0, 6: 1.0, 7: 0.85}
+    CR = {2: 0.9, 4: float(os.environ.get('SH_CR', '0.6')), 5: float(os.environ.get('BELT_CR', '0.7')), 6: 1.0, 7: 0.85}
     # crease edges that run along the car at one profile index
     # The glass-base and roof-edge creases (6, 7) belong to the greenhouse only:
     # carried onto the hood and deck they fold the panel into ripples.
@@ -168,6 +180,17 @@ def build_cage():
             if vid[a] >= 6 and (vkind[a] in soft or vkind[b] in soft):
                 continue
             e[cl] = CR[vid[a]]
+    # cross creases at the windshield base and the cowl: without them the
+    # subdivision spreads the glass-to-hood corner into a broad concave fillet
+    # over the rear third of the hood, which bends every reflection into an S
+    XC = {max(x for x in XS if x < WS_B): 1.0, min(x for x in XS if x >= WS_B): float(os.environ.get('COWL_CR', '0.6'))}
+    for (left, right, kind, x) in rows:
+        if x in XC:
+            for side in (left, right):
+                for j in range(6, NP - 1):
+                    e = bm.edges.get((side[j], side[j + 1]))
+                    if e:
+                        e[cl] = XC[x]
     # cap borders: crisp face and tailgate edges
     for idx in (0, len(rows) - 1):
         ring = set(rows[idx][0] + rows[idx][1])
@@ -204,11 +227,17 @@ def build_cage():
     ob = kit.new_obj('body', me)
     for name in ('paint', 'black', 'glass', 'gloss_black'):
         ob.data.materials.append(kit.get_mat(name))
-    sub = ob.modifiers.new('sub', 'SUBSURF')
-    sub.levels = sub.render_levels = 2
-    kit.apply_all(ob)
-    for p in ob.data.polygons:
-        p.use_smooth = True
+    # a level-4 twin of the same cage, close to the limit surface: its normals
+    # are transferred onto the level-2 game mesh, so reflections follow the
+    # true smooth surface instead of the coarse facets (no extra triangles)
+    global HI
+    HI = kit.new_obj('cage_hi', ob.data.copy())
+    for ob_, lv in ((ob, 2), (HI, 4)):
+        sub = ob_.modifiers.new('sub', 'SUBSURF')
+        sub.levels = sub.render_levels = lv
+        kit.apply_all(ob_)
+        for p in ob_.data.polygons:
+            p.use_smooth = True
     return ob
 
 
@@ -273,55 +302,193 @@ def panel(name, mat, bvh, facing, z0, z1, ya, yb, off=0.006, nu=16, nv=6, mirror
     return kit._finish(kit.new_obj(name, me), mat, True)
 
 
-def details(body):
+def pocket(body, name, mat, facing, z0, z1, ya, yb, depth, nu=16, nv=6, mirror=True):
+    """Cut a recess into the body itself: a closed cutter that follows the real
+    surface (ray cast, along the local normal) from 5 cm outside to `depth`
+    inside. The pocket walls and floor take `mat`, and the opening edge is the
+    body's own cut edge, so lamps and intakes sit in continuous housings
+    instead of floating decals (Codex review P0)."""
     bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
-    out, glow = [], []
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for sgn in ((1, -1) if mirror else (1,)):
+        out, inn = [], []
+        for r in range(nv + 1):
+            t = r / nv
+            z = z0 + (z1 - z0) * t
+            a, b = ya(t), yb(t)
+            ro, ri = [], []
+            for c in range(nu + 1):
+                y = sgn * (a + (b - a) * c / nu)
+                hit = bvh.ray_cast((facing * 6.0, y, z), (-facing, 0, 0))
+                if hit[0] is None:
+                    raise RuntimeError(f'{name}: ray missed the body at y={y:.3f} z={z:.3f}')
+                # extrude along the ray, not the normal: the grid stays a height
+                # field in x, so the cutter can never fold over itself at a crease
+                h = hit[0]
+                ro.append(bm.verts.new((h.x + facing * 0.05, h.y, h.z)))
+                ri.append(bm.verts.new((h.x - facing * depth, h.y, h.z)))
+            out.append(ro)
+            inn.append(ri)
+        fl = facing * sgn > 0
+        def quad(q):
+            bm.faces.new(q if fl else q[::-1])
+        for r in range(nv):
+            for c in range(nu):
+                quad((out[r][c], out[r][c + 1], out[r + 1][c + 1], out[r + 1][c]))
+                quad((inn[r][c], inn[r + 1][c], inn[r + 1][c + 1], inn[r][c + 1]))
+        for c in range(nu):
+            quad((out[0][c], inn[0][c], inn[0][c + 1], out[0][c + 1]))
+            quad((out[nv][c], out[nv][c + 1], inn[nv][c + 1], inn[nv][c]))
+        for r in range(nv):
+            quad((out[r][0], out[r + 1][0], inn[r + 1][0], inn[r][0]))
+            quad((out[r][nu], inn[r][nu], inn[r + 1][nu], out[r + 1][nu]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    cutter = kit.new_obj(name, me)
+    _carve(body, cutter, mat, name)
+
+
+def side_slot(body, name, mat, xs, z0, z1, width, depth, nv=8):
+    """A thin vertical groove cut into both body sides (door shut lines):
+    rays along y follow the real side surface, the cutter is extruded along
+    y, so the seam is the body's own edge (no floating decal)."""
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for xc in xs:
+        for s in (1, -1):
+            out, inn = [], []
+            for r in range(nv + 1):
+                z = z0(xc) + (z1(xc) - z0(xc)) * r / nv
+                ro, ri = [], []
+                for x in (xc - width / 2, xc + width / 2):
+                    hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))[0]
+                    if hit is None:
+                        raise RuntimeError(f'{name}: ray missed the side at x={x:.3f} z={z:.3f}')
+                    ro.append(bm.verts.new((hit.x, hit.y + s * 0.03, hit.z)))
+                    ri.append(bm.verts.new((hit.x, hit.y - s * depth, hit.z)))
+                out.append(ro)
+                inn.append(ri)
+            fl = s > 0
+            def quad(q):
+                bm.faces.new(q if fl else q[::-1])
+            for r in range(nv):
+                quad((out[r][0], out[r + 1][0], out[r + 1][1], out[r][1]))
+                quad((inn[r][0], inn[r][1], inn[r + 1][1], inn[r + 1][0]))
+                quad((out[r][0], inn[r][0], inn[r + 1][0], out[r + 1][0]))
+                quad((out[r][1], out[r + 1][1], inn[r + 1][1], inn[r][1]))
+            quad((out[0][0], out[0][1], inn[0][1], inn[0][0]))
+            quad((out[nv][0], inn[nv][0], inn[nv][1], out[nv][1]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    _carve(body, kit.new_obj(name, me), mat, name)
+
+
+def _carve(body, cutter, mat, name):
+    m = kit.get_mat(mat)
+    cutter.data.materials.append(m)
+    if m.name not in [x.name for x in body.data.materials]:
+        body.data.materials.append(m)
+    before, n0 = body.data.copy(), len(body.data.polygons)
+    for solver in ('EXACT', 'FLOAT'):
+        b = body.modifiers.new('carve', 'BOOLEAN')
+        b.operation, b.object, b.solver = 'DIFFERENCE', cutter, solver
+        if solver == 'EXACT':
+            b.use_self = b.use_hole_tolerant = True
+        kit.apply_all(body)
+        if len(body.data.polygons) > 0.8 * n0:
+            break
+        old = body.data
+        body.data = before.copy()
+        bpy.data.meshes.remove(old)
+    else:
+        raise RuntimeError(f'{name}: boolean failed with every solver')
+    bpy.data.meshes.remove(before)
+    bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+def details(body):
     zn = hood_z(2.62) - 0.05
-    # Front (Codex review section 5): thin tapered light signatures over
-    # recessed dark projector housings, a broad low trapezoid intake, outer
-    # air curtains and a splitter, all shaped on the real raked surface.
+    zt = belt_z(-2.6) - 0.06
     C = lambda v: (lambda t: v)
     L = lambda a, b: (lambda t: a + (b - a) * t)
-    out.append(panel('proj_h', 'gloss_black', bvh, 1, zn - 0.075, zn - 0.005, L(0.5, 0.44), L(0.8, 0.84), 0.004, 14, 3))
-    glow.append(panel('sig', 'head', bvh, 1, zn - 0.006, zn + 0.012, L(0.2, 0.2), L(0.84, 0.86), 0.008, 24, 1))
-    glow.append(panel('proj', 'head', bvh, 1, zn - 0.055, zn - 0.03, C(0.56), C(0.66), 0.009, 4, 1))
-    glow.append(panel('proj2', 'head', bvh, 1, zn - 0.055, zn - 0.03, C(0.69), C(0.77), 0.009, 4, 1))
-    out.append(panel('intake', 'gloss_black', bvh, 1, 0.48, 0.68, L(0.0, 0.0), L(0.62, 0.5), 0.005, 16, 6))
+    # Recesses first (Codex review P0): lamps, intake, curtains, tail bar and
+    # diffuser are pockets cut into the fascia, so every housing edge is the
+    # body's own clean edge and the lenses sit inside, below the paint.
+    # Lamp: a hockey-stick pocket, projector box below, the thin signature
+    # sweeping inboard along its top edge.
+    lya = lambda t: 0.47 - 0.25 * sm(0.55, 0.8, t)
+    lyb = lambda t: 0.8 + 0.04 * t
+    pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.075, zn + 0.016, lya, lyb, 0.018, 12, 7)
+    pocket(body, 'intake_pk', 'gloss_black', 1, 0.48, 0.68, L(-0.62, -0.5), L(0.62, 0.5), 0.07, 31, 6, False)
+    pocket(body, 'curtain_pk', 'gloss_black', 1, 0.47, 0.69, L(0.69, 0.72), L(0.79, 0.81), 0.05, 4, 6)
+    tyb = lambda t: 0.72 + 0.08 * math.sin(math.pi * t)
+    pocket(body, 'tail_pk', 'gloss_black', -1, zt - 0.026, zt + 0.026, lambda t: -tyb(t), tyb, 0.016, 23, 2, False)
+    # rear: a recessed painted tailgate panel under the light bar
+    pocket(body, 'gate_pk', 'paint', -1, zt - 0.27, zt - 0.11, L(-0.44, -0.47), L(0.44, 0.47), 0.02, 23, 4, False)
+    pocket(body, 'diff_pk', 'black', -1, 0.38, 0.53, L(-0.74, -0.7), L(0.74, 0.7), 0.05, 31, 3, False)
+    # door shut lines: front door leading edge, B-pillar split, rear door end
+    side_slot(body, 'seam', 'black', (0.98, -0.02, -0.98), lambda x: 0.44, lambda x: belt_z(x) + 0.02, 0.006, 0.008, 4)
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    out, glow = [], []
+    # lenses on the pocket floors, inset from every edge
+    glow.append(panel('drl', 'head', bvh, 1, zn + 0.0, zn + 0.009, lambda t: lya(1) + 0.012, lambda t: lyb(1) - 0.012, 0.003, 24, 1))
+    glow.append(panel('lamp', 'head', bvh, 1, zn - 0.058, zn - 0.03, C(0.53), C(0.63), 0.004, 4, 1))
+    glow.append(panel('lamp', 'head', bvh, 1, zn - 0.058, zn - 0.03, C(0.67), C(0.76), 0.004, 4, 1))
     for k in range(3):
         zb = 0.53 + 0.05 * k
-        out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.012, C(0.0), C(0.6 - 0.06 * k), 0.011, 12, 1))
-    out.append(panel('curtain', 'gloss_black', bvh, 1, 0.48, 0.68, L(0.7, 0.72), L(0.79, 0.8), 0.005, 3, 6))
-    out.append(panel('splitter', 'black', bvh, 1, 0.43, 0.47, C(0.0), L(0.74, 0.78), 0.02, 16, 2))
-    # rear: a full-width tail bar, a black diffuser, quad tips
-    zt = belt_z(-2.6) - 0.06
-    out.append(strip('tail_h', 'gloss_black', bvh, -1, zt, 0.07, 0.0, 0.84, 0.003))
-    glow.append(strip('tail', 'tail', bvh, -1, zt, 0.03, 0.0, 0.82, 0.006))
-    out.append(strip('diff', 'black', bvh, -1, 0.46, 0.18, 0.0, 0.78, 0.004))
+        out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.012, C(-0.58 + 0.06 * k), C(0.58 - 0.06 * k), 0.035, 23, 1, False))
+    out.append(panel('splitter', 'black', bvh, 1, 0.43, 0.47, L(-0.74, -0.78), L(0.74, 0.78), 0.012, 31, 2, False))
+    glow.append(panel('tail', 'tail', bvh, -1, zt - 0.012, zt + 0.012, C(-0.76), C(0.76), 0.004, 39, 1, False))
+    # quad tips, seated in the diffuser pocket, faces just proud of the bumper
     for y in (0.42, 0.58):
         for s in (1, -1):
-            loc = bvh.ray_cast((-6.0, s * y, 0.44), (1, 0, 0))[0]
-            x = loc.x if loc else -2.65
-            out.append(cylinder('tip', 'chrome', (x - 0.03, s * y, 0.44), 0.042, 0.1, 'X', 18))
-            out.append(cylinder('tip_in', 'black', (x - 0.075, s * y, 0.44), 0.032, 0.02, 'X', 16))
-    # rolled arch lips: a paint tube following each cut arch edge on the real
-    # side surface, with a dark flange inside it (candidate B, Codex review 4)
-    if os.environ.get('ARCH_LIP', '1') == '1':
-        from kit import tube
-        for ax in (AX, -AX):
-            for s in (1, -1):
-                pts, inner = [], []
-                for k in range(17):
-                    a = math.radians(-8 + 196 * k / 16)
-                    x, z = ax + (ARCH + 0.012) * math.cos(a), WR + (ARCH + 0.012) * math.sin(a)
-                    hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))
-                    if hit[0] is None:
-                        continue
-                    p = hit[0] + hit[1] * 0.008
-                    pts.append(tuple(p))
-                    inner.append((ax + (ARCH - 0.015) * math.cos(a), p.y - s * 0.03, WR + (ARCH - 0.015) * math.sin(a)))
-                if len(pts) > 3:
-                    out.append(tube('lip', 'paint', pts, 0.02, 6))
-                    out.append(tube('flange', 'black', inner, 0.022, 5))
+            loc = bvh.ray_cast((-6.0, s * y, 0.455), (1, 0, 0))[0]
+            x = loc.x if loc else -2.62
+            out.append(cylinder('tip', 'chrome', (x - 0.015, s * y, 0.455), 0.04, 0.07, 'X', 18))
+            out.append(cylinder('tip_in', 'black', (x - 0.046, s * y, 0.455), 0.031, 0.012, 'X', 16))
+    # Wheel openings (Codex review P0): no separate cords. A painted return
+    # ribbon runs from the cut skin edge straight inboard to the liner, so the
+    # opening reads as one thick rolled fender edge with no gap behind it.
+    for ax in (AX, -AX):
+        for s in (1, -1):
+            sk, inn = [], []
+            for k in range(25):
+                a = math.radians(-6 + 192 * k / 24)
+                ca, sa = math.cos(a), math.sin(a)
+                x, z = ax + (ARCH + 0.004) * ca, WR + (ARCH + 0.004) * sa
+                hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))[0]
+                if hit is None:
+                    continue
+                sk.append((ax + (ARCH - 0.002) * ca, hit.y - s * 0.004, WR + (ARCH - 0.002) * sa))
+                inn.append((ax + (ARCH - 0.002) * ca, s * (HW - 0.12), WR + (ARCH - 0.002) * sa))
+            if len(sk) > 3:
+                me = bpy.data.meshes.new('arch_ret')
+                bm = bmesh.new()
+                A = [bm.verts.new(p) for p in sk]
+                B = [bm.verts.new(p) for p in inn]
+                for i in range(len(A) - 1):
+                    q = (A[i], A[i + 1], B[i + 1], B[i])
+                    bm.faces.new(q if s > 0 else q[::-1])
+                bm.to_mesh(me)
+                bm.free()
+                out.append(kit._finish(kit.new_obj('arch_ret', me), 'black', True))
+    # side glass: a slim bright surround along the window base and head, so
+    # the glass reads as windows framed in a floating black roof
+    from kit import tube
+    for s in (1, -1):
+        for zf in (lambda x: belt_z(x) + 0.03, lambda x: _glass_top(x) - 0.012):
+            pts = []
+            for k in range(21):
+                x = 1.42 - (1.42 + 1.62) * k / 20
+                hit = bvh.ray_cast((x, s * 3.0, zf(x)), (0, -s, 0))
+                if hit[0] is not None and abs(hit[0].y) > 0.4:
+                    pts.append(tuple(hit[0] + hit[1] * 0.006))
+            if len(pts) > 3:
+                out.append(tube('dlo', 'chrome', pts, 0.007, 4))
     # integrated roof spoiler over the back glass
     zr = roof_z(BL_T)
     out.append(block('spoiler', 'gloss_black', (BL_T - 0.02, -0.6, zr - 0.02), (BL_T + 0.16, 0.6, zr + 0.012), 0.012, 2))
@@ -331,16 +498,21 @@ def details(body):
         for x in (0.32, -0.9):
             loc = bvh.ray_cast((x, s * 3.0, belt_z(x) - 0.09), (0, -s, 0))[0]
             yy = loc.y if loc else s * HW
-            out.append(block('handle', 'chrome', (x - 0.09, yy - 0.012, belt_z(x) - 0.105), (x + 0.09, yy + 0.012, belt_z(x) - 0.08), 0.008, 2))
+            out.append(block('handle', 'chrome', (x - 0.09, yy - 0.012, belt_z(x) - 0.105), (x + 0.09, yy + 0.012, belt_z(x) - 0.08), 0.006, 1))
     return out, glow
 
 
 def side_glass_pillars(body):
     """Black pillars between the side windows: the B and C pillars."""
     out = []
-    for (x0, x1) in ((-0.08, 0.04), (-1.28, -1.16)):
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    for (x0, x1) in ((-0.09, 0.05),):
         for s in (1, -1):
-            out.append(block('pillar', 'gloss_black', (x0, s * 0.66 - 0.2, belt_z(x0) + 0.04), (x1, s * 0.66 + 0.2, roof_z(x0) - 0.04)))
+            z0, z1 = belt_z(x0) + 0.04, _glass_top(x0) - 0.03
+            hit = bvh.ray_cast((x0, s * 3.0, (z0 + z1) / 2), (0, -s, 0))[0]
+            yy = hit.y if hit else s * 0.8
+            out.append(block('pillar', 'black', (x0, yy - 0.12, z0), (x1, yy + s * 0.004, z1), 0.01, 1) if s > 0 else
+                       block('pillar', 'black', (x0, yy - 0.004, z0), (x1, yy + 0.12, z1), 0.01, 1))
     return out
 
 
@@ -351,27 +523,38 @@ def build_body(upto='C'):
     kit.K._mats.clear()          # the reset freed the cached materials
     body = build_cage()
     if upto == 'A':
+        bpy.data.objects.remove(HI, do_unlink=True)
         return body
     # scale the subdivided cage to the spec box (subdivision shrinks it)
     bb = [body.matrix_world @ v.co for v in body.data.vertices]
     xs = [v.x for v in bb]; ys = [v.y for v in bb]; zs = [v.z for v in bb]
-    sx = LEN / (max(xs) - min(xs)); sy = (WID - 0.02) / (max(ys) - min(ys))
-    for v in body.data.vertices:
-        v.co.x *= sx
-        v.co.y *= sy
-    # plan sweep at the corners and a raked face, front and rear
-    for v in body.data.vertices:
-        x, y, z = v.co
-        if x > 1.8:
-            v.co.x -= 0.16 * sm(2.0, 2.7, x) * (y / HW) ** 2 + 0.1 * sm(0.5, 1.05, z) * sm(2.2, 2.7, x)
-        if x < -1.9:
-            v.co.x += 0.22 * sm(-1.9, -2.7, x) * (y / HW) ** 2 + 0.12 * sm(0.7, 1.2, z) * sm(-2.2, -2.7, x)
-    bb = [v.co.copy() for v in body.data.vertices]
-    xs = [v.x for v in bb]
-    sx2 = LEN / (max(xs) - min(xs))
-    for v in body.data.vertices:
-        v.co.x *= sx2
-    body.data.update()
+    sx = LEN / (max(xs) - min(xs)); sy = WID / (max(ys) - min(ys))
+    sx2 = None
+    for ob in (body, HI):          # identical deformation for the game mesh and its twin
+        for v in ob.data.vertices:
+            v.co.x *= sx
+            v.co.y *= sy
+        # plan sweep at the corners and a raked face, front and rear
+        for v in ob.data.vertices:
+            x, y, z = v.co
+            if x > 1.8:
+                v.co.x -= 0.16 * sm(2.0, 2.7, x) * (y / HW) ** 2 + 0.1 * sm(0.5, 1.05, z) * sm(2.2, 2.7, x)
+            if x < -1.9:
+                v.co.x += 0.22 * sm(-1.9, -2.7, x) * (y / HW) ** 2 + 0.12 * sm(0.7, 1.2, z) * sm(-2.2, -2.7, x)
+        if sx2 is None:
+            xs = [v.co.x for v in ob.data.vertices]
+            sx2 = LEN / (max(xs) - min(xs))
+        for v in ob.data.vertices:
+            v.co.x *= sx2
+        ob.data.update()
+    if os.environ.get('CAGE_NT', '1') == '1':
+        nt = body.modifiers.new('nt', 'DATA_TRANSFER')
+        nt.object = HI
+        nt.use_loop_data = True
+        nt.data_types_loops = {'CUSTOM_NORMAL'}
+        nt.loop_mapping = 'POLYINTERP_NEAREST'
+        kit.apply_all(body)
+    bpy.data.objects.remove(HI, do_unlink=True)
     print(json.dumps({'cage_scale': [round(sx, 3), round(sy, 3)], 'height': round(max(zs), 3)}))
     if upto == 'B':
         return body
@@ -388,11 +571,12 @@ def main():
     # dark cabin volume behind the tinted glass (no see-through to the far body side)
     parts.append(block('cabin_box', 'dash', (-1.9, -HW + 0.28, 0.6), (0.9, HW - 0.28, ROOF - 0.26), 0.1, 2))
     extra, glow = details(body)
+    extra += side_glass_pillars(body)
     parts += extra + glow
     for x in (AX, -AX):
         for s in (1, -1):
-            parts.append(cylinder('liner', 'black', (x, s * (HW - 0.12), WR), ARCH - 0.005, 0.2, 'Y', 40))
-    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=10, split=False, spoke_w=0.022, seg=32)
+            parts.append(cylinder('liner', 'black', (x, s * (HW - 0.12), WR), ARCH - 0.005, 0.2, 'Y', 28))
+    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=6, split=False, spoke_w=0.03, seg=24)
     corners = []
     for x in (AX, -AX):
         for s in (1, -1):
@@ -454,6 +638,8 @@ if __name__ == '__main__':
         kit.export({'body': rest, 'glass': [glass], 'lamps': lamps, 'wheel': [wheel]}, dst)
         # assembled measurements, wheels included (Codex review sections 6 and 8)
         pts = [o.matrix_world @ v.co for o in rest + [glass] + lamps + corners for v in o.data.vertices]
+        bp = [body.matrix_world @ v.co for v in body.data.vertices]
+        mp = [o.matrix_world @ v.co for o in rest if o.name.startswith('mirror') for v in o.data.vertices]
         dg = bpy.context.evaluated_depsgraph_get()
         tris = {}
         for k, objs in (('body', rest), ('glass', [glass]), ('lamps', lamps), ('wheel', [wheel])):
@@ -467,6 +653,11 @@ if __name__ == '__main__':
         rep = {'length': round(max(p.x for p in pts) - min(p.x for p in pts), 3),
                'width': round(max(p.y for p in pts) - min(p.y for p in pts), 3),
                'height': round(max(p.z for p in pts), 3), 'wheelbase': 2 * AX, 'wheelRadius': WR,
+               # extents split out (Codex review P1): painted body shell alone,
+               # and overall including mirrors, splitter and tips
+               'bodyLength': round(max(p.x for p in bp) - min(p.x for p in bp), 3),
+               'bodyWidth': round(max(p.y for p in bp) - min(p.y for p in bp), 3),
+               'mirrorWidth': round(max(p.y for p in mp) - min(p.y for p in mp), 3),
                'triangles': tris, 'trianglesNearAssembled': tris['body'] + tris['glass'] + tris['lamps'] + 4 * tris['wheel']}
         with open(os.path.splitext(dst)[0] + '.measure.json', 'w') as fh:
             json.dump(rep, fh, indent=1)

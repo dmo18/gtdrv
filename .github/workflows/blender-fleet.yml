@@ -19,7 +19,8 @@ on:
         default: false
   push:
     branches: ['claude/project-thread-5nund4']
-    paths: ['scripts/blender-kit/**', '.github/workflows/blender-fleet.yml']
+    # the Tallgrass cage lab has its own workflow: its files never rebuild the fleet
+    paths: ['scripts/blender-kit/**', '!scripts/blender-kit/cage.py', '!scripts/blender-kit/cage_diag.py', '.github/workflows/blender-fleet.yml']
 permissions:
   contents: write
 concurrency:

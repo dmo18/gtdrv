@@ -15,6 +15,8 @@ permissions:
 concurrency:
   group: tallgrass-lab-${{ github.ref }}
   cancel-in-progress: true
+env:
+  CHECKPOINT_B: 4eadfda48355b721b5d904b03edfabb887cade1c   # review/tallgrass-lab commit for candidate B (1e8eb1b6)
 jobs:
   lab:
     runs-on: ubuntu-latest
@@ -48,20 +50,44 @@ jobs:
           python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint silver
           python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint orange
           python scripts/blender-kit/cage_diag.py lab/stages --stages A,B,C,D --paint black
+          # full assembly close-ups: lamps, intake, tail bar, cowl junction (Codex review P0)
+          DIAG_VIEWS=fclose,rclose,junction python scripts/blender-kit/cage_diag.py lab/close --stages E --paint silver
+          DIAG_VIEWS=fclose,rclose,junction python scripts/blender-kit/cage_diag.py lab/close --stages E --paint orange
       - name: Game renders (production vs candidate)
         run: |
-          node scripts/blender-kit/trial.mjs suv=tallgrass --no-v6 --no-cockpit --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
+          node scripts/blender-kit/trial.mjs suv=tallgrass --no-v6 --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
           mkdir -p lab/game/normal && cp build/kit-trial/shots/kit/*.jpg lab/game/normal/ && mkdir -p lab/game/production && cp build/kit-trial/shots/production/*.jpg lab/game/production/
+          cp build/kit-trial/shots.json lab/shots-normal.json
           node scripts/blender-kit/trial.mjs suv=tallgrass --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium
           mkdir -p lab/game/low && for f in build/kit-trial/shots/kit/*.jpg; do cp "$f" lab/game/low/; done
           for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
+          cp build/kit-trial/shots.json lab/shots-low.json
+          node scripts/blender-kit/perf-table.mjs tallgrass lab/shots-normal.json lab/shots-low.json > lab/perf.md
+          cat lab/perf.md >> "$GITHUB_STEP_SUMMARY"
       - name: Contact sheets and image diffs (ImageMagick)
         run: |
           cd lab
           montage surface/*.png -tile 4x -geometry 400x225+2+2 -background '#202020' sheet-surface.jpg
           montage stages/*.png -tile 4x -geometry 400x225+2+2 -background '#202020' sheet-stages.jpg
           montage game/production/*_13.jpg game/normal/*_13.jpg -tile 4x -geometry 480x216+2+2 -background '#202020' sheet-game-day.jpg
+          montage close/*.png -tile 3x -geometry 533x300+2+2 -background '#202020' sheet-close.jpg
           git -C .. fetch -q --depth 1 origin review/tallgrass-lab && git -C .. worktree add -q "$RUNNER_TEMP/prev" FETCH_HEAD || mkdir -p "$RUNNER_TEMP/prev"
+          # Candidate B checkpoint (lab commit for 1e8eb1b6): a comparison baseline,
+          # never an approval. Matched sheet rows: production | checkpoint B | revised.
+          git -C .. fetch -q --depth 1 origin "$CHECKPOINT_B" && git -C .. worktree add -q "$RUNNER_TEMP/ckb" "$CHECKPOINT_B" || mkdir -p "$RUNNER_TEMP/ckb"
+          m="$RUNNER_TEMP/matched"; mkdir -p "$m"; rows=()
+          add() { [ -f "$2" ] && cp "$2" "$m/$1.jpg" || convert -size 560x252 xc:'#202020' "$m/$1.jpg"; rows+=("$m/$1.jpg"); }
+          for v in f3q_13 side_13 r3q_13 front_13 f3q_22 r3q_22; do
+            add "$v production" "game/production/suv_$v.jpg"
+            add "$v checkpoint B" "$RUNNER_TEMP/ckb/game/normal/suv_$v.jpg"
+            add "$v revised B" "game/normal/suv_$v.jpg"
+          done
+          for v in close_13 medium_13; do
+            add "Low $v production" "game/low/production-suv_$v.jpg"
+            add "Low $v checkpoint B" "$RUNNER_TEMP/ckb/game/low/suv_$v.jpg"
+            add "Low $v revised B" "game/low/suv_$v.jpg"
+          done
+          montage -label '%t' "${rows[@]}" -tile 3x -geometry 560x252+3+3 -pointsize 14 -fill '#dddddd' -background '#202020' sheet-matched.jpg
           echo '{' > diff.json; first=1
           for f in surface/*.png stages/*.png; do
             p="$RUNNER_TEMP/prev/$f"; [ -f "$p" ] || continue
@@ -69,7 +95,14 @@ jobs:
             [ $first = 1 ] || echo ',' >> diff.json; first=0
             printf '"%s": %s' "$f" "${n%% *}" >> diff.json
           done
+          for v in f3q_13 side_13 r3q_13 front_13; do
+            f="game/normal/suv_$v.jpg"; p="$RUNNER_TEMP/ckb/$f"; [ -f "$p" ] || continue
+            n=$(compare -metric AE -fuzz 4% "$f" "$p" null: 2>&1 || true)
+            [ $first = 1 ] || echo ',' >> diff.json; first=0
+            printf '"vs-checkpoint-B/%s": %s' "$f" "${n%% *}" >> diff.json
+          done
           echo '}' >> diff.json
+          git -C .. worktree remove --force "$RUNNER_TEMP/ckb" 2>/dev/null || true
           cat measure.json diff.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()

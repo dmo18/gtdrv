@@ -13,8 +13,8 @@ PAINTS = {'black': ((0.01, 0.01, 0.012), 0.0, 0.06), 'silver': ((0.6, 0.61, 0.63
           'clay': ((0.55, 0.53, 0.5), 0.0, 0.55), 'orange': ((0.85, 0.3, 0.05), 0.0, 0.12)}
 VIEWS = {'f3q': (7.0, -5.2, 1.9), 'side': (0, -9.5, 1.2), 'r3q': (-7.0, -5.2, 2.0), 'front': (9.0, 0.0, 1.3)}
 # close-up of the front fender, hood and A-pillar junction (looks at JUNCTION)
-CLOSE = {'junction': (4.2, -3.6, 2.3)}
-JUNCTION = (1.4, -0.7, 1.05)
+CLOSE = {'junction': (4.2, -3.6, 2.3), 'fclose': (5.2, -1.9, 1.15), 'rclose': (-5.2, -1.9, 1.2)}
+AIM = {'junction': (1.4, -0.7, 1.05), 'fclose': (2.6, -0.45, 0.78), 'rclose': (-2.6, -0.45, 0.8)}
 if os.environ.get('DIAG_VIEWS'):
     VIEWS = {k: v for k, v in {**VIEWS, **CLOSE}.items() if k in os.environ['DIAG_VIEWS'].split(',')}
 
@@ -66,9 +66,10 @@ def stage_scene(body, paint):
     fm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.05, 0.05, 0.055, 1)
     floor.data.materials.append(fm)
     dm = diag_material(paint)
-    for i, slot in enumerate(body.material_slots):
-        if slot.material and slot.material.name.split('.')[0] in ('paint',):
-            body.material_slots[i].material = dm
+    for ob in (body if isinstance(body, list) else [body]):
+        for i, slot in enumerate(ob.material_slots):
+            if slot.material and slot.material.name.split('.')[0] in ('paint',):
+                ob.material_slots[i].material = dm
 
 
 def render(path, target=(0, 0, 0.9)):
@@ -81,7 +82,7 @@ def render(path, target=(0, 0, 0.9)):
     cam.data.lens = 50
     for name, loc in VIEWS.items():
         cam.location = loc
-        tg = JUNCTION if name in CLOSE else target
+        tg = AIM.get(name, target)
         d = [tg[i] - loc[i] for i in range(3)]
         cam.rotation_euler = (math.atan2(math.hypot(d[0], d[1]), -d[2]), 0, math.atan2(d[1], d[0]) - math.pi / 2)
         sc.render.filepath = f'{path}-{name}.png'
@@ -94,9 +95,15 @@ def main():
     stages = sys.argv[sys.argv.index('--stages') + 1].split(',') if '--stages' in sys.argv else ['A', 'B', 'C', 'D']
     paint = sys.argv[sys.argv.index('--paint') + 1] if '--paint' in sys.argv else 'black'
     for st in stages:
-        body = cage.build_body('C' if st == 'D' else st)
-        if st == 'D':
-            cage.split_glass(body)
+        if st == 'E':      # full assembly: pockets, lenses, trim, lips, wheels
+            parts, wheel, corners = cage.main()
+            wheel.hide_render = True
+            cage.split_glass(parts[0])
+            body = parts
+        else:
+            body = cage.build_body('C' if st == 'D' else st)
+            if st == 'D':
+                cage.split_glass(body)
         stage_scene(body, paint)
         render(os.path.join(out, f'{st}-{paint}'))
 
