@@ -54,7 +54,7 @@
         "roughness.jpg"
       ],
       "resolution": "512px JPG",
-      "intendedUse": "Art Deco stucco walls",
+      "intendedUse": "Art Deco stucco walls (tint pastel: pink, mint, turquoise, lemon)",
       "usedIn": [],
       "promoted": false
     },
@@ -131,6 +131,44 @@
       ],
       "resolution": "512px JPG",
       "intendedUse": "pool deck / hotel tiles",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "Terrazzo013",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Terrazzo013",
+      "download": "https://ambientcg.com/get?file=Terrazzo013_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "Miami Art Deco lobby and plaza terrazzo",
+      "usedIn": [],
+      "promoted": false
+    },
+    {
+      "assetId": "Planks037A",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Planks037A",
+      "download": "https://ambientcg.com/get?file=Planks037A_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "beach boardwalk and lifeguard stand planks",
       "usedIn": [],
       "promoted": false
     },

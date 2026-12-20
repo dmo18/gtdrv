@@ -27,4 +27,5 @@ Add assets: edit `ASSETS` in `scripts/cc0/fetch.py`, then run
 `python3 -I scripts/cc0/fetch.py assets/cc0 512`.
 
 Selection is American-only: plain concrete sidewalks, US-style asphalt and
-lane paint, Miami stucco, sand and travertine pool deck.
+lane paint, pastel Art Deco stucco, terrazzo, boardwalk planks, sand and
+travertine pool deck (Miami styles).
