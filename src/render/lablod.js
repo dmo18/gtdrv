@@ -176,6 +176,11 @@ export function clusterLod(parts, target, lo = target * 0.7, hi = target * 1.3) 
 // pins open borders and the seams between surface classes (paint to glass,
 // lamp to body), so windows, lamps and the outline stay where they were.
 const SEAM_W = 8, FLIP_COS = 0.2;
+// Paint darker than TONE_SPLIT (luminance) keeps its colors apart as group
+// TONE. The edge between the tones is not pinned like a class seam: pinned
+// it held the truck's paint (18% to 5% off) but cost every two-tone car
+// outline at the far level (levelcheck consistency, 0.58.54).
+const TONE_SPLIT = 0.6, TONE = 16;
 // Small parts that carry a car's identity cost more to move: lamps (GLOW),
 // plates, chrome trim and windows keep their area at the lighter levels.
 const CLS_W = [1, 1, 1, 2, 2, 1, 1, 3, 6, 1, 1, 1, 1, 1, 1, 1];
@@ -214,10 +219,17 @@ function collapse(src, targets) {
     const a = wid[idx[f * 3]], b = wid[idx[f * 3 + 1]], c = wid[idx[f * 3 + 2]];
     F[f * 3] = a; F[f * 3 + 1] = b; F[f * 3 + 2] = c;
     FK[f] = cls[idx[f * 3]] | 0;
+    // Paint in two tones (a white cab over gray trim) keeps two colors per
+    // vertex, so a merge no longer spreads the gray over the white.
+    if (FK[f] === 0) {
+      let lum = 0;
+      for (let j = 0; j < 3; j++) { const s = idx[f * 3 + j] * 3; lum += col[s] * 0.3 + col[s + 1] * 0.59 + col[s + 2] * 0.11; }
+      if (lum < 3 * TONE_SPLIT) FK[f] = TONE;
+    }
     if (a === b || b === c || a === c) continue;
     live[f] = 1; faces++;
     for (let j = 0; j < 3; j++) {
-      const s = idx[f * 3 + j], v = F[f * 3 + j], key = v * 16 + FK[f];
+      const s = idx[f * 3 + j], v = F[f * 3 + j], key = v * 32 + FK[f];
       let e = attr.get(key);
       if (!e) attr.set(key, e = [0, 0, 0, 0]);
       e[0] += col[s * 3]; e[1] += col[s * 3 + 1]; e[2] += col[s * 3 + 2]; e[3]++;
@@ -225,9 +237,9 @@ function collapse(src, targets) {
   }
   // Output: one vertex per (vertex, class, smoothed normal), as cluster() does.
   const colorOf = (v, k) => {
-    const e = attr.get(v * 16 + k);
+    const e = attr.get(v * 32 + k);
     if (e) return e;
-    for (let j = 0; j < 16; j++) { const g = attr.get(v * 16 + j); if (g) return g; }
+    for (let j = 0; j < 32; j++) { const g = attr.get(v * 32 + j); if (g) return g; }
     return [1, 1, 1, 1];
   };
   const Q = new Float64Array(nv * 10), vf = Array.from({ length: nv }, () => []);
@@ -246,7 +258,7 @@ function collapse(src, targets) {
     if (l > 1e-12) {
       const a = n3[0] / l, b = n3[1] / l, c = n3[2] / l, o = F[f * 3] * 3;
       const d = -(a * P[o] + b * P[o + 1] + c * P[o + 2]);
-      for (let j = 0; j < 3; j++) planeQ(Q, F[f * 3 + j] * 10, a, b, c, d, (l / 2) * CLS_W[FK[f]]);
+      for (let j = 0; j < 3; j++) planeQ(Q, F[f * 3 + j] * 10, a, b, c, d, (l / 2) * CLS_W[FK[f] & 15]);
     }
     for (let j = 0; j < 3; j++) {
       const u = F[f * 3 + j], v = F[f * 3 + (j + 1) % 3];
@@ -254,7 +266,7 @@ function collapse(src, targets) {
       const key = u < v ? u * nv + v : v * nv + u;
       const e = edges.get(key);
       if (!e) edges.set(key, [u < v ? u : v, u < v ? v : u, 1, FK[f], f]);
-      else { e[2]++; if (e[3] !== FK[f]) e[3] = 255; }
+      else { e[2]++; if ((e[3] & 15) !== (FK[f] & 15)) e[3] = 255; }
     }
   }
   // Open borders and class seams: a plane through the edge, upright on its face.
@@ -353,12 +365,12 @@ function collapse(src, targets) {
       if (a === u) F[f * 3] = v; else if (b === u) F[f * 3 + 1] = v; else F[f * 3 + 2] = v;
       vf[v].push(f);
     }
-    for (let k = 0; k < 16; k++) {
-      const eu = attr.get(u * 16 + k);
+    for (let k = 0; k < 32; k++) {
+      const eu = attr.get(u * 32 + k);
       if (!eu) continue;
-      const ev = attr.get(v * 16 + k);
+      const ev = attr.get(v * 32 + k);
       if (ev) for (let j = 0; j < 4; j++) ev[j] += eu[j];
-      else attr.set(v * 16 + k, eu);
+      else attr.set(v * 32 + k, eu);
     }
     dead[u] = 1; vf[u] = [];
     ver[v]++;
@@ -414,12 +426,12 @@ function finish(P, tri, tk, colorOf) {
       let x = 0, y = 0, z = 0;
       for (let q = deg[k]; q < deg[k + 1]; q++) {
         const g = inc[q];
-        if (tk[g] === tk[f] && U[f * 3] * U[g * 3] + U[f * 3 + 1] * U[g * 3 + 1] + U[f * 3 + 2] * U[g * 3 + 2] >= CREASE) { x += Fn[g * 3]; y += Fn[g * 3 + 1]; z += Fn[g * 3 + 2]; }
+        if ((tk[g] & 15) === (tk[f] & 15) && U[f * 3] * U[g * 3] + U[f * 3 + 1] * U[g * 3 + 1] + U[f * 3 + 2] * U[g * 3 + 2] >= CREASE) { x += Fn[g * 3]; y += Fn[g * 3 + 1]; z += Fn[g * 3 + 2]; }
       }
       let l = Math.hypot(x, y, z);
       if (l < 1e-12) { x = U[f * 3]; y = U[f * 3 + 1]; z = U[f * 3 + 2]; l = Math.hypot(x, y, z) || 1; }
       x /= l; y /= l; z /= l;
-      const key = (k * 16 + tk[f]) * 1e6 + Math.round((x + 1) * 49) * 1e4 + Math.round((y + 1) * 49) * 100 + Math.round((z + 1) * 49);
+      const key = (k * 32 + tk[f]) * 1e6 + Math.round((x + 1) * 49) * 1e4 + Math.round((y + 1) * 49) * 100 + Math.round((z + 1) * 49);
       let v = split.get(key);
       if (v === undefined) {
         v = outK.length;
@@ -428,7 +440,7 @@ function finish(P, tri, tk, colorOf) {
         outP.push(P[k * 3], P[k * 3 + 1], P[k * 3 + 2]);
         outC.push(c[0] / c[3], c[1] / c[3], c[2] / c[3]);
         outN.push(x, y, z);
-        outK.push(tk[f]);
+        outK.push(tk[f] & 15);
       }
       out[f * 3 + j] = v;
     }
@@ -482,14 +494,123 @@ function lift(m, d) {
   for (let i = 0; i < m.position.length; i++) m.position[i] += m.normal[i] * d;
   return m;
 }
+// The lighter levels' wheels, built round instead of collapsed. Collapsing
+// a 2,000 to 3,000 triangle wheel (tire, rim, spokes, hub) down to 20 to
+// 100 triangles left a few spikes (Low graphics draws the 40-triangle wheel
+// on every close traffic car but one: the owner's "triangles" complaint).
+// A tire of `s` sides with smooth normals round the tread, a sidewall ring
+// in the tire's color down to the rim, and the rim as a flat disc in the
+// rim's color, fitted to the source wheel (radius, width, rim radius, the
+// tire and rim colors, which side faces out). Triangles: 5s - 2, or 3s - 2
+// without the sidewall ring at the smallest budgets.
+const TIRE = 5, ALLOY = 6;
+export function roundWheel(wheel, budget, { disc = true, sides: fixedSides = 0 } = {}) {
+  const P = wheel.position, C = wheel.color, K = wheel.cls, n = P.length / 3;
+  let R = 0, z0 = Infinity, z1 = -Infinity, rimR = 0;
+  const tire = [0, 0, 0, 0], rim = [0, 0, 0, 0];
+  let rimZ = 0, rimN = 0;
+  for (let i = 0; i < n; i++) {
+    const r = Math.hypot(P[i * 3], P[i * 3 + 1]), z = P[i * 3 + 2];
+    if (r > R) R = r;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+    const k = K ? K[i] : r > R * 0.8 ? TIRE : ALLOY;
+    const acc = k === TIRE ? tire : k === ALLOY ? rim : null;
+    if (!acc) continue;
+    acc[0] += C[i * 3]; acc[1] += C[i * 3 + 1]; acc[2] += C[i * 3 + 2]; acc[3]++;
+    if (k === ALLOY) { rimZ += z; rimN++; if (r > rimR) rimR = r; }
+  }
+  for (const a of [tire, rim]) for (let j = 0; j < 3; j++) a[j] /= Math.max(1, a[3]);
+  if (!rim[3]) { rim[0] = rim[1] = rim[2] = 0.35; }
+  if (!rimR || rimR > R * 0.92) rimR = R * 0.68;
+  // The rim's side faces out (+z for a wheel as modeled).
+  const out = rimN && rimZ / rimN < (z0 + z1) / 2 ? -1 : 1;
+  const zo = out > 0 ? z1 : z0, zi = out > 0 ? z0 : z1;
+  // Colors as the wheel is seen from the side: the area-weighted mean of the
+  // faces looking out, inside the rim radius (spokes, hub, brake and the
+  // gaps between them) and outside it (the sidewall). A plain mean of the
+  // rim's vertices turned a dark wheel with red accents brown.
+  const I = wheel.index, seen = [[0, 0, 0, 0], [0, 0, 0, 0]];
+  if (I) for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const area = Math.hypot(nx, ny, nz) / 2;
+    if (!(area > 0) || (nz * out) / (2 * area) < 0.3) continue;
+    const r = Math.hypot((P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3);
+    const acc = seen[r > rimR ? 0 : 1];
+    for (let j = 0; j < 3; j++) acc[j] += (area * (C[a + j] + C[b + j] + C[c + j])) / 3;
+    acc[3] += area;
+  }
+  const side = seen[0][3] > 0 ? seen[0].map((x) => x / seen[0][3]) : tire;
+  // Spokes cover only part of the rim's disc: the rest shows the dark
+  // brake and the gaps behind them, taken here in the tire's color.
+  const discA = Math.PI * rimR * rimR, cover = Math.min(seen[1][3], discA);
+  if (cover > 0) for (let j = 0; j < 3; j++) rim[j] = (seen[1][j] * (cover / seen[1][3]) + (discA - cover) * tire[j]) / discA;
+  // Three shapes by budget: from 60 triangles a sidewall ring in the tire's
+  // color and a rim disc (5s - 2); from 30 a fan from a rim-colored hub to
+  // tire-colored edges (3s: the tire reads as a dark rim round a lighter
+  // center, with twice the sides of the ring shape); below that a plain
+  // disc (3s - 2). Sides fit the budget (the ring 1.1 times it: the caller
+  // hands the extra back from the body, the level total stays).
+  const ring = budget >= 60, fan = !ring && budget >= 30;
+  const room = ring ? budget * 1.1 : budget;
+  const per = ring ? 5 : 3, fixed = ring || !fan ? 2 : 0;
+  let sides = 5;
+  while (per * (sides + 1) - fixed <= room) sides++;
+  if (fixedSides) sides = fixedSides;
+  const pos = [], nor = [], col = [], cls = [], idx = [];
+  const vert = (x, y, z, nx, ny, nz, c, k) => {
+    pos.push(x, y, z); nor.push(nx, ny, nz); col.push(c[0], c[1], c[2]); cls.push(k);
+    return cls.length - 1;
+  };
+  const tread = [], wall = [], face = [];
+  for (let j = 0; j < sides; j++) {
+    const a = (2 * Math.PI * j) / sides, x = Math.cos(a), y = Math.sin(a);
+    tread.push([vert(R * x, R * y, zi, x, y, 0, tire, TIRE), vert(R * x, R * y, zo, x, y, 0, tire, TIRE)]);
+    if (ring) wall.push([vert(R * x, R * y, zo, 0, 0, out, side, TIRE), vert(rimR * x, rimR * y, zo, 0, 0, out, side, TIRE)]);
+    if (disc) face.push(ring ? vert(rimR * x, rimR * y, zo, 0, 0, out, rim, ALLOY) : vert(R * x, R * y, zo, 0, 0, out, fan ? side : rim, fan ? TIRE : ALLOY));
+  }
+  // Winding: faces point out (tread away from the axle, caps along `out`).
+  const tri = (a, b, c) => (out > 0 ? idx.push(a, b, c) : idx.push(a, c, b));
+  for (let j = 0; j < sides; j++) {
+    const k = (j + 1) % sides;
+    const [a0, a1] = tread[j], [b0, b1] = tread[k];
+    if (out > 0) idx.push(a0, b0, b1, a0, b1, a1); else idx.push(a0, b1, b0, a0, a1, b1);
+    if (ring) { const [o0, i0] = wall[j], [o1, i1] = wall[k]; tri(o0, o1, i1); tri(o0, i1, i0); }
+  }
+  if (disc && fan) {
+    const hub = vert(0, 0, zo, 0, 0, out, rim, ALLOY);
+    for (let j = 0; j < sides; j++) tri(hub, face[j], face[(j + 1) % sides]);
+  } else if (disc) for (let j = 1; j < sides - 1; j++) tri(face[0], face[j], face[j + 1]);
+  return { position: Float32Array.from(pos), normal: Float32Array.from(nor), color: Float32Array.from(col), cls: Float32Array.from(cls), index: Uint16Array.from(idx) };
+}
+
+// The near wheel (Low's closest car, traffic inside the L0 range): the
+// tire is built round (NEAR_TIRE_SIDES, tread and sidewall ring) and only
+// the rim, spokes and hub are collapsed into what is left of the budget, so
+// the outline stays a circle while the spoke design is kept (collapsing
+// the whole wheel left a polygon outline).
+const NEAR_TIRE_SIDES = 24;
+export function nearWheel(wheel, budget) {
+  const tire = roundWheel(wheel, budget, { disc: false, sides: NEAR_TIRE_SIDES });
+  const K = wheel.cls, I = wheel.index, keep = [];
+  for (let t = 0; t < I.length; t += 3) if (!K || K[I[t]] !== TIRE) keep.push(I[t], I[t + 1], I[t + 2]);
+  const rim = collapseLod([{ ...wheel, index: Uint32Array.from(keep) }], budget - tire.index.length / 3);
+  return merged([rim, tire]);
+}
+
 export function reduceFleet({ body, glass, lamps, wheel, at }) {
   const lampN = LEVELS.map((t) => Math.round(t * LAMP_SHARE)), wheelN = LEVELS.map((t) => Math.floor((t * WHEEL_SHARE) / at.length));
   // One collapse per part for all its levels (each level continues the last,
   // so the near level is the same as a pass of its own): 0.58.22 ran the body
   // and the wheel down from full detail twice, most of a model's time.
-  const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - wheelN[i] * at.length)]);
+  const W = wheelN.map((t) => roundWheel(wheel, t));
+  // The body takes what the lamps and the round wheels leave of each level.
+  const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - (W[i].index.length / 3) * at.length)]);
   const Lp = collapseLevels([lamps], lampN);
-  const [wheelNear, ...W] = collapseLevels([wheel], [LAB_WHEEL_TRIS, ...wheelN]);
+  const wheelNear = nearWheel(wheel, LAB_WHEEL_TRIS);
   const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
   return { near, wheel: wheelNear, mid, low, far };
 }

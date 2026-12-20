@@ -111,6 +111,14 @@ physical, or implemented with verified.
   methods (e.g. headless Blender); keep whichever looks clearly better.
   Comparisons record the candidate branch and generator commit; never show
   an obsolete or rejected design as current.
+- [fact] Blender Lab (`blender-lab.yml`, `scripts/blender-lab/`, 2026-12-20,
+  D: Blender runs only in GitHub Actions, never in chat): headless bpy removes
+  faces no camera sees (13 to 31 percent of a body) and bakes occlusion, then
+  the game's own reduceFleet makes the levels at unchanged budgets; output is
+  drop-in `dist/lod/<key>.js` plus before/after sheets on `review/blender-lab`.
+  Blender's Decimate at 1,000/500 triangles tore bodies: keep lablod.js for
+  reduction. No Blender MCP is reachable from cloud sessions (it drives a
+  Blender on the owner's own computer; same bpy API).
 - Preserve identity, dimensions, paint and silhouette at every distance.
 - Past defects (several fixed; verify before reopening): peeling skins,
   see-through bodies, floating lamps, visible internals, wrong model or color,

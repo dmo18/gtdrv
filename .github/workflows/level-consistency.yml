@@ -1,0 +1,58 @@
+name: Level consistency
+# Owner directive section 10: does each car stay the same car as it changes
+# distance level? scripts/lod-audit/consistency.mjs measures outline change,
+# position jump, paint change and moving parts for every fleet model's levels
+# and level swaps (Normal and Low), on this commit and on the default branch,
+# so a change shows its before and after. Node only (no browser): a few
+# minutes. Report only: the limits will be set from this baseline.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['src/render/lablod.js', 'src/render/levelcheck.js', 'src/render/vehiclemesh.js', 'src/render/models/**', 'scripts/lod-audit/**', '.github/workflows/level-consistency.yml']
+permissions:
+  contents: read
+concurrency:
+  group: level-consistency-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: This commit
+        run: mkdir -p build && node scripts/lod-audit/consistency.mjs --json build/consistency-head.json --md build/consistency-head.md > /dev/null
+      - name: Default branch (before)
+        run: |
+          base="${{ github.event.pull_request.base.sha || github.event.repository.default_branch }}"
+          git worktree add -q /tmp/base "$base" 2>/dev/null || git worktree add -q /tmp/base "origin/$base"
+          cp scripts/lod-audit/consistency.mjs /tmp/base/scripts/lod-audit/consistency.mjs
+          cp src/render/levelcheck.js /tmp/base/src/render/levelcheck.js
+          (cd /tmp/base && npm ci --no-audit --no-fund > /dev/null && node scripts/lod-audit/consistency.mjs --json "$GITHUB_WORKSPACE/build/consistency-base.json" > /dev/null)
+      - name: Summary
+        run: |
+          node -e "
+            const h = require('./build/consistency-head.json'), b = require('./build/consistency-base.json');
+            const B = Object.fromEntries(b.map((r) => [r.key, r]));
+            const pairs = Object.keys(h[0].pairs), pct = (x) => (x * 100).toFixed(2) + '%';
+            const lines = ['## Level consistency, mean over ' + h.length + ' models (before -> after)', '', '| Swap | Outline change | Paint change | Parts moved |', '|---|---|---|---|'];
+            for (const p of pairs) {
+              const m = (rows, k) => rows.reduce((s, r) => s + r.pairs[p][k], 0) / rows.length;
+              const bb = b.filter((r) => r.pairs[p]);
+              lines.push('| ' + p + ' | ' + ['silhouette', 'paint', 'parts'].map((k) => pct(m(bb, k)) + ' -> ' + pct(m(h, k))).join(' | ') + ' |');
+            }
+            require('fs').writeFileSync('build/consistency-summary.md', lines.join('\n') + '\n');
+          "
+          cat build/consistency-summary.md build/consistency-head.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: level-consistency
+          retention-days: 14
+          path: build/consistency-*

@@ -1,0 +1,107 @@
+name: Blender Lab
+# Reruns the game's car graphics through headless Blender (pip bpy, CPU) at
+# the same triangle budgets, and renders matched before/after pictures with
+# the game's own renderer. Evidence for D's review, never a promotion: the
+# game keeps shipping its own levels until D approves a sheet.
+# Pipeline (scripts/blender-lab/): dump.mjs (game's exact reduction input) ->
+# prepare.py (Blender: remove faces no camera sees, bake occlusion) ->
+# pack.mjs (the game's own reducer at the same budgets, drop-in dist/lod
+# files) -> seen cars before/after -> sheet.py (contact sheet + summary).
+# Token-light: read the run summary and before-after.jpg only.
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: 'Model keys, comma separated, or "all"'
+        default: 'baywood-grand,sedan,sports,muscle,convertible,suv,crewcab,pickup,midsize'
+      shots:
+        description: 'Render before/after pictures'
+        type: boolean
+        default: true
+  push:
+    branches: ['claude/project-thread-foxfe7']
+    paths: ['scripts/blender-lab/**', '.github/workflows/blender-lab.yml']
+permissions:
+  contents: write
+concurrency:
+  group: blender-lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  MODELS: ${{ github.event.inputs.models || 'baywood-grand,sedan,sports,muscle,convertible,suv,crewcab,pickup,midsize' }}
+  SHOTS: ${{ github.event.inputs.shots || 'true' }}
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/workflows/blender-lab.yml
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install bpy==5.3.1 pillow==11.3.0
+          if [ "$SHOTS" = "true" ]; then npx playwright install --with-deps chromium; fi
+      - name: Dump the game's reduction input
+        run: node scripts/blender-lab/dump.mjs build/blender-lab/in "$MODELS"
+      # Per-model cache: a model is rebuilt only when its input or prepare.py changed.
+      - uses: actions/cache@v4
+        with:
+          path: build/blender-lab/prep
+          key: blender-lab-${{ hashFiles('scripts/blender-lab/prepare.py') }}-${{ hashFiles('build/blender-lab/in/manifest.json') }}
+          restore-keys: blender-lab-${{ hashFiles('scripts/blender-lab/prepare.py') }}-
+      - name: Prepare in Blender
+        run: |
+          mkdir -p build/blender-lab/prep
+          node -e "
+            const m = require('./build/blender-lab/in/manifest.json'); const fs = require('fs');
+            for (const [k, v] of Object.entries(m)) {
+              const h = 'build/blender-lab/prep/' + k + '.hash';
+              if (!(fs.existsSync(h) && fs.readFileSync(h, 'utf8') === v.hash && fs.existsSync('build/blender-lab/prep/' + k + '.json'))) console.log(k);
+            }" > todo.txt
+          echo "rebuilding: $(tr '\n' ' ' < todo.txt) (cached: the rest)"
+          xargs -a todo.txt -P 4 -I{} sh -c 'AO_SAMPLES=64 python scripts/blender-lab/prepare.py build/blender-lab/in/{}.json build/blender-lab/prep/{}.json > build/blender-lab/prep/{}.log 2>&1 && grep -h "^\[\|^{} " build/blender-lab/prep/{}.log'
+          node -e "
+            const m = require('./build/blender-lab/in/manifest.json'); const fs = require('fs');
+            for (const [k, v] of Object.entries(m)) if (fs.existsSync('build/blender-lab/prep/' + k + '.json')) fs.writeFileSync('build/blender-lab/prep/' + k + '.hash', v.hash);"
+      - name: Reduce with the game's reducer and pack (budget guard)
+        run: node scripts/blender-lab/pack.mjs build/blender-lab/prep build/blender-lab/in build/blender-lab/lod "$MODELS" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Before/after in the game renderer (Low)
+        if: env.SHOTS == 'true'
+        run: |
+          npm run build
+          cp -r dist/lod /tmp/prodlod
+          node scripts/seen.mjs cars --no-build --shots-only --pics=low --chase --tag=before
+          cp build/blender-lab/lod/*.js dist/lod/
+          node scripts/seen.mjs cars --no-build --shots-only --pics=low --chase --tag=after
+          cp /tmp/prodlod/*.js dist/lod/
+      - name: Sheet and summary
+        run: |
+          python scripts/blender-lab/sheet.py docs/preview build/blender-lab/lod/report.json review
+          cp build/blender-lab/lod/*.js build/blender-lab/lod/report.json review/ 2>/dev/null || true
+          cat review/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blender-lab
+          retention-days: 14
+          path: |
+            review/
+            build/blender-lab/prep/*.log
+      - name: Publish sheets to review/blender-lab (not part of the game)
+        if: success() && env.SHOTS == 'true'
+        run: |
+          mkdir -p /tmp/pub && cp review/*.jpg review/summary.md /tmp/pub/
+          echo "Run ${{ github.run_id }} at ${{ github.sha }}" >> /tmp/pub/summary.md
+          cd /tmp/pub
+          git init -q -b review/blender-lab
+          git config user.name 'github-actions' && git config user.email 'github-actions@users.noreply.github.com'
+          git add -A && git commit -qm "Blender Lab sheets for ${{ github.sha }}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" review/blender-lab
