@@ -12,6 +12,11 @@ import cage
 PAINTS = {'black': ((0.01, 0.01, 0.012), 0.0, 0.06), 'silver': ((0.6, 0.61, 0.63), 0.9, 0.18),
           'clay': ((0.55, 0.53, 0.5), 0.0, 0.55), 'orange': ((0.85, 0.3, 0.05), 0.0, 0.12)}
 VIEWS = {'f3q': (7.0, -5.2, 1.9), 'side': (0, -9.5, 1.2), 'r3q': (-7.0, -5.2, 2.0), 'front': (9.0, 0.0, 1.3)}
+# close-up of the front fender, hood and A-pillar junction (looks at JUNCTION)
+CLOSE = {'junction': (4.2, -3.6, 2.3)}
+JUNCTION = (1.4, -0.7, 1.05)
+if os.environ.get('DIAG_VIEWS'):
+    VIEWS = {k: v for k, v in {**VIEWS, **CLOSE}.items() if k in os.environ['DIAG_VIEWS'].split(',')}
 
 
 def diag_material(paint):
@@ -76,7 +81,8 @@ def render(path, target=(0, 0, 0.9)):
     cam.data.lens = 50
     for name, loc in VIEWS.items():
         cam.location = loc
-        d = [target[i] - loc[i] for i in range(3)]
+        tg = JUNCTION if name in CLOSE else target
+        d = [tg[i] - loc[i] for i in range(3)]
         cam.rotation_euler = (math.atan2(math.hypot(d[0], d[1]), -d[2]), 0, math.atan2(d[1], d[0]) - math.pi / 2)
         sc.render.filepath = f'{path}-{name}.png'
         bpy.ops.render.render(write_still=True)

@@ -71,8 +71,14 @@ def belt_z(x):
     return 1.06 + 0.09 * sm(0.8, -2.0, x)       # wedge: the belt kicks up toward the tail
 
 
+def _hood_u(x):
+    return min(1.0, max(0.0, (x - WS_B) / (2.66 - WS_B)))
+
+
 def hood_z(x):
-    return belt_z(x) + 0.04 - 0.1 * sm(1.7, 2.66, x)
+    # one smooth parabolic droop from the cowl to the nose (C1 at the cowl):
+    # a smoothstep over uneven stations rippled the reflections
+    return belt_z(x) + 0.04 - 0.09 * _hood_u(x) ** 2
 
 
 def roof_z(x):
@@ -88,8 +94,13 @@ def profile(x, zf, k, kind):
     p = [(0.0, zf), ((hw - 0.2) * k, zf), (hw - 0.05, zf + 0.12), (hw - 0.005 + fl * 0.7, 0.6), (hw + fl, zs), (hw - 0.03, zb)]
     if kind == 'hood':
         zh = hood_z(x)
-        dome = 0.03 * sm(1.5, 1.9, x) * sm(2.55, 2.2, x)      # restrained central power dome
-        p += [(hw - 0.07, zb + 0.015), (hw - 0.22, zh), (hw - 0.48, zh + 0.012 + dome * 0.4), (0.0, zh + 0.02 + dome)]
+        u = _hood_u(x)
+        dome = 0.025 * 4 * u * (1 - u)                        # restrained central power dome
+        # at the cowl the hood points sit under the A-pillar base, then fan in toward
+        # the nose: no sideways shear between the last windshield station and the hood
+        c = (1 - u) ** 2
+        p += [(hw - 0.07, zb + 0.015 - 0.05 * u * u), (hw - 0.22 + 0.1 * c, zh), (hw - 0.48 + 0.26 * c, zh + 0.012 + dome * 0.4),
+              (0.0, zh + 0.02 + dome)]
     elif kind == 'deck':
         p += [(hw - 0.07, zb + 0.02), (hw - 0.22, zb + 0.05), (hw - 0.5, zb + 0.06), (0.0, zb + 0.065)]
     else:
@@ -143,14 +154,19 @@ def build_cage():
     cl = bm.edges.layers.float.get('crease_edge') or bm.edges.layers.float.new('crease_edge')
     CR = {2: 0.9, 4: 1.0, 5: 1.0, 6: 1.0, 7: 0.85}
     # crease edges that run along the car at one profile index
-    vid = {}
+    # The glass-base and roof-edge creases (6, 7) belong to the greenhouse only:
+    # carried onto the hood and deck they fold the panel into ripples.
+    vid, vkind = {}, {}
     for (left, right, kind, x) in rows:
         for j in range(NP):
-            vid[left[j]] = j
-            vid[right[j]] = j
+            vid[left[j]] = vid[right[j]] = j
+            vkind[left[j]] = vkind[right[j]] = kind
+    soft = {'hood', 'deck'}
     for e in bm.edges:
         a, b = e.verts
         if a in vid and b in vid and vid[a] == vid[b] and vid[a] in CR and abs(a.co.x - b.co.x) > 1e-4:
+            if vid[a] >= 6 and (vkind[a] in soft or vkind[b] in soft):
+                continue
             e[cl] = CR[vid[a]]
     # cap borders: crisp face and tailgate edges
     for idx in (0, len(rows) - 1):
