@@ -85,7 +85,7 @@ def profile(x, zf, k, kind):
     hw = HW * k
     zb = belt_z(x)
     zs = zb - 0.17          # shoulder crease (top of the haunch)
-    p = [(0.0, zf), ((hw - 0.2) * k, zf), (hw - 0.09, zf + 0.12), (hw + 0.02 + fl * 0.8, 0.64), (hw + fl, zs), (hw - 0.03, zb)]
+    p = [(0.0, zf), ((hw - 0.2) * k, zf), (hw - 0.05, zf + 0.12), (hw - 0.005 + fl * 0.7, 0.6), (hw + fl, zs), (hw - 0.03, zb)]
     if kind == 'hood':
         zh = hood_z(x)
         dome = 0.03 * sm(1.5, 1.9, x) * sm(2.55, 2.2, x)      # restrained central power dome
@@ -164,7 +164,7 @@ def build_cage():
         kind = rows[i][2] if rows[i][2] == rows[i + 1][2] else (rows[i][2] + rows[i + 1][2])
         top = j >= 6
         m = 0                                     # paint
-        if j <= 1 or (j == 2 and abs(rows[i][3]) < 2.4):
+        if j <= 0 or (j == 1 and abs(rows[i][3]) < 2.4):
             m = 1                                 # black underbody / sill
         if top:
             kinds = {rows[i][2], rows[i + 1][2]}
@@ -287,9 +287,28 @@ def details(body):
             x = loc.x if loc else -2.65
             out.append(cylinder('tip', 'chrome', (x - 0.03, s * y, 0.44), 0.042, 0.1, 'X', 18))
             out.append(cylinder('tip_in', 'black', (x - 0.075, s * y, 0.44), 0.032, 0.02, 'X', 16))
+    # rolled arch lips: a paint tube following each cut arch edge on the real
+    # side surface, with a dark flange inside it (candidate B, Codex review 4)
+    if os.environ.get('ARCH_LIP', '1') == '1':
+        from kit import tube
+        for ax in (AX, -AX):
+            for s in (1, -1):
+                pts, inner = [], []
+                for k in range(25):
+                    a = math.radians(-8 + 196 * k / 24)
+                    x, z = ax + (ARCH + 0.012) * math.cos(a), WR + (ARCH + 0.012) * math.sin(a)
+                    hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))
+                    if hit[0] is None:
+                        continue
+                    p = hit[0] + hit[1] * 0.008
+                    pts.append(tuple(p))
+                    inner.append((ax + (ARCH - 0.015) * math.cos(a), p.y - s * 0.03, WR + (ARCH - 0.015) * math.sin(a)))
+                if len(pts) > 3:
+                    out.append(tube('lip', 'paint', pts, 0.02, 8))
+                    out.append(tube('flange', 'black', inner, 0.022, 6))
     # integrated roof spoiler over the back glass
     zr = roof_z(BL_T)
-    out.append(block('spoiler', 'gloss_black', (BL_T - 0.16, -0.6, zr - 0.06), (BL_T + 0.02, 0.6, zr - 0.025), 0.012, 2))
+    out.append(block('spoiler', 'gloss_black', (BL_T - 0.02, -0.6, zr - 0.02), (BL_T + 0.16, 0.6, zr + 0.012), 0.012, 2))
     # mirrors and door handles
     for s in (1, -1):
         out.append(block('mirror', 'gloss_black', (1.08, s * (HW + 0.02) - 0.1, belt_z(1.1) + 0.06), (1.26, s * (HW + 0.02) + 0.1, belt_z(1.1) + 0.17), 0.03, 2))
