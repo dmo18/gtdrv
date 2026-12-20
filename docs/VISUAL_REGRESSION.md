@@ -44,6 +44,9 @@ vehicle: the promotion rule in `CLAUDE.md` still applies.
   ready in 120 s fails its scene.
 - The parked subject's pose (height, pitch, roll, suspension) is fixed
   before every draw: the camera is fitted to it.
+- Passers-by are left out of the street scenes: two High captures on GitHub
+  differed by one walking figure. The player's own character (on foot) and
+  the driver (cockpit) stay, and traffic stays.
 - Settle steps run their logic and camera, but only the last two draws reach
   the GPU, followed by gl.finish(): queued software-GL frames otherwise held
   the screenshot past 120 s.

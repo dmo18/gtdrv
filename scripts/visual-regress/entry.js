@@ -16,11 +16,12 @@ let defect = null;
 // the draw). Only the last two draws reach the GPU: queued software-GL frames
 // otherwise pile up behind the screenshot (a 2-core runner at Normal took
 // over 120 s to work off 90 street frames).
+let skipRender = false;
 function tick(n) {
-  const g = G(), r = g.renderer, real = r.render;
+  const g = G();
   try {
     for (let i = 0; i < n; i++) {
-      r.render = i >= n - 2 ? real : noRender;
+      skipRender = i < n - 2;
       hold();
       if (g.touch && g.touch.update) g.touch.update(1 / 60);
       g.step(1 / 60);
@@ -28,12 +29,31 @@ function tick(n) {
       g.draw(1, 1 / 60);
     }
   } finally {
-    r.render = real;
+    skipRender = false;
   }
   const s = g.cityMesh && g.cityMesh.userData.stream;
   if (s && s.flush) s.flush(g.camera);
 }
-function noRender() {}
+// Every draw goes through here (installed by hold()): skipped while settling,
+// and without the passers-by.
+function wrapRender() {
+  const r = G().renderer;
+  if (r.__vrWrapped) return;
+  const real = r.render;
+  r.render = function (scene, camera) {
+    if (skipRender) return undefined;
+    hidePeople();
+    return real.call(this, scene, camera);
+  };
+  r.__vrWrapped = true;
+}
+// Passers-by walk and animate on a schedule that a slow runner does not keep
+// (two High captures on GitHub differed by one walking figure): the street
+// scenes leave them out. The player's own character stays (on foot, cockpit).
+function hidePeople() {
+  const p = G().peds;
+  if (p && p.slots) for (const s of p.slots) if (s.mesh) s.mesh.visible = false;
+}
 // Wait for the GPU to finish the frame before the screenshot is taken.
 function finish() {
   const gl = G().renderer.getContext();
@@ -157,6 +177,7 @@ window.__vr = {
   hold() {
     const g = G();
     g.loop.stop();
+    wrapRender();
     if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; if (g.resize) g.resize(); }
     for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first']) g.progress.medals['hint_' + k] = 'bronze';
     g.__vrGas = g.__vrGas || (g.input.addSource ? g.input.addSource({ steer: 0, throttle: 0, brake: 1 }) : null);
