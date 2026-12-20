@@ -62,11 +62,6 @@
     "height": 1.68
    },
    "shell": {
-    "hoodBulge": {
-     "h": 0.02,
-     "w": 0.45,
-     "len": 0.9
-    },
     "archTrim": false,
     "liner": true,
     "lamps": "blade",
