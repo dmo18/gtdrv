@@ -8,7 +8,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity, REGION_IDS } from './regionfixture.js';
-import { ringArea, inJunctionArea, inIsland, isSimple, pointInRing, ISLE_MIN, edgePaint, stopDistance } from '../src/world/junctions.js';
+import { ringArea, inJunctionArea, inIsland, isSimple, pointInRing, ISLE_MIN, edgePaint, stopDistance, CW_NEAR, CW_FAR } from '../src/world/junctions.js';
 import { groundOf } from '../src/world/ground.js';
 
 const junctionNear = (c, x, z, r = 12) => {
@@ -118,12 +118,18 @@ test('crosswalks alone: painted, no stop bar, traffic does not stop', () => {
         if (e.length - geo.trim[2 * e.id] - geo.trim[2 * e.id + 1] < 12) continue;
         n++;
         assert.equal(stopDistance(c, e.id, end ? e.b : e.a), -1);
-        edgePaint(c, e, out);
-        // Two crosswalk lines across the road at its end, no stop bar.
+        out.length = 0;
+        const P = edgePaint(c, e, out) || out;
+        // Crosswalk bars (along the road, ladder style) at its end, and no
+        // stop bar (a line across the road) there.
         const d0 = end ? e.length - geo.trim[q] : geo.trim[q];
-        let cross = 0;
-        for (let k = 0; k + 5 < out.length; k += 6) if (out[k] === out[k + 2] && Math.abs(out[k] - d0) < 4) cross++;
-        assert.ok(cross >= 2, `${id} e${e.id} crosswalk lines ${cross}`);
+        let bars = 0, across = 0;
+        for (let k = 0; k + 5 < P.length; k += 6) {
+          if (P[k + 1] === P[k + 3] && Math.abs(Math.abs(P[k + 2] - P[k]) - (CW_FAR - CW_NEAR)) < 1e-6 && Math.min(Math.abs(P[k] - d0), Math.abs(P[k + 2] - d0)) < 4) bars++;
+          if (P[k] === P[k + 2] && Math.abs(P[k] - d0) < 6) across++;
+        }
+        assert.ok(bars >= 2, `${id} e${e.id} crosswalk bars ${bars}`);
+        assert.equal(across, 0, `${id} e${e.id} no stop bar`);
       }
     }
   }
