@@ -34,6 +34,20 @@ vehicle: the promotion rule in `CLAUDE.md` still applies.
 - `imagemagick.json` the pinned ImageMagick version.
 - `.github/workflows/visual-regress.yml`; tests `test/visual-regress.test.js`.
 
+## Repeatability rules (learned on GitHub's 2-core runners)
+- Wait for background loading to stop before the first picture and after
+  parking each vehicle (renderer geometries, textures, programs and scene
+  objects unchanged for 4 polls a second apart; 180 s at most, else the
+  scene fails). Worker-built traffic models and generated vehicle models
+  arrive on their own time.
+- Never capture a stand-in body: a vehicle whose generated model is not
+  ready in 120 s fails its scene.
+- The parked subject's pose (height, pitch, roll, suspension) is fixed
+  before every draw: the camera is fitted to it.
+- Settle steps run their logic and camera, but only the last two draws reach
+  the GPU, followed by gl.finish(): queued software-GL frames otherwise held
+  the screenshot past 120 s.
+
 ## Scenes (19 per tier, Low, Normal and High)
 Captured at 915x412, deviceScaleFactor 1, headless Chromium with SwiftShader,
 `?autostart` with the tier saved in settings (no quality probe), CSS motion
@@ -122,7 +136,8 @@ determinism and canary evidence in this section.
   capture all three tiers: the integration milestones.
 - Changes to the tool itself also run `selftest`: a second full capture of
   the same build must match the first (determinism), and four canaries
-  (paint, wheels, missing geometry, HUD shift injected with `--defect`, clean
+  (paint and wheels on the starter car's day view, missing geometry in the
+  studio, HUD shift; injected with `--defect`, clean
   and defective capture of the same scene subset) must each fail with their
   own finding kind.
 - Each tier captures on its own runner in parallel (about 2 to 10 minutes); one

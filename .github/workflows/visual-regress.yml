@@ -193,8 +193,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { defect: paint, scenes: 'starter-studio-side', expect: paint }
-          - { defect: wheels, scenes: 'starter-studio-side', expect: wheels }
+          - { defect: paint, scenes: 'starter-day-fq', expect: paint }
+          - { defect: wheels, scenes: 'starter-day-fq', expect: wheels }
           - { defect: geometry, scenes: 'starter-studio-fq', expect: geometry }
           - { defect: hud, scenes: 'hud-drive', expect: interface }
     steps:

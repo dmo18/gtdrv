@@ -141,6 +141,16 @@ function applyDefect() {
   }
 }
 
+let poseAt = null;
+function setPose() {
+  const v = G().vehicles[0], at = poseAt;
+  if (!v || !at) return;
+  v.x = v.px = at.x; v.z = v.pz = at.z; v.heading = v.pheading = at.heading;
+  v.y = v.py = v.vy = 0; v.vx = v.vz = v.speed = 0;
+  v.roll = v.pitch = v.rollV = v.pitchV = v.suspension = 0;
+  v.meshDirty = true;
+}
+
 window.__vr = {
   // The world held still: loop stopped, fixed clock, weather and hour, the
   // automatic quality governor off, the streets streamed in around the camera.
@@ -202,6 +212,28 @@ window.__vr = {
   isolate() {
     const o = G().scene.getObjectByName('lotcars');
     if (o) o.visible = false;
+  },
+  // Background work done: what the renderer holds (geometries, textures,
+  // programs) and the scene's objects, to compare between two polls.
+  // Worker-built traffic models, generated vehicle models and their
+  // reductions arrive on their own time; a picture waits until they stop.
+  footprint() {
+    const g = G(), m = g.renderer.info.memory;
+    let n = 0;
+    g.scene.traverse(() => { n++; });
+    return [m.geometries, m.textures, g.renderer.info.programs ? g.renderer.info.programs.length : 0, n].join('/');
+  },
+  // The parked subject's pose fixed before every draw: no settling bounce
+  // or suspension left from the steps before (the camera is fitted to it).
+  pose(at) {
+    const g = G();
+    poseAt = at;
+    if (!g.__vrPoseHook) {
+      g.__vrPoseHook = true;
+      const prev = g.renderFrame;
+      g.renderFrame = (dt) => { setPose(); prev(dt); };
+    }
+    setPose();
   },
   zones: () => vehicleZones(G().vehicles[0], 'vehicle'),
   finish,

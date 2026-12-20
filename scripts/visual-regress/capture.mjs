@@ -73,6 +73,25 @@ async function main() {
   process.exitCode = run.failures.length ? 1 : 0;
 }
 
+// Wait until background loading stops (the renderer's geometries, textures
+// and programs and the scene's objects unchanged over QUIET_POLLS polls a
+// second apart), drawing once per poll so uploads happen. A picture taken
+// while a model or texture is still arriving differs from run to run.
+const QUIET_POLLS = 4, SETTLE_MS = 180000;
+async function settle(page, what, failures) {
+  const t0 = Date.now();
+  let last = null, same = 0;
+  while (Date.now() - t0 < SETTLE_MS) {
+    const f = await page.evaluate(() => { window.__rw.draw(1, 0); if (window.__vr.finish) window.__vr.finish(); return window.__vr.footprint(); });
+    same = f === last ? same + 1 : 0;
+    last = f;
+    if (same >= QUIET_POLLS) return Date.now() - t0;
+    await page.waitForTimeout(1000);
+  }
+  failures.push(`${what}: background loading did not settle in ${SETTLE_MS / 1000} s`);
+  return -1;
+}
+
 async function captureTier(browser, base, tier, failures) {
   const dir = join(out, tier);
   mkdirSync(dir, { recursive: true });
@@ -90,6 +109,7 @@ async function captureTier(browser, base, tier, failures) {
   // Timed toasts and hints come and go with the clock: hidden in every scene.
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } .rw-toast, .rw-msg { visibility: hidden !important; }' });
   const held = await page.evaluate(() => window.__vr.hold());
+  await settle(page, `${tier} start`, failures);
   if (held.tier !== tier) failures.push(`${tier}: the page runs at ${held.tier} (quality ${held.quality})`);
   if (defect) await page.evaluate((d) => window.__vr.defect(d), defect);
   const rows = [];
@@ -132,6 +152,9 @@ async function captureTier(browser, base, tier, failures) {
             throw new Error(`the ${sc.spec} model was not ready in 120 s (a stand-in body would be drawn)`);
           }
           await page.evaluate((p) => window.__lab.place(p), spot);
+          await page.evaluate((a) => window.__vr.pose(a), at);
+          await page.evaluate(() => window.__lab.draw());
+          await settle(page, `${tier} ${sc.spec}`, failures);
           parked = sc.spec;
         }
         const box = await page.evaluate((h) => { window.__lab.hour(h); window.__lab.level('near', true); window.__lab.camera(null); window.__rw.time = 600; window.__vr.isolate(); window.__vr.applyDefect(); window.__lab.draw(); return window.__review.box(); }, frame.hour);
