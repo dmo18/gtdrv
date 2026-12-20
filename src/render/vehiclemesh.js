@@ -178,25 +178,48 @@ export function fleetShell(spec) {
 }
 
 function specEntry(spec) {
+  const e = specCache.get(modelKey(spec));
+  if (e) return e;
+  const parts = specEntryParts(spec);
+  for (;;) {
+    const s = parts.next();
+    if (s.done) return s.value;
+  }
+}
+// The same build, yielding between its meshes: the title's prebuild
+// (graphics.js) runs one step an idle slot. A whole car in one was a
+// 150 to 260 ms task at 4x CPU on GitHub's runner (glitch-lab title).
+export function* specEntryParts(spec) {
   let e = specCache.get(modelKey(spec));
   if (e) return e;
   if (spec.body === 'bike') return bikeEntry(spec);
   const fleet = isFleetModel(spec);
   let near = buildCar(spec, true);
+  yield;
   let wheel = wheelGeo(spec);
   let trim = 0;
   if (fleet && classOf(spec) !== 'heavy') {
     while (trim < FLEET_TRIM && nearTris(near, wheel) > FLEET_NEAR_FIT) {
       trim++;
       // Levels 1, 2, 4 and 5 change only the wheel; 3 the body's rings.
-      if (trim === 3) near = buildCar(spec, true, false, trim);
+      if (trim === 3) {
+        yield;
+        near = buildCar(spec, true, false, trim);
+        yield;
+      }
       wheel = wheelGeo(spec, false, trim);
     }
   }
+  yield;
   // Fleet bodies: L1 is one merged geometry (no glass or lamp mesh), L2
   // the 8-section shell.
   const mid = fleet ? { body: buildCarL1(spec), glass: EMPTY, lamps: null } : buildCar(spec, true, true);
+  yield;
   const far = fleet ? { body: fleetShell(spec) } : buildCar(spec, false);
+  yield;
+  // (Built meanwhile by a synchronous caller: keep that one.)
+  e = specCache.get(modelKey(spec));
+  if (e) return e;
   const sh = near.shape, gs = near.gh;
   const S = styleFor(spec);
   const { wr, tw, ax, az } = wheelLayout(spec);
