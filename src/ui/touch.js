@@ -135,7 +135,10 @@ export function createTouchControls(root, input, opts = {}) {
   // On foot the stick's ring and the RUN button each ask for the sprint; a
   // stick move never cancels a held RUN (it did: run, then a walk at the
   // next touch move).
-  const run = { stick: false, button: false };
+  // held: the stick is under a thumb on foot. RUN alone (owner 2026-12-20,
+  // "the run button doesn't do anything": it only sped up a walk the stick
+  // asked for) runs straight ahead, the way the camera looks.
+  const run = { stick: false, button: false, held: false };
   const layer = el('div', 'rw-touch rw-mode-car rw-steer-wheel', root);
   const MODES = ['foot', 'car', 'boat', 'plane', 'heli', 'tank'];
   // Gated elements show only in the modes listed by their rw-m-* classes.
@@ -377,7 +380,9 @@ export function createTouchControls(root, input, opts = {}) {
       zoneSide = 0;
       src.moveX = 0; src.moveY = 0; src.pitch = 0;
       run.stick = false;
+      run.held = false;
       src.sprint = run.button; // RUN may still be held
+      if (run.button && mode === 'foot') src.moveY = 1; // and runs on straight ahead
       if (!steerMode()) src.steer = 0;
       if (mode === 'tank') { src.throttle = 0; src.brake = 0; }
       wheel.classList.remove('rw-active');
@@ -410,6 +415,7 @@ export function createTouchControls(root, input, opts = {}) {
     const mag = Math.min(rawMag, 1);
     const live = mag >= STICK_DEAD;
     if (mode === 'foot') {
+      run.held = true;
       src.moveX = live ? nx : 0;
       src.moveY = live ? -ny : 0; // screen y grows downward; up is forward
       run.stick = stickSprint(rawMag, run.stick);
@@ -937,7 +943,8 @@ export function createTouchControls(root, input, opts = {}) {
   addAction({ id: 'reload', label: 'Reload', icon: 'reload', text: 'RELOAD', modes: ['foot', 'car', 'boat'], input: 'reload',
     visible: () => armed() && (mode === 'foot' || shown.drive === true) });
   addAction({ id: 'run', group: 'primary', slot: 'run', label: 'Run', icon: 'run', text: 'RUN', modes: ['foot'],
-    press() { run.button = true; src.sprint = true; }, release() { run.button = false; src.sprint = run.stick; }, buzz: false });
+    press() { run.button = true; src.sprint = true; input.press('run'); if (!run.held) src.moveY = 1; },
+    release() { run.button = false; src.sprint = run.stick; input.release('run'); if (!run.held) src.moveY = 0; }, buzz: false });
   // Compact (the reworked menu, settings.newMenu, on unless switched off): MAP and RESPAWN leave the fan. The minimap
   // opens the map (tap, tap again) and Respawn is in the pause menu's You column.
   addAction({ id: 'map', label: 'Map', icon: 'map', text: 'MAP', input: 'map', visible: () => !compact });
@@ -957,7 +964,7 @@ export function createTouchControls(root, input, opts = {}) {
     for (const c of cleanups) c();
     src.steer = 0; src.throttle = 0; src.brake = 0; src.handbrake = false; src.boost = false;
     src.moveX = 0; src.moveY = 0; src.sprint = false; src.pitch = 0;
-    run.stick = false; run.button = false;
+    run.stick = false; run.button = false; run.held = false;
     raw = 0;
     btn.left = false; btn.right = false; zoneSide = 0;
     drag.up();

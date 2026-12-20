@@ -161,8 +161,13 @@ export function stepWalker(w, controls, dt, world, camHeading = 0) {
   // held all along, it walks on steadily instead of running two seconds,
   // stalling one and running again (the owner's "runs, then slows, then
   // runs").
+  // A fresh press of RUN is a fresh ask too, even while the stick's ring
+  // still asks (owner 2026-12-20, "the run button doesn't do anything": the
+  // stick held at full after a long run left the walker winded at a walk,
+  // RUN dead, until the thumb lifted).
   const ask = !!(controls && controls.sprint);
-  if (!ask) w.letGo = true;
+  const fresh = !!(controls && typeof controls.pressed === 'function' && controls.pressed('run'));
+  if (!ask || fresh) w.letGo = true;
   if (w.winded && w.stamina >= WINDED_UNTIL && w.letGo) w.winded = false;
   const wantSprint = ask && mag > 0.1;
   w.sprinting = wantSprint && !w.winded && w.stamina > 0;
