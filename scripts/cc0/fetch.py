@@ -13,7 +13,7 @@ ASSETS = {  # id: intended use
   'PaintedPlaster017': 'Art Deco stucco walls',
   'Plaster001': 'plain stucco walls',
   'Ground054': 'beach sand',
-  'PavingStones138': 'sidewalks / plazas',
+  'Concrete046': 'American concrete sidewalks (score joints added in kit)',
   'Tiles141': 'pool deck / hotel tiles',
   'Rubber004': 'tire sidewalls (vehicle kit)',
   'DaySkyHDRI069A': 'daytime sky lighting (Blender Lab renders)',

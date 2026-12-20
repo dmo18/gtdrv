@@ -97,10 +97,10 @@
       "promoted": false
     },
     {
-      "assetId": "PavingStones138",
+      "assetId": "Concrete046",
       "type": "Material",
-      "source": "https://ambientcg.com/view?id=PavingStones138",
-      "download": "https://ambientcg.com/get?file=PavingStones138_1K-JPG.zip",
+      "source": "https://ambientcg.com/view?id=Concrete046",
+      "download": "https://ambientcg.com/get?file=Concrete046_1K-JPG.zip",
       "license": "CC0 1.0 Universal",
       "licenseUrl": "https://docs.ambientcg.com/license/",
       "licenseChecked": "2026-12-20",
@@ -111,7 +111,7 @@
         "roughness.jpg"
       ],
       "resolution": "512px JPG",
-      "intendedUse": "sidewalks / plazas",
+      "intendedUse": "American concrete sidewalks (score joints added in kit)",
       "usedIn": [],
       "promoted": false
     },

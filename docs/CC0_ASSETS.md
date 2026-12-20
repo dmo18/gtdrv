@@ -26,5 +26,5 @@ cc0.set_world_sky('EveningSkyHDRI049A')
 Add assets: edit `ASSETS` in `scripts/cc0/fetch.py`, then run
 `python3 -I scripts/cc0/fetch.py assets/cc0 512`.
 
-Note: PavingStones138 is mossy European cobble; a closer Miami sidewalk match
-is still wanted.
+Selection is American-only: plain concrete sidewalks, US-style asphalt and
+lane paint, Miami stucco, sand and travertine pool deck.
