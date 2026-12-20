@@ -278,8 +278,10 @@ def commercial_wheel(R, W, rim_r, holes=8, studs=8, dish=0.05, color='steel_whee
     return w
 
 
-def passenger_wheel(R, W, rim_r, spokes=5, color='rim'):
-    """Multi-spoke alloy on a lower tire (passenger families)."""
+def passenger_wheel(R, W, rim_r, spokes=5, color='rim', split=True, spoke_w=0.02):
+    """Multi-spoke alloy on a lower tire (passenger families). split: twin
+    spokes (the original look); split=False: one broad spoke per position,
+    spoke_w half-width at the rim (reads as a solid alloy at traffic range)."""
     h = W / 2
     prof = [(rim_r + 0.008, -h + 0.025, 0)]
     for t in (0.2, 0.5, 0.8, 0.95, 1.0):
@@ -295,8 +297,9 @@ def passenger_wheel(R, W, rim_r, spokes=5, color='rim'):
     parts = [t, rim, hub]
     for i in range(spokes):
         a = 2 * math.pi * i / spokes
-        for side in (-1, 1):
-            sp = prism('spoke', color, [(0.07, -0.014), (rim_r - 0.01, -0.02), (rim_r - 0.01, 0.02), (0.07, 0.014)], -0.012, 0.012, bev=0.006, seg=2)
+        for side in ((-1, 1) if split else (0,)):
+            w0, w1 = (0.014, spoke_w) if split else (spoke_w * 0.7, spoke_w)
+            sp = prism('spoke', color, [(0.07, -w0), (rim_r - 0.01, -w1), (rim_r - 0.01, w1), (0.07, w0)], -0.016 if not split else -0.012, 0.012, bev=0.006, seg=2)
             sp.rotation_euler = (0, -(a + side * 0.13), 0)
             sp.location = (0, -h + 0.07, 0)
             apply_xform(sp)

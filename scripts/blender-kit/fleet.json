@@ -15,17 +15,32 @@
     "lampBar": true,
     "tailBar": true,
     "archTrim": false,
-    "lamps": "projector",
+    "lamps": "blade",
     "hoodBulge": {
      "h": 0.03,
      "w": 0.55,
      "len": 1.1
+    },
+    "liner": true,
+    "skirt": true,
+    "fascia": {
+     "bumper": {
+      "width": 0.62
+     },
+     "fog": true
+    },
+    "side": {
+     "line": {
+      "y": 0.8,
+      "depth": 0.02,
+      "rise": 0.03
+     }
     }
    },
    "kit": {
     "TW": 0.29,
     "AZ": 0.895,
-    "RIM": 0.335,
+    "RIM": 0.31,
     "SPOKES": 6,
     "rim": [
      0.62,
@@ -51,17 +66,38 @@
      "h": 0.02,
      "w": 0.45,
      "len": 0.9
+    },
+    "archTrim": false,
+    "liner": true,
+    "lamps": "blade",
+    "lampBar": true,
+    "fascia": {
+     "bumper": {
+      "width": 0.6
+     },
+     "fog": true
+    },
+    "side": {
+     "line": {
+      "y": 0.72,
+      "depth": 0.02,
+      "rise": 0.05
+     },
+     "under": {
+      "h": 0.15,
+      "depth": 0.024
+     }
     }
    },
    "kit": {
     "TW": 0.25,
     "AZ": 0.83,
-    "RIM": 0.285,
+    "RIM": 0.27,
     "SPOKES": 5,
     "rim": [
-     0.16,
-     0.165,
-     0.18
+     0.5,
+     0.51,
+     0.54
     ],
     "rails": true,
     "two_tone": true
@@ -74,7 +110,8 @@
    "model": "brigham",
    "shell": {
     "lampBar": true,
-    "tailBar": true
+    "tailBar": true,
+    "liner": true
    },
    "kit": {
     "TW": 0.245,
@@ -104,7 +141,8 @@
      "h": 0.045,
      "w": 0.35,
      "len": 1.2
-    }
+    },
+    "liner": true
    },
    "kit": {
     "TW": 0.28,
@@ -129,7 +167,8 @@
    "spec": "sports",
    "model": "kestrel",
    "shell": {
-    "tailBar": true
+    "tailBar": true,
+    "liner": true
    },
    "kit": {
     "TW": 0.29,
@@ -138,7 +177,8 @@
      0.2,
      0.205,
      0.22
-    ]
+    ],
+    "spoke_w": 0.024
    },
    "studio": {
     "axle": 1.36,
@@ -153,7 +193,9 @@
   {
    "spec": "pickup",
    "model": "fieldhand",
-   "shell": {},
+   "shell": {
+    "liner": true
+   },
    "kit": {
     "TW": 0.29,
     "SPOKES": 6,
@@ -177,7 +219,9 @@
   {
    "spec": "van",
    "model": "cartway",
-   "shell": {},
+   "shell": {
+    "liner": true
+   },
    "kit": {
     "TW": 0.25,
     "SPOKES": 6,

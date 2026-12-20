@@ -18,7 +18,7 @@ import kit
 from kit import block, cylinder, tube
 
 # Kit options per model come from fleet.json ('kit'), over these defaults.
-DEFAULTS = dict(TW=0.25, RIM=None, SPOKES=5, rim=(0.55, 0.56, 0.58), rails=False, two_tone=False, tips=2)
+DEFAULTS = dict(split=False, spoke_w=0.045, TW=0.25, RIM=None, SPOKES=5, rim=(0.55, 0.56, 0.58), rails=False, two_tone=False, tips=2)
 GAIN = 0.35  # how dark full occlusion gets on the shell (to 65 percent; more read as dirt on light paint)
 
 src, dst = sys.argv[1], sys.argv[2]
@@ -120,7 +120,7 @@ for s in (1, -1)[:F['tips']]:
         parts.append(cylinder('tip', 'chrome', (xr + 0.02, y, z), 0.042, 0.1, 'X', 18))
         parts.append(cylinder('tip_in', 'black', (xr - 0.025, y, z), 0.032, 0.02, 'X', 16))
 
-wheel = kit.passenger_wheel(WR, F['TW'], F['RIM'], spokes=F['SPOKES'])
+wheel = kit.passenger_wheel(WR, F['TW'], F['RIM'], spokes=F['SPOKES'], split=F['split'], spoke_w=F['spoke_w'])
 corners = []
 for x in (AX, -AX):
     for s in (1, -1):
@@ -139,10 +139,36 @@ if '--fast' not in sys.argv:
         kit.bake_ao(parts + [wheel], samples=samples)
     else:
         kit.bake_ao([wheel], samples=samples)
+    # The shell is a triangle soup, so each corner was baked on its own and
+    # neighbouring triangles disagree (blotchy, faceted paint). Weld the
+    # samples by position, then relax them over the surface a few times so
+    # the occlusion reads as soft contact shading, not dirt.
     ao = body.data.color_attributes['ao'].data
+    P = data['body']['position']
+    n = len(P) // 3
+    key = {}
+    grp = [key.setdefault((round(P[i * 3], 3), round(P[i * 3 + 1], 3), round(P[i * 3 + 2], 3)), len(key)) for i in range(n)]
+    g = len(key)
+    val = [0.0] * g
+    cnt = [0] * g
+    for i in range(n):
+        val[grp[i]] += ao[i].color[0]
+        cnt[grp[i]] += 1
+    val = [v / c for v, c in zip(val, cnt)]
+    for _ in range(int(os.environ.get('AO_RELAX', '3'))):
+        acc = val[:]
+        num = [1] * g
+        for t in range(0, n, 3):
+            a, b, c = grp[t], grp[t + 1], grp[t + 2]
+            for u, v in ((a, b), (b, c), (c, a)):
+                acc[u] += val[v]
+                num[u] += 1
+                acc[v] += val[u]
+                num[v] += 1
+        val = [s / k for s, k in zip(acc, num)]
     C = data['body']['color']
     for i in range(len(C) // 3):
-        a = 1 - GAIN + GAIN * ao[i].color[0]
+        a = 1 - GAIN + GAIN * val[grp[i]]
         C[i * 3] *= a
         C[i * 3 + 1] *= a
         C[i * 3 + 2] *= a
