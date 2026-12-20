@@ -16,7 +16,7 @@ from mathutils.bvhtree import BVHTree
 import kit
 from kit import block, cylinder
 
-kit.MATS['rim'] = ('ALLOY', (0.2, 0.205, 0.22))    # dark graphite performance alloys
+kit.MATS['rim'] = ('ALLOY', (0.36, 0.365, 0.385))  # gunmetal performance alloys (black discs at range)
 
 LEN, WID, HT = 5.35, 2.06, 1.92
 AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.37
@@ -294,8 +294,8 @@ def details(body):
         for ax in (AX, -AX):
             for s in (1, -1):
                 pts, inner = [], []
-                for k in range(25):
-                    a = math.radians(-8 + 196 * k / 24)
+                for k in range(17):
+                    a = math.radians(-8 + 196 * k / 16)
                     x, z = ax + (ARCH + 0.012) * math.cos(a), WR + (ARCH + 0.012) * math.sin(a)
                     hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))
                     if hit[0] is None:
@@ -304,8 +304,8 @@ def details(body):
                     pts.append(tuple(p))
                     inner.append((ax + (ARCH - 0.015) * math.cos(a), p.y - s * 0.03, WR + (ARCH - 0.015) * math.sin(a)))
                 if len(pts) > 3:
-                    out.append(tube('lip', 'paint', pts, 0.02, 8))
-                    out.append(tube('flange', 'black', inner, 0.022, 6))
+                    out.append(tube('lip', 'paint', pts, 0.02, 6))
+                    out.append(tube('flange', 'black', inner, 0.022, 5))
     # integrated roof spoiler over the back glass
     zr = roof_z(BL_T)
     out.append(block('spoiler', 'gloss_black', (BL_T - 0.02, -0.6, zr - 0.02), (BL_T + 0.16, 0.6, zr + 0.012), 0.012, 2))
@@ -376,7 +376,7 @@ def main():
     for x in (AX, -AX):
         for s in (1, -1):
             parts.append(cylinder('liner', 'black', (x, s * (HW - 0.12), WR), ARCH - 0.005, 0.2, 'Y', 40))
-    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=5, split=True, spoke_w=0.026)
+    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=10, split=False, spoke_w=0.022, seg=32)
     corners = []
     for x in (AX, -AX):
         for s in (1, -1):

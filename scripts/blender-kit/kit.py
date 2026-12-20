@@ -278,7 +278,7 @@ def commercial_wheel(R, W, rim_r, holes=8, studs=8, dish=0.05, color='steel_whee
     return w
 
 
-def passenger_wheel(R, W, rim_r, spokes=5, color='rim', split=True, spoke_w=0.02):
+def passenger_wheel(R, W, rim_r, spokes=5, color='rim', split=True, spoke_w=0.02, seg=40):
     """Multi-spoke alloy on a lower tire (passenger families). split: twin
     spokes (the original look); split=False: one broad spoke per position,
     spoke_w half-width at the rim (reads as a solid alloy at traffic range)."""
@@ -289,10 +289,10 @@ def passenger_wheel(R, W, rim_r, spokes=5, color='rim', split=True, spoke_w=0.02
     prof += [(R, -h * 0.5, 0), (R - 0.008, -h * 0.42, 0), (R - 0.008, -h * 0.34, 0), (R, -h * 0.26, 0), (R, h * 0.26, 0),
              (R - 0.008, h * 0.34, 0), (R, h * 0.42, 0), (R, h - 0.02, 0)]
     prof += [(rim_r + (R - rim_r) * t, h - 0.012, 0) for t in (0.95, 0.5)] + [(rim_r + 0.008, h - 0.025, 0)]
-    t = lathe_obj('tire', ['tire', 'tire_hi'], prof, 40)
+    t = lathe_obj('tire', ['tire', 'tire_hi'], prof, seg)
     rim = lathe_obj('rim', [color, 'disc', 'chrome'], [
         (rim_r + 0.012, -h + 0.025, 0), (rim_r, -h + 0.038, 0), (rim_r - 0.01, -h + 0.05, 0), (rim_r - 0.012, h - 0.04, 0),
-        (rim_r - 0.04, h - 0.04, 1), (0.06, h - 0.06, 1), (0.0, h - 0.06, 1)], 36)
+        (rim_r - 0.04, h - 0.04, 1), (0.06, h - 0.06, 1), (0.0, h - 0.06, 1)], seg * 9 // 10)
     hub = lathe_obj('hub', [color, 'chrome'], [(0.075, -h + 0.07, 0), (0.06, -h + 0.06, 0), (0.035, -h + 0.055, 1), (0.0, -h + 0.055, 1)], 20)
     parts = [t, rim, hub]
     for i in range(spokes):
