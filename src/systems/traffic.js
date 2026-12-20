@@ -1437,6 +1437,11 @@ export const BIKE_SHARE = { beach: 0.1, downtown: 0.07, midtown: 0.07, residenti
 export const BIKE_MAX = 3;
 
 const SPAWN_MIN = 90, SPAWN_MAX = 220;
+// On foot (owner 2026-12-20: "when you exit your car you have to go a mile
+// running trying to find another car"): new cars come in a nearer ring and
+// cars far behind go sooner, so the live traffic stays round a walker, and
+// getting out ends the quiet first minute (core/quietstart.js).
+export const FOOT_SPAWN_MIN = 55, FOOT_SPAWN_MAX = 150, FOOT_DESPAWN = 190;
 const DESPAWN = 280, OUT_OF_VIEW = 120;
 const CLEARANCE = 12;
 const JAM_WAIT = 40, JAM_NEAR = 30; // s behind a car, m from the player
@@ -1510,6 +1515,10 @@ export function createTraffic(game, { max = 14 } = {}) {
   const trafficIds = new Set([...Object.values(MIX).flat(), 'citybus', 'schoolbus', 'streetbike', 'sportbike']);
   const warmer = createWarmer(Array.from(trafficIds, id => ['car', VEHICLE_SPECS[id]]), 6, 2);
 
+  const onFoot = () => !!(game.player && game.player.mode === 'foot');
+  const spawnMin = () => (onFoot() ? FOOT_SPAWN_MIN : SPAWN_MIN);
+  const spawnMax = () => (onFoot() ? FOOT_SPAWN_MAX : SPAWN_MAX);
+  const despawnR = () => (onFoot() ? FOOT_DESPAWN : DESPAWN);
   const cap = () => {
     const q = game.quality;
     const n = typeof q === 'number' && q > 0 ? Math.max(1, Math.round(max * Math.min(q, 1.5))) : max;
@@ -1550,7 +1559,8 @@ export function createTraffic(game, { max = 14 } = {}) {
   function refreshNear(px, pz) {
     near.length = 0;
     // Only edges within reach (the edge grid on a real map).
-    const ids = city.edgesNear ? city.edgesNear(px, pz, SPAWN_MAX, nearIds).sort(byId) : null;
+    const sMax = spawnMax(), sMin = spawnMin();
+    const ids = city.edgesNear ? city.edgesNear(px, pz, sMax, nearIds).sort(byId) : null;
     const n = ids ? ids.length : city.edges.length;
     for (let j = 0; j < n; j++) {
       const i = ids ? ids[j] : j;
@@ -1560,10 +1570,10 @@ export function createTraffic(game, { max = 14 } = {}) {
       const ux = (b.x - a.x) / e.length, uz = (b.z - a.z) / e.length;
       const t = clamp((px - a.x) * ux + (pz - a.z) * uz, 0, e.length);
       const d = Math.hypot(a.x + ux * t - px, a.z + uz * t - pz);
-      if (d < SPAWN_MAX) {
+      if (d < sMax) {
         // Edge reaches the spawn ring if its far end is far enough.
         const far = Math.max(Math.hypot(a.x - px, a.z - pz), Math.hypot(b.x - px, b.z - pz));
-        if (far > SPAWN_MIN) near.push(i);
+        if (far > sMin) near.push(i);
       }
     }
   }
@@ -1597,7 +1607,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       lanePoint(city, e, from, d, lane, LP);
       const qx = LP.x, qz = LP.z;
       const dist = Math.hypot(qx - p.x, qz - p.z);
-      if (dist < SPAWN_MIN || dist > SPAWN_MAX) continue;
+      if (dist < spawnMin() || dist > spawnMax()) continue;
       if (quiet && !quietSpawnOk(p.x, p.z, fx, fz, qx, qz)) continue;
       let clear = true;
       const vs = game.vehicles;
@@ -1922,6 +1932,8 @@ export function createTraffic(game, { max = 14 } = {}) {
     fixedUpdate(dt) {
       beginSpawnStep(game, SPAWNER.traffic);
       warmer.step(game);
+      // Out of the car the quiet first minute is over: the player wants a ride.
+      if (onFoot() && game.quietUntil > 0) game.quietUntil = 0;
       const p = game.player;
       ctx.time = game.time;
       ctx.vehicles = game.vehicles;
@@ -1984,7 +1996,7 @@ export function createTraffic(game, { max = 14 } = {}) {
         // JAM_WAIT s goes, once out of the player's sight.
         const jammed = dr.waitTime > JAM_WAIT && d > JAM_NEAR;
         // Only where nobody sees it go (core/viewcheck.js).
-        if ((d > DESPAWN || ((dr.stuck || dr.dead || v.wrecked) && d > OUT_OF_VIEW) || jammed) && !seenNow(v.x, v.z)) {
+        if ((d > despawnR() || ((dr.stuck || dr.dead || v.wrecked) && d > OUT_OF_VIEW) || jammed) && !seenNow(v.x, v.z)) {
           game.removeVehicle(v);
           release(v);
           cars.splice(i, 1);

@@ -4,7 +4,7 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-20 02:45 UTC (0.58.47 glitch fixes); earlier 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
+**Last updated:** 2026-12-20 03:05 UTC (0.58.48 glitch fixes; 0.58.47 on-foot traffic); before: 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
 acceleration window: interim Codex handoff below)). Updated by: integration
 owner.
 
@@ -29,17 +29,26 @@ owner.
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
   QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.47.
 
-## Thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
-- Branch `claude/project-thread-qoxvcr`, version 0.58.47: title at 30 fps,
+## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
+- Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,
   sound bank and map raster a slice a frame, Low car paint reflection fixed,
   luminance-only tone lift, road paint/decal/shadow distance fade, far car
   paint color. New Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`).
 - Glitch Lab levels check not yet reliable (saw no level change): out of
   the default run. First-run tier switch behind the title still compiles
   about 15 programs in one frame.
-- Look thread (PR 246) publishes as 0.58.48 after this one is recorded.
+- Look thread (PR 246) publishes as 0.58.49 after this one is recorded.
 - On-foot traffic and RUN button: their own threads (draft patch in project
   files `glitch-fix/`).
+
+## 0.58.47: cars near an on-foot player (2026-12-20)
+- Branch `claude/project-thread-4z6p9i`. Fleet berths stream by distance
+  (systems/fleet.js), on-foot traffic ring 55 to 150 m and quiet minute ends
+  on exit (traffic.js, from the glitch-fix thread's draft). Exit Lab
+  (`scripts/exit-car-lab.mjs`, `exit-lab.yml`): median nearest enterable car
+  81 m before, 17 m after (Normal), 15 m (Low).
+- Known, not from this work: smoke --extra "New game resets the car" expects
+  a sedan starter (now Baywood Grand); H1 budget timing test noisy here.
 
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
