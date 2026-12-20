@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-20 20:45 UTC, by the integration owner (thread
+**Last updated:** 2026-12-20 21:10 UTC, by the integration owner (thread
 "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`),
 after D's Master Engineering Directive.
 
@@ -104,9 +104,10 @@ do not regenerate unchanged).
 | 1 | Google Play Billing | parked by D |
 
 ## Blockers
-- PR 253's notes record that D chose to publish only with every check green;
-  0.58.58 went out with the Glitch title test red. Put to D (keep or roll
-  back to 0.58.57). Title hitch back with the PR 253 owner.
+- Releases wait for every check green, Glitch Lab included (D, 2026-12-20).
+  0.58.58 went out with the Glitch title test red; D chose to keep it
+  (21:00 UTC). The title hitch is with the PR 253 owner; until it is fixed
+  no release can go out (PR 270, Low savings, waits on it).
 
 ## Awaiting owner approval
 - None open. New candidates reach D only after Claude's rejection pass and
