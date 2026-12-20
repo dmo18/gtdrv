@@ -38,7 +38,7 @@ import { fillCollision, attachLotCollision, LOT_KEEP_SHAPES } from '../world/col
 const LOT_KEEP = Object.freeze({ keepShapes: LOT_KEEP_SHAPES });
 import { makeMaterials, COL, addSurfaces, addBlock, drawnGroundY, realLand, realJunctionJob, realEdgeJob, netRoadsJob, orientedQuad, ROAD_PIECE } from './citymesh.js';
 import { groundFn } from '../world/ground.js';
-import { cityPatch, patchCityMaterials, CITY_U } from './citypatch.js';
+import { cityPatch, cityFade, patchCityMaterials, CITY_U } from './citypatch.js';
 import { lotGround, lotFringe, lotEdges, lotJob, lotsByTile } from './lotmesh.js';
 import { dressLot, lotDressCache } from '../world/lots.js';
 import { drawBeachItem, beachByTile, buildHorizon } from './beachmesh.js';
@@ -65,6 +65,9 @@ export const PROPS_R = [60, 110, 150];
 // Low sooner (120k triangles; 120 to 100 m in round 7), Normal and High at LOD.mid.
 export const MID_BY_TIER = [100, LOD.mid, LOD.mid];
 const PROPS_HYST = 15;
+// Margin (m) between the end of the road detail fade and where the middle
+// level hides a tile's detail (update's fadeR).
+export const DETAIL_FADE_M = 2;
 const FAR_LAND_Y = -0.3, FAR_ROAD_Y = -0.1;
 const WINDOW_STYLES = new Set(['glass', 'office', 'brick', 'stucco', 'havana']);
 // Longest piece of tile work between two yields (ms): a slice ends at
@@ -1437,6 +1440,7 @@ export function buildRealCity(city, collision, opts = {}) {
   }
   // The near distance of the tier drawn now (graphics.js sets ud.tier).
   const nearOf = () => NEAR_BY_TIER[ud.tier ?? 1] ?? LOD.near;
+  let fadeNow = -1;
   let bulbsStale = false;
   let fogTick = 0;
   const lastCam = { x: city.spawn.x, y: 2, z: city.spawn.z };
@@ -1460,6 +1464,17 @@ export function buildRealCity(city, collision, opts = {}) {
     const nearR = nearOf();
     const propsR = PROPS_R[ud.tier ?? 1] ?? PROPS_R[1];
     const midR = MID_BY_TIER[ud.tier ?? 1] ?? LOD.mid;
+    // Road paint, decals and contact (on Low also building) shadows are
+    // gone by DETAIL_FADE_M short of where a tile's middle level shows them
+    // again (midR less the hysteresis), so they never pop in a tile at a
+    // time (owner 2026-12-20: "you see the streets changing in front of you").
+    const fadeR = midR - LOD.hyst / 2 - DETAIL_FADE_M;
+    if (fadeR !== fadeNow) {
+      fadeNow = fadeR;
+      cityFade(M.paintMat, fadeR);
+      cityFade(M.decalMat, fadeR);
+      if (M.aoMat.uniforms && M.aoMat.uniforms.uFadeFar) M.aoMat.uniforms.uFadeFar.value = fadeR;
+    }
     // The far level's Low cut (compactFar) follows the tier.
     if ((ud.tier === 0) !== farLow) { farLow = ud.tier === 0; farChanged = true; }
     lastCam.x = x;

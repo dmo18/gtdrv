@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
-import { setCarGloss, setVehicleEnvMap, tickVehicleFades } from './vehiclemats.js';
+import { setCarGloss, setVehicleEnvMap, tickVehicleFades, carEnvIntensity } from './vehiclemats.js';
 import { vehicleStats, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
@@ -161,8 +161,13 @@ vec3 CustomToneMapping( vec3 color ) {
 	c = clamp( mix( vec3( l ), c, 1.18 ), 0.0, 1.0 );
 	c = mix( c, c * c * ( 3.0 - 2.0 * c ), 0.22 );
 	// Shadow lift (owner 2026-12-18: the street read too dark on a phone):
-	// opens the shade and mid tones, leaves whites where they were.
-	c = mix( c, sqrt( c ), RW_LIFT );
+	// opens the shade and mid tones, leaves whites where they were. On the
+	// brightness alone, hue and saturation kept (owner 2026-12-20: a lift
+	// per channel washed the blue starter car out to near white): a color
+	// pushed past 1 is scaled back as a whole, so it keeps its hue.
+	float l0 = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+	c *= mix( l0, sqrt( l0 ), RW_LIFT ) / max( l0, 1e-5 );
+	c /= max( 1.0, max( c.r, max( c.g, c.b ) ) );
 	l = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
 	vec3 tint = mix( vec3( 0.92, 0.99, 1.06 ), vec3( 1.0 ), smoothstep( 0.0, 0.18, l ) );
 	c *= mix( tint, vec3( 1.06, 1.01, 0.91 ), smoothstep( 0.1, 0.65, l ) );
@@ -1262,7 +1267,7 @@ export function createGraphics(game) {
     if (sky && !envRT) updateEnv(sky, true);
     // On Low (no scene map, point 4) the cars take the map as their own
     // now, as render/effects.js would at its next look: compiled once.
-    if (lowIbl && game.envMap) setVehicleEnvMap(game.envMap, 1);
+    if (lowIbl && game.envMap) setVehicleEnvMap(game.envMap, carEnvIntensity(scene));
     // Sheets made since the setting was applied (lowLook, point 3).
     if (lowOn) scene.traverse(onePass);
   }

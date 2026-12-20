@@ -13,7 +13,7 @@
 // Usage: game.addSystem(createEffects(game));
 import * as THREE from 'three';
 import { noteVehicleHit, contactClearance } from './vehiclemesh.js';
-import { setLampNight, setVehicleEnvMap } from './vehiclemats.js';
+import { setLampNight, setVehicleEnvMap, carEnvIntensity } from './vehiclemats.js';
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
 import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
@@ -1669,8 +1669,12 @@ export function createEffects(game) {
       setVehicleEnvMap(null, 1);
       return;
     }
+    // At the scene's own strength (Low: no scene map, the cars keep it),
+    // as on Normal and High. At 1 the paint mirrored the sky two to three
+    // times as strongly as on Normal, and a blue car read as near white
+    // (owner 2026-12-20).
     if (env) {
-      setVehicleEnvMap(env, 1);
+      setVehicleEnvMap(env, carEnvIntensity(scene));
       return;
     }
     if (!envFallback && game.renderer) {

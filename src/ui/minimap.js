@@ -10,6 +10,8 @@ import { edgePointer, pinAt, storeRows, destinationText, STORE_SELLS } from '../
 import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 
 const MAP_PX = 2048;
+// Map raster items drawn between two checks of the clock (a power of two).
+const YIELD_EVERY = 256;
 const COL = {
   sea: '#17323f',
   sand: '#d9c391',
@@ -222,7 +224,9 @@ export function createMapRenderer(city) {
     return out;
   }
 
-  function redraw() {
+  // The raster as a job in pieces (prepare): about YIELD_EVERY items between
+  // yields. Nothing reads the canvas until the job is done (ensure).
+  function* redrawJob() {
     const g = canvas.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, MAP_PX, MAP_PX);
@@ -249,7 +253,10 @@ export function createMapRenderer(city) {
       // A real map: land as runs from its land raster (islet included).
       const runs = city.landRuns(6);
       g.fillStyle = COL.land;
-      for (let k = 0; k < runs.length; k += 4) g.fillRect(runs[k], runs[k + 1], runs[k + 2] - runs[k], runs[k + 3] - runs[k + 1] + 0.5);
+      for (let k = 0; k < runs.length; k += 4) {
+        g.fillRect(runs[k], runs[k + 1], runs[k + 2] - runs[k], runs[k + 3] - runs[k + 1] + 0.5);
+        if ((k & (YIELD_EVERY * 4 - 1)) === 0) yield;
+      }
     } else {
       // Sand rim, then land.
       g.fillStyle = COL.sand;
@@ -267,7 +274,9 @@ export function createMapRenderer(city) {
 
     // Blocks. On the real map the ground is mostly paving, not grass, so the
     // block color is a neutral gray until the lots (below) paint over it.
+    let n = 0;
     for (const b of city.blocks) {
+      if ((++n & (YIELD_EVERY - 1)) === 0) yield;
       g.fillStyle = b.district === 'park' ? COL.park : (city.map ? COL.paved : COL.block);
       g.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
     }
@@ -275,6 +284,7 @@ export function createMapRenderer(city) {
     // no lots (the island, or W1 not landed) the block colors above stay.
     if (Array.isArray(city.lots)) {
       for (const lot of city.lots) {
+        if ((++n & (YIELD_EVERY - 1)) === 0) yield;
         const c = LOT_COLORS[lot.type];
         if (!c) continue;
         g.fillStyle = c;
@@ -288,6 +298,7 @@ export function createMapRenderer(city) {
       g.strokeStyle = pass ? COL.avenue : COL.road;
       for (const e of city.edges) {
         if (e.avenue !== pass) continue;
+        if ((++n & (YIELD_EVERY - 1)) === 0) yield;
         const a = city.nodes[e.a], b = city.nodes[e.b];
         g.lineWidth = e.width;
         g.beginPath();
@@ -296,7 +307,9 @@ export function createMapRenderer(city) {
         g.stroke();
       }
     }
+    let k = 0;
     for (const n of city.nodes) {
+      if ((++k & (YIELD_EVERY - 1)) === 0) yield;
       // Junction squares: grid widths on the island, box sizes elsewhere.
       const wX = city.map ? n.hx * 2 : city.wx[n.i], wZ = city.map ? n.hz * 2 : city.wz[n.j];
       const w = Math.max(wX, wZ);
@@ -319,7 +332,10 @@ export function createMapRenderer(city) {
 
     // Building footprints (subtle).
     g.fillStyle = COL.building;
-    for (const b of city.buildings) g.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
+    for (const b of city.buildings) {
+      g.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
+      if ((++n & (YIELD_EVERY - 1)) === 0) yield;
+    }
 
     // Piers.
     g.fillStyle = COL.pier;
@@ -330,19 +346,45 @@ export function createMapRenderer(city) {
 
   // Drawn on first use (the first minimap frame of play or the first open of the
   // full map), not when the game is built: it cost 0.4 s at start on a slow phone.
-  let built = false;
-  function ensure() {
-    if (built) return canvas;
+  // Behind the title it is drawn a few ms a frame instead (prepare, main.js):
+  // in one piece it froze the title for that 0.4 s (owner 2026-12-20,
+  // "the opening screen is very very choppy").
+  let built = false, job = null;
+  function finish() {
+    if (!job) job = redrawJob();
+    while (!job.next().done);
+    job = null;
     built = true;
-    redraw();
+  }
+  function ensure() {
+    if (!built) finish();
     return canvas;
+  }
+  // Up to about `ms` of the raster now; true while there is more.
+  function prepare(ms = 3) {
+    if (built) return false;
+    if (!job) job = redrawJob();
+    const t = performance.now();
+    do {
+      if (job.next().done) {
+        job = null;
+        built = true;
+        return false;
+      }
+    } while (performance.now() - t < ms);
+    return true;
+  }
+  function redraw() {
+    job = null;
+    finish();
   }
   return {
     get canvas() { return ensure(); },
     get built() { return built; },
     ensure,
+    prepare,
     scale, half, size: MAP_PX, worldToMap,
-    redraw() { built = true; redraw(); },
+    redraw,
     city,
   };
 }

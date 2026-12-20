@@ -162,6 +162,10 @@ physical, or implemented with verified.
 - [decision] Every required check must run; a missing check fails the
   summary. Keep thresholds; do not loosen a test to get green.
 - [fact] `test/us-english.test.js` enforces US spelling in `docs/*.md`.
+- [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`, 0.58.47):
+  title pacing on a played 60 Hz refresh, starter car paint Low vs Normal,
+  car color across distance levels, road detail pop when far tiles switch.
+  Built after D found these on 0.58.46 by hand; `--dist` checks old builds.
 
 ## 12. Android emulator lab
 - [fact] Six profiles: Android 11, 13, 15, each compact and large, software
@@ -221,11 +225,22 @@ physical, or implemented with verified.
   harness: `scripts/look-shots.mjs` + `look-sheet.py` (hold the tier, set
   the hour again after a tier change or the Low look is stale).
 
+- Pop-free road detail (0.58.47): paint, decals and AO/Low building
+  shadows fade by `cityFade`/`uFadeFar` before the tile middle level
+  (`realcity.js` fadeR), so no 300 m block appears at once. On Low the cars'
+  own sky map runs at the scene's environmentIntensity (`carEnvIntensity`);
+  at 1 it washed paint out. The tone lift works on luminance only.
+  The title draws at 30 fps (`TITLE_FPS`); sound bank slices and the map
+  raster run a slice a frame.
+
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
   input-to-response benchmark; keep normal cornering.
 - [open] Memory +12.7% vs +10% target.
+- [open] First run only: the quality probe switching tier behind the title
+  compiles about 15 programs in one frame (0.5 s in headless); sound bank
+  jobs up to 26 ms each on desktop.
 - [open] Emulator and CI defects of the moment: see `docs/ACTIVE_WORK.md`.
 - [open] Title About text may still claim "no ads and no purchases"; verify.
 

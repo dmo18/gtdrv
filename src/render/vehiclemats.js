@@ -455,6 +455,12 @@ export function materialCensus(used) {
 
 // Use `tex` as the reflection map for all vehicle materials (null: fall
 // back to scene.environment). Intensity scales reflections (night).
+// The cars' own sky map strength where the scene has no map (Low): the
+// scene's environmentIntensity, as the map would have on Normal and High.
+export function carEnvIntensity(scene) {
+  const ei = scene && scene.environmentIntensity;
+  return ei > 0 ? ei : 1;
+}
 export function setVehicleEnvMap(tex, intensity = 1) {
   const changed = tex !== envTex;
   envTex = tex;
@@ -584,8 +590,12 @@ export function farMaterial(code, sooty = false) {
   const key = hex + (sooty ? 's' : '');
   let m = farCache.get(key);
   if (!m) {
+    // The near paint's own color (paintColor: held under paper white) and
+    // metal and gloss, so a car keeps its shade as it comes near and
+    // changes level (owner 2026-12-20: "shade, color and skin change").
+    // No clear coat (a program of its own): a touch glossier for it.
     const p = paintParams(hex);
-    m = new THREE.MeshStandardMaterial({ color: hex, vertexColors: true, metalness: p.metalness * 0.6, roughness: 0.42 });
+    m = new THREE.MeshStandardMaterial({ color: paintColor(new THREE.Color(), hex), vertexColors: true, metalness: p.metalness, roughness: p.roughness * 0.85 });
     m.userData.rw = damageUniforms();
     if (sooty) m.userData.rw.uDmg.value.set(0.6, 1, 0.5, 3);
     patch(m, true, true);

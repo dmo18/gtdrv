@@ -4,7 +4,7 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-20 02:55 UTC (0.58.47 on-foot traffic, thread "Add traffic near player on foot"); before: 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
+**Last updated:** 2026-12-20 03:05 UTC (0.58.48 glitch fixes; 0.58.47 on-foot traffic); before: 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
 acceleration window: interim Codex handoff below)). Updated by: integration
 owner.
 
@@ -28,6 +28,18 @@ owner.
 - Default (publishing) branch: `ccr-ab955321-f0bcru`. Integration:
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
   QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.47.
+
+## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
+- Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,
+  sound bank and map raster a slice a frame, Low car paint reflection fixed,
+  luminance-only tone lift, road paint/decal/shadow distance fade, far car
+  paint color. New Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`).
+- Glitch Lab levels check not yet reliable (saw no level change): out of
+  the default run. First-run tier switch behind the title still compiles
+  about 15 programs in one frame.
+- Look thread (PR 246) publishes as 0.58.49 after this one is recorded.
+- On-foot traffic and RUN button: their own threads (draft patch in project
+  files `glitch-fix/`).
 
 ## 0.58.47: cars near an on-foot player (2026-12-20)
 - Branch `claude/project-thread-4z6p9i`. Fleet berths stream by distance
