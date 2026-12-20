@@ -498,6 +498,24 @@ if ( uRwFx.w > 0.5 ) {
 	}
 	// Dark asphalt still shows a pool (its sheen scatters some light back).
 	reflectedLight.indirectDiffuse += max( material.diffuseColor, vec3( 0.07, 0.065, 0.06 ) ) * rwL;
+	// (2026-12-20, D's night reference video) Street lamps glint in the
+	// asphalt: the road mirrors a lamp head about 5 m up, so the point
+	// that shows it lies further from the camera by 5 m times the ground
+	// distance over the camera's height. One more read of the lamp map;
+	// stronger at a glancing look and on a wet road.
+	if ( uRwGround > 0.5 && uRwGround < 1.5 && uLampK > 0.01 ) {
+		vec3 rwV = vRwWp - cameraPosition;
+		float rwDh = length( rwV.xz );
+		vec2 rwDir = rwV.xz / max( rwDh, 1e-3 );
+		float rwOff = min( 5.0 * rwDh / max( cameraPosition.y - vRwWp.y, 0.8 ), 80.0 );
+		vec3 rwRl = texture2D( uLampMap, ( vRwWp.xz + rwDir * rwOff - uLampBox.xy ) * uLampBox.zw ).rgb;
+		// Only the bright cores under the lamp heads glint, not the whole pool.
+		rwRl *= rwRl;
+		rwRl *= rwRl * 2.5;
+		float rwGl = 1.0 - clamp( - rwV.y / max( length( rwV ), 1e-3 ), 0.0, 1.0 );
+		float rwFr = 0.08 + 0.92 * rwGl * rwGl * rwGl;
+		reflectedLight.indirectSpecular += rwRl * ( uLampK * rwFr * mix( 0.15, 0.8, uWet ) );
+	}
 }`;
 
 // Crosswalk strips (world/junctions.js paint kind 2, citymesh.js): u is
