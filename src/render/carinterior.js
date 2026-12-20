@@ -236,12 +236,17 @@ export function eyePoint(spec, cab) {
   // MIN_CLEAR plus a margin, else the clearest one.
   if (cab.body && !clearOf(cab.body, x, y, z, MIN_CLEAR + 0.02)) {
     let best = null, bestC = -1, bestFar = null, bestD = Infinity;
+    // The triangles within NEAR_GRID of the grid's box: a clearance up to
+    // that from these alone is exact (any other is farther), so the 400
+    // points test a few hundred triangles, not the whole body each.
+    const near = nearTris(cab.body, x - 0.09, x + 0.18, y - 0.15, y + 0.025, z - 0.03, z + 0.09, NEAR_GRID);
     for (let i = -3; i <= 6; i++) {
       for (let j = -6; j <= 1; j++) {
         for (let k = -1; k <= 3; k++) {
           const px = x + i * 0.03, py = y + j * 0.025, pz = z + k * 0.03;
           if (pz > -0.18) continue;
-          const c = bodyClearance(cab.body, px, py, pz, true);
+          let c = clearanceOver(cab.body, near, px, py, pz);
+          if (c > NEAR_GRID) c = bodyClearance(cab.body, px, py, pz, true);
           const dd = Math.hypot(px - x, (py - y) * 1.5, pz - z);
           if (c > bestC) { bestC = c; best = [px, py, pz]; }
           if (c >= MIN_CLEAR + 0.02 && dd < bestD) { bestD = dd; bestFar = [px, py, pz]; }
@@ -300,10 +305,16 @@ export function frameEye(spec, cab, e) {
   // Forward only while the dash, the wheel and the cluster still fit (0.95 m).
   const x1 = Math.max(e.x, Math.min(e.x + lk.fwd, cab.wsX - 0.95, cab.wsX - (e.y - cab.wsY) / t));
   const y1 = Math.max(e.y, cab.wsY + (cab.wsX - x1) * t);
+  // Every point tried lies on the segment from e to (x1, y1): only the
+  // triangles near its box can fail clearOf, so test those alone.
+  const r = MIN_CLEAR + 0.02;
+  let near = null;
   const ok = (k) => {
     const p = { x: e.x + (x1 - e.x) * k, y: e.y + (y1 - e.y) * k, z: e.z };
-    return inCabin(cab, p) && cab.at(p.x).roofY != null && p.y < cab.at(p.x).roofY - 0.06 &&
-      (!cab.body || clearOf(cab.body, p.x, p.y, p.z, MIN_CLEAR + 0.02));
+    if (!(inCabin(cab, p) && cab.at(p.x).roofY != null && p.y < cab.at(p.x).roofY - 0.06)) return false;
+    if (!cab.body) return true;
+    near = near || nearTris(cab.body, Math.min(e.x, x1), Math.max(e.x, x1), Math.min(e.y, y1), Math.max(e.y, y1), e.z, e.z, r);
+    return clearOf(cab.body, p.x, p.y, p.z, r, near);
   };
   let lo = 0, hi = 1;
   if (ok(1)) lo = 1;
@@ -323,10 +334,11 @@ export function hoodPoint(cab, eye) {
 // body triangle (cabin parts aside) within r. Most fail the box test at
 // once (frameEye asked a full pass of 25,000 triangles a dozen times as
 // each car model arrived: a long task behind the title, glitch-lab).
-export function clearOf(geo, px, py, pz, r) {
+// `tris` (from nearTris) limits the pass to those triangles.
+export function clearOf(geo, px, py, pz, r, tris = null) {
   const p = geo.attributes.position.array;
-  const idx = geo.index ? geo.index.array : null;
-  const cls = geo.attributes.aCls ? geo.attributes.aCls.array : null;
+  const idx = tris || (geo.index ? geo.index.array : null);
+  const cls = tris ? null : geo.attributes.aCls ? geo.attributes.aCls.array : null;
   const n = idx ? idx.length : p.length / 3;
   for (let t = 0; t < n; t += 3) {
     const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
@@ -340,6 +352,44 @@ export function clearOf(geo, px, py, pz, r) {
     if (pointTri(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz) < r) return false;
   }
   return true;
+}
+
+// Body triangles (cabin parts aside) whose box comes within r of a box:
+// a flat list of corner indices.
+const NEAR_GRID = 0.5;
+function nearTris(geo, x0, x1, y0, y1, z0, z1, r) {
+  const p = geo.attributes.position.array;
+  const idx = geo.index ? geo.index.array : null;
+  const cls = geo.attributes.aCls ? geo.attributes.aCls.array : null;
+  const n = idx ? idx.length : p.length / 3;
+  const out = [];
+  for (let t = 0; t < n; t += 3) {
+    const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
+    if (cls && cls[a] === CLS.CABIN) continue;
+    if (Math.min(p[a * 3], p[b * 3], p[c * 3]) > x1 + r || Math.max(p[a * 3], p[b * 3], p[c * 3]) < x0 - r) continue;
+    if (Math.min(p[a * 3 + 1], p[b * 3 + 1], p[c * 3 + 1]) > y1 + r || Math.max(p[a * 3 + 1], p[b * 3 + 1], p[c * 3 + 1]) < y0 - r) continue;
+    if (Math.min(p[a * 3 + 2], p[b * 3 + 2], p[c * 3 + 2]) > z1 + r || Math.max(p[a * 3 + 2], p[b * 3 + 2], p[c * 3 + 2]) < z0 - r) continue;
+    out.push(a, b, c);
+  }
+  return out;
+}
+// The nearest of those triangles to a point (Infinity when none), in the
+// same order and arithmetic as bodyClearance, so the same answer.
+function clearanceOver(geo, tris, px, py, pz) {
+  const p = geo.attributes.position.array;
+  let best = Infinity;
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+    const ax = p[a * 3], ay = p[a * 3 + 1], az = p[a * 3 + 2];
+    const bx = p[b * 3], by = p[b * 3 + 1], bz = p[b * 3 + 2];
+    const cx = p[c * 3], cy = p[c * 3 + 1], cz = p[c * 3 + 2];
+    if (Math.min(ax, bx, cx) - px > best || px - Math.max(ax, bx, cx) > best) continue;
+    if (Math.min(ay, by, cy) - py > best || py - Math.max(ay, by, cy) > best) continue;
+    if (Math.min(az, bz, cz) - pz > best || pz - Math.max(az, bz, cz) > best) continue;
+    const d = pointTri(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz);
+    if (d < best) best = d;
+  }
+  return best;
 }
 
 export function bodyClearance(geo, px, py, pz, skipCabin = false) {

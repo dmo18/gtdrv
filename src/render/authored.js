@@ -70,18 +70,24 @@ export function loadAuthored(specId = null) {
   return Promise.all(ids.map((id) => {
     if (!hasAuthored(id) || cache.has(id)) return null;
     cache.set(id, null);
-    // Decode, then the roof pass, each its own task (together about 100 ms
-    // at 4x CPU behind the title: glitch-lab).
-    return SOURCES[id]().then((m) => {
-      const model = decodeModel(m.HEAD, m.DATA);
-      return new Promise((r) => (typeof setTimeout === 'function' ? setTimeout(r, 0) : r())).then(() => {
-        opaqueRoof(model);
-        cache.set(id, model);
-        version++;
-      });
+    // Decode a part a task, then the roof pass in its own (together about
+    // 100 ms in one task at 4x CPU behind the title: glitch-lab).
+    return SOURCES[id]().then(async (m) => {
+      const parts = decodeParts(m.HEAD, m.DATA);
+      let s = parts.next();
+      while (!s.done) {
+        await nextTask();
+        s = parts.next();
+      }
+      await nextTask();
+      opaqueRoof(s.value);
+      cache.set(id, s.value);
+      version++;
     }).catch(() => cache.delete(id));
   }));
 }
+
+const nextTask = () => new Promise((r) => (typeof setTimeout === 'function' ? setTimeout(r, 0) : r()));
 
 function bytesOf(b64) {
   if (typeof atob === 'function') {
@@ -95,10 +101,19 @@ function bytesOf(b64) {
 
 /** Decode a packed model (scripts/pack-model.mjs) into BufferGeometries. */
 export function decodeModel(head, data) {
+  const parts = decodeParts(head, data);
+  for (;;) {
+    const s = parts.next();
+    if (s.done) return s.value;
+  }
+}
+// The same, yielding after the bytes and after each part.
+function* decodeParts(head, data) {
   const bytes = bytesOf(data);
   const buf = bytes.buffer;
   const out = {};
   for (const name in head.parts) {
+    yield;
     const p = head.parts[name];
     const n = p.n;
     const qp = new Int16Array(buf, bytes.byteOffset + p.p, n * 3);
@@ -177,8 +192,9 @@ export function opaqueRoof(model) {
   const body = model && model.body, glass = model && model.glass;
   if (!body || !glass || !glass.index || !body.index) return 0;
   const bp = body.attributes.position, bk = body.attributes.aCls, gp = glass.attributes.position;
+  const P = bp.array; // plain float arrays from decodeModel: bp.getY(i) === P[i * 3 + 1]
   let top = -Infinity;
-  for (let i = 0; i < bp.count; i++) if (bp.getY(i) > top) top = bp.getY(i);
+  for (let i = 0; i < bp.count; i++) if (P[i * 3 + 1] > top) top = P[i * 3 + 1];
   const gi = glass.index.array, nt = gi.length / 3;
   const cx = new Float32Array(nt), up = new Float32Array(nt);
   let x0 = Infinity, x1 = -Infinity;
@@ -202,7 +218,8 @@ export function opaqueRoof(model) {
   if (!move.length) return 0;
   // Painted vertices near the top: the roof skin around the panel.
   const near = [];
-  for (let i = 0; i < bp.count; i++) if (bk.getX(i) < 0.5 && bp.getY(i) > top - 0.25) near.push(i);
+  const K = bk.array;
+  for (let i = 0; i < bp.count; i++) if (K[i] < 0.5 && P[i * 3 + 1] > top - 0.25) near.push(i);
   const bc = body.attributes.color;
   const n0 = bp.count, remap = new Map();
   for (const v of move) if (!remap.has(v)) remap.set(v, n0 + remap.size);
@@ -219,8 +236,9 @@ export function opaqueRoof(model) {
     attrs.position.set([x, y, z], at * 3);
     attrs.normal.set([gn.getX(v), gn.getY(v), gn.getZ(v)], at * 3);
     let best = -1, bd = Infinity;
-    for (const i of near) {
-      const d = (bp.getX(i) - x) ** 2 + (bp.getY(i) - y) ** 2 + (bp.getZ(i) - z) ** 2;
+    for (let j = 0; j < near.length; j++) {
+      const i = near[j];
+      const d = (P[i * 3] - x) ** 2 + (P[i * 3 + 1] - y) ** 2 + (P[i * 3 + 2] - z) ** 2;
       if (d < bd) { bd = d; best = i; }
     }
     if (best >= 0) attrs.color.set([bc.getX(best), bc.getY(best), bc.getZ(best)], at * 3);

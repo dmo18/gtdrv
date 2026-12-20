@@ -83,13 +83,15 @@ const LOOPS = {
       return normalize(removeDC(out), 0.7);
     });
   },
-  gravel(rng) {
+  *gravel(rng) {
     const n = len(2);
     const g = z(n);
     for (let k = 0; k < 1900; k++) {
       const a = rng.next();
       addBurst(g, Math.floor(rng.next() * n), 0.0004 + rng.next() * 0.0012, a * a, rng, { loop: true, attack: 0 });
+      if (k % 500 === 499) yield;
     }
+    yield;
     return spec(n, [
       { x: g, bands: [['bp', 2300, 0.6, 1.4], ['bp', 850, 0.8, 0.7]] },
       { x: white(n, rng), bands: [['lp', 170, 0.7, 0.9]] },
@@ -206,13 +208,15 @@ const LOOPS = {
     return spec(n, [{ x: white(n, rng), bands: [['bp', 1350, 22, 4], ['bp', 2240, 28, 3.2], ['bp', 3650, 20, 2.4], ['bp', 5100, 24, 1.4], ['bp', 520, 1, 0.5]] }],
       (out) => normalize(removeDC(am(out, a, 0.4, 0.6)), 0.8));
   },
-  city(rng) {
+  *city(rng) {
     const n = len(3);
     const m = smoothRandom(n, 5, rng);
+    yield;
     // a couple of distant vehicles passing within the bed
     const pass = white(n, rng);
     const env = z(n);
     for (let k = 0; k < 3; k++) {
+      yield;
       const c = rng.next() * n;
       const w = (0.5 + rng.next() * 0.6) * R.sr;
       for (let i = 0; i < n; i++) {
@@ -223,6 +227,7 @@ const LOOPS = {
       }
     }
     for (let i = 0; i < n; i++) pass[i] *= env[i];
+    yield;
     return spec(n, [
       { x: white(n, rng), bands: [['lp', 130, 0.7, 3.2], ['bp', 380, 0.7, 0.55], ['hp', 2200, 0.7, 0.05]] },
       { x: pass, bands: [['bp', 620, 0.9, 0.35]] },
@@ -282,14 +287,18 @@ const LOOPS = {
           f *= df;
         }
         if (++i >= n) i = 0;
+        if (j % 32768 === 32767) yield;
       }
       yield;
     }
     const a = white(n, rng);
+    yield;
     for (let i = 0; i < n; i++) a[i] *= 0.12 + eC[i];
     yield;
     const b = white(n, rng);
+    yield;
     for (let i = 0; i < n; i++) b[i] *= eF[i];
+    yield;
     return spec(n, [
       { x: a, bands: [['lp', 2200, 0.6, 1]] },
       { x: b, bands: [['hp', 3200, 0.7, 0.6]] },
@@ -305,17 +314,17 @@ const LOOPS = {
       { x: white(n, rng), bands: [['lp', 120, 0.7, 0.5]] },
     ], done(0.75));
   },
-  hornA() {
-    return horn([[415, 417], [523, 525]], [['bp', 1800, 1.3, 2], ['bp', 650, 1, 1]], 2);
+  *hornA() {
+    return yield* horn([[415, 417], [523, 525]], [['bp', 1800, 1.3, 2], ['bp', 650, 1, 1]], 2);
   },
-  hornB() {
-    return horn([[155, 156], [196, 197]], [['bp', 850, 1, 2], ['bp', 1700, 2, 0.8]], 2.6);
+  *hornB() {
+    return yield* horn([[155, 156], [196, 197]], [['bp', 850, 1, 2], ['bp', 1700, 2, 0.8]], 2.6);
   },
-  sirenWail() {
-    return siren(3.0, (u) => (u < 0.56 ? 620 + 760 * Math.sin((u / 0.56) * Math.PI * 0.5) : 1380 - 760 * Math.pow((u - 0.56) / 0.44, 1.6)));
+  *sirenWail() {
+    return yield* siren(3.0, (u) => (u < 0.56 ? 620 + 760 * Math.sin((u / 0.56) * Math.PI * 0.5) : 1380 - 760 * Math.pow((u - 0.56) / 0.44, 1.6)));
   },
-  sirenYelp() {
-    return siren(0.62, (u) => {
+  *sirenYelp() {
+    return yield* siren(0.62, (u) => {
       const v = (u * 2) % 1;
       return v < 0.55 ? 720 + 820 * (v / 0.55) : 1540 - 820 * ((v - 0.55) / 0.45);
     });
@@ -326,11 +335,12 @@ const LOOPS = {
 };
 
 // Two detuned pairs of buzzy tones through a honky band-pass.
-function horn(pairs, bands, drive) {
+function* horn(pairs, bands, drive) {
   const n = R.sr; // 1 s, whole-Hz tones loop
   const raw = z(n);
   for (const pair of pairs) {
     for (const f of pair) {
+      yield;
       const t = buzzTable(Math.max(1, Math.floor(6500 / f)), 0.55);
       for (let i = 0; i < n; i++) raw[i] += look(t, (f * i) / R.sr) * 0.5;
     }
@@ -342,12 +352,16 @@ function horn(pairs, bands, drive) {
 }
 
 // A swept buzzy tone through a small loudspeaker band.
-function siren(T, fOf) {
+function* siren(T, fOf) {
   const n = len(T);
   // integrate phase, then stretch slightly so the loop ends on a whole cycle
   let total = 0;
-  for (let i = 0; i < n; i++) total += fOf(i / n) / R.sr;
+  for (let i = 0; i < n; i++) {
+    total += fOf(i / n) / R.sr;
+    if (i === n >> 1) yield;
+  }
   const k = Math.round(total) / total;
+  yield;
   const raw = z(n);
   // A1: a near-sine with a soft triangle-like top (2nd and 3rd harmonics
   // well down), no overdrive. The old buzz wave was soft-clipped into an
@@ -357,6 +371,7 @@ function siren(T, fOf) {
   for (let i = 0; i < n; i++) {
     raw[i] = look(tb, ph);
     ph += (fOf(i / n) * k) / R.sr;
+    if (i === n >> 1) yield;
   }
   return spec(n, [{ x: raw, bands: [['bp', 1300, 0.6, 0.9], ['gain', 0, 0, 0.6]] }], (out) => {
     lp1(out, 3500, { loop: true, passes: 2 });
@@ -402,18 +417,22 @@ const SHOTS = {
     filter(nz, out, biquad('lp', 650, 0.7), { gain: 1, add: true, loop: false });
     return fadeEdges(normalize(out, 0.9));
   },
-  crunch(rng) {
+  *crunch(rng) {
     const n = len(0.8);
     const g = z(n);
     for (let k = 0; k < 240; k++) {
       const t = Math.min(0.6, -Math.log(1 - rng.next() * 0.999) * 0.11);
       const a = rng.next();
       addBurst(g, Math.floor(t * R.sr), 0.0005 + rng.next() * 0.0035, a * (1 - t), rng);
+      if (k === 119) yield;
     }
+    yield;
     const out = z(n);
     filter(g, out, biquad('bp', 1800, 0.8), { gain: 1, loop: false });
+    yield;
     filter(g, out, biquad('hp', 3000, 0.7), { gain: 0.4, add: true, loop: false });
     filter(g, out, biquad('lp', 500, 0.7), { gain: 0.6, add: true, loop: false });
+    yield;
     for (let k = 0; k < 6; k++) addMode(out, Math.floor(rng.next() * 0.1 * R.sr), 300 + rng.next() * 2900, 0.05 + rng.next() * 0.15, 0.06);
     return fadeEdges(normalize(out, 0.9));
   },
@@ -455,13 +474,14 @@ const SHOTS = {
     addMode(out, Math.floor(0.035 * R.sr), 790, 0.02, 0.1);
     return fadeEdges(normalize(out, 0.9));
   },
-  crank(rng) {
+  *crank(rng) {
     const n = len(1.15);
     const out = z(n);
     let ph = 0, pc = 0;
     const tb = buzzTable(20, 0.6);
     const chug = white(n, rng);
     filter(chug, chug, biquad('lp', 300, 0.7), { loop: false });
+    yield;
     for (let i = 0; i < n; i++) {
       const t = i / R.sr;
       const fc = 7 + 5 * (t / 1.15);
@@ -472,6 +492,7 @@ const SHOTS = {
       const m = 0.45 + 0.55 * comp * comp;
       out[i] = (look(tb, ph / TAU) * 0.25 + chug[i] * 1.6) * m;
     }
+    yield;
     filter(out, out, biquad('bp', 700, 0.7), { loop: false });
     return fadeEdges(normalize(out, 0.8), 400, 1500);
   },
@@ -497,11 +518,13 @@ const SHOTS = {
     filter(h, out, biquad('hp', 2500, 0.7), { gain: 0.5, add: true, loop: false });
     return fadeEdges(normalize(out, 0.85));
   },
-  splash(rng) {
+  *splash(rng) {
     const n = len(1.3);
     const b = z(n);
     addBurst(b, 0, 0.25, 1, rng, { attack: 0.01 });
+    yield;
     const out = svf(b, z(n), (u) => 4000 * Math.exp(-u * 2) + 400, 0.8, 'lp');
+    yield;
     for (let k = 0; k < 26; k++) {
       const at = Math.floor(Math.min(1.1, -Math.log(1 - rng.next() * 0.99) * 0.25) * R.sr);
       const L = Math.floor(0.02 * R.sr);
@@ -531,21 +554,24 @@ const SHOTS = {
   },
   // Boost: a whoosh of noise whose low-pass opens from about 300 Hz to
   // 4 kHz over 0.7 s while a band-pass rises with it, then falls away.
-  boostWhoosh(rng) {
+  *boostWhoosh(rng) {
     const n = len(1.2);
     const src = white(n, rng);
     const lo = svf(src, z(n), (u) => 300 + 3700 * Math.pow(Math.min(1, u / 0.58), 1.5), 0.9, 'lp');
+    yield;
     const bp = svf(src, z(n), (u) => 500 + 2300 * Math.min(1, u / 0.58), 2.2, 'bp');
+    yield;
     const out = z(n);
     for (let i = 0; i < n; i++) {
       const t = i / R.sr;
       const e = Math.min(1, t / 0.12) * (t < 0.6 ? 1 : Math.exp(-(t - 0.6) / 0.22));
       out[i] = (lo[i] * 0.8 + bp[i] * 0.9) * e;
     }
+    yield;
     lp1(out, 4500, { loop: false });
     return fadeEdges(normalize(removeDC(out), 0.8), 64, 1200);
   },
-  gull(rng) {
+  *gull(rng) {
     const n = len(1.2);
     const out = z(n);
     const cries = 2 + Math.floor(rng.next() * 3);
@@ -566,6 +592,7 @@ const SHOTS = {
         out[at + j] += look(tb, ph) * e * 0.4;
       }
       t0 += dur + 0.05 + rng.next() * 0.12;
+      yield;
     }
     filter(out, out, biquad('hp', 600, 0.7), { loop: false });
     return fadeEdges(normalize(out, 0.8));
@@ -673,17 +700,19 @@ const SHOTS = {
     noiseBand(out, rng, len(0.09), 0.08, 0.15, 'bp', 1000);
     return fadeEdges(normalize(out, 0.95), 32, 600);
   },
-  gunLobber(rng) {
+  *gunLobber(rng) {
     const n = len(1.1);
     const out = z(n);
     sweep(out, 150, 50, 0.05, 1, 0.4);
     noiseBand(out, rng, 0, 0.01, 0.6, 'hp', 800);
+    yield;
     // whoosh: noise swept upward through a band-pass
     const w = white(n, rng);
     for (let i = 0; i < n; i++) {
       const t = i / R.sr;
       w[i] *= Math.min(1, t / 0.08) * Math.exp(-t / 0.35);
     }
+    yield;
     const sw = z(n);
     svf(w, sw, (x) => 300 + 2600 * Math.pow(x, 0.6), 1.2, 'bp');
     for (let i = 0; i < n; i++) out[i] += sw[i] * 2.2;
@@ -811,7 +840,7 @@ const SHOTS = {
     return fadeEdges(normalize(out, 0.6));
   },
   // whistle: a falling bomb, the pitch sliding down over 2.4 s
-  whistle(rng) {
+  *whistle(rng) {
     const n = len(2.6);
     const out = z(n);
     let ph = 0;
@@ -820,10 +849,14 @@ const SHOTS = {
       const f = 1900 - 1150 * (t / 2.6) + Math.sin(t * 31) * 6;
       ph += (TAU * f) / R.sr;
       out[i] = Math.sin(ph) * Math.min(1, t / 0.25) * (0.5 + 0.5 * t / 2.6);
+      if (i === n >> 1) yield;
     }
+    yield;
     const air = white(n, rng);
     const band = z(n);
+    yield;
     svf(air, band, (x) => 1700 - 1000 * x, 4, 'bp');
+    yield;
     for (let i = 0; i < n; i++) out[i] += band[i] * 0.25 * Math.min(1, i / len(0.3));
     return fadeEdges(normalize(out, 0.55), 64, 400);
   },
@@ -897,12 +930,17 @@ const SHOT_VARIANTS = {
 // Stereo impulse response of a street: a few early wall reflections and
 // a short darkening tail. Built at the context's own rate.
 export function impulse(ctx, rng) {
+  return whole(impulseParts(ctx, rng));
+}
+// The same, yielding between its stages (the bank's job).
+function* impulseParts(ctx, rng) {
   const sr = ctx.sampleRate;
   const n = Math.round(1.1 * sr);
   const buf = ctx.createBuffer(2, n, sr);
   for (let ch = 0; ch < 2; ch++) {
     const d = buf.getChannelData(ch);
     const nz = white(n, rng);
+    yield;
     for (let k = 0; k < 10; k++) {
       const t = 0.009 + rng.next() * 0.07;
       const g = (0.55 - t * 4) * (rng.next() < 0.5 ? -1 : 1);
@@ -922,8 +960,11 @@ export function impulse(ctx, rng) {
       y += a * (nz[i] - y);
       d[i] += y * e * 0.5 * (i < att ? i / att : 1);
       e *= de;
+      if (i === n >> 1) yield;
     }
+    yield;
     lp1(d, 6000, { loop: false, sr });
+    yield;
   }
   return buf;
 }
@@ -941,9 +982,11 @@ function offlineCtor() {
 // Render up to 32 specs of one sample rate in one OfflineAudioContext,
 // one spec per output channel. Each excitation loops, so after the
 // run-in the filters are in their periodic steady state; the period is
-// cut out aligned to the excitation's own start. Resolves to filtered
-// arrays (before finish), or rejects.
-function renderOffline(Off, specs, sr) {
+// cut out aligned to the excitation's own start. Yields between the
+// specs' graphs (16 channels of biquads took 130 ms in one task on
+// GitHub's runner at 4x CPU), then returns a promise of the filtered
+// arrays (before finish), which rejects on failure.
+function* renderOffline(Off, specs, sr) {
   const warm = Math.round(WARM * sr);
   let maxN = 0;
   for (const s of specs) maxN = Math.max(maxN, s.n + warm);
@@ -958,7 +1001,8 @@ function renderOffline(Off, specs, sr) {
     b.Q.value = type === 'bp' ? q : 20 * Math.log10(q);
     return b;
   };
-  specs.forEach((s, ch) => {
+  for (let ch = 0; ch < specs.length; ch++) {
+    const s = specs[ch];
     const sum = oc.createGain();
     let tail = sum;
     for (const [type, f, q] of s.post || []) {
@@ -988,7 +1032,8 @@ function renderOffline(Off, specs, sr) {
       }
       src.start(0, offset);
     }
-  });
+    yield;
+  }
   const p = oc.startRendering();
   const finish = (rendered) => specs.map((s, ch) => rendered.getChannelData(ch).slice(warm, warm + s.n));
   if (p && p.then) return p.then(finish);
@@ -1076,9 +1121,15 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
       for (const [sr, list] of groups) {
         for (let i = 0; i < list.length; i += MAX_CH) {
           const chunk = list.slice(i, i + MAX_CH);
-          kicks.push(() => {
+          let gen = null;
+          kicks.push(label('kick', () => {
             try {
-              renders.push(renderOffline(Off, chunk.map((it) => it.spec), sr).then((datas) => {
+              const p = piece(gen || (gen = renderOffline(Off, chunk.map((it) => it.spec), sr)));
+              if (p === AGAIN) {
+                next--; // the same job again: the next spec's graph
+                return;
+              }
+              renders.push(p.then((datas) => {
                 chunk.forEach((it, j) => {
                   it.data = datas[j];
                 });
@@ -1086,7 +1137,7 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
             } catch {
               /* falls back to JS */
             }
-          });
+          }));
         }
       }
       jobs.splice(next, 0, ...kicks);
@@ -1194,10 +1245,16 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
   const complete = batch(initial);
   // one-shots are made while the offline renders run
   for (const name of Object.keys(SHOTS)) if (!EXTRA.has(name)) shotJobs(name);
-  jobs.push(() => {
-    buffers.ir = impulse(ctx, rng);
-    bytes += buffers.ir.length * 2 * 4;
-  });
+  let ir = null;
+  jobs.push(label('ir', () => {
+    const b = piece(ir || (ir = impulseParts(ctx, rng)));
+    if (b === AGAIN) {
+      next--; // the same job again: the next piece
+      return;
+    }
+    buffers.ir = b;
+    bytes += b.length * 2 * 4;
+  }));
   complete();
   // everything needed to play is ready here; ambience extras follow
   jobs.push(() => {

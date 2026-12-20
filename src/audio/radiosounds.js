@@ -5,7 +5,7 @@
 // chop, cowbell, rim click, and the tuning static heard between stations. Talk: four vowel blips made
 // with a glottal pulse train through formant filters. They are a stylised
 // texture, not speech: no words are ever spoken, the captions carry them.
-import { R, TAU, white, removeDC, normalize, fadeEdges, addBurst, biquad, filter, svf, warm, harmonize } from './dsp.js';
+import { R, TAU, white, removeDC, normalize, fadeEdges, addBurst, biquad, filter, svf, warm, harmonize, harmonizeParts } from './dsp.js';
 import { saw } from './music.js';
 
 const len = (s) => Math.round(s * R.sr);
@@ -72,7 +72,7 @@ export const RADIO_SHOTS = {
     return fadeEdges(normalize(removeDC(f), 0.7), 4, 800);
   },
   // ---- jazz ----
-  'r:keys'() {
+  *'r:keys'() {
     const n = len(1.1); // 1.3 s until the Caribbean set; at 1.1 s the note is 17 dB down and faded
     const out = z(n);
     let ph = 0;
@@ -82,10 +82,12 @@ export const RADIO_SHOTS = {
       const idx = 1.3 * Math.exp(-t / 0.09) + 0.15;
       const tine = Math.sin(ph * 4 + 0.4) * 0.12 * Math.exp(-t / 0.05);
       out[i] = (Math.sin(ph + idx * Math.sin(ph)) + tine) * Math.min(1, t / 0.003) * Math.exp(-t / 0.55);
+      if (i === n >> 1) yield;
     }
+    yield;
     return fadeEdges(normalize(removeDC(out), 0.7), 4, 2500);
   },
-  'r:dbass'() {
+  *'r:dbass'() {
     const n = len(0.9);
     const out = z(n);
     const f0 = RADIO_REF.dbass;
@@ -96,10 +98,11 @@ export const RADIO_SHOTS = {
         const t = i / R.sr;
         out[i] += Math.sin(TAU * f0 * k * t) * a * Math.exp(-t / tau);
       }
+      yield;
     }
     for (let i = 0; i < n; i++) out[i] *= Math.min(1, i / R.sr / 0.006);
     warm(out, 1.4, 0.15);
-    harmonize(out, 100, 0.8, { hi: 600 });
+    yield* harmonizeParts(out, 100, 0.8, { hi: 600 });
     return fadeEdges(normalize(removeDC(out), 0.8), 4, 2000);
   },
   'r:brush'(rng) {
@@ -167,7 +170,7 @@ export const RADIO_SHOTS = {
   // steel pan: a tuned note with its octave and twelfth (how a pan is
   // tuned), the fundamental beating a little against a twin, a soft
   // mallet tick at the front; upper partials die first
-  'r:pan'(rng) {
+  *'r:pan'(rng) {
     const n = len(0.7);
     const out = z(n);
     const f0 = RADIO_REF.pan;
@@ -178,6 +181,7 @@ export const RADIO_SHOTS = {
         const t = i / R.sr;
         out[i] += Math.sin(w * t * (1 + 0.004 * Math.exp(-t / 0.02))) * a * Math.exp(-t / tau);
       }
+      yield;
     }
     for (let i = 0; i < n; i++) out[i] *= Math.min(1, i / R.sr / 0.004);
     const tick = z(n);

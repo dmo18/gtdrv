@@ -144,6 +144,13 @@ async function checkTitle(browser, base) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const long = await page.evaluate(() => window.__gl.long.slice());
   const native = await page.evaluate(() => window.__gl.frames.slice());
+  // The sound bank's slowest jobs here (name and ms at 4x), so a red
+  // result names its cause without a profiler.
+  const slowJobs = await page.evaluate(() => {
+    const a = window.__rw.audio, st = a && a.debug ? a.debug.bankStats : null;
+    if (!st || !st.jobMs) return [];
+    return st.jobMs.map((ms, i) => [st.jobLabel[i] || 'job', ms]).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([l, ms]) => `${l} ${ms}`);
+  });
   await page.close();
   const t = rows.filter((r) => r.title);
   // (Pace: not while the first-run quality probe times refreshes at full rate.)
@@ -162,7 +169,7 @@ async function checkTitle(browser, base) {
   const res = {
     refreshes: t.length, pacedRefreshes: paced.length, picturesPerRefresh: +pictures.toFixed(3), maxSlicesPerRefresh: maxSlices,
     worstTaskMs: worst, longTasks: long.length, nativeFrames: native.length, tasksOver100: outside.filter((x) => x > 100).length,
-    frameMsP95: pct(frameMs.filter((x, i) => rows[i].compiled === 0), 0.95), errors,
+    frameMsP95: pct(frameMs.filter((x, i) => rows[i].compiled === 0), 0.95), slowJobs, errors,
   };
   res.fails = [];
   if (paced.length < 60) res.fails.push(`only ${paced.length} title refreshes outside the quality probe (at least 60 needed)`);
