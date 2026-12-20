@@ -95,7 +95,7 @@ async function captureTier(browser, base, tier, failures) {
   const rows = [];
   const shoot = async (sc, meta) => {
     const file = join(dir, sc.id + '.png');
-    await page.screenshot({ path: file, timeout: 120000 });
+    await page.screenshot({ path: file, timeout: 240000 });
     writeFileSync(join(dir, sc.id + '.json'), JSON.stringify({ id: sc.id, tier, components: sc.components, area: sc.area, group: sc.group || null, level: sc.level || null, ...meta }, null, 1));
     rows.push(sc.id);
   };
@@ -143,6 +143,7 @@ async function captureTier(browser, base, tier, failures) {
           window.__vr.isolate();
           window.__vr.applyDefect();
           const rep = window.__lab.draw();
+          window.__vr.finish();
           return { report: rep[0] || null, zones: window.__vr.zones(), framing: window.__review.framing() };
         }, [sc.level || 'hero', cam, !!frame.studio, !!sc.siren]);
         await shoot(sc, { spec: sc.spec, shot: sc.shot, camera: cam, ...meta });

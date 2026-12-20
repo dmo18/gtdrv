@@ -119,7 +119,7 @@ determinism and canary evidence in this section.
   (paint, wheels, missing geometry, HUD shift injected with `--defect`, clean
   and defective capture of the same scene subset) must each fail with their
   own finding kind.
-- Each tier captures on its own runner in parallel (about 8 minutes); one
+- Each tier captures on its own runner in parallel (about 2 to 10 minutes); one
   compare job gathers them. A capture job that did not finish fails the
   summary.
 
@@ -166,4 +166,4 @@ node scripts/visual-regress/capture.mjs --tiers normal --out build/vr/current
 node scripts/visual-regress/compare.mjs --base <baseline dir> --current build/vr/current --out build/vr/report
 ```
 Needs ImageMagick (`convert`/`compare` 6 or `magick` 7) and Playwright's
-Chromium. A tier takes about 8 minutes on a small machine.
+Chromium. A tier takes about 2 minutes on a 4-core machine.

@@ -12,18 +12,32 @@ const G = () => window.__rw;
 const v3 = new THREE.Vector3();
 let defect = null;
 
-// One fixed step and draw (the HUD and the touch controls follow).
+// Fixed steps with their draws (the camera, HUD and touch controls move in
+// the draw). Only the last two draws reach the GPU: queued software-GL frames
+// otherwise pile up behind the screenshot (a 2-core runner at Normal took
+// over 120 s to work off 90 street frames).
 function tick(n) {
-  const g = G();
-  for (let i = 0; i < n; i++) {
-    hold();
-    if (g.touch && g.touch.update) g.touch.update(1 / 60);
-    g.step(1 / 60);
-    if (g.hud && g.hud.tick) g.hud.tick(1 / 60);
-    g.draw(1, 1 / 60);
+  const g = G(), r = g.renderer, real = r.render;
+  try {
+    for (let i = 0; i < n; i++) {
+      r.render = i >= n - 2 ? real : noRender;
+      hold();
+      if (g.touch && g.touch.update) g.touch.update(1 / 60);
+      g.step(1 / 60);
+      if (g.hud && g.hud.tick) g.hud.tick(1 / 60);
+      g.draw(1, 1 / 60);
+    }
+  } finally {
+    r.render = real;
   }
   const s = g.cityMesh && g.cityMesh.userData.stream;
   if (s && s.flush) s.flush(g.camera);
+}
+function noRender() {}
+// Wait for the GPU to finish the frame before the screenshot is taken.
+function finish() {
+  const gl = G().renderer.getContext();
+  if (gl && gl.finish) gl.finish();
 }
 
 // The player's car stands on its start spot (every step: nothing drifts).
@@ -169,8 +183,10 @@ window.__vr = {
     if (sc.menu) {
       g.menu.open(sc.menu === 'hub' ? undefined : sc.menu);
       g.paused = true;
-      for (let i = 0; i < 20; i++) { if (g.hud && g.hud.tick) g.hud.tick(1 / 60); g.draw(1, 0); }
+      for (let i = 0; i < 20; i++) if (g.hud && g.hud.tick) g.hud.tick(1 / 60);
+      g.draw(1, 0);
     }
+    finish();
     const zones = sc.hud || sc.menu ? uiZones() : [];
     if (!sc.foot) zones.push(...vehicleZones(c, 'player car'));
     return { zones, view: g.chase && g.chase.getView ? g.chase.getView() : null, hour: g.daynight.hour !== undefined ? g.daynight.hour : sc.hour };
@@ -188,6 +204,7 @@ window.__vr = {
     if (o) o.visible = false;
   },
   zones: () => vehicleZones(G().vehicles[0], 'vehicle'),
+  finish,
   defect(k) { defect = k || null; },
   applyDefect,
   // The subject's paint: its spec's first color (placed with it), not the
