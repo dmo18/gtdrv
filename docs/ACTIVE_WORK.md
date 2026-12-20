@@ -29,6 +29,14 @@ owner.
   `claude/project-thread-aw6maj` (its own PR is #127 into south-beach/launch,
   QA only). Rollback: tags `v0.57.0`, `v0.58.x`. Next version: 0.58.47.
 
+## Blender Lab (thread "Make the game look better with Blender", 2026-12-20)
+- Branch `claude/project-thread-foxfe7`: `blender-lab.yml` (dispatch with a
+  model list; per-model cache) and `scripts/blender-lab/`. Lab only: nothing
+  promoted; the build still ships its own levels. First run (9 cars, Low):
+  modest gain, sheets in project files `blender-lab/`. Owns
+  `scripts/blender-lab/**`; small additive `--chase` view in
+  `scripts/seen/cars.mjs`.
+
 ## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
 - Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,
   sound bank and map raster a slice a frame, Low car paint reflection fixed,

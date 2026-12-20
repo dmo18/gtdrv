@@ -270,8 +270,8 @@ const stage = (page, range, half, hour) => page.evaluate(([range, half, hour, TY
     // Four a picture, two rows, turned three quarters to the camera.
     TYPES.slice(half * 4, half * 4 + 4).forEach((sid, k) => put(sid, 1 + (k >> 1) * 6.5, (k % 2 ? 3.6 : -3.6), b.h + (k % 2 ? 2.5 : -2.5) + (k >> 1 ? Math.PI : 0)));
   } else {
-    const d0 = range === 'mid' ? 30 : 80;
-    TYPES.forEach((sid, k) => put(sid, d0 + (k >> 1) * (range === 'mid' ? 6.5 : 13), (k % 2 ? 1 : -1) * (2.2 + (k >> 1) * 1.5), b.h + (k % 2 ? 2.3 : -0.8)));
+    const d0 = range === 'mid' ? 30 : range === 'chase' ? 12 : 80;
+    TYPES.forEach((sid, k) => put(sid, d0 + (k >> 1) * (range === 'far' ? 13 : 6.5), (k % 2 ? 1 : -1) * (2.2 + (k >> 1) * 1.5), b.h + (k % 2 ? 2.3 : -0.8)));
   }
   g.snapCam();
   // Let the level switch, the fades and the lamps settle; freeze the staged cars.
@@ -283,7 +283,8 @@ const stage = (page, range, half, hour) => page.evaluate(([range, half, hour, TY
   // The level switch has run with the chase camera; now a longer lens from
   // the same place (close: turned to the staged cars, the player's car hidden).
   const cam = g.camera, fov0 = cam.fov;
-  cam.fov = range === 'far' ? 14 : range === 'mid' ? 24 : 40;
+  // chase: the game's own view, the player's car (the starter) in front.
+  if (range !== 'chase') cam.fov = range === 'far' ? 14 : range === 'mid' ? 24 : 40;
   if (range === 'close') {
     let mx = 0, mz = 0;
     for (const v of window.__show) { mx += v.x / window.__show.length; mz += v.z / window.__show.length; }
@@ -307,7 +308,9 @@ async function pictures(h, tag, quality, tierName, hours) {
   await page.addStyleTag({ content: '.rw-hud, .rw-touch, .rw-prompt, .rw-toast { visibility: hidden !important; }' });
   for (const hour of hours) {
     const when = hour > 6 && hour < 19 ? 'day' : 'night';
-    for (const [range, half] of [['close', 0], ['close', 1], ['mid', 0], ['far', 0]]) {
+    // --chase adds the game's own chase view (player's starter car in front).
+    const ranges = [['close', 0], ['close', 1], ['mid', 0], ['far', 0], ...(h.flags.chase ? [['chase', 0]] : [])];
+    for (const [range, half] of ranges) {
       if (typeof h.flags.range === 'string' && h.flags.range !== range) continue;
       await stage(page, range, half, hour);
       const name = `${tag}-${tierName}-${when}-${range}${range === 'close' ? half + 1 : ''}`;
