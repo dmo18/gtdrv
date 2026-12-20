@@ -35,8 +35,9 @@ vehicle: the promotion rule in `CLAUDE.md` still applies.
 - `.github/workflows/visual-regress.yml`; tests `test/visual-regress.test.js`.
 
 ## Repeatability rules (learned on GitHub's 2-core runners)
-- Wait for background loading to stop before the first picture and after
-  parking each vehicle (renderer geometries, textures, programs and scene
+- Wait for background loading to stop before the first picture, before
+  every street scene's picture (High gives nearby traffic its full model
+  after the steps) and after parking each vehicle (renderer geometries, textures, programs and scene
   objects unchanged for 4 polls a second apart; 180 s at most, else the
   scene fails). Worker-built traffic models and generated vehicle models
   arrive on their own time.

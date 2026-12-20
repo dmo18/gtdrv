@@ -124,6 +124,9 @@ async function captureTier(browser, base, tier, failures) {
     try {
       await page.evaluate((on) => window.__vr.ui(on), !!(sc.hud || sc.menu));
       const meta = await page.evaluate((s) => window.__vr.world(s), sc);
+      // Models that the scene brought near (traffic cars taking their full
+      // model on High) arrive after the steps: wait for them, as at the start.
+      await settle(page, `${tier}/${sc.id}`, failures);
       await shoot(sc, meta);
     } catch (e) {
       failures.push(`${tier}/${sc.id}: ${String(e.message || e).slice(0, 160)}`);
