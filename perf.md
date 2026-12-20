@@ -13,6 +13,6 @@
 | close near-full | 41740 | 29237 | -30% | 5 | 5 | 3 | 3 |
 | medium near-full | 41740 | 29237 | -30% | 5 | 5 | 3 | 3 |
 
-Packed model (base64 module): production 621 KB, candidate 451 KB -27%
+Packed model (base64 module): production 621 KB, candidate 425 KB -32%
 
 Unverified here (need the Android Play Lab on the shortlisted candidate): frame time, load time, memory.
