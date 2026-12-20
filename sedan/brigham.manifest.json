@@ -2,9 +2,9 @@
  "id": "brigham",
  "spec": "sedan",
  "generator": "shellkit-1",
- "inputsHash": "1741523960ade40a",
- "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
- "builtAt": "2026-12-20T17:58:27.536Z",
+ "inputsHash": "b78dd8efeb7aaa47",
+ "sourceCommit": "61b1aadd35526f271a59942fe389636713454c21",
+ "builtAt": "2026-12-20T20:13:40.907Z",
  "triangles": {
   "body": 13900,
   "glass": 124,

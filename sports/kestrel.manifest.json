@@ -2,9 +2,9 @@
  "id": "kestrel",
  "spec": "sports",
  "generator": "shellkit-1",
- "inputsHash": "0ec3224de44a48e2",
- "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
- "builtAt": "2026-12-20T18:22:51.171Z",
+ "inputsHash": "9c7ae7c73a914aaf",
+ "sourceCommit": "61b1aadd35526f271a59942fe389636713454c21",
+ "builtAt": "2026-12-20T20:08:45.703Z",
  "triangles": {
   "body": 12956,
   "glass": 84,

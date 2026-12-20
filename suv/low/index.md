@@ -19,7 +19,7 @@ Columns: Production, Construction kit. Same spot, camera, paint, hour and level 
 | crossover | f3q | 13 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
 | crossover | f3q | 22 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
 | crossover | medium | 13 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
-| suv | close | 13 | 41740 / 5 (generated-full) | 30048 / 5 (generated-full) |
-| suv | f3q | 13 | 41740 / 5 (generated-full) | 30048 / 5 (generated-full) |
+| suv | close | 13 | 41740 / 5 (generated-full) | 29968 / 5 (generated-full) |
+| suv | f3q | 13 | 41740 / 5 (generated-full) | 29968 / 5 (generated-full) |
 | suv | f3q | 22 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
-| suv | medium | 13 | 41740 / 5 (generated-full) | 30048 / 5 (generated-full) |
+| suv | medium | 13 | 41740 / 5 (generated-full) | 29968 / 5 (generated-full) |

@@ -2,20 +2,20 @@
  "id": "tallgrass",
  "spec": "suv",
  "generator": "shellkit-1",
- "inputsHash": "ac7471d3b16f9bdf",
- "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
- "builtAt": "2026-12-20T17:46:21.248Z",
+ "inputsHash": "e0a49140881ce4c2",
+ "sourceCommit": "61b1aadd35526f271a59942fe389636713454c21",
+ "builtAt": "2026-12-20T20:12:51.527Z",
  "triangles": {
-  "body": 17548,
+  "body": 17468,
   "glass": 252,
   "lamps": 680,
   "wheel": 2740,
-  "total": 21220
+  "total": 21140
  },
  "materialClasses": {
   "trim": 11578,
   "paint": 4350,
-  "chrome": 1236,
+  "chrome": 1156,
   "trim2": 32,
   "alloy": 352,
   "glass": 252,
@@ -48,7 +48,7 @@
  "checks": [
   "bodyWidth differs from the spec by 3.3%"
  ],
- "packedBytes": 433044,
+ "packedBytes": 430948,
  "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
  "levels": "baked by the game build (scripts/bakelods.mjs) at production budgets; see the Low close and medium shots",
  "images": "suv/normal, suv/low",

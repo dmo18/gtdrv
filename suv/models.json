@@ -2,14 +2,14 @@
  {
   "id": "tallgrass",
   "tris": {
-   "body": 17548,
+   "body": 17468,
    "glass": 252,
    "lamps": 680,
    "wheel": 2740
   },
-  "total": 21220,
-  "bytes": 324328,
-  "jsBytes": 432440
+  "total": 21140,
+  "bytes": 322756,
+  "jsBytes": 430344
  },
  {
   "id": "sandpiper",

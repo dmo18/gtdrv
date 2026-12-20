@@ -40,7 +40,7 @@ Columns: Production, Construction kit. Same spot, camera, paint, hour and level 
 | spec | view | hour | Production tris / draws | Construction kit tris / draws |
 |---|---|---|---|---|
 | crossover | chase | 13 | 9312 / 6 (generated-lod) | 9057 / 6 (generated-lod) |
-| crossover | cockpit | 13 | 16325 / 10 (generated-lod) | 16299 / 10 (generated-lod) |
+| crossover | cockpit | 13 | 16325 / 10 (generated-lod) | 16295 / 10 (generated-lod) |
 | crossover | drive | 13 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
 | crossover | drive | 19.2 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
 | crossover | drive | 22 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
@@ -55,17 +55,17 @@ Columns: Production, Construction kit. Same spot, camera, paint, hour and level 
 | crossover | rear | 13 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
 | crossover | side | 13 | 8451 / 5 (generated-lod) | 8196 / 5 (generated-lod) |
 | suv | chase | 13 | 11052 / 6 (generated-lod) | 9028 / 6 (generated-lod) |
-| suv | cockpit | 13 | 18102 / 10 (generated-lod) | 16358 / 10 (generated-lod) |
+| suv | cockpit | 13 | 18102 / 10 (generated-lod) | 16350 / 10 (generated-lod) |
 | suv | drive | 13 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
 | suv | drive | 19.2 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
 | suv | drive | 22 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
-| suv | f3q | 13 | 41740 / 5 (generated-full) | 30048 / 5 (generated-full) |
+| suv | f3q | 13 | 41740 / 5 (generated-full) | 29968 / 5 (generated-full) |
 | suv | f3q | 19.2 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
 | suv | f3q | 22 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
 | suv | front | 13 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
 | suv | medium | 13 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
-| suv | r3q | 13 | 41740 / 5 (generated-full) | 30048 / 5 (generated-full) |
+| suv | r3q | 13 | 41740 / 5 (generated-full) | 29968 / 5 (generated-full) |
 | suv | r3q | 19.2 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
 | suv | r3q | 22 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
 | suv | rear | 13 | 10191 / 5 (generated-lod) | 8167 / 5 (generated-lod) |
-| suv | side | 13 | 41740 / 5 (generated-full) | 30048 / 5 (generated-full) |
+| suv | side | 13 | 41740 / 5 (generated-full) | 29968 / 5 (generated-full) |

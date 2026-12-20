@@ -2,9 +2,9 @@
  "id": "fieldhand",
  "spec": "pickup",
  "generator": "shellkit-1",
- "inputsHash": "c5d64ec03f1d7f82",
- "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
- "builtAt": "2026-12-20T18:35:12.104Z",
+ "inputsHash": "6014a94ad9ab4427",
+ "sourceCommit": "61b1aadd35526f271a59942fe389636713454c21",
+ "builtAt": "2026-12-20T20:13:07.611Z",
  "triangles": {
   "body": 13124,
   "glass": 100,
