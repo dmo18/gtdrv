@@ -118,12 +118,18 @@ test('crosswalks alone: painted, no stop bar, traffic does not stop', () => {
         if (e.length - geo.trim[2 * e.id] - geo.trim[2 * e.id + 1] < 12) continue;
         n++;
         assert.equal(stopDistance(c, e.id, end ? e.b : e.a), -1);
-        edgePaint(c, e, out);
-        // Two crosswalk lines across the road at its end, no stop bar.
+        out.length = 0;
+        const P = edgePaint(c, e, out) || out;
+        // A crosswalk strip (paint kind 2) at its end; no stop bar (a
+        // line across the road) there.
         const d0 = end ? e.length - geo.trim[q] : geo.trim[q];
-        let cross = 0;
-        for (let k = 0; k + 5 < out.length; k += 6) if (out[k] === out[k + 2] && Math.abs(out[k] - d0) < 4) cross++;
-        assert.ok(cross >= 2, `${id} e${e.id} crosswalk lines ${cross}`);
+        let strips = 0, across = 0;
+        for (let k = 0; k + 5 < P.length; k += 6) {
+          if (P[k + 5] === 2 && Math.min(Math.abs(P[k] - d0), Math.abs(P[k + 2] - d0)) < 4) strips++;
+          if (P[k] === P[k + 2] && Math.abs(P[k] - d0) < 6) across++;
+        }
+        assert.ok(strips >= 1, `${id} e${e.id} crosswalk strips ${strips}`);
+        assert.equal(across, 0, `${id} e${e.id} no stop bar`);
       }
     }
   }
