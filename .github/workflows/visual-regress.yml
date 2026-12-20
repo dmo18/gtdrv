@@ -108,6 +108,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Drop the runner's Microsoft apt source (its 403s break apt-get update; nothing here needs it)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
       - run: npx playwright install --with-deps chromium
       # Every scene, in order: a picture depends on the scenes before it on
       # the tier's page, so subsets would not match their baselines.
@@ -141,6 +143,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Drop the runner's Microsoft apt source (its 403s break apt-get update; nothing here needs it)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
       - name: ImageMagick (pinned)
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core
@@ -206,6 +210,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Drop the runner's Microsoft apt source (its 403s break apt-get update; nothing here needs it)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core
       - run: node scripts/visual-regress/capture.mjs --tiers normal --scenes ${{ matrix.scenes }} --out build/vr/clean
@@ -237,6 +243,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Drop the runner's Microsoft apt source (its 403s break apt-get update; nothing here needs it)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core
       - uses: actions/download-artifact@v4
         with:
