@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-20 21:10 UTC, by the integration owner (thread
+**Last updated:** 2026-12-20 23:05 UTC, by the integration owner (thread
 "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`),
 after D's Master Engineering Directive.
 
@@ -112,6 +112,15 @@ do not regenerate unchanged).
 ## Awaiting owner approval
 - None open. New candidates reach D only after Claude's rejection pass and
   Codex's review, in one package (`docs/OWNER_COMMUNICATION.md`).
+
+## Queued (Section 12, not assigned yet)
+- Instanced distant traffic: one draw per model for the L2 shells instead of
+  one per car. Low Downtown at night after the day view is 133 of 130 calls
+  (a taxi beside the lens at full detail plus distant cars, 1 call each).
+  Held by the coordinator until the title fix and SUV work settle (vehicle
+  rendering is changing). Downtown is outside the launch map. The
+  `views` job in pages.yml reports every Low view; add `--check` once
+  this view is under.
 
 ## Next engineering priorities
 1. Blender engine: continuous body shells, proven on one representative
