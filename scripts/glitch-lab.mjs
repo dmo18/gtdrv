@@ -96,7 +96,7 @@ function initVsync() {
     V.inFrame = false;
     V.pumps++;
   };
-  // Timer and message callbacks over 40 ms, with the start of their source,
+  // Timer, idle and message callbacks over 40 ms, with the start of their source,
   // so a long task outside the frames names the code that ran it.
   V.slow = [];
   const timed = (cb) => function (...a) {
@@ -108,6 +108,10 @@ function initVsync() {
   };
   const nst = window.setTimeout.bind(window);
   window.setTimeout = (cb, ...a) => nst(typeof cb === 'function' ? timed(cb) : cb, ...a);
+  if (window.requestIdleCallback) {
+    const nic = window.requestIdleCallback.bind(window);
+    window.requestIdleCallback = (cb, o) => nic(typeof cb === 'function' ? timed(cb) : cb, o);
+  }
   const od = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage');
   if (od && od.set) Object.defineProperty(MessagePort.prototype, 'onmessage', { configurable: true, get: od.get, set(f) { od.set.call(this, typeof f === 'function' ? timed(f) : f); } });
   try {
