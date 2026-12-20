@@ -66,8 +66,10 @@ jobs:
           FORCE: ${{ github.event.inputs.force == 'true' && '--force' || '' }}
         run: |
           # the last published review: a family whose inputs hash matches is skipped
-          git fetch -q --depth 1 origin review/blender-fleet && git worktree add -q prev FETCH_HEAD || mkdir -p prev
-          node scripts/blender-kit/fleet.mjs "$FAMILY" --python python --prev prev $FORCE
+          # outside the checkout: trial.mjs copies every untracked path of the repo
+          PREV="$RUNNER_TEMP/prev"
+          git fetch -q --depth 1 origin review/blender-fleet && git worktree add -q "$PREV" FETCH_HEAD || mkdir -p "$PREV"
+          node scripts/blender-kit/fleet.mjs "$FAMILY" --python python --prev "$PREV" $FORCE
           cat review/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
           mkdir -p "review/$FAMILY" && mv review/SUMMARY.md "review/$FAMILY/SUMMARY.md"
       - uses: actions/upload-artifact@v4
