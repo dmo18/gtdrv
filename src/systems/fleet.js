@@ -4,9 +4,9 @@
 //
 // Nothing is built at the start (docs/PLAN_V2.md 5.3 H1): the craft are
 // made in play, nearest berth first, one in a step through the shared spawn
-// gate (core/spatial.js): the berths near the player at once, the far ones
-// a few steps apart, so every craft is waiting within a few seconds and no
-// step builds a burst of meshes.
+// gate (core/spatial.js): the berths within FLEET_LIVE_M of the player, and
+// later the others as the player comes near them, so no step builds a burst
+// of meshes.
 import { createBoat, BOAT_SPECS } from '../entities/boat.js';
 import { createAircraft, AIRCRAFT_SPECS } from '../entities/aircraft.js';
 import { createTank, TANK_SPECS } from '../entities/tank.js';
@@ -15,10 +15,16 @@ import { planBikeSpots, planShowroomCars } from '../world/bikespots.js';
 import { beginSpawnStep, takeSpawn, belowLiveCap, createWarmer, SPAWNER } from '../core/spatial.js';
 
 const RESPAWN_DIST = 260;
-// Berths within this of the player are filled one a step; farther ones one
-// every FAR_EVERY steps (nearest first).
-export const FLEET_NEAR = 1200;
-const FAR_EVERY = 6;
+// Only the berths round the player hold a craft (D 2026-12-20: "when you
+// exit your car ... there's no traffic anywhere"). Every berth of the map
+// alive at once (41 craft on South Beach, most 1.5 to 4.5 km off) took the
+// room under the shared live cap (core/spatial.js LIVE_CAP) that the curb
+// cars need, so 8 of the 40 parked cars stood round the player. A berth
+// is filled once the player comes within FLEET_LIVE_M, and an untouched
+// craft at its berth is put away again past FLEET_DROP_M (far past where a
+// craft is drawn, so nobody sees it go); its fixed color brings it back the same.
+export const FLEET_LIVE_M = 700, FLEET_DROP_M = 900;
+const AT_BERTH_M = 1.5; // a craft this near its berth, never boarded, is untouched
 const ADOPT_R = 40; // m: as session.js NEAR_FLEET
 // The special craft. Nothing is bought any more: they sit at their
 // berths from the start like every other craft.
@@ -74,16 +80,16 @@ export function createFleet(game) {
       : s.make === createTank ? TANK_SPECS[s.spec] : VEHICLE_SPECS[s.spec];
     if (!spec) continue;
     if (s.make !== createVehicle && spec.colors && spec.colors.length) s.color = spec.colors[(i * 7 + 3) % spec.colors.length];
+    s.kind = s.make === createBoat ? 'boat' : s.make === createAircraft ? spec.kind : s.make === createTank ? 'tank' : 'car';
     const key = spec.id + ':' + s.color;
     if (seenModel.has(key)) continue;
     seenModel.add(key);
-    const kind = s.make === createBoat ? 'boat' : s.make === createAircraft ? spec.kind : s.make === createTank ? 'tank' : 'car';
-    models.push([kind, spec, s.color]);
+    models.push([s.kind, spec, s.color]);
   }
   const warmer = createWarmer(models, 6, 4);
   let timer = 0;
   let order = null; // spot indices, nearest the player first (set on the first step)
-  let next = 0, wait = 0;
+  let next = 0;
 
   function fill(s) {
     s.made = true;
@@ -95,34 +101,37 @@ export function createFleet(game) {
     game.addVehicle(c);
   }
 
-  // The first fill, by distance from the player. Returns true when done.
+  // A craft of this spec already by the berth (a restored save made it
+  // before the berth was filled, or one the player left there) becomes the
+  // berth's own: never two. True when one did.
+  function adopt(s) {
+    const vs = game.vehicles || [];
+    for (let i = 0; i < vs.length; i++) {
+      const v = vs[i];
+      if (!v.removed && !v.home && v.spec && v.spec.id === s.spec && Math.hypot(v.x - s.x, v.z - s.z) < ADOPT_R) {
+        v.home = s;
+        s.craft = v;
+        s.made = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  // The first fill, by distance from the player: the berths within
+  // FLEET_LIVE_M. Returns true when done.
   function stepFirstFill() {
     const p = game.player;
+    const px = p ? p.x : 0, pz = p ? p.z : 0;
     if (!order) {
-      const px = p ? p.x : 0, pz = p ? p.z : 0;
       const d = spots.map((s) => Math.hypot(s.x - px, s.z - pz));
       order = spots.map((s, i) => i).sort((a, b) => d[a] - d[b] || a - b);
     }
     while (next < order.length && spots[order[next]].made) next++;
     if (next >= order.length) return true;
     const s = spots[order[next]];
-    const far = !p || Math.hypot(s.x - p.x, s.z - p.z) > FLEET_NEAR;
-    if (far && wait > 0) {
-      wait--;
-      return false;
-    }
-    // A craft of this spec already by the berth (a restored save made it
-    // before the berth was filled) becomes the berth's own: never two.
-    const vs = game.vehicles || [];
-    let own = null;
-    for (let i = 0; i < vs.length && !own; i++) {
-      const v = vs[i];
-      if (!v.removed && !v.home && v.spec && v.spec.id === s.spec && Math.hypot(v.x - s.x, v.z - s.z) < ADOPT_R) own = v;
-    }
-    if (own) {
-      own.home = s;
-      s.craft = own;
-      s.made = true;
+    if (Math.hypot(s.x - px, s.z - pz) > FLEET_LIVE_M) return true; // the rest wait for the player to come near
+    if (adopt(s)) {
       next++;
       return next >= order.length;
     }
@@ -130,7 +139,6 @@ export function createFleet(game) {
     if (!belowLiveCap(game) || !takeSpawn(game)) return false;
     fill(s);
     next++;
-    wait = far ? FAR_EVERY - 1 : 0;
     return next >= order.length;
   }
 
@@ -158,17 +166,37 @@ export function createFleet(game) {
       timer = 2;
       const p = game.player;
       for (const s of spots) {
-        if (!s.made) continue;
+        const ds = Math.hypot(p.x - s.x, p.z - s.z);
         const c = s.craft;
+        if (!s.made) {
+          // Not made yet, or put away: made once the player is near.
+          if (ds > FLEET_LIVE_M || adopt(s)) continue;
+          if (belowLiveCap(game) && takeSpawn(game)) fill(s);
+          else timer = 0; // gate full this step: try again next step
+          continue;
+        }
         const away = !c || c.removed || Math.hypot(c.x - s.x, c.z - s.z) > 25 || c.wrecked;
-        if (!away) continue;
+        if (!away) {
+          // Untouched at its berth and the player far off: put away.
+          if (ds > FLEET_DROP_M && c !== p.vehicle && !c.driver && Math.hypot(c.x - s.x, c.z - s.z) < AT_BERTH_M) {
+            game.removeVehicle(c);
+            if (c.home === s) c.home = null;
+            s.craft = null;
+            s.made = false;
+          }
+          continue;
+        }
         if (c && c === p.vehicle) continue;
-        if (Math.hypot(p.x - s.x, p.z - s.z) < RESPAWN_DIST) continue;
+        if (ds < RESPAWN_DIST) continue;
         // Clear away a wreck or abandoned craft that is also far from the player.
         if (c && !c.removed && Math.hypot(p.x - c.x, p.z - c.z) > RESPAWN_DIST) game.removeVehicle(c);
         if (!c || c.removed) {
-          if (takeSpawn(game)) fill(s);
-          else timer = 0; // gate full this step: try again next step
+          s.craft = null;
+          s.made = false; // a fresh one when the player is near (above)
+          if (ds <= FLEET_LIVE_M) {
+            if (belowLiveCap(game) && takeSpawn(game)) fill(s);
+            else timer = 0;
+          }
         } else s.craft = null;
       }
     },

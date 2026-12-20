@@ -429,13 +429,22 @@ test('fleet: tanks wait at their spots and respawn there when far from the playe
     removeVehicle(v) { const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1); v.removed = true; },
   };
   const fleet = createFleet(game);
-  // Craft are made in play, nearest first, one a step (docs/PLAN_V2.md H1).
+  // Craft are made in play, nearest first, one a step (docs/PLAN_V2.md H1),
+  // at the berths within FLEET_LIVE_M of the player: each spot is visited.
   for (let i = 0; i < 600 && !fleet.ready; i++) fleet.fixedUpdate(DT);
-  assert.ok(fleet.ready, 'every berth filled within ten seconds');
-  const tanks = vehicles.filter((v) => v.kind === 'tank');
+  assert.ok(fleet.ready, 'the near berths filled within ten seconds');
+  // (A tank left behind past FLEET_DROP_M is put away again: count each one met.)
+  const met = new Set();
+  for (const s of city.tankSpots) {
+    game.player.x = s.x;
+    game.player.z = s.z;
+    for (let i = 0; i < 20; i++) fleet.fixedUpdate(2.1); // two spawns a step, the boats near it too
+    for (const v of vehicles) if (v.kind === 'tank') met.add(v);
+  }
+  const tanks = [...met];
   assert.equal(tanks.length, city.tankSpots.length);
   assert.ok(tanks.length >= 3);
-  const tk = tanks[0];
+  const tk = tanks.find((v) => !v.removed); // the one at the last spot visited
   const spot = tk.home;
   // Driven away and wrecked, player near: stays.
   tk.x += 60;
@@ -444,9 +453,9 @@ test('fleet: tanks wait at their spots and respawn there when far from the playe
   game.player.z = spot.z;
   for (let i = 0; i < 5; i++) fleet.fixedUpdate(2.1);
   assert.ok(!tk.removed && spot.craft === tk);
-  // Player far away: the wreck goes, a fresh tank waits at the spot.
-  game.player.x = spot.x + 2000;
-  for (let i = 0; i < 3; i++) fleet.fixedUpdate(2.1);
+  // Player away (past RESPAWN_DIST, within FLEET_LIVE_M): the wreck goes, a fresh tank waits at the spot.
+  game.player.x = spot.x + 400;
+  for (let i = 0; i < 20; i++) fleet.fixedUpdate(2.1); // two spawns a step, the berths near it too
   assert.ok(tk.removed, 'wreck cleared');
   const fresh = spot.craft;
   assert.ok(fresh && fresh !== tk && fresh.kind === 'tank' && !fresh.wrecked);
@@ -481,4 +490,47 @@ test('barrel ray: muzzle at the barrel tip along turret yaw and gun pitch', () =
   const r = barrelRay(t, {});
   assert.ok(Math.abs(r.dz - Math.cos(0.2)) < 1e-9 && Math.abs(r.dy - Math.sin(0.2)) < 1e-9);
   assert.ok(Math.abs(r.x - TANK_SPECS.rustback.turretX) < 1e-9 && r.z > 4);
+});
+
+test('fleet: a far berth is filled only when the player comes near, and an untouched craft is put away when the player is far', async () => {
+  const { FLEET_LIVE_M, FLEET_DROP_M } = await import('../src/systems/fleet.js');
+  const { city } = cityAndCollision();
+  const vehicles = [];
+  const game = {
+    city, rng: createRng(4), vehicles,
+    kinds: { tank: {}, boat: {}, plane: {}, heli: {} },
+    player: { x: 0, z: 0, vehicle: null },
+    addVehicle(v) { vehicles.push(v); return v; },
+    removeVehicle(v) { const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1); v.removed = true; },
+  };
+  const fleet = createFleet(game);
+  const spot = fleet.spots.find((s) => s.kind === 'tank');
+  // Start far off: no craft at that berth.
+  game.player.x = spot.x + FLEET_LIVE_M + 300;
+  game.player.z = spot.z;
+  for (let i = 0; i < 600 && !fleet.ready; i++) fleet.fixedUpdate(DT);
+  for (let i = 0; i < 3; i++) fleet.fixedUpdate(2.1);
+  assert.ok(!spot.craft, 'nothing at a berth past FLEET_LIVE_M');
+  for (const v of vehicles) assert.ok(Math.hypot(v.home.x - game.player.x, v.home.z - game.player.z) <= FLEET_LIVE_M, 'only near berths are filled');
+  // Walk near: it is made.
+  game.player.x = spot.x + FLEET_LIVE_M - 50;
+  for (let i = 0; i < 20; i++) fleet.fixedUpdate(2.1);
+  const c = spot.craft;
+  assert.ok(c && !c.removed && c.kind === 'tank', 'made once near');
+  // Far again, untouched: put away, the berth waits empty.
+  game.player.x = spot.x + FLEET_DROP_M + 50;
+  fleet.fixedUpdate(2.1);
+  assert.ok(c.removed && !spot.craft && !spot.made, 'put away past FLEET_DROP_M');
+  // A craft the player is driving is never put away, nor one moved off its berth.
+  game.player.x = spot.x;
+  for (let i = 0; i < 20; i++) fleet.fixedUpdate(2.1);
+  const d = spot.craft;
+  game.player.vehicle = d;
+  game.player.x = spot.x + FLEET_DROP_M + 50;
+  fleet.fixedUpdate(2.1);
+  assert.ok(!d.removed, 'the driven craft stays');
+  game.player.vehicle = null;
+  d.x += 10;
+  fleet.fixedUpdate(2.1);
+  assert.ok(!d.removed, 'a craft moved off its berth is not put away');
 });

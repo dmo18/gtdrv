@@ -198,6 +198,12 @@ physical, or implemented with verified.
   merge the default branch before the next push there.
 
 ## 15. Proven solutions
+- Shared live cap (core/spatial.js LIVE_CAP 80): berth craft count against it,
+  so the fleet holds craft only within FLEET_LIVE_M 700 m (put away untouched
+  past 900 m; map still shows empty berths). Before 0.58.47 every berth (41
+  craft) was alive and only 8 of 40 parked cars spawned. Check:
+  `scripts/exit-car-lab.mjs` (Exit Lab workflow), median nearest enterable car
+  after exit must stay under 40 m.
 - People geometry stored compact (normals and colors 16 bit, bone data in
   bytes, colors at half value with the material color 2): 7.0 to 4.2 MB for
   every look's two bodies, pixel-identical. People v2 (pedestrians on the
