@@ -15,6 +15,7 @@ Baseline shots of the starter Baywood Grand (V5, `scripts/vehicle-lab/families.p
 
 ## Status
 - Baywood Grand: **approved by D 2026-12-17** ("much more like a car"), promoted with `promote.mjs baywood-grand --approved docs/approvals/baywood-grand-v6.jpg`. 15.2k triangles (V5 17.6k at the hero level).
+- Approved by D 2026-12-20 ("all ok", round 3 review sheets): Cartway van (held back before promotion: its mirrors reach 2.35 m against the 2.03 m spec and collision box, and the cargo-van probes in test/vehicle-audit.test.js fail; fix the design, then `promote.mjs cartway --approved docs/approvals/cartway-55a0b5a.jpg`); Craft Lab V6 Tern Roadster and Merlin RS (`scripts/craft-lab-v6/promote.mjs streetbike-tern|sportbike-merlin`, approvals `docs/approvals/*-bc48d70.jpg`). Brigham not approved (D: "ok, not wow"; the bar is wow, not ok).
 - Lab trials (not promoted): harbor-patrol, pocket-coupe, keyrunner, ember-428, causeway-xl.
 - Next: one representative per family (sports, muscle, SUV, pickup, compact, police), sharing the engine with per-design curves.
 
