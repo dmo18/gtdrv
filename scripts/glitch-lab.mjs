@@ -259,7 +259,9 @@ async function checkPaint(browser, base) {
 // The player's car's windows, from the chase camera and from a front
 // quarter: A everything drawn, B without the glass mesh, C without the car.
 // The car's own pixels are B != C (body, cabin, wheels: not the contact
-// shadow on the ground, which the glass mesh also draws); its glass is the
+// shadow on the ground, which the glass mesh also draws, nor the car's
+// shadow mesh, hidden in all three: at 18.9 h its long low-sun shadow was
+// 70,000 pixels of "car" and halved the glass share); its glass is the
 // part of them where A != B. Measured: the glass's share of the car, the
 // glass's mean brightness (0..1) and its share of near-white pixels.
 const GLASS_FN = `(async (view) => {
@@ -278,6 +280,9 @@ const GLASS_FN = `(async (view) => {
   const x = k.getContext('2d', { willReadFrequently: true });
   const grab = () => { g.draw(1, 0); if (cam) g.renderer.render(g.scene, cam); x.drawImage(c, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
   const gl = ud.glassLevels || [];
+  const shadows = [];
+  v.mesh.traverse((o) => { if (o.name === 'car-shadow' && o.visible) shadows.push(o); });
+  for (const o of shadows) o.visible = false;
   const A = grab();
   const was = gl.map((m) => m.visible);
   for (const m of gl) m.visible = false;
@@ -286,6 +291,7 @@ const GLASS_FN = `(async (view) => {
   const C = grab();
   v.mesh.visible = true;
   gl.forEach((m, i) => { m.visible = was[i]; });
+  for (const o of shadows) o.visible = true;
   const diff = (P, Q, i) => Math.abs(P[i] - Q[i]) + Math.abs(P[i + 1] - Q[i + 1]) + Math.abs(P[i + 2] - Q[i + 2]);
   let car = 0, glass = 0, lum = 0, white = 0;
   for (let i = 0; i < A.length; i += 4) {
