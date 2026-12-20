@@ -131,9 +131,20 @@ export function measureCabin(spec, body, glass) {
   c = { spec, W, H, L, wsX, wsY, rfX, rfY, rearX, body, glass, at: null };
   // Heights and widths at a station x (the eye's): roof skin, belt line,
   // glass half width at the belt and at the top.
+  // (Kept per station: frameEye asks the same one twice a step.)
+  const atMemo = new Map();
+  const bArr = bp && !bp.isInterleavedBufferAttribute && !bp.normalized && bp.itemSize === 3 ? bp.array : null;
   c.at = (x0) => {
+    const had = atMemo.get(x0);
+    if (had) return had;
     let roofY = -Infinity;
-    if (bp) {
+    if (bArr) {
+      for (let i = 0, n = bp.count; i < n; i++) {
+        const x = bArr[i * 3], y = bArr[i * 3 + 1], z = bArr[i * 3 + 2];
+        if (Math.abs(z) > 0.2 * W || Math.abs(x - x0) > 0.25 || y < rfY - 0.2) continue;
+        if (y > roofY) roofY = y;
+      }
+    } else if (bp) {
       for (let i = 0; i < bp.count; i++) {
         const x = bp.getX(i), y = bp.getY(i), z = bp.getZ(i);
         if (Math.abs(z) > 0.2 * W || Math.abs(x - x0) > 0.25 || y < rfY - 0.2) continue;
@@ -157,7 +168,9 @@ export function measureCabin(spec, body, glass) {
     }
     if (!Number.isFinite(beltY)) { beltY = wsY + 0.02; topY = rfY; hwBelt = W / 2 - 0.08; hwTop = W / 2 - 0.2; }
     const open = !Number.isFinite(roofY) || roofY < topY - 0.05;
-    return { roofY: open ? null : roofY, beltY, topY, hwBelt, hwTop: hwTop || hwBelt - 0.12 };
+    const r = { roofY: open ? null : roofY, beltY, topY, hwBelt, hwTop: hwTop || hwBelt - 0.12 };
+    if (atMemo.size < 64) atMemo.set(x0, r);
+    return r;
   };
   c.floorY = Math.max(0.22, Math.min(wsY - 0.5, (spec.wheelRadius || 0.33) * 0.95));
   // Windshield half widths at the base and the top (for the A-pillars).
@@ -221,7 +234,7 @@ export function eyePoint(spec, cab) {
   // Clear of the body shell (the cabin parts are hidden in the cockpit):
   // the nearest point of a small grid around the default that keeps
   // MIN_CLEAR plus a margin, else the clearest one.
-  if (cab.body && bodyClearance(cab.body, x, y, z, true) < MIN_CLEAR + 0.02) {
+  if (cab.body && !clearOf(cab.body, x, y, z, MIN_CLEAR + 0.02)) {
     let best = null, bestC = -1, bestFar = null, bestD = Infinity;
     for (let i = -3; i <= 6; i++) {
       for (let j = -6; j <= 1; j++) {
@@ -290,7 +303,7 @@ export function frameEye(spec, cab, e) {
   const ok = (k) => {
     const p = { x: e.x + (x1 - e.x) * k, y: e.y + (y1 - e.y) * k, z: e.z };
     return inCabin(cab, p) && cab.at(p.x).roofY != null && p.y < cab.at(p.x).roofY - 0.06 &&
-      (!cab.body || bodyClearance(cab.body, p.x, p.y, p.z, true) >= MIN_CLEAR + 0.02);
+      (!cab.body || clearOf(cab.body, p.x, p.y, p.z, MIN_CLEAR + 0.02));
   };
   let lo = 0, hi = 1;
   if (ok(1)) lo = 1;
@@ -306,6 +319,29 @@ export function hoodPoint(cab, eye) {
 }
 
 // Closest distance from a point to any triangle of a geometry (m).
+// bodyClearance(geo, p, true) >= r, answered without the full pass: no
+// body triangle (cabin parts aside) within r. Most fail the box test at
+// once (frameEye asked a full pass of 25,000 triangles a dozen times as
+// each car model arrived: a long task behind the title, glitch-lab).
+export function clearOf(geo, px, py, pz, r) {
+  const p = geo.attributes.position.array;
+  const idx = geo.index ? geo.index.array : null;
+  const cls = geo.attributes.aCls ? geo.attributes.aCls.array : null;
+  const n = idx ? idx.length : p.length / 3;
+  for (let t = 0; t < n; t += 3) {
+    const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
+    if (cls && cls[a] === CLS.CABIN) continue;
+    const ax = p[a * 3], bx = p[b * 3], cx = p[c * 3];
+    if (Math.min(ax, bx, cx) - px > r || px - Math.max(ax, bx, cx) > r) continue;
+    const ay = p[a * 3 + 1], by = p[b * 3 + 1], cy = p[c * 3 + 1];
+    if (Math.min(ay, by, cy) - py > r || py - Math.max(ay, by, cy) > r) continue;
+    const az = p[a * 3 + 2], bz = p[b * 3 + 2], cz = p[c * 3 + 2];
+    if (Math.min(az, bz, cz) - pz > r || pz - Math.max(az, bz, cz) > r) continue;
+    if (pointTri(px, py, pz, ax, ay, az, bx, by, bz, cx, cy, cz) < r) return false;
+  }
+  return true;
+}
+
 export function bodyClearance(geo, px, py, pz, skipCabin = false) {
   const p = geo.attributes.position.array;
   const idx = geo.index ? geo.index.array : null;

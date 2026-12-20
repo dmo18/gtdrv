@@ -70,12 +70,16 @@ export function loadAuthored(specId = null) {
   return Promise.all(ids.map((id) => {
     if (!hasAuthored(id) || cache.has(id)) return null;
     cache.set(id, null);
+    // Decode, then the roof pass, each its own task (together about 100 ms
+    // at 4x CPU behind the title: glitch-lab).
     return SOURCES[id]().then((m) => {
       const model = decodeModel(m.HEAD, m.DATA);
-      opaqueRoof(model);
-      cache.set(id, model);
-      version++;
-    }, () => cache.delete(id));
+      return new Promise((r) => (typeof setTimeout === 'function' ? setTimeout(r, 0) : r())).then(() => {
+        opaqueRoof(model);
+        cache.set(id, model);
+        version++;
+      });
+    }).catch(() => cache.delete(id));
   }));
 }
 

@@ -375,6 +375,7 @@ function bakedLevels(key) {
     }))
     .catch(() => null);
 }
+const nextTask = () => new Promise((r) => setTimeout(r, 0));
 function attemptModel(spec, key, n) {
   const run = tail.then(async () => {
     if (isFleetModel(spec) && typeof Worker === 'undefined') return;
@@ -385,12 +386,18 @@ function attemptModel(spec, key, n) {
     // Levels made at build time (render/lodpack.js) when the build has them:
     // no reduction on the phone. Otherwise the worker makes them.
     const baked = await bakedLevels(key);
+    // Each step its own task (the cabin measure, then the level meshes): in
+    // one they were a 150 ms task at 4x CPU behind the title (glitch-lab).
+    await nextTask();
     if (baked) {
       seatsBehindDriver(spec, model); // as reductionInput does
+      await nextTask();
       labEntry(spec, baked);
       return;
     }
-    const levels = await reduceAsync(reductionInput(spec, model), STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
+    const input = reductionInput(spec, model);
+    await nextTask();
+    const levels = await reduceAsync(input, STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
     labEntry(spec, levels);
   });
   tail = run.catch(() => {});

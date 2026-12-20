@@ -72,9 +72,16 @@ const GPU = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swift
 function initVsync() {
   const q = new Map();
   let id = 0;
-  const V = (window.__gl = { q, pumps: 0, manual: false, nraf: window.requestAnimationFrame.bind(window), long: [], inFrame: false });
+  const V = (window.__gl = { q, pumps: 0, manual: false, nraf: window.requestAnimationFrame.bind(window), long: [], frames: [], inFrame: false });
   window.requestAnimationFrame = (cb) => {
-    if (!V.manual) return V.nraf(cb);
+    // A frame the browser itself runs (one asked for before the played
+    // refresh took over) is a frame too: its time is kept to tell it apart.
+    if (!V.manual) {
+      return V.nraf((ts) => {
+        const a = performance.now();
+        try { cb(ts); } finally { V.frames.push([a, performance.now() - a]); }
+      });
+    }
     q.set(++id, cb);
     return id;
   };
@@ -136,6 +143,7 @@ async function checkTitle(browser, base) {
   }
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const long = await page.evaluate(() => window.__gl.long.slice());
+  const native = await page.evaluate(() => window.__gl.frames.slice());
   await page.close();
   const t = rows.filter((r) => r.title);
   // (Pace: not while the first-run quality probe times refreshes at full rate.)
@@ -145,11 +153,15 @@ async function checkTitle(browser, base) {
   // Long tasks that are not a refresh's own callbacks (those are timed in rows).
   const frameMs = rows.map((r) => r.ms);
   // (A task that overlaps a refresh's own callbacks is that refresh.)
-  const outside = long.filter((l) => !rows.some((r) => r.t0 < l[0] + l[1] && r.t0 + r.ms > l[0])).map((l) => Math.round(l[1]));
+  // (So is a frame the browser ran itself, and a task begun before the
+  // measured stretch: the long task timing reports them late.)
+  const start = rows.length ? rows[0].t0 : 0;
+  const outside = long.filter((l) => l[0] >= start && !rows.some((r) => r.t0 < l[0] + l[1] && r.t0 + r.ms > l[0]) &&
+    !native.some((f) => f[0] < l[0] + l[1] && f[0] + f[1] > l[0])).map((l) => Math.round(l[1]));
   const worst = Math.max(0, ...outside);
   const res = {
     refreshes: t.length, pacedRefreshes: paced.length, picturesPerRefresh: +pictures.toFixed(3), maxSlicesPerRefresh: maxSlices,
-    worstTaskMs: worst, tasksOver100: outside.filter((x) => x > 100).length,
+    worstTaskMs: worst, longTasks: long.length, nativeFrames: native.length, tasksOver100: outside.filter((x) => x > 100).length,
     frameMsP95: pct(frameMs.filter((x, i) => rows[i].compiled === 0), 0.95), errors,
   };
   res.fails = [];

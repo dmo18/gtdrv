@@ -9,7 +9,7 @@
 // carries them (see dsp.js).
 import {
   R, TAU, white, lp1, svf, removeDC, normalize, fadeEdges, addBurst, addMode, biquad, filter,
-  warm, harmonize, addNWave, smoothRandom, envelope,
+  warm, harmonize, harmonizeParts, addNWave, smoothRandom, envelope,
 } from './dsp.js';
 
 const len = (s) => Math.round(s * R.sr);
@@ -115,31 +115,37 @@ export const COMBAT_SHOTS = {
     lp1(out, 7500, { loop: false, passes: 2 });
     return fadeEdges(normalize(removeDC(out), 0.85), 2, 800);
   },
-  blastBody(rng) {
+  *blastBody(rng) {
     const n = len(2.2);
     const out = z(n);
     // a low sine drop (110 to 40 Hz, long decay) with its octave, so a
     // phone speaker that cannot play 40 Hz still hears the drop
     thump(out, 100 + rng.next() * 12, 40, 0.16, 1, 0.5);
     thump(out, 210, 80, 0.16, 0.45, 0.35);
+    yield;
     // the fireball roar: noise whose low-pass closes as it dies
     const b = envelope(white(n, rng), 0.006, 0.32);
+    yield;
     const lo = svf(b, z(n), (u) => 180 + 3200 * Math.exp(-u * 7), 0.8, 'lp');
     for (let i = 0; i < n; i++) out[i] += lo[i] * 1.8;
-    harmonize(out, 110, 0.7, { hi: 1000 });
+    yield;
+    yield* harmonizeParts(out, 110, 0.7, { hi: 1000 });
     warm(out, 1.3, 0.35); // was 2.4: a fireball, not a fuzz box
     return fadeEdges(normalize(removeDC(out), 0.85), 4, 3000);
   },
-  blastTail(rng) {
+  *blastTail(rng) {
     const n = len(4.5);
     const out = envelope(white(n, rng), 0.12, 1.25);
     const m = smoothRandom(n, 14, rng);
     for (let i = 0; i < n; i++) out[i] *= 0.7 + 0.3 * m[i];
     const mid = out.slice();
+    yield;
     lp1(out, 160, { loop: false, passes: 3 });
+    yield;
     lp1(mid, 700, { loop: false, passes: 2 });
     for (let i = 0; i < n; i++) out[i] = out[i] * 6 + mid[i] * 1.1; // more of the audible rumble
-    harmonize(out, 120, 0.8, { hi: 800 });
+    yield;
+    yield* harmonizeParts(out, 120, 0.8, { hi: 800 });
     return fadeEdges(normalize(removeDC(out), 0.85), 64, 6000);
   },
   debris(rng) {

@@ -58,12 +58,23 @@ export function filter(src, dst, c, { gain = 1, add = false, loop = true, sr = R
       x2 = x1; x1 = x; y2 = y1; y1 = y;
     }
   }
+  // Past the input's last sample (a short burst in a long buffer) the
+  // output only rings down: once it is below the smallest float32 it can
+  // change nothing, so stop there instead of grinding through subnormal
+  // doubles (10 ms a call on a 2.6 s tank boom; glitch-lab title).
+  let last = n - 1;
+  if (!loop) while (last >= 0 && src[last] === 0) last--;
+  const tiny = 1e-46 / Math.max(1e-30, Math.abs(gain));
   for (let i = 0; i < n; i++) {
     const x = src[i];
     const y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
     x2 = x1; x1 = x; y2 = y1; y1 = y;
     if (add) dst[i] += y * gain;
     else dst[i] = y * gain;
+    if (i > last && Math.abs(y1) + Math.abs(y2) < tiny) {
+      if (!add) dst.fill(0, i + 1);
+      break;
+    }
   }
   return dst;
 }
@@ -218,14 +229,25 @@ export function warm(buf, drive = 2, asym = 0.25) {
 // mostly lost there. This adds its harmonics (the ear hears the missing
 // fundamental): the low band is clipped hard, the result band-limited
 // to fc*1.6 .. hi and mixed back at `amount` of the low band's peak.
-export function harmonize(buf, fc = 120, amount = 0.6, { hi = 900, loop = false, sr = R.sr, drive = 3 } = {}) {
+export function harmonize(buf, fc, amount, opts) {
+  const it = harmonizeParts(buf, fc, amount, opts);
+  for (;;) {
+    const s = it.next();
+    if (s.done) return s.value;
+  }
+}
+// The same in stages, for a sound made a stage a slice (audio/banks.js:
+// `yield* harmonizeParts(...)` in a generator sound).
+export function* harmonizeParts(buf, fc = 120, amount = 0.6, { hi = 900, loop = false, sr = R.sr, drive = 3 } = {}) {
   const n = buf.length;
   const low = new Float32Array(n);
   // two low-pass stages: only the true lows reach the curve, so mids do
   // not intermodulate into a fizzy grit
   const lc = biquad('lp', fc, 0.7, sr);
   filter(buf, low, lc, { loop, sr });
+  yield;
   filter(low, low, lc, { loop, sr });
+  yield;
   const p = peak(low);
   if (p < 1e-9) return buf;
   const k = drive / p;
@@ -236,10 +258,14 @@ export function harmonize(buf, fc = 120, amount = 0.6, { hi = 900, loop = false,
     // harmonics far up the spectrum (heard as crackle); this one is round.
     low[i] = Math.tanh(x) * 0.6 + (Math.sqrt(x * x + 0.09) - 0.3) * 0.5;
   }
+  yield;
   filter(low, low, biquad('hp', fc * 1.6, 0.7, sr), { loop, sr });
+  yield;
   const hc = biquad('lp', hi, 0.7, sr);
   filter(low, low, hc, { loop, sr });
+  yield;
   filter(low, low, hc, { loop, sr });
+  yield;
   const q = peak(low) || 1;
   const g = (amount * p) / q;
   for (let i = 0; i < n; i++) buf[i] += low[i] * g;

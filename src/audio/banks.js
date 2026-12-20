@@ -255,7 +255,7 @@ const LOOPS = {
     }
     return normalize(removeDC(out), 0.7);
   },
-  surf(rng) {
+  *surf(rng) {
     const n = len(5.5);
     const sr = R.sr;
     const eC = z(n);
@@ -283,9 +283,11 @@ const LOOPS = {
         }
         if (++i >= n) i = 0;
       }
+      yield;
     }
     const a = white(n, rng);
     for (let i = 0; i < n; i++) a[i] *= 0.12 + eC[i];
+    yield;
     const b = white(n, rng);
     for (let i = 0; i < n; i++) b[i] *= eF[i];
     return spec(n, [
@@ -1000,6 +1002,26 @@ function renderOffline(Off, specs, sr) {
 // Build the job list. Engines are made per character on request (the
 // player's and the common traffic engine at unlock, others when first
 // heard), so the start-up cost stays small.
+// A sound too big for one slice is a generator function: it yields between
+// its stages and returns the sound. The bank runs one stage a job (a stage
+// a slice at most when over budget), so no single task on the main thread
+// runs a whole tank boom (20 ms on a desktop, about 200 ms on GitHub's
+// runner at 4x CPU: glitch-lab title, 0.58.52). Same samples either way.
+const AGAIN = Symbol('again');
+function piece(r) {
+  if (!r || typeof r.next !== 'function' || r instanceof Float32Array) return r;
+  const s = r.next();
+  return s.done ? s.value : AGAIN;
+}
+// The whole sound at once (tools and tests).
+export function whole(r) {
+  if (!r || typeof r.next !== 'function' || r instanceof Float32Array) return r;
+  for (;;) {
+    const s = r.next();
+    if (s.done) return s.value;
+  }
+}
+
 export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
   const rng = createRng(0x5a17);
   const buffers = Object.create(null);
@@ -1017,7 +1039,7 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
     if (loop) loops.push(name);
   };
   const Off = offlineCtor();
-  const stats = { offline: 0, js: 0, offlineMs: 0, engines: [], slowJob: '', slowMs: 0, jobMs: [] };
+  const stats = { offline: 0, js: 0, offlineMs: 0, engines: [], slowJob: '', slowMs: 0, jobMs: [], jobLabel: [] };
   const label = (name, fn) => {
     fn.label = name;
     return fn;
@@ -1032,8 +1054,12 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
     const renders = [];
     let t0 = 0;
     for (const mk of makers) {
-      jobs.push(label('make', () => {
+      jobs.push(label(mk.label || 'make', () => {
         const it = mk();
+        if (it === AGAIN) {
+          next--; // the same job again: the next piece
+          return;
+        }
         if (it) items.push(it);
       }));
     }
@@ -1097,7 +1123,7 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
     const makers = [];
     for (let i = 0; i < pts.length; i++) {
       for (const load of [1, 0]) {
-        makers.push(() => {
+        makers.push(label(`eng:${ch}:${i}:${load}`, () => {
           R.sr = ENGINE_SR;
           const sp = engineSpec(ch, pts[i], load, rng, ENGINE_SR);
           R.sr = SR;
@@ -1112,7 +1138,7 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
               stats.engines.push(ch);
             },
           };
-        });
+        }));
       }
     }
     return makers;
@@ -1126,25 +1152,40 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
   }
   const loopMaker = (name) => {
     const sr = LOW_RATE.has(name) ? SR / 2 : SR;
-    return () => {
+    let it = null;
+    return label(name, () => {
       R.sr = sr;
-      const r = LOOPS[name](rng);
-      R.sr = SR;
+      let r;
+      try {
+        r = piece(it || (it = LOOPS[name](rng)));
+      } finally {
+        R.sr = SR;
+      }
+      if (r === AGAIN) return AGAIN;
       if (r instanceof Float32Array) {
         put(name, r, true, sr);
         return null;
       }
       return { name, spec: r, done: (data) => put(name, data, true, sr) };
-    };
+    });
   };
   const shotJobs = (name, r = rng) => {
     const v = SHOT_VARIANTS[name] || 1;
     const sr = LOW_SHOTS.has(name) ? SR / 2 : SR;
     for (let k = 0; k < v; k++) {
+      let it = null;
       jobs.push(label(name, () => {
         R.sr = sr;
-        const d = SHOTS[name](r);
-        R.sr = SR;
+        let d;
+        try {
+          d = piece(it || (it = SHOTS[name](r)));
+        } finally {
+          R.sr = SR;
+        }
+        if (d === AGAIN) {
+          next--; // the same job again: the next piece
+          return;
+        }
         put(v > 1 ? `${name}${k}` : name, d, LOOP_SHOTS.has(name), sr);
       }));
     }
@@ -1209,7 +1250,7 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
         const j0 = nowMs();
         const r = job();
         const jm = nowMs() - j0;
-        if (stats.jobMs.length < 2000) stats.jobMs.push(Math.round(jm * 10) / 10);
+        if (stats.jobMs.length < 2000) { stats.jobMs.push(Math.round(jm * 10) / 10); stats.jobLabel.push(job.label || 'job'); }
         if (jm > stats.slowMs) {
           stats.slowMs = jm;
           stats.slowJob = job.label || 'job';
@@ -1222,7 +1263,9 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
           });
           return waiting;
         }
-        if (nowMs() - t0 >= budgetMs) break;
+        // Stop before a job like the last would run past the budget (a
+        // slice of small jobs then a big one ran twice the budget).
+        if (nowMs() - t0 + jm >= budgetMs) break;
       }
       return next >= jobs.length;
     },

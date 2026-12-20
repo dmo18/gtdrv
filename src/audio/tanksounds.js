@@ -6,13 +6,13 @@
 //   tankBoom    one-shot: the main gun, a hard crack and a long low boom
 //   tankCoax    one-shot: one round of the coaxial gun (a heavy rattle)
 //   tankCrush   one-shot: a car or bench rolled flat, metal crunch
-import { R, TAU, white, lp1, removeDC, normalize, fadeEdges, addBurst, addMode, biquad, filter, soft, harmonize, addNWave, warm, envelope } from './dsp.js';
+import { R, TAU, white, lp1, removeDC, normalize, fadeEdges, addBurst, addMode, biquad, filter, soft, harmonizeParts, addNWave, warm, envelope } from './dsp.js';
 
 const len = (s) => Math.round(s * R.sr);
 const z = (n) => new Float32Array(n);
 
 export const TANK_LOOPS = {
-  tankTracks(rng) {
+  *tankTracks(rng) {
     // 1.5 s: 48 firing pulses at 32 Hz, 12 link clanks, all periodic.
     const n = len(1.5);
     const out = z(n);
@@ -23,6 +23,7 @@ export const TANK_LOOPS = {
       out[i] = Math.exp(-p * 7) * 0.9 + Math.sin(TAU * ph) * 0.35 + Math.sin(TAU * ph * 2 + 0.7) * 0.18 + Math.sin(TAU * ph * 0.5) * 0.25;
     }
     lp1(out, 260, { passes: 2 });
+    yield;
     const grit = white(n, rng);
     lp1(grit, 900);
     for (let i = 0; i < n; i++) out[i] += grit[i] * 0.25;
@@ -36,11 +37,13 @@ export const TANK_LOOPS = {
     }
     filter(clank, out, biquad('bp', 1100, 0.8), { gain: 2.4, add: true });
     filter(clank, out, biquad('hp', 2500, 0.7), { gain: 0.8, add: true });
+    yield;
     // diesel clatter: injector knock with every firing, high-passed
     const knock = z(n);
     for (let k = 0; k < 48; k++) addBurst(knock, Math.floor((k / 48) * n), 0.0012, 0.6 + 0.4 * rng.next(), rng, { loop: true, attack: 0 });
     filter(knock, out, biquad('bp', 1700, 1.2), { gain: 0.5, add: true });
-    harmonize(out, 120, 0.9, { loop: true, hi: 1000 });
+    yield;
+    yield* harmonizeParts(out, 120, 0.9, { loop: true, hi: 1000 });
     return normalize(removeDC(soft(out, 1.3)), 0.8);
   },
   tankTurret(rng) {
@@ -60,19 +63,24 @@ export const TANK_LOOPS = {
 };
 
 export const TANK_SHOTS = {
-  tankBoom(rng) {
+  *tankBoom(rng) {
     const n = len(2.6);
     const out = z(n);
     // Crack: the muzzle shock wave and a short bright noise burst.
     addNWave(out, 0, 4, 2);
     const cr = z(n);
     addBurst(cr, 0, 0.02, 2, rng);
+    yield;
     filter(cr, out, biquad('hp', 700, 0.7), { add: true, loop: false });
+    yield;
     filter(cr, out, biquad('bp', 400, 0.8), { gain: 1.2, add: true, loop: false });
+    yield;
     // Body: low noise closing down, a falling thump, a long rumble.
     const body = envelope(white(n, rng), 0.003, 0.28);
+    yield;
     lp1(body, 520, { loop: false, passes: 2 });
     for (let i = 0; i < n; i++) out[i] += body[i] * 4;
+    yield;
     let ph = 0;
     const dF = Math.exp(-1 / (0.18 * R.sr));
     const dA = Math.exp(-1 / (0.5 * R.sr));
@@ -84,13 +92,16 @@ export const TANK_SHOTS = {
       gF *= dF;
       gA *= dA;
     }
+    yield;
     const rum = envelope(white(n, rng), 0.08, 1.0);
     lp1(rum, 110, { loop: false, passes: 2 });
     for (let i = 0; i < n; i++) out[i] += rum[i] * 6;
+    yield;
     // The breech: a metallic clunk as it recoils.
     addMode(out, len(0.09), 380, 0.06, 0.25);
     addMode(out, len(0.1), 920, 0.03, 0.12);
-    harmonize(out, 110, 1, { hi: 900 });
+    yield* harmonizeParts(out, 110, 1, { hi: 900 });
+    yield;
     warm(out, 2.2, 0.3);
     return fadeEdges(normalize(removeDC(out), 0.9), 8, 3000);
   },
