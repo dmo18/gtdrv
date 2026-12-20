@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-20 17:30 UTC, by the integration owner (thread
+**Last updated:** 2026-12-20 20:45 UTC, by the integration owner (thread
 "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`),
 after D's Master Engineering Directive.
 
@@ -21,11 +21,11 @@ after D's Master Engineering Directive.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified, `release/last.json`) | **0.58.54**, Android code 220, commit `e799591` |
+| Live (verified on the site 20:40 UTC) | **0.58.58**, Android code 224, merge `bdb9598` (PR 267 = PR 253 + PR 262) |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
-| Next release | **0.58.55** (code 221): PR 254, vehicles below |
+| Earlier today | 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265: PR 252 + PR 264 + far land merge) |
 | Rollback | tags `v0.58.x` |
-| Known red outside the publish gate | Glitch Lab title test (worst main-thread task behind the title at 4x CPU 172 to 365 ms against 150) on every branch since 0.58.51; PR 253 owns the fix. Threshold unchanged. |
+| Known red outside the publish gate | Glitch Lab title test still fails on 0.58.58: 207 ms main-thread task behind the title at 4x CPU against 150 (`()=>{Me.port1.close(),Qt()}`). Published while red, see Blockers. Threshold unchanged. |
 
 ## Streaming and frame pacing (thread "Fix streaming overruns and frame pacing", 2026-12-20)
 - PR 262 merged (in 0.58.58 per the integration commit). Stream audit run
@@ -58,24 +58,6 @@ after D's Master Engineering Directive.
   roof pass a slice a task (byte-identical); GitHub went 172 to 152 ms.
   Glass check now hides the car's shadow mesh (its dusk shadow counted as
   car). Version left to the integration owner.
-
-## 0.58.48: thread "Fix choppy opening, faded car, sluggish feel" (2026-12-20)
-- Branch `claude/project-thread-qoxvcr`, PR 249: title at 30 fps,
-  sound bank and map raster a slice a frame, Low car paint reflection fixed,
-  luminance-only tone lift, road paint/decal/shadow distance fade, far car
-  paint color. New Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`).
-- Look thread (PR 246) publishes as 0.58.49 after this one is recorded.
-- On-foot traffic and RUN button: their own threads (draft patch in project
-  files `glitch-fix/`).
-
-PR 254 (0.58.55): Tern Roadster, Merlin RS and Cartway, approved by D
-2026-12-20 (Brigham declined: "ok, not wow"). Cartway mirrors pulled to 5 cm
-proud so the van fits its collision box; probe tests use the old van as a
-fixture.
-
-Version claims to correct: PR 252 title says 0.58.52 and PR 253 says 0.58.53,
-both already used by published releases. Owners: rename to the work, drop
-the version bump from the branch; the integration owner versions at merge.
 
 ## Assignments (Claude threads unless marked)
 | Directive group | Owner | State |
@@ -122,7 +104,9 @@ do not regenerate unchanged).
 | 1 | Google Play Billing | parked by D |
 
 ## Blockers
-- None needing D. Glitch title test: PR 253.
+- PR 253's notes record that D chose to publish only with every check green;
+  0.58.58 went out with the Glitch title test red. Put to D (keep or roll
+  back to 0.58.57). Title hitch back with the PR 253 owner.
 
 ## Awaiting owner approval
 - None open. New candidates reach D only after Claude's rejection pass and
