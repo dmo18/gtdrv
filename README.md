@@ -1,6 +1,6 @@
 # Blender fleet rebuild review
 
-Last run: claude/project-thread-5nund4 at 2dba3931076de3a1599b21688899029ab65c0f93, https://github.com/dmo18/gtdrv/actions/runs/50674988933
+Last run: claude/project-thread-5nund4 at 25e06db56f4a80dc7fc237d3ee531690cbd59a3a, https://github.com/dmo18/gtdrv/actions/runs/50675219197
 
 ## muscle (inputs 2b7e1488e801027f)
 - redtail: 18824 triangles, 268 KB packed, dims vs spec {"length":0.4,"bodyWidth":1.9,"height":-0.7,"mirrorOverhangM":0.007}
