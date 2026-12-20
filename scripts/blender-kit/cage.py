@@ -16,7 +16,9 @@ from mathutils.bvhtree import BVHTree
 import kit
 from kit import block, cylinder
 
-kit.MATS['rim'] = ('ALLOY', (0.15, 0.155, 0.17))  # restrained dark satin alloys (Codex review: no bright starbursts)
+# restrained dark satin wheels (Codex review: no bright starbursts). The game's
+# ALLOY class always mirrors the street; the satin TRIM class keeps them dark.
+kit.MATS['rim'] = ('TRIM', (0.11, 0.112, 0.12))
 
 LEN, WID, HT = 5.35 - 0.011, 2.06, 1.92   # LEN: shell; splitter and tips add 11 mm to reach 5.35
 AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.35
@@ -516,7 +518,7 @@ def side_glass_pillars(body):
     return out
 
 
-def build_body(upto='C'):
+def build_body(upto='C', keep_hi=False):
     """The painted shell, stage by stage (diagnostics stop early):
     A subdivided cage, B scaled, swept and raked, C wheel arches cut."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -547,14 +549,9 @@ def build_body(upto='C'):
         for v in ob.data.vertices:
             v.co.x *= sx2
         ob.data.update()
-    if os.environ.get('CAGE_NT', '1') == '1':
-        nt = body.modifiers.new('nt', 'DATA_TRANSFER')
-        nt.object = HI
-        nt.use_loop_data = True
-        nt.data_types_loops = {'CUSTOM_NORMAL'}
-        nt.loop_mapping = 'POLYINTERP_NEAREST'
-        kit.apply_all(body)
-    bpy.data.objects.remove(HI, do_unlink=True)
+    if upto != 'C':
+        skin_normals(body)
+        bpy.data.objects.remove(HI, do_unlink=True)
     print(json.dumps({'cage_scale': [round(sx, 3), round(sy, 3)], 'height': round(max(zs), 3)}))
     if upto == 'B':
         return body
@@ -562,15 +559,48 @@ def build_body(upto='C'):
     for x in (AX, -AX):
         c = cylinder('archcut', 'black', (x, 0, WR), ARCH, 3.0, 'Y', 48)
         kit.cut(body, c)
+    if not keep_hi:
+        skin_normals(body)
+        bpy.data.objects.remove(HI, do_unlink=True)
     return body
 
 
+def skin_normals(body):
+    """Shading normals from the level-4 twin for every skin face (paint, glass,
+    roof, sill) that
+    lies on the smooth surface (so the coarse level-2 facets and the boolean
+    triangulation around seams and pockets never show as patches); pocket
+    walls, floors and any face turned away from the skin keep their own flat
+    normal, which keeps housing and seam edges crisp. No extra triangles."""
+    if os.environ.get('CAGE_NT', '1') != '1':
+        return
+    nt = body.modifiers.new('nt', 'DATA_TRANSFER')
+    nt.object = HI
+    nt.use_loop_data = True
+    nt.data_types_loops = {'CUSTOM_NORMAL'}
+    nt.loop_mapping = 'POLYINTERP_NEAREST'
+    kit.apply_all(body)
+    # walls and floors of pockets and seams: their own flat normal wherever the
+    # transferred one disagrees with the face (crisp edges, no smeared rims)
+    me = body.data
+    cn = me.corner_normals
+    out = []
+    for poly in me.polygons:
+        fn = poly.normal
+        for li in poly.loop_indices:
+            n = cn[li].vector
+            out.append(tuple(n) if n.dot(fn) > 0.5 else tuple(fn))
+    me.normals_split_custom_set(out)
+
+
 def main():
-    body = build_body('C')
+    body = build_body('C', keep_hi=True)
     parts = [body]
     # dark cabin volume behind the tinted glass (no see-through to the far body side)
     parts.append(block('cabin_box', 'dash', (-1.9, -HW + 0.28, 0.6), (0.9, HW - 0.28, ROOF - 0.26), 0.1, 2))
     extra, glow = details(body)
+    skin_normals(body)                  # after every carve, so seams and pockets shade cleanly
+    bpy.data.objects.remove(HI, do_unlink=True)
     extra += side_glass_pillars(body)
     parts += extra + glow
     for x in (AX, -AX):
