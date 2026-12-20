@@ -4,7 +4,9 @@ name: Blender fleet rebuild
 # real game renderer compares production and kit on Normal (day, sunset,
 # night) and on Low as close and distant traffic, plus a neutral studio.
 # Evidence for D's review, never a promotion (CLAUDE.md promotion rule).
-# Sheets: artifact blender-fleet-<run>, and a copy on branch review/blender-fleet.
+# One parallel job per family (a single job ran past an hour for six), then
+# one job publishes whatever families finished.
+# Sheets: artifacts fleet-<family>-<run>, and a copy on branch review/blender-fleet.
 on:
   workflow_dispatch:
     inputs:
@@ -21,12 +23,26 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: blender-fleet-${{ github.ref }}
+  group: blender-fleet-matrix-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  fleet:
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    outputs:
+      families: ${{ steps.p.outputs.families }}
+    steps:
+      - id: p
+        env:
+          FAMILIES: ${{ github.event.inputs.families || 'suv' }}
+        run: echo "families=$(node -e 'console.log(JSON.stringify(process.env.FAMILIES.split(",").map((s) => s.trim()).filter(Boolean)))')" >> "$GITHUB_OUTPUT"
+  family:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(needs.plan.outputs.families) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -46,28 +62,43 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build, pack and compare
         env:
-          FAMILIES: ${{ github.event.inputs.families || 'suv' }}
+          FAMILY: ${{ matrix.family }}
           FORCE: ${{ github.event.inputs.force == 'true' && '--force' || '' }}
         run: |
-          # the last published review: families whose inputs hash matches are skipped
+          # the last published review: a family whose inputs hash matches is skipped
           git fetch -q --depth 1 origin review/blender-fleet && git worktree add -q prev FETCH_HEAD || mkdir -p prev
-          node scripts/blender-kit/fleet.mjs "$FAMILIES" --python python --prev prev $FORCE
+          node scripts/blender-kit/fleet.mjs "$FAMILY" --python python --prev prev $FORCE
           cat review/SUMMARY.md >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p "review/$FAMILY" && mv review/SUMMARY.md "review/$FAMILY/SUMMARY.md"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: blender-fleet-${{ github.run_id }}
+          name: fleet-${{ matrix.family }}-${{ github.run_id }}
           retention-days: 14
           path: review/
+  publish:
+    needs: family
+    if: always() && needs.family.result != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fleet-*-${{ github.run_id }}
+          merge-multiple: true
+          path: review/
       - name: Publish sheets to review/blender-fleet
-        if: success()
         run: |
-          git worktree remove --force prev 2>/dev/null || true
           git fetch -q origin review/blender-fleet && git worktree add -q pub FETCH_HEAD || { git worktree add -q --detach pub && (cd pub && git checkout -q --orphan tmp && git rm -rqf .); }
           cd pub
-          for d in ../review/*/; do f=$(basename "$d"); rm -rf "$f"; mkdir -p "$f"; cp -r "$d"normal "$d"low "$f"/; cp "$d"*.json "$f"/ 2>/dev/null || true; done
-          printf '# Blender fleet rebuild review\n\nLast run: %s at %s, %s/%s/actions/runs/%s\n\n' "${GITHUB_REF_NAME}" "${GITHUB_SHA}" "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID}" > README.md
-          cat ../review/SUMMARY.md >> README.md
+          printf '# Blender fleet rebuild review\n\nLast run: %s at %s, %s/%s/actions/runs/%s\n\n' "${GITHUB_REF_NAME}" "${GITHUB_SHA}" "${GITHUB_SERVER_URL}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID}" > README.md.new
+          for d in ../review/*/; do
+            f=$(basename "$d")
+            [ -d "$d"normal ] || continue
+            rm -rf "$f"; mkdir -p "$f"; cp -r "$d"normal "$d"low "$f"/; cp "$d"*.json "$d"SUMMARY.md "$f"/ 2>/dev/null || true
+          done
+          for s in */SUMMARY.md; do [ -f "$s" ] && { cat "$s"; echo; } >> README.md.new; done
+          mv README.md.new README.md
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
