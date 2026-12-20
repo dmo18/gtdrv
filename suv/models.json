@@ -1,0 +1,26 @@
+[
+ {
+  "id": "tallgrass",
+  "tris": {
+   "body": 17548,
+   "glass": 252,
+   "lamps": 680,
+   "wheel": 2740
+  },
+  "total": 21220,
+  "bytes": 324328,
+  "jsBytes": 432440
+ },
+ {
+  "id": "sandpiper",
+  "tris": {
+   "body": 16138,
+   "glass": 196,
+   "lamps": 680,
+   "wheel": 2632
+  },
+  "total": 19646,
+  "bytes": 299884,
+  "jsBytes": 399848
+ }
+]

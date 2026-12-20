@@ -1,0 +1,14 @@
+[
+ {
+  "id": "cartway",
+  "tris": {
+   "body": 16234,
+   "glass": 52,
+   "lamps": 264,
+   "wheel": 2740
+  },
+  "total": 19290,
+  "bytes": 298356,
+  "jsBytes": 397808
+ }
+]

@@ -1,0 +1,14 @@
+[
+ {
+  "id": "redtail",
+  "tris": {
+   "body": 15268,
+   "glass": 108,
+   "lamps": 816,
+   "wheel": 2632
+  },
+  "total": 18824,
+  "bytes": 274192,
+  "jsBytes": 365592
+ }
+]

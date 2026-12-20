@@ -1,0 +1,54 @@
+{
+ "id": "brigham",
+ "spec": "sedan",
+ "generator": "shellkit-1",
+ "inputsHash": "1741523960ade40a",
+ "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
+ "builtAt": "2026-12-20T17:58:27.536Z",
+ "triangles": {
+  "body": 13900,
+  "glass": 124,
+  "lamps": 680,
+  "wheel": 2632,
+  "total": 17336
+ },
+ "materialClasses": {
+  "trim": 8944,
+  "paint": 3952,
+  "chrome": 972,
+  "trim2": 32,
+  "glass": 124,
+  "glow": 680
+ },
+ "dims": {
+  "spec": {
+   "length": 5.1,
+   "width": 1.85,
+   "height": 1.47,
+   "wheelBase": 2.95,
+   "wheelRadius": 0.35
+  },
+  "model": {
+   "length": 5.161,
+   "bodyWidth": 1.89,
+   "widthWithMirrors": 2.06,
+   "height": 1.47,
+   "wheelBase": 2.95,
+   "wheelRadius": 0.35
+  },
+  "diffPercent": {
+   "length": 1.2,
+   "bodyWidth": 2.2,
+   "height": 0,
+   "mirrorOverhangM": 0.085
+  },
+  "pass": true
+ },
+ "checks": [],
+ "packedBytes": 346308,
+ "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
+ "levels": "baked by the game build (scripts/bakelods.mjs) at production budgets; see the Low close and medium shots",
+ "images": "sedan/normal, sedan/low",
+ "approval": "not reviewed",
+ "knownDeficiencies": []
+}

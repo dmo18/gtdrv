@@ -1,0 +1,14 @@
+[
+ {
+  "id": "fieldhand",
+  "tris": {
+   "body": 13124,
+   "glass": 100,
+   "lamps": 632,
+   "wheel": 2740
+  },
+  "total": 16596,
+  "bytes": 251500,
+  "jsBytes": 335336
+ }
+]

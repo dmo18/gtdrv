@@ -1,0 +1,54 @@
+{
+ "id": "redtail",
+ "spec": "muscle",
+ "generator": "shellkit-1",
+ "inputsHash": "f9d06c46e24e8a3d",
+ "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
+ "builtAt": "2026-12-20T18:10:42.804Z",
+ "triangles": {
+  "body": 15268,
+  "glass": 108,
+  "lamps": 816,
+  "wheel": 2632,
+  "total": 18824
+ },
+ "materialClasses": {
+  "trim": 9750,
+  "paint": 4218,
+  "chrome": 1268,
+  "trim2": 32,
+  "glass": 108,
+  "glow": 816
+ },
+ "dims": {
+  "spec": {
+   "length": 4.8,
+   "width": 1.92,
+   "height": 1.38,
+   "wheelBase": 2.72,
+   "wheelRadius": 0.36
+  },
+  "model": {
+   "length": 4.819,
+   "bodyWidth": 1.956,
+   "widthWithMirrors": 1.97,
+   "height": 1.37,
+   "wheelBase": 2.72,
+   "wheelRadius": 0.36
+  },
+  "diffPercent": {
+   "length": 0.4,
+   "bodyWidth": 1.9,
+   "height": -0.7,
+   "mirrorOverhangM": 0.007
+  },
+  "pass": true
+ },
+ "checks": [],
+ "packedBytes": 366193,
+ "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
+ "levels": "baked by the game build (scripts/bakelods.mjs) at production budgets; see the Low close and medium shots",
+ "images": "muscle/normal, muscle/low",
+ "approval": "not reviewed",
+ "knownDeficiencies": []
+}

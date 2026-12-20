@@ -1,0 +1,57 @@
+{
+ "id": "tallgrass",
+ "spec": "suv",
+ "generator": "shellkit-1",
+ "inputsHash": "ac7471d3b16f9bdf",
+ "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
+ "builtAt": "2026-12-20T17:46:21.248Z",
+ "triangles": {
+  "body": 17548,
+  "glass": 252,
+  "lamps": 680,
+  "wheel": 2740,
+  "total": 21220
+ },
+ "materialClasses": {
+  "trim": 11578,
+  "paint": 4350,
+  "chrome": 1236,
+  "trim2": 32,
+  "alloy": 352,
+  "glass": 252,
+  "glow": 680
+ },
+ "dims": {
+  "spec": {
+   "length": 5.35,
+   "width": 2.06,
+   "height": 1.92,
+   "wheelBase": 3.07,
+   "wheelRadius": 0.41
+  },
+  "model": {
+   "length": 5.369,
+   "bodyWidth": 2.128,
+   "widthWithMirrors": 2.15,
+   "height": 1.963,
+   "wheelBase": 3.07,
+   "wheelRadius": 0.41
+  },
+  "diffPercent": {
+   "length": 0.4,
+   "bodyWidth": 3.3,
+   "height": 2.2,
+   "mirrorOverhangM": 0.011
+  },
+  "pass": false
+ },
+ "checks": [
+  "bodyWidth differs from the spec by 3.3%"
+ ],
+ "packedBytes": 433044,
+ "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
+ "levels": "baked by the game build (scripts/bakelods.mjs) at production budgets; see the Low close and medium shots",
+ "images": "suv/normal, suv/low",
+ "approval": "not reviewed",
+ "knownDeficiencies": []
+}

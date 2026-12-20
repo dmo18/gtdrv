@@ -1,0 +1,57 @@
+{
+ "id": "sandpiper",
+ "spec": "crossover",
+ "generator": "shellkit-1",
+ "inputsHash": "ac7471d3b16f9bdf",
+ "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
+ "builtAt": "2026-12-20T17:46:21.313Z",
+ "triangles": {
+  "body": 16138,
+  "glass": 196,
+  "lamps": 680,
+  "wheel": 2632,
+  "total": 19646
+ },
+ "materialClasses": {
+  "trim": 11106,
+  "paint": 3860,
+  "chrome": 788,
+  "trim2": 32,
+  "alloy": 352,
+  "glass": 196,
+  "glow": 680
+ },
+ "dims": {
+  "spec": {
+   "length": 4.75,
+   "width": 1.88,
+   "height": 1.7,
+   "wheelBase": 2.75,
+   "wheelRadius": 0.37
+  },
+  "model": {
+   "length": 4.755,
+   "bodyWidth": 1.948,
+   "widthWithMirrors": 1.99,
+   "height": 1.737,
+   "wheelBase": 2.75,
+   "wheelRadius": 0.37
+  },
+  "diffPercent": {
+   "length": 0.1,
+   "bodyWidth": 3.6,
+   "height": 2.2,
+   "mirrorOverhangM": 0.021
+  },
+  "pass": false
+ },
+ "checks": [
+  "bodyWidth differs from the spec by 3.6%"
+ ],
+ "packedBytes": 400452,
+ "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
+ "levels": "baked by the game build (scripts/bakelods.mjs) at production budgets; see the Low close and medium shots",
+ "images": "suv/normal, suv/low",
+ "approval": "not reviewed",
+ "knownDeficiencies": []
+}

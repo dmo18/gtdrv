@@ -1,0 +1,14 @@
+[
+ {
+  "id": "brigham",
+  "tris": {
+   "body": 13900,
+   "glass": 124,
+   "lamps": 680,
+   "wheel": 2632
+  },
+  "total": 17336,
+  "bytes": 259280,
+  "jsBytes": 345708
+ }
+]

@@ -1,0 +1,54 @@
+{
+ "id": "cartway",
+ "spec": "van",
+ "generator": "shellkit-1",
+ "inputsHash": "8a100619e975c756",
+ "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
+ "builtAt": "2026-12-20T18:47:14.789Z",
+ "triangles": {
+  "body": 16234,
+  "glass": 52,
+  "lamps": 264,
+  "wheel": 2740,
+  "total": 19290
+ },
+ "materialClasses": {
+  "trim": 9968,
+  "paint": 5698,
+  "chrome": 536,
+  "trim2": 32,
+  "glass": 52,
+  "glow": 264
+ },
+ "dims": {
+  "spec": {
+   "length": 5.95,
+   "width": 2.03,
+   "height": 2.1,
+   "wheelBase": 3.3,
+   "wheelRadius": 0.38
+  },
+  "model": {
+   "length": 5.944,
+   "bodyWidth": 2.047,
+   "widthWithMirrors": 2.18,
+   "height": 2.1,
+   "wheelBase": 3.3,
+   "wheelRadius": 0.38
+  },
+  "diffPercent": {
+   "length": -0.1,
+   "bodyWidth": 0.8,
+   "height": 0,
+   "mirrorOverhangM": 0.067
+  },
+  "pass": true
+ },
+ "checks": [],
+ "packedBytes": 398407,
+ "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
+ "levels": "baked by the game build (scripts/bakelods.mjs) at production budgets; see the Low close and medium shots",
+ "images": "van/normal, van/low",
+ "approval": "not reviewed",
+ "knownDeficiencies": []
+}

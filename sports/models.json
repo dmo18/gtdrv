@@ -1,0 +1,14 @@
+[
+ {
+  "id": "kestrel",
+  "tris": {
+   "body": 12956,
+   "glass": 84,
+   "lamps": 536,
+   "wheel": 3172
+  },
+  "total": 16748,
+  "bytes": 246928,
+  "jsBytes": 329240
+ }
+]

@@ -1,0 +1,54 @@
+{
+ "id": "kestrel",
+ "spec": "sports",
+ "generator": "shellkit-1",
+ "inputsHash": "0ec3224de44a48e2",
+ "sourceCommit": "71318ef4953f6b089ecccd0525b4060c3e59adf3",
+ "builtAt": "2026-12-20T18:22:51.171Z",
+ "triangles": {
+  "body": 12956,
+  "glass": 84,
+  "lamps": 536,
+  "wheel": 3172,
+  "total": 16748
+ },
+ "materialClasses": {
+  "trim": 8388,
+  "paint": 3608,
+  "trim2": 32,
+  "chrome": 928,
+  "glass": 84,
+  "glow": 536
+ },
+ "dims": {
+  "spec": {
+   "length": 4.55,
+   "width": 1.93,
+   "height": 1.23,
+   "wheelBase": 2.72,
+   "wheelRadius": 0.34
+  },
+  "model": {
+   "length": 4.565,
+   "bodyWidth": 1.963,
+   "widthWithMirrors": 1.963,
+   "height": 1.21,
+   "wheelBase": 2.72,
+   "wheelRadius": 0.34
+  },
+  "diffPercent": {
+   "length": 0.3,
+   "bodyWidth": 1.7,
+   "height": -1.7,
+   "mirrorOverhangM": 0
+  },
+  "pass": true
+ },
+ "checks": [],
+ "packedBytes": 329838,
+ "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
+ "levels": "baked by the game build (scripts/bakelods.mjs) at production budgets; see the Low close and medium shots",
+ "images": "sports/normal, sports/low",
+ "approval": "not reviewed",
+ "knownDeficiencies": []
+}
