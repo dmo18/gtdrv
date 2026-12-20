@@ -28,7 +28,7 @@ independently.
 - Always give a clear recommendation, a short reason and the main trade-off.
 - Prefer clickable multiple-choice selections when the tool supports them.
   Otherwise give two to four lettered choices (A, B, C, D), the recommended
-  one first and labelled **RECOMMENDED**.
+  one first and labeled **RECOMMENDED**.
 - Several independent questions: number them so D can reply `1A, 2B, 3A`.
   One question: one letter is enough. End with e.g. **REPLY WITH A, B OR C.**
 - Offer only meaningful options. If only one piece of information can answer,
