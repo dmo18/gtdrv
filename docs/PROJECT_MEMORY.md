@@ -3,7 +3,7 @@
 Shared, durable engineering memory for Claude, Codex and any other agent.
 Short-term coordination lives in `docs/ACTIVE_WORK.md`. Rules for code are in
 `CLAUDE.md`. The full owner instructions are the project instructions in the
-Claude project. Last reviewed 2026-12-17 (0.58.29).
+Claude project. Last reviewed 2026-12-20 (0.58.54 live).
 
 Labels: **[fact]** verified in the repo, **[decision]** approved by D (the
 owner), **[proposed]** not yet approved, **[open]** unresolved.
@@ -36,8 +36,25 @@ physical, or implemented with verified.
   `?corner=grip`). Rewarded-video speed-up (about 1.85x) stays as is.
 - [decision] D gives direction, visual approval and subjective feedback only.
   Do not assign repetitive regression testing to D; automate it.
-- [decision] Owner headings: "# ACTION REQUIRED FROM D", "# READY FOR YOUR
-  REVIEW", "# IMPORTANT BLOCKER"; one bundled review package.
+- [decision] Owner communication (D 2026-12-20, permanent, every agent and
+  handoff): `docs/OWNER_COMMUNICATION.md`. Red-marked bold capital headings
+  (ACTION REQUIRED FROM D, READY FOR YOUR REVIEW, IMPORTANT BLOCKER),
+  recommendation first with its reason, lettered or clickable choices, replies
+  like `1A, 2B`. Silence or a preselected option is never approval.
+- [decision] Master Engineering Directive (D 2026-12-20, after Codex's
+  assessment): `docs/directives/2026-12-20-master-engineering-directive.md`.
+  Lasting points: improve the shared generation engine and prove it on
+  representative families before mass regeneration (regenerate only affected
+  assets, tracked by generator version and hash); one authoritative vehicle
+  identity at every distance and in every menu; rendered and collision
+  dimensions agree (mirror overhang aside); Low is a primary experience and
+  its budgets are never raised (internal goal: about 15% headroom); every
+  visual comparison includes Low; manifests per candidate; Claude rejects
+  weak candidates, Codex reviews, then D. Claude internal memory stays off.
+- [decision] Versions: development branches never claim a version; the
+  integration owner sets the next free one just before publishing.
+- [decision] Repository housekeeping: no deletion of evidence, history
+  rewrite or branch removal without D.
 - [decision] Free infrastructure only: no paid services or external AI APIs
   without D's authorization.
 - Full history of owner asks: `docs/OWNER_REQUESTS.md`.
