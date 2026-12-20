@@ -10,6 +10,7 @@ import { MeshBuilder } from './meshbuilder.js';
 import { emitFront, emitOutline } from '../world/sbfronts.js';
 import { emitShopNeon } from '../world/sbkit.js';
 import { tierFor, tierName } from '../core/tiers.js';
+import { cityPatch, cityPatched } from './citypatch.js';
 
 export const CHUNK = 220; // m of street a chunk
 // Per tier (Low, Normal, High): full detail inside NEAR_R, the cheap face to FAR_R, nothing past it.
@@ -60,7 +61,14 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
   const group = new THREE.Group();
   group.name = 'street-fronts';
   const M = cityMesh && cityMesh.userData && cityMesh.userData.materials;
-  const bodyMat = (M && M.plainMat) || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  // The walls: the city's plain material, cloned with the facade wear on
+  // (citypatch.js FACADE_COLOR: grime at the foot, streaks under the
+  // ledges, sun-faded patches; 2026-12-20, D's reference videos: walls
+  // that read as stucco, not flat paint). The clone keeps the plain
+  // one's other switches (lamps, wet) each frame, and the same program.
+  const plain = M && M.plainMat;
+  const bodyMat = plain ? cityPatch(plain.clone(), { facade: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  if (plain) bodyMat.name = 'front-walls';
   const winMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   // The tubes' glow bands: the neon material's own program (a second
@@ -182,6 +190,12 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
       for (let k = 0; k < c.glow.length; k++) c.glow[k].visible = isNear && glowOn;
     }
     winMat.color.setRGB(DAY_WIN[0] + (NIGHT_WIN[0] - DAY_WIN[0]) * n, DAY_WIN[1] + (NIGHT_WIN[1] - DAY_WIN[1]) * n, DAY_WIN[2] + (NIGHT_WIN[2] - DAY_WIN[2]) * n);
+    if (plain && cityPatched(plain)) {
+      const a = plain.userData, b = bodyMat.userData;
+      b.rwFx.value.copy(a.rwFx.value);
+      b.rwFx.value.z = 1;
+      b.rwWetOn.value = a.rwWetOn.value;
+    }
     const G = winMat.userData.glass;
     if (G) {
       G.uGlassDay.value = 1 - n;
