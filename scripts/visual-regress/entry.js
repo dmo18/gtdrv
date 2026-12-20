@@ -50,6 +50,13 @@ function wrapRender() {
 // Passers-by walk and animate on a schedule that a slow runner does not keep
 // (two High captures on GitHub differed by one walking figure): the street
 // scenes leave them out. The player's own character stays (on foot, cockpit).
+// The sky reflection map is redrawn a slice a frame as the hour moves
+// (render/envslice.js): how far it got depends on how many frames were drawn.
+// Every picture redraws it whole first.
+function envNow() {
+  const gr = G().graphics;
+  if (gr && gr.refreshEnvironment) gr.refreshEnvironment();
+}
 function hidePeople() {
   const p = G().peds;
   if (p && p.slots) for (const s of p.slots) if (s.mesh) s.mesh.visible = false;
@@ -210,6 +217,7 @@ window.__vr = {
     if (g.snapCam) g.snapCam();
     tick(sc.steps || 80);
     applyDefect();
+    envNow();
     g.draw(1, 0);
     if (sc.menu) {
       g.menu.open(sc.menu === 'hub' ? undefined : sc.menu);
@@ -258,6 +266,7 @@ window.__vr = {
   },
   zones: () => vehicleZones(G().vehicles[0], 'vehicle'),
   finish,
+  envNow,
   defect(k) { defect = k || null; },
   applyDefect,
   // The subject's paint: its spec's first color (placed with it), not the

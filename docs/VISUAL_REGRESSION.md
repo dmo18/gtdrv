@@ -45,6 +45,10 @@ vehicle: the promotion rule in `CLAUDE.md` still applies.
   ready in 120 s fails its scene.
 - The parked subject's pose (height, pitch, roll, suspension) is fixed
   before every draw: the camera is fitted to it.
+- The sky reflection map (redrawn a slice a frame as the hour moves,
+  `src/render/envslice.js`) is redrawn whole before every picture: how far
+  the slices got depended on how many frames were drawn (car paint
+  reflections differed by up to 20 in mean color between two captures).
 - Passers-by are left out of the street scenes: two High captures on GitHub
   differed by one walking figure. The player's own character (on foot) and
   the driver (cockpit) stay, and traffic stays.

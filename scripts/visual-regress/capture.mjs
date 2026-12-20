@@ -127,6 +127,7 @@ async function captureTier(browser, base, tier, failures) {
       // Models that the scene brought near (traffic cars taking their full
       // model on High) arrive after the steps: wait for them, as at the start.
       await settle(page, `${tier}/${sc.id}`, failures);
+      await page.evaluate(() => { window.__vr.envNow(); window.__rw.draw(1, 0); window.__vr.finish(); });
       await shoot(sc, meta);
     } catch (e) {
       failures.push(`${tier}/${sc.id}: ${String(e.message || e).slice(0, 160)}`);
@@ -172,6 +173,7 @@ async function captureTier(browser, base, tier, failures) {
           g.time = 600;
           window.__vr.isolate();
           window.__vr.applyDefect();
+          window.__vr.envNow();
           const rep = window.__lab.draw();
           window.__vr.finish();
           return { report: rep[0] || null, zones: window.__vr.zones(), framing: window.__review.framing() };
