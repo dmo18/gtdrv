@@ -574,7 +574,7 @@ async function main() {
   for (const k of ['title', 'paint', 'glass', 'levels', 'road']) if (report[k]) for (const f of report[k].fails) fails.push(`${k}: ${f}`);
   report.pass = fails.length === 0;
   await writeFile(join(out, 'report.json'), JSON.stringify(report, null, 1));
-  const md = ['# Glitch Lab', '', `Build: ${dir}`, '', report.pass ? 'All checks passed.' : 'Failed:', '', ...fails.map((f) => '- ' + f), ''];
+  const md = ['# Glitch Lab', '', `Build: ${dir}`, '', report.pass ? 'All checks passed.' : `Failed: ${fails.length} (${fails.map((f) => f.split(':')[0]).join(', ')})`, '', ...fails.map((f) => '- ' + f), ''];
   await writeFile(join(out, 'summary.md'), md.join('\n'));
   console.log(md.join('\n'));
   process.exitCode = report.pass ? 0 : 1;
