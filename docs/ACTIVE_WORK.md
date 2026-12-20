@@ -27,6 +27,19 @@ after D's Master Engineering Directive.
 | Rollback | tags `v0.58.x` |
 | Known red outside the publish gate | Glitch Lab title test (worst main-thread task behind the title at 4x CPU 172 to 365 ms against 150) on every branch since 0.58.51; PR 253 owns the fix. Threshold unchanged. |
 
+## Streaming and frame pacing (thread "Fix streaming overruns and frame pacing", 2026-12-20)
+- PR 262 merged (in 0.58.58 per the integration commit). Stream audit run
+  50660172162 (GitHub, 4x CPU, 60 s, head vs base): frames with over 4 ms of
+  streaming down 26 to 50 percent in all six scenarios (ordinary 322 to 192,
+  sudden turns 555 to 277, max Low 909 to 566); over 8 ms turns 241 to 73;
+  bare street under the car, 60 m ahead and undrawn solids 0 in both.
+- Open, other owners: (1) vehicle graphics: solstice, vesper, outlaw factory
+  finishes compile mid-drive; warming them made smoke 61 programs (cap 60),
+  so fold into the shared paint program or compile ahead in background.
+  (2) Glitch Lab glitch job fails with an empty "Failed:" list on many branches.
+- Next for this area: garbage (V8 full collections are the 36 to 55 ms
+  steps); largest sites in PROJECT_MEMORY section 16.
+
 ## PR 253: starter glass, paint, level shade, title hitch (2026-12-20)
 - Branch `claude/project-thread-qoxvcr`. Low drew the player's car with no
   glass (panes baked opaque in the reduced body); far traffic windows were

@@ -129,6 +129,12 @@ physical, or implemented with verified.
   `sb*.js`, `data/`); `src/render/realcity.js` streams lots and caches.
 - [decision] Verify streaming at 80 m/s. Keep normal traffic audits separate
   from collision stress tests; do not rely only on ghost drivers.
+- [fact] Street stream budget (realcity.js update): ground driving at any
+  speed is capped at FAST_DRIVE.ms (3) a frame; only an unbuilt tile under
+  the car or a broken prop's tile gets the CATCH_MS (8) burst (PR 262).
+  Check: Stream audit workflow, six scenarios (ordinary, 40 mph, sudden
+  turns, rapid camera, max Low and Normal), head vs base; stream-drive
+  also reports shader programs made mid-drive.
 
 ## 7. Audio
 - [fact] Synthesized sound in `src/audio/`; Audio Lab workflow renders
@@ -218,8 +224,11 @@ physical, or implemented with verified.
   cost needs a matching saving); Normal 210 calls, 295k; High 270, 425k.
 - [decision] Never raise budgets or move baselines to pass a check.
 - [decision] Two-hour memory growth target +10% (original conditions).
-  [open] Last +12.7% (bounded caches, no leak); needs distance eviction.
-  D authorized continued memory optimization and detailed investigation.
+  [open] Two-hour soak on live da54fd9 (run 50654245678, 2026-12-20):
+  +11.57% (85.2 to 95.1 MB); without V8 compiled code (soak.mjs
+  growthNoCode, diagnostic only) +6.67%; compiled code alone 27.9 to 33.9 MB.
+  Plateau after 50 min, no leak. Target stays on the total. D authorized
+  continued memory optimization; no repeat soak without a new question.
 - [decision] Target at least 30 FPS sustained on lower-end supported phones,
   60 where practical.
 - [decision] Responsiveness first: measure frame pacing, input latency, sim
@@ -280,7 +289,11 @@ physical, or implemented with verified.
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
   input-to-response benchmark; keep normal cornering.
-- [open] Memory +12.7% vs +10% target.
+- [open] Memory +11.6% vs +10% target (code warm-up is most of it, see 13).
+- [open] Frame pacing: the 36 to 55 ms steps at 4x CPU are V8 full
+  collections (stream-drive --trace-gc), about two a minute, landing in
+  whichever system runs; garbage about 375 KB a frame on Normal
+  (--alloc: ground net1Job, vehicle step, realcity update, traffic).
 - [open] First run only: the quality probe switching tier behind the title
   compiles about 15 programs in one frame (0.5 s in headless); sound bank
   jobs up to 26 ms each on desktop.
