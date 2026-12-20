@@ -50,6 +50,17 @@ owner.
 - Known, not from this work: smoke --extra "New game resets the car" expects
   a sedan starter (now Baywood Grand); H1 budget timing test noisy here.
 
+## Look matched to D's reference videos (2026-12-20, thread "Match visuals to reference videos")
+- Live in **0.58.49** (PR 246, merged bc7e302): new games start at 10:30
+  (was 17:30), golden hour keeps neutral ground light, street-front and
+  stucco/brick/Havana windows show the sky by day.
+- Held back: ladder crosswalks at signals (branch
+  `claude/crosswalk-ladder-wip`): +1.3k triangles at the Downtown start on
+  Low (77.9k of 78k). Next: draw the stripes in the paint shader (one quad
+  per crosswalk), then `node scripts/glitch-lab.mjs --only road`.
+- Remaining plan: fuller palms and street trees; shopfront and wall detail.
+  Sheets: project files `reference-match/`.
+
 ## Interim Codex handoff (acceleration window, 23:10 UTC)
 Shipped this window (0.58.25 to 0.58.31, all verified live):
 - Responsiveness: no hit-stop freeze frames while driving, gear shifts in
