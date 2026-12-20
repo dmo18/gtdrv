@@ -482,14 +482,79 @@ function lift(m, d) {
   for (let i = 0; i < m.position.length; i++) m.position[i] += m.normal[i] * d;
   return m;
 }
+// The lighter levels' wheels, built round instead of collapsed. Collapsing
+// a 2,000 to 3,000 triangle wheel (tire, rim, spokes, hub) down to 20 to
+// 100 triangles left a few spikes (Low graphics draws the 40-triangle wheel
+// on every close traffic car but one: the owner's "triangles" complaint).
+// A tire of `s` sides with smooth normals round the tread, a sidewall ring
+// in the tire's color down to the rim, and the rim as a flat disc in the
+// rim's color, fitted to the source wheel (radius, width, rim radius, the
+// tire and rim colors, which side faces out). Triangles: 5s - 2, or 3s - 2
+// without the sidewall ring at the smallest budgets.
+const TIRE = 5, ALLOY = 6;
+export function roundWheel(wheel, budget) {
+  const P = wheel.position, C = wheel.color, K = wheel.cls, n = P.length / 3;
+  let R = 0, z0 = Infinity, z1 = -Infinity, rimR = 0;
+  const tire = [0, 0, 0, 0], rim = [0, 0, 0, 0];
+  let rimZ = 0, rimN = 0;
+  for (let i = 0; i < n; i++) {
+    const r = Math.hypot(P[i * 3], P[i * 3 + 1]), z = P[i * 3 + 2];
+    if (r > R) R = r;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+    const k = K ? K[i] : r > R * 0.8 ? TIRE : ALLOY;
+    const acc = k === TIRE ? tire : k === ALLOY ? rim : null;
+    if (!acc) continue;
+    acc[0] += C[i * 3]; acc[1] += C[i * 3 + 1]; acc[2] += C[i * 3 + 2]; acc[3]++;
+    if (k === ALLOY) { rimZ += z; rimN++; if (r > rimR) rimR = r; }
+  }
+  for (const a of [tire, rim]) for (let j = 0; j < 3; j++) a[j] /= Math.max(1, a[3]);
+  if (!rim[3]) { rim[0] = rim[1] = rim[2] = 0.35; }
+  if (!rimR || rimR > R * 0.92) rimR = R * 0.68;
+  // The rim's side faces out (+z for a wheel as modeled).
+  const out = rimN && rimZ / rimN < (z0 + z1) / 2 ? -1 : 1;
+  const zo = out > 0 ? z1 : z0, zi = out > 0 ? z0 : z1;
+  // A tire ring reads as a wheel; without it the disc reads as a hubcap.
+  // From 30 triangles up the ring is kept and the sides fit 1.1 times the
+  // budget: the caller hands the extra back from the body (same level total).
+  const ring = budget >= 30;
+  const room = ring ? budget * 1.1 : budget;
+  let sides = 5;
+  while ((ring ? 5 : 3) * (sides + 1) - 2 <= room) sides++;
+  const pos = [], nor = [], col = [], cls = [], idx = [];
+  const vert = (x, y, z, nx, ny, nz, c, k) => {
+    pos.push(x, y, z); nor.push(nx, ny, nz); col.push(c[0], c[1], c[2]); cls.push(k);
+    return cls.length - 1;
+  };
+  const tread = [], side = [], disc = [];
+  for (let j = 0; j < sides; j++) {
+    const a = (2 * Math.PI * j) / sides, x = Math.cos(a), y = Math.sin(a);
+    tread.push([vert(R * x, R * y, zi, x, y, 0, tire, TIRE), vert(R * x, R * y, zo, x, y, 0, tire, TIRE)]);
+    if (ring) side.push([vert(R * x, R * y, zo, 0, 0, out, tire, TIRE), vert(rimR * x, rimR * y, zo, 0, 0, out, tire, TIRE)]);
+    disc.push(ring ? vert(rimR * x, rimR * y, zo, 0, 0, out, rim, ALLOY) : vert(R * x, R * y, zo, 0, 0, out, rim, ALLOY));
+  }
+  // Winding: faces point out (tread away from the axle, caps along `out`).
+  const tri = (a, b, c) => (out > 0 ? idx.push(a, b, c) : idx.push(a, c, b));
+  for (let j = 0; j < sides; j++) {
+    const k = (j + 1) % sides;
+    const [a0, a1] = tread[j], [b0, b1] = tread[k];
+    if (out > 0) idx.push(a0, b0, b1, a0, b1, a1); else idx.push(a0, b1, b0, a0, a1, b1);
+    if (ring) { const [o0, i0] = side[j], [o1, i1] = side[k]; tri(o0, o1, i1); tri(o0, i1, i0); }
+  }
+  for (let j = 1; j < sides - 1; j++) tri(disc[0], disc[j], disc[j + 1]);
+  return { position: Float32Array.from(pos), normal: Float32Array.from(nor), color: Float32Array.from(col), cls: Float32Array.from(cls), index: Uint16Array.from(idx) };
+}
+
 export function reduceFleet({ body, glass, lamps, wheel, at }) {
   const lampN = LEVELS.map((t) => Math.round(t * LAMP_SHARE)), wheelN = LEVELS.map((t) => Math.floor((t * WHEEL_SHARE) / at.length));
   // One collapse per part for all its levels (each level continues the last,
   // so the near level is the same as a pass of its own): 0.58.22 ran the body
   // and the wheel down from full detail twice, most of a model's time.
-  const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - wheelN[i] * at.length)]);
+  const W = wheelN.map((t) => roundWheel(wheel, t));
+  // The body takes what the lamps and the round wheels leave of each level.
+  const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - (W[i].index.length / 3) * at.length)]);
   const Lp = collapseLevels([lamps], lampN);
-  const [wheelNear, ...W] = collapseLevels([wheel], [LAB_WHEEL_TRIS, ...wheelN]);
+  const [wheelNear] = collapseLevels([wheel], [LAB_WHEEL_TRIS]);
   const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
   return { near, wheel: wheelNear, mid, low, far };
 }
