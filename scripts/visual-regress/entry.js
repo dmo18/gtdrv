@@ -242,15 +242,19 @@ window.__vr = {
     const o = G().scene.getObjectByName('lotcars');
     if (o) o.visible = false;
   },
-  // Background work done: what the renderer holds (geometries, textures,
-  // programs) and the scene's objects, to compare between two polls.
-  // Worker-built traffic models, generated vehicle models and their
-  // reductions arrive on their own time; a picture waits until they stop.
+  // Background work done: the scene's objects and the geometries and
+  // materials they hold, compared between two polls. Worker-built traffic
+  // models, generated vehicle models and their reductions arrive on their
+  // own time. Read without drawing: the number of draws must not depend on
+  // how long loading took (state that advances per draw would follow it).
   footprint() {
-    const g = G(), m = g.renderer.info.memory;
-    let n = 0;
-    g.scene.traverse(() => { n++; });
-    return [m.geometries, m.textures, g.renderer.info.programs ? g.renderer.info.programs.length : 0, n].join('/');
+    let n = 0, geo = 0, mat = 0;
+    G().scene.traverse((o) => {
+      n++;
+      if (o.geometry) geo = (geo * 31 + o.geometry.id) % 1000000007;
+      if (o.material && !Array.isArray(o.material)) mat = (mat * 31 + o.material.id) % 1000000007;
+    });
+    return `${n}/${geo}/${mat}`;
   },
   // The parked subject's pose fixed before every draw: no settling bounce
   // or suspension left from the steps before (the camera is fitted to it).

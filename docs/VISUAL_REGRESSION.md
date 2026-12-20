@@ -37,9 +37,10 @@ vehicle: the promotion rule in `CLAUDE.md` still applies.
 ## Repeatability rules (learned on GitHub's 2-core runners)
 - Wait for background loading to stop before the first picture, before
   every street scene's picture (High gives nearby traffic its full model
-  after the steps) and after parking each vehicle (renderer geometries, textures, programs and scene
-  objects unchanged for 4 polls a second apart; 180 s at most, else the
-  scene fails). Worker-built traffic models and generated vehicle models
+  after the steps) and after parking each vehicle: the scene's objects,
+  geometries and materials unchanged for 4 polls a second apart (180 s at
+  most, else the scene fails). The wait never draws: a number of draws that
+  followed the loading time made paint and reflections differ. Worker-built traffic models and generated vehicle models
   arrive on their own time.
 - Never capture a stand-in body: a vehicle whose generated model is not
   ready in 120 s fails its scene.

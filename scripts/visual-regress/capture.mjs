@@ -73,16 +73,16 @@ async function main() {
   process.exitCode = run.failures.length ? 1 : 0;
 }
 
-// Wait until background loading stops (the renderer's geometries, textures
-// and programs and the scene's objects unchanged over QUIET_POLLS polls a
-// second apart), drawing once per poll so uploads happen. A picture taken
-// while a model or texture is still arriving differs from run to run.
+// Wait until background loading stops (the scene's objects, geometries and
+// materials unchanged over QUIET_POLLS polls a second apart), without drawing:
+// a picture taken while a model is still arriving differs from run to run,
+// and so would one after a number of draws that follows the loading time.
 const QUIET_POLLS = 4, SETTLE_MS = 180000;
 async function settle(page, what, failures) {
   const t0 = Date.now();
   let last = null, same = 0;
   while (Date.now() - t0 < SETTLE_MS) {
-    const f = await page.evaluate(() => { window.__rw.draw(1, 0); if (window.__vr.finish) window.__vr.finish(); return window.__vr.footprint(); });
+    const f = await page.evaluate(() => window.__vr.footprint());
     same = f === last ? same + 1 : 0;
     last = f;
     if (same >= QUIET_POLLS) return Date.now() - t0;
@@ -127,7 +127,8 @@ async function captureTier(browser, base, tier, failures) {
       // Models that the scene brought near (traffic cars taking their full
       // model on High) arrive after the steps: wait for them, as at the start.
       await settle(page, `${tier}/${sc.id}`, failures);
-      await page.evaluate(() => { window.__vr.envNow(); window.__rw.draw(1, 0); window.__vr.finish(); });
+      // A fixed number of draws after the wait (two: uploads, then the picture).
+      await page.evaluate(() => { const g = window.__rw; window.__vr.envNow(); g.draw(1, 0); g.draw(1, 0); window.__vr.finish(); });
       await shoot(sc, meta);
     } catch (e) {
       failures.push(`${tier}/${sc.id}: ${String(e.message || e).slice(0, 160)}`);
