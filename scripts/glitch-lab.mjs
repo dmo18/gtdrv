@@ -95,6 +95,20 @@ function initVsync() {
     V.inFrame = false;
     V.pumps++;
   };
+  // Timer and message callbacks over 40 ms, with the start of their source,
+  // so a long task outside the frames names the code that ran it.
+  V.slow = [];
+  const timed = (cb) => function (...a) {
+    const t0 = performance.now();
+    try { return cb.apply(this, a); } finally {
+      const ms = performance.now() - t0;
+      if (ms > 40 && V.slow.length < 200) V.slow.push([t0, ms, String(cb).replace(/\s+/g, ' ').slice(0, 140)]);
+    }
+  };
+  const nst = window.setTimeout.bind(window);
+  window.setTimeout = (cb, ...a) => nst(typeof cb === 'function' ? timed(cb) : cb, ...a);
+  const od = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage');
+  if (od && od.set) Object.defineProperty(MessagePort.prototype, 'onmessage', { configurable: true, get: od.get, set(f) { od.set.call(this, typeof f === 'function' ? timed(f) : f); } });
   try {
     new PerformanceObserver((l) => { for (const e of l.getEntries()) V.long.push([e.startTime, e.duration]); }).observe({ type: 'longtask' });
   } catch {
@@ -144,6 +158,7 @@ async function checkTitle(browser, base) {
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   const long = await page.evaluate(() => window.__gl.long.slice());
   const native = await page.evaluate(() => window.__gl.frames.slice());
+  const slowCbs = await page.evaluate(() => window.__gl.slow.slice());
   // The sound bank's slowest jobs here (name and ms at 4x), so a red
   // result names its cause without a profiler.
   const slowJobs = await page.evaluate(() => {
@@ -166,16 +181,19 @@ async function checkTitle(browser, base) {
   const outside = long.filter((l) => l[0] >= start && !rows.some((r) => r.t0 < l[0] + l[1] && r.t0 + r.ms > l[0]) &&
     !native.some((f) => f[0] < l[0] + l[1] && f[0] + f[1] > l[0])).map((l) => Math.round(l[1]));
   const worst = Math.max(0, ...outside);
+  // The callbacks inside the long tasks counted above (what ran them).
+  const longOut = long.filter((l) => outside.includes(Math.round(l[1])));
+  const culprits = slowCbs.filter((c) => longOut.some((l) => c[0] < l[0] + l[1] && c[0] + c[1] > l[0])).map((c) => `${Math.round(c[1])} ms: ${c[2]}`).slice(0, 8);
   const res = {
     refreshes: t.length, pacedRefreshes: paced.length, picturesPerRefresh: +pictures.toFixed(3), maxSlicesPerRefresh: maxSlices,
     worstTaskMs: worst, longTasks: long.length, nativeFrames: native.length, tasksOver100: outside.filter((x) => x > 100).length,
-    frameMsP95: pct(frameMs.filter((x, i) => rows[i].compiled === 0), 0.95), slowJobs, errors,
+    frameMsP95: pct(frameMs.filter((x, i) => rows[i].compiled === 0), 0.95), slowJobs, culprits, errors,
   };
   res.fails = [];
   if (paced.length < 60) res.fails.push(`only ${paced.length} title refreshes outside the quality probe (at least 60 needed)`);
   if (!(pictures <= TITLE_PICTURES_PER_REFRESH)) res.fails.push(`title draws ${pictures.toFixed(2)} pictures a refresh (at most ${TITLE_PICTURES_PER_REFRESH}: an even 30 a second)`);
   if (maxSlices > TITLE_SLICES_PER_REFRESH) res.fails.push(`sound bank ran ${maxSlices} slices between two refreshes (at most ${TITLE_SLICES_PER_REFRESH})`);
-  if (worst > TITLE_TASK_MS) res.fails.push(`a ${worst} ms main-thread task behind the title at 4x CPU (at most ${TITLE_TASK_MS})`);
+  if (worst > TITLE_TASK_MS) res.fails.push(`a ${worst} ms main-thread task behind the title at 4x CPU (at most ${TITLE_TASK_MS})${culprits.length ? `; it ran ${culprits[0]}` : ""}`);
   if (errors.length) res.fails.push('page errors: ' + errors.slice(0, 3).join(' | '));
   return res;
 }
