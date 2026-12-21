@@ -94,7 +94,11 @@
       "flare": 0.2,
       "noseLift": 0.17,
       "tailLift": 0.19,
-      "face": "split"
+      "face": "split",
+      "sill": [
+        0.3,
+        0.5
+      ]
     },
     "final": {
       "length": 4.75,

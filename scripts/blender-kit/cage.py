@@ -19,10 +19,10 @@ from kit import block, cylinder
 # restrained dark wheels (Codex review: no bright starbursts). In game the
 # ALLOY class mirrors the street and TRIM still takes a sky sheen (lab run
 # 50687302633); the matte RUBBER class keeps the rims a dark graphite.
-kit.MATS['rim'] = ('RUBBER', (0.12, 0.122, 0.13))
+kit.MATS['rim'] = ('RUBBER', (0.24, 0.245, 0.255))
 # the wheel dish behind the spokes (lab run 50689987859: the bright part was this
 # chrome-class disc, not the spokes): dark, so the spokes read against depth
-kit.MATS['disc'] = ('RUBBER', (0.045, 0.046, 0.05))
+kit.MATS['disc'] = ('RUBBER', (0.09, 0.092, 0.1))
 
 LEN, WID, HT = 5.35 - 0.011, 2.06, 1.92   # LEN: shell; splitter and tips add 11 mm to reach 5.35
 AX, WR, AZ, TW, RIM = 1.535, 0.41, 0.9, 0.3, 0.35
@@ -197,6 +197,8 @@ def build_cage():
     # creases: rocker (2), shoulder (4), belt (5), glass base (6), roof edge (7)
     cl = bm.edges.layers.float.get('crease_edge') or bm.edges.layers.float.new('crease_edge')
     CR = {2: 0.9, 4: float(os.environ.get('SH_CR', '0.6')), 5: float(os.environ.get('BELT_CR', '0.7')), 6: 1.0, 7: 0.85}
+    if T.get('lowerCrease'):            # a lower body-side character line
+        CR[3] = T['lowerCrease']
     # crease edges that run along the car at one profile index
     # The glass-base and roof-edge creases (6, 7) belong to the greenhouse only:
     # carried onto the hood and deck they fold the panel into ripples.
@@ -599,6 +601,37 @@ def arch_returns(body):
     return out
 
 
+def sill(body):
+    """Gloss black rocker blade between the arches (final frame): breaks up
+    tall slab sides and lowers the visual mass, like real cladding."""
+    z0, z1 = T['sill']
+    z0, z1 = z0 * KZ, z1 * KZ
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    me = bpy.data.meshes.new('sill')
+    bm = bmesh.new()
+    xa, xb = -AX_F + ARCH_F + 0.03, AX_F - ARCH_F - 0.03
+    nu, nv = 24, 3
+    for s in (1, -1):
+        grid = []
+        for r in range(nv + 1):
+            z = z0 + (z1 - z0) * r / nv
+            row = []
+            for c in range(nu + 1):
+                x = xa + (xb - xa) * c / nu
+                hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))
+                if hit[0] is None:
+                    raise RuntimeError(f'sill: ray missed at x={x:.3f} z={z:.3f}')
+                row.append(bm.verts.new(hit[0] + hit[1] * 0.005))
+            grid.append(row)
+        for r in range(nv):
+            for c in range(nu):
+                q = (grid[r][c], grid[r][c + 1], grid[r + 1][c + 1], grid[r + 1][c])
+                bm.faces.new(q if s < 0 else q[::-1])
+    bm.to_mesh(me)
+    bm.free()
+    return [kit._finish(kit.new_obj('sill', me), 'gloss_black', True)]
+
+
 def side_glass_pillars(body):
     """Black pillars between the side windows: the B and C pillars."""
     out = []
@@ -716,6 +749,8 @@ def main():
     for x in (AX_F, -AX_F):
         _carve(body, cylinder('archcut', 'black', (x, 0, WR_F), ARCH_F, 3.0, 'Y', 48), 'black', 'archcut', ('FLOAT', 'EXACT'))
     parts += arch_returns(body)
+    if T.get('sill'):
+        parts += sill(body)
     skin_normals(body)                  # after every carve, so seams, pockets and arches shade cleanly
     bpy.data.objects.remove(HI, do_unlink=True)
     for x in (AX_F, -AX_F):
