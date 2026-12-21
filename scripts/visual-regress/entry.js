@@ -7,7 +7,8 @@
 // capture folder; never part of the production bundle.
 import '../vehicle-review/review-entry.js';
 import * as THREE from 'three';
-import { vehicleModelsPending, vehicleModelsIdle } from '../../src/render/vehiclemesh.js';
+import { vehicleModelsPending, vehicleModelsIdle, requestVehicleModel } from '../../src/render/vehiclemesh.js';
+import { VEHICLE_SPECS } from '../../src/entities/vehicle.js';
 
 const G = () => window.__rw;
 const v3 = new THREE.Vector3();
@@ -71,8 +72,10 @@ function finish() {
 // A car drawn before its model arrived keeps its stand-in body for good
 // (vehiclemesh.js fallbackShown: no pop in play), so how fast a runner loaded
 // the model decided which body a picture showed (two High captures of one
-// build differed by a whole car). The capture lifts that lock at the start
-// of a scene and again once every model asked for is in (capture.mjs).
+// build differed by a whole car). The capture loads every traffic model
+// first (preload) and lifts that lock at the start of each scene, so the
+// scene's own steps bring every car in on its model. (Lifted after the steps
+// instead, a car took its model in the last draws, half dissolved in.)
 function unlock() {
   for (const v of G().vehicles) {
     if (!v.mesh || !v.mesh.userData || !v.mesh.userData.fallbackShown) continue;
@@ -284,7 +287,11 @@ window.__vr = {
     setPose();
   },
   modelsPending: () => vehicleModelsPending(),
-  unlock,
+  // Every traffic model asked for, resolved when all are in.
+  preload() {
+    for (const id of Object.keys(VEHICLE_SPECS)) requestVehicleModel(VEHICLE_SPECS[id]);
+    return vehicleModelsIdle();
+  },
   modelsIdle: () => vehicleModelsIdle(),
   zones: () => vehicleZones(G().vehicles[0], 'vehicle'),
   finish,

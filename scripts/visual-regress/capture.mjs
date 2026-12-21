@@ -109,6 +109,8 @@ async function captureTier(browser, base, tier, failures) {
   // Timed toasts and hints come and go with the clock: hidden in every scene.
   await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; caret-color: transparent !important; } .rw-toast, .rw-msg { visibility: hidden !important; }' });
   const held = await page.evaluate(() => window.__vr.hold());
+  // Every traffic model in before the first scene (entry.js unlock).
+  await page.evaluate(() => window.__vr.preload());
   await settle(page, `${tier} start`, failures);
   if (held.tier !== tier) failures.push(`${tier}: the page runs at ${held.tier} (quality ${held.quality})`);
   if (defect) await page.evaluate((d) => window.__vr.defect(d), defect);
@@ -127,10 +129,6 @@ async function captureTier(browser, base, tier, failures) {
       // Models that the scene brought near (traffic cars taking their full
       // model on High) arrive after the steps: wait for them, as at the start.
       await settle(page, `${tier}/${sc.id}`, failures);
-      // Every model asked for in: a car drawn while its model was on the way
-      // takes it now (entry.js unlock), whatever the runner's loading speed.
-      await page.evaluate(() => window.__vr.modelsIdle());
-      await page.evaluate(() => window.__vr.unlock());
       // A fixed number of draws after the wait (two: uploads, then the picture).
       await page.evaluate(() => { const g = window.__rw; window.__vr.envNow(); g.draw(1, 0); g.draw(1, 0); window.__vr.finish(); });
       await shoot(sc, meta);
