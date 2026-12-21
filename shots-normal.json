@@ -1,0 +1,392 @@
+{
+ "columns": [
+  {
+   "name": "production",
+   "tree": "/home/runner/work/gtdrv/gtdrv",
+   "label": "Production"
+  },
+  {
+   "name": "kit",
+   "tree": "/home/runner/work/gtdrv/gtdrv/build/kit-trial/tree-kit",
+   "label": "Construction kit"
+  }
+ ],
+ "pairs": [
+  [
+   "sports",
+   "kestrel"
+  ]
+ ],
+ "shots": [
+  {
+   "column": "production",
+   "file": "sports_f3q_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "f3q",
+   "id": "sports",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 42522,
+   "draws": 5,
+   "size": [
+    4.616,
+    1.233,
+    1.9
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sports_side_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "side",
+   "id": "sports",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 42522,
+   "draws": 5,
+   "size": [
+    4.616,
+    1.233,
+    1.9
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sports_r3q_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "r3q",
+   "id": "sports",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 42522,
+   "draws": 5,
+   "size": [
+    4.616,
+    1.233,
+    1.9
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sports_front_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "front",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 12088,
+   "draws": 5,
+   "size": [
+    4.616,
+    1.233,
+    1.891
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sports_f3q_22.jpg",
+   "spec": "sports",
+   "hour": 22,
+   "view": "f3q",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 12088,
+   "draws": 5,
+   "size": [
+    4.616,
+    1.233,
+    1.891
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sports_r3q_22.jpg",
+   "spec": "sports",
+   "hour": 22,
+   "view": "r3q",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 12088,
+   "draws": 5,
+   "size": [
+    4.616,
+    1.233,
+    1.891
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sports_chase_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "chase",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 12949,
+   "draws": 6,
+   "size": [
+    4.616,
+    1.233,
+    1.891
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sports_cockpit_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "cockpit",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 20166,
+   "draws": 10,
+   "size": [
+    4.616,
+    1.233,
+    1.891
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial",
+    "MeshLambertMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_f3q_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "f3q",
+   "id": "sports",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28524,
+   "draws": 5,
+   "size": [
+    4.521,
+    1.236,
+    1.928
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_side_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "side",
+   "id": "sports",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28524,
+   "draws": 5,
+   "size": [
+    4.521,
+    1.236,
+    1.928
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_r3q_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "r3q",
+   "id": "sports",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28524,
+   "draws": 5,
+   "size": [
+    4.521,
+    1.236,
+    1.928
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_front_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "front",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7718,
+   "draws": 5,
+   "size": [
+    4.521,
+    1.235,
+    1.921
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_f3q_22.jpg",
+   "spec": "sports",
+   "hour": 22,
+   "view": "f3q",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7718,
+   "draws": 5,
+   "size": [
+    4.521,
+    1.235,
+    1.921
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_r3q_22.jpg",
+   "spec": "sports",
+   "hour": 22,
+   "view": "r3q",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7718,
+   "draws": 5,
+   "size": [
+    4.521,
+    1.235,
+    1.921
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_chase_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "chase",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8579,
+   "draws": 6,
+   "size": [
+    4.521,
+    1.235,
+    1.921
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sports_cockpit_13.jpg",
+   "spec": "sports",
+   "hour": 13,
+   "view": "cockpit",
+   "id": "sports",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 16356,
+   "draws": 10,
+   "size": [
+    4.521,
+    1.235,
+    1.921
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial",
+    "MeshLambertMaterial"
+   ]
+  }
+ ]
+}
