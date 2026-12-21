@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-20 23:05 UTC, by the integration owner (thread
+**Last updated:** 2026-12-21 00:20 UTC, by the integration owner (thread
 "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`),
 after D's Master Engineering Directive.
 
@@ -21,11 +21,11 @@ after D's Master Engineering Directive.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 20:40 UTC) | **0.58.58**, Android code 224, merge `bdb9598` (PR 267 = PR 253 + PR 262) |
+| Live (verified on the site 2026-12-21 00:15 UTC) | **0.58.59**, Android code 225, merge `69759ce` (PR 270 = Low savings + PR 271 title fix + PR 272 GPS + PR 273 night glints and windows + PR 274 soft car shadows), every check green incl. Glitch |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
-| Earlier today | 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265: PR 252 + PR 264 + far land merge) |
+| Earlier | 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
-| Known red outside the publish gate | Glitch Lab title test still fails on 0.58.58: 207 ms main-thread task behind the title at 4x CPU against 150 (`()=>{Me.port1.close(),Qt()}`). Published while red, see Blockers. Threshold unchanged. |
+| Held | PR 266 (visual regression): its compare is red on the real starter-car finding (Low near to medium 46.2 % of the car against 35 %); waits for the levels fix, then baseline seeding per docs/VISUAL_REGRESSION.md. |
 
 ## Streaming and frame pacing (thread "Fix streaming overruns and frame pacing", 2026-12-20)
 - PR 262 merged (in 0.58.58 per the integration commit). Stream audit run
@@ -105,9 +105,7 @@ do not regenerate unchanged).
 
 ## Blockers
 - Releases wait for every check green, Glitch Lab included (D, 2026-12-20).
-  0.58.58 went out with the Glitch title test red; D chose to keep it
-  (21:00 UTC). The title hitch is with the PR 253 owner; until it is fixed
-  no release can go out (PR 270, Low savings, waits on it).
+  None open: the Glitch title test is green from 0.58.59.
 
 ## Awaiting owner approval
 - None open. New candidates reach D only after Claude's rejection pass and
