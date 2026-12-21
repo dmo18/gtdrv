@@ -157,6 +157,17 @@ showing): every target stays on screen or in a list that scrolls to it.
 - Tuning (0.19 polish): the part name line goes (the picked tile names it)
   and the note under the figures is one line, so DONE, the level bar, the
   figures, the balance and BUY / FITTED stay on screen (FITTED was cut off).
+- Tuning (Art Deco pass, 2026-12-21, D: "a lot like" a public car customizer):
+  stepped double frames in turquoise and yellow (clip paths; the page policy
+  allows no `data:` pictures), level bars that climb like a setback tower, a
+  sunset fill on the chosen part and BUY, porthole paints. The controls kept
+  their places. Between the panes, low: minus, REV, plus. A finger on the car
+  turns it, two fingers zoom; picking a part swings the view to the side that
+  shows it (`src/core/tunecam.js`; in the showroom `interiors.turnCar` and
+  `zoomCar`). REV is held: only the engine bus sounds over the pause, and a
+  stronger engine climbs sooner. Locked story paints show a lock, explained
+  as "Story reward" where the balance stands. Lists scroll on screens too
+  short for them. The HUD and its messages are hidden while it is open.
 - Stores page at 360 px high (0.19 polish): a one-line hint ("ROUTE sets
   the GPS. Inside, tap ENTER at the counter.") and 52 px rows, so the three
   stores and the weapons row fit without scrolling. The page used to be

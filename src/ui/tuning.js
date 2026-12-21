@@ -12,10 +12,20 @@ import { ensureUiTokens, uiIcon, backButton } from './tokens.js';
 // plain sentence what it changes, shows the bar it moves before and after
 // (green: what the level looked at adds), what is fitted now, the price;
 // and just after a buy, what changed.
+// The pane's frame: corners stepped twice like a hotel front. Clip paths, not pictures (the page's
+// policy allows no data: image). step(i): the outline i px in; ring(a, b): the line between two outlines.
+const step = (i) => {
+  const e = (n) => `calc(100% - ${n + i}px)`, n = (v) => `${v + i}px`;
+  return [[n(12), n(0)], [e(12), n(0)], [e(12), n(6)], [e(6), n(6)], [e(6), n(12)], [e(0), n(12)], [e(0), e(12)], [e(6), e(12)], [e(6), e(6)], [e(12), e(6)], [e(12), e(0)],
+    [n(12), e(0)], [n(12), e(6)], [n(6), e(6)], [n(6), e(12)], [n(0), e(12)], [n(0), n(12)], [n(6), n(12)], [n(6), n(6)], [n(12), n(6)], [n(12), n(0)]].map((q) => q.join(' ')).join(', ');
+};
+const ring = (a, b) => `polygon(evenodd, ${step(a)}, ${step(b)}, ${step(a).split(', ')[0]})`;
 const CSS = `
 .rw-tune { position: absolute; inset: 0; z-index: 46; display: none; justify-content: space-between; align-items: stretch; gap: var(--ui-s2);
   padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
   pointer-events: none; touch-action: none; }
+/* the street between the panes: one finger turns the car, two zoom */
+.rw-tune-turn { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
 .rw-tune.rw-tune-open { display: flex; }
 .rw-tune-pane { pointer-events: auto; min-height: 0; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: 6px; padding: var(--ui-s2); }
 .rw-tune-left { flex: 0 0 clamp(232px, 33vw, 320px); }
@@ -55,9 +65,9 @@ const CSS = `
 .rw-tune-figs b em.rw-up { color: var(--ui-good); } .rw-tune-figs b em.rw-down { color: var(--ui-warn); }
 .rw-tune-say { flex: none; display: flex; align-items: flex-start; gap: 6px; padding: 0 4px; font-size: 16px; line-height: 1.2; }
 .rw-tune-say span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.rw-tune-say em { flex: none; font-style: normal; font-size: 14px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--ui-teal-soft); color: var(--ui-teal); }
+.rw-tune-say em { flex: none; font-style: normal; font-size: 16px; font-weight: 700; padding: 0 6px; border-radius: 6px; background: var(--ui-teal-soft); color: var(--ui-teal); }
 .rw-tune-stat { flex: none; padding: 0 4px; display: flex; flex-direction: column; gap: 3px; }
-.rw-tune-stat div { display: flex; justify-content: space-between; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ui-dim); white-space: nowrap; }
+.rw-tune-stat div { display: flex; justify-content: space-between; gap: 6px; font-size: 16px; line-height: 1.15; font-weight: 600; color: var(--ui-dim); white-space: nowrap; }
 .rw-tune-stat div b { color: var(--ui-text); font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .rw-tune-stat i { position: relative; display: block; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
 .rw-tune-stat i b { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
@@ -99,12 +109,61 @@ const CSS = `
   -webkit-mask: radial-gradient(circle, #000 0 98%, transparent 100%); mask: radial-gradient(circle, #000 0 98%, transparent 100%); }
 .rw-tune-sw button.rw-pick { box-shadow: inset 0 0 0 3px #ffffff, 0 0 0 3px var(--ui-accent); }
 @media (min-height: 400px) { .rw-tune-pane { padding: var(--ui-s3); gap: var(--ui-s2); } .rw-tune-grid { gap: var(--ui-s2); } }
-/* 0.19 polish: raised part tiles, a teal kicker line, the panes rise on open (opacity and transform only) */
-.rw-tune-part { background: linear-gradient(180deg, rgba(255,255,255,0.085), rgba(255,255,255,0.045)); box-shadow: inset 0 0 0 1px var(--ui-line), var(--ui-shadow-card); }
-.rw-tune-part.rw-pick { background: var(--ui-accent-soft); box-shadow: inset 0 0 0 2px var(--ui-accent-hi), 0 0 12px rgba(255,110,80,0.25); }
-.rw-tune-head { position: relative; }
-.rw-tune-head::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: -3px; height: 1px; background: var(--ui-deco-rule); opacity: 0.8; pointer-events: none; }
+/* Art Deco pass (2026-12-21): stepped double frames like a hotel front, square stepped tiles, level bars that climb
+   like a setback tower, a sunset on the chosen part and BUY, porthole paints. The controls stay where they were. */
+.rw-tune-pane { position: relative; border-radius: 0; background: rgba(26, 13, 51, 0.95); box-shadow: none; clip-path: polygon(${step(0)}); }
+.rw-tune-pane::before, .rw-tune-pane::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.rw-tune-pane::before { background: var(--ui-teal); clip-path: ${ring(0, 1.5)}; }
+.rw-tune-pane::after { background: rgba(255, 210, 63, 0.45); clip-path: ${ring(3.5, 4.5)}; }
+.rw-tune-part { border-radius: 3px; background: rgba(255, 255, 255, 0.055); box-shadow: inset 0 0 0 1px rgba(25, 195, 192, 0.24); }
+.rw-tune-part.rw-pick { background: var(--rw-sunset); color: var(--ui-accent-ink); box-shadow: 0 0 0 1px var(--ui-accent-hi); }
+.rw-tune-part.rw-pick small, .rw-tune-part.rw-pick svg { color: var(--ui-accent-ink); stroke: var(--ui-accent-ink); }
+.rw-tune { --rw-sunset: linear-gradient(180deg, #FFD23F 0%, #FFA534 52%, #FF8A2B 100%); }
+.rw-tune-mini { height: 16px; align-items: flex-end; }
+.rw-tune-mini i { height: calc(28% + 18% * var(--n)); border-radius: 1px; }
 .rw-tune-mini i.rw-on { background: var(--ui-teal); }
+.rw-tune-part.rw-pick .rw-tune-mini i { background: rgba(30, 15, 56, 0.26); }
+.rw-tune-part.rw-pick .rw-tune-mini i.rw-on { background: var(--ui-accent-ink); }
+.rw-tune-bar { align-items: flex-end; }
+.rw-tune-bar i { height: calc(44% + 14% * var(--n)); border-radius: 2px 2px 0 0; }
+.rw-tune-bar i.rw-fit { background: var(--rw-sunset); }
+.rw-tune-step .rw-ui-btn, .rw-tune-head .rw-ui-btn, .rw-tune-act, .rw-tune-opts button { border-radius: 3px; }
+.rw-tune-head { position: relative; }
+.rw-tune-head h2 { font-weight: 800; letter-spacing: 0.01em; }
+/* the head rule: three speed lines, as on the hotel fronts of Ocean Drive */
+.rw-tune-head::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: -4px; height: 5px; pointer-events: none;
+  background: linear-gradient(90deg, var(--ui-teal), rgba(25, 195, 192, 0)) 0 0 / 100% 1px no-repeat, linear-gradient(90deg, var(--ui-accent-hi), rgba(255, 210, 63, 0)) 0 2px / 72% 1px no-repeat,
+    linear-gradient(90deg, #FF5E5B, rgba(255, 94, 91, 0)) 0 4px / 44% 1px no-repeat; }
+.rw-tune-act:not([disabled]) { background: var(--rw-sunset); font-weight: 800; }
+.rw-tune-opts button.rw-pick { background: rgba(255, 138, 43, 0.2); box-shadow: inset 0 0 0 2px var(--ui-accent-hi); }
+.rw-tune-stat i, .rw-tune-stat i b { border-radius: 1px; }
+.rw-tune-sw button { border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(26, 13, 51, 0.9), inset 0 0 0 3px rgba(255, 246, 232, 0.55); }
+.rw-tune-sw button:first-child { letter-spacing: -0.02em; }
+.rw-tune-sw button.rw-pick { box-shadow: inset 0 0 0 3px var(--ui-accent-hi), inset 0 0 0 5px rgba(26, 13, 51, 0.95); }
+.rw-tune-sw button.rw-locked { background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); color: var(--ui-warn); cursor: default; display: flex; align-items: center; justify-content: center; }
+.rw-tune-sw svg, .rw-tune-sub svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rw-tune-sub span.rw-tune-lock { display: inline-flex; align-items: center; gap: 4px; color: var(--ui-warn); }
+/* every part, choice and paint stays in reach: a list scrolls when the screen is too short for its rows */
+.rw-tune-grid, .rw-tune-opts { overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+.rw-tune-opts { flex: 0 1 auto; min-height: 0; }
+.rw-tune-grid button, .rw-tune-opts button, .rw-tune-sw button { touch-action: pan-y; }
+.rw-tune-sw { flex: 0 1 auto; min-height: 0; gap: 2px 4px; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+.rw-tune-paints .rw-tune-msg { display: none; }
+@media (max-width: 700px) { .rw-tune-sw { column-gap: 1px; } }
+@media (max-height: 399px) { .rw-tune-paints .rw-tune-say { display: none; } }
+/* the street's messages and gauges step aside while the screen is open */
+.rw-tuning-on .rw-hud, .rw-tuning-on .rw-touch { visibility: hidden !important; }
+/* between the panes, low: closer, further and hold to rev */
+.rw-tune-view { position: relative; flex: 1 1 0; min-width: 0; align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-bottom: 4px; pointer-events: none; }
+.rw-tune-view button { pointer-events: auto; flex: 0 0 48px; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 3px; background: rgba(26, 13, 51, 0.88); color: var(--ui-text); box-shadow: inset 0 0 0 1px var(--ui-teal-line);
+  font: 800 16px/1 var(--ui-font); letter-spacing: 0.06em; display: flex; align-items: center; justify-content: center; gap: 6px; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.rw-tune-view svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--ui-teal); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.rw-tune-view button:active { background: rgba(60, 34, 104, 0.95); }
+.rw-tune-view .rw-tune-rev { order: 3; flex-basis: 102px; width: 102px; }
+.rw-tune-view .rw-tune-rev.rw-held { background: var(--rw-sunset); color: var(--ui-accent-ink); }
+.rw-tune-view .rw-tune-rev.rw-held svg { stroke: var(--ui-accent-ink); }
+@media (max-width: 625px) { .rw-tune-view .rw-tune-rev { flex-basis: 48px; width: 48px; } .rw-tune-rev span { display: none; } }
+@media (min-width: 780px) { .rw-tune-view .rw-tune-rev { order: 1; } .rw-tune-view .rw-tune-in { order: 2; } }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-rw-calm="on"]) .rw-tune.rw-tune-open > .rw-tune-pane { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); }
 }
@@ -141,10 +200,43 @@ export const TUNE_ICON = {
   paint: '<path d="M5 4h12v5H5z"/><path d="M17 6h2v5h-7v3"/><path d="M11 14h2v6h-2z"/>',
   wheels: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V4M13.9 12.6l5.7 1.9M10.1 12.6l-5.7 1.9M13.2 13.6l3.5 4.9M10.8 13.6l-3.5 4.9"/>',
 };
+const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2"/></svg>';
+const REV_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M5.5 11.5l1.5.6M12 6.5V8M18.5 11.5l-1.5.6"/></svg>';
 const tuneIcon = (id) => (TUNE_ICON[id] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + TUNE_ICON[id] + '</svg>' : '');
 
+/** One finger turns the car, two pinch, the wheel zooms. */
+function turnSurface(el, h) {
+  const pts = new Map();
+  let spread = 0;
+  const gap = () => {
+    if (pts.size < 2) return 0;
+    const [a, b] = pts.values();
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+  el.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { el.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    spread = gap();
+  });
+  el.addEventListener('pointermove', (e) => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y;
+    p.x = e.clientX;
+    p.y = e.clientY;
+    if (pts.size < 2) { h.onTurn(dx, dy); return; }
+    const g = gap();
+    if (spread > 10 && g > 10) h.onZoom(g / spread);
+    spread = g;
+  });
+  const up = (e) => { pts.delete(e.pointerId); spread = gap(); };
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, up);
+  el.addEventListener('wheel', (e) => { e.preventDefault(); h.onZoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); }, { passive: false });
+}
+
 /**
- * handlers: { onPart(id), onStep(delta), onOption(i), onAction(), onClose() }.
+ * handlers: { onTurn(dx, dy), onZoom(ratio), onZoomStep(d), onRev(held), onPart(id), onStep(delta), onOption(i), onAction(), onClose() }.
  * Returns { show(view), hide(), isOpen(), el } or null without a DOM.
  */
 export function createTuningPanel(uiRoot, handlers) {
@@ -170,10 +262,35 @@ export function createTuningPanel(uiRoot, handlers) {
   const el = mk('div', 'rw-tune', uiRoot);
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Tuning');
+  const turn = mk('div', 'rw-tune-turn', el);
+  turn.dataset.role = 'tune-turn';
+  turnSurface(turn, handlers);
   const left = mk('div', 'rw-tune-pane rw-tune-left rw-ui-sheet', el);
   const grid = mk('div', 'rw-tune-grid', left);
   grid.setAttribute('role', 'tablist');
   grid.setAttribute('aria-label', 'Parts');
+  const mid = mk('div', 'rw-tune-view', el);
+  const zoomBtn = (d, icon, label, cls) => {
+    const b = btn(cls, mid, '', () => handlers.onZoomStep(d), label);
+    b.innerHTML = uiIcon(icon);
+    b.dataset.role = d > 0 ? 'tune-closer' : 'tune-further';
+  };
+  zoomBtn(-1, 'minus', 'Further from the car', 'rw-tune-out');
+  zoomBtn(1, 'plus', 'Closer to the car', 'rw-tune-in');
+  const revBtn = btn('rw-tune-rev', mid, '', () => {}, 'Hold to rev the engine');
+  revBtn.innerHTML = REV_ICON;
+  mk('span', '', revBtn, 'REV');
+  revBtn.dataset.role = 'tune-rev';
+  const setHeld = (on) => { revBtn.classList.toggle('rw-held', on); handlers.onRev(on); };
+  revBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    try { revBtn.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+    setHeld(true);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) revBtn.addEventListener(t, () => setHeld(false));
+  revBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  revBtn.addEventListener('keydown', (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) setHeld(true); });
+  revBtn.addEventListener('keyup', () => setHeld(false));
   const right = mk('div', 'rw-tune-pane rw-tune-right rw-ui-sheet', el);
   const head = mk('div', 'rw-tune-head', right);
   const carEl = mk('h2', '', head);
@@ -206,7 +323,7 @@ export function createTuningPanel(uiRoot, handlers) {
       let mini = null, val = null;
       if (p.kind === 'level') {
         mini = mk('span', 'rw-tune-mini', line);
-        for (let i = 0; i < p.max; i++) mk('i', '', mini);
+        for (let i = 0; i < p.max; i++) mk('i', '', mini).style.setProperty('--n', String(i));
       } else val = mk('small', '', line);
       partEls[p.id] = { el: b, name, mini, val };
     }
@@ -225,7 +342,9 @@ export function createTuningPanel(uiRoot, handlers) {
     for (let i = 1; i <= d.max; i++) {
       // fitted and kept: orange; added by the preview: green; fitted but taken off in the preview: outlined.
       const cls = i <= Math.min(d.now, d.draft) ? 'rw-fit' : i <= d.draft ? 'rw-add' : i <= d.now ? 'rw-cut' : '';
-      mk('i', cls, bar, String(i)).dataset.level = String(i);
+      const lv = mk('i', cls, bar, String(i));
+      lv.dataset.level = String(i);
+      lv.style.setProperty('--n', String(i - 1));
     }
     const plus = btn('rw-ui-btn', step, '', () => handlers.onStep(1), 'One level up');
     plus.innerHTML = uiIcon('plus');
@@ -265,7 +384,7 @@ export function createTuningPanel(uiRoot, handlers) {
       b.setAttribute('aria-checked', String(!!o.picked));
       b.dataset.opt = String(i);
       if (d.swatch) {
-        if (o.color != null) b.style.backgroundColor = hex(o.color);
+        if (o.locked) { b.classList.add('rw-locked'); b.innerHTML = LOCK; } else if (o.color != null) b.style.backgroundColor = hex(o.color);
         else b.textContent = 'Stock';
       } else {
         // a finish: a chip of the car's color taking the light that way; a wheel: its rim
@@ -284,8 +403,11 @@ export function createTuningPanel(uiRoot, handlers) {
       if (o.locked) b.disabled = true;
     });
   }
+  let gapShift = 0;
   return {
     el,
+    /** How far the middle of the gap between the panes sits from the screen's middle, as a share of its width (right is +). */
+    get gapShift() { return gapShift; },
     show(view) {
       const key = view.car + ':' + view.parts.map((p) => p.id).join(',');
       if (key !== builtFor) { buildGrid(view); builtFor = key; }
@@ -300,7 +422,10 @@ export function createTuningPanel(uiRoot, handlers) {
       }
       const d = view.detail;
       partEl.textContent = d.state || d.name;
-      balEl.textContent = view.balanceText || '';
+      // Paint costs nothing: while a story paint is locked the lock's meaning stands where the balance does.
+      balEl.classList.toggle('rw-tune-lock', !!d.lockNote);
+      if (d.lockNote) { balEl.innerHTML = LOCK; mk('span', '', balEl, d.lockNote); } else balEl.textContent = view.balanceText || '';
+      right.classList.toggle('rw-tune-paints', !!d.swatch);
       detail.textContent = '';
       right.classList.toggle('rw-tune-justfit', !!d.changed); // on a short screen what changed takes the sentence's place
       // What it changes, in one plain sentence (and a tag when it is looks only).
@@ -324,10 +449,15 @@ export function createTuningPanel(uiRoot, handlers) {
       }
       open = true;
       el.classList.add('rw-tune-open');
+      uiRoot.classList.add('rw-tuning-on');
+      const w = el.clientWidth;
+      gapShift = w ? ((left.offsetLeft + left.offsetWidth + right.offsetLeft) / 2 - w / 2) / w : 0;
     },
     hide() {
       open = false;
+      revBtn.classList.remove('rw-held');
       el.classList.remove('rw-tune-open');
+      uiRoot.classList.remove('rw-tuning-on');
     },
     isOpen: () => open,
   };

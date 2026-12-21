@@ -80,6 +80,17 @@ test('pause mutes through the master gain, keeps the context running, and resume
       assert.equal(ctx.state, 'running');
       assert.equal(master(), on, `round ${round}: the sound is back on the first resume`);
     }
+    // Hold to rev in the Tuning screen (systems/tuning.js): heard over the pause, on its own, then silent again.
+    game.paused = true;
+    game.tuning = { isOpen: true, rev: { active: true, held: true, car: { kind: 'car', id: 1, spec: { id: 'sedan' } }, rpm: 0.5, load: 1, level: 1 } };
+    audio.render(0, 1 / 60);
+    assert.equal(master(), on, 'rev: heard while paused');
+    game.tuning.rev.active = false;
+    audio.render(0, 1 / 60);
+    assert.equal(master(), 0, 'rev over: the pause is silent again');
+    game.paused = false;
+    audio.render(0, 1 / 60);
+    assert.equal(master(), on, 'and the game sounds as before');
     assert.ok(!ctx.calls.includes('suspend'), ctx.calls.join(','));
     // The app going to the background still suspends the context, paused or not, and coming back resumes it.
     for (const paused of [false, true]) {

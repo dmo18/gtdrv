@@ -299,7 +299,7 @@ export function statView(base, t, stat, draft, balancePts) {
   const tv = tunedValues(base, lv, {});
   const capped = (stat === 'engine' || stat === 'turbo' || stat === 'weight') ? tv.cappedPower || (stat === 'turbo' && tv.cappedTop) : stat === 'tires' || stat === 'brakes' ? tv.cappedGrip : false;
   const price = levelPrice(t, stat, draft);
-  const action = { label: 'Fitted', enabled: false };
+  const action = { label: now ? 'Fitted' : 'Stock', enabled: false };
   let message = STAT_INFO[stat].what;
   if (draft !== now) {
     if (price > balancePts) { action.label = 'BUY'; message = 'Not enough points (' + fmt(price) + ')'; }
@@ -313,7 +313,7 @@ export function statView(base, t, stat, draft, balancePts) {
 export function kitView(t, part, draft, balancePts) {
   const now = t[part];
   const price = kitPrice(t, part, draft);
-  const action = { label: 'Fitted', enabled: false };
+  const action = { label: now ? 'Fitted' : 'Stock', enabled: false };
   let message = part === 'spoiler' ? 'A wing on the trunk' : 'Front and rear bumpers';
   if (draft !== now) {
     if (price > balancePts) { action.label = 'BUY'; message = 'Not enough points (' + fmt(price) + ')'; }
