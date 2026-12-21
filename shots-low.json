@@ -25,15 +25,15 @@
    "hour": 13,
    "view": "close",
    "id": "midsize",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 36466,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8450,
    "draws": 5,
    "size": [
-    4.95,
+    4.949,
     1.453,
-    1.776
+    1.758
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -48,18 +48,39 @@
    "hour": 13,
    "view": "medium",
    "id": "midsize",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 36466,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3097,
+   "draws": 2,
    "size": [
-    4.95,
+    4.947,
     1.453,
-    1.776
+    1.86
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "midsize_far_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "far",
+   "id": "midsize",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 996,
+   "draws": 2,
+   "size": [
+    4.968,
+    1.444,
+    1.857
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
@@ -71,15 +92,15 @@
    "hour": 13,
    "view": "close",
    "id": "midsize",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 29037,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7728,
    "draws": 5,
    "size": [
     4.91,
-    1.461,
-    1.86
+    1.46,
+    1.858
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -94,18 +115,39 @@
    "hour": 13,
    "view": "medium",
    "id": "midsize",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 29037,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3090,
+   "draws": 2,
    "size": [
-    4.91,
-    1.461,
-    1.86
+    4.905,
+    1.459,
+    1.858
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "midsize_far_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "far",
+   "id": "midsize",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 990,
+   "draws": 2,
+   "size": [
+    4.872,
+    1.456,
+    1.853
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
