@@ -1,0 +1,72 @@
+{
+ "_doc": "Cage designs (cage.py, CAGE_DESIGN=<name>). frame: shape overrides in the Tallgrass build frame (5.339 m long, roof 1.71 m); final: the real car (game spec in src/entities/vehicle.js). Tallgrass is the default with no overrides.",
+ "kestrel": {
+  "spec": "sports",
+  "frame": {
+   "ws": [
+    1.2,
+    -0.1
+   ],
+   "bl": [
+    -0.9,
+    -2.3
+   ],
+   "roof": 1.59,
+   "belt": [
+    1.06,
+    0.05
+   ],
+   "flare": 0.22,
+   "stations": [
+    -2.64,
+    -2.6,
+    -2.52,
+    -2.4,
+    -2.2,
+    -1.9,
+    -1.55,
+    -1.2,
+    -0.85,
+    -0.45,
+    0.0,
+    0.4,
+    0.8,
+    1.15,
+    1.2,
+    1.55,
+    1.9,
+    2.2,
+    2.4,
+    2.52,
+    2.6,
+    2.66
+   ],
+   "seams": [
+    0.9,
+    -0.62
+   ],
+   "pillars": [],
+   "handles": [
+    -0.4
+   ],
+   "mirror": 0.92,
+   "spoiler": "deck",
+   "cabin": [
+    -1.5,
+    0.1
+   ]
+  },
+  "final": {
+   "length": 4.55,
+   "width": 1.93,
+   "height": 1.23,
+   "axle": 1.36,
+   "wheelRadius": 0.34,
+   "track": 0.82,
+   "tireWidth": 0.27,
+   "rimRadius": 0.29,
+   "arch": 0.4,
+   "spokes": 5
+  }
+ }
+}

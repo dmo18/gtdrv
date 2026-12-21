@@ -30,6 +30,24 @@ HW = 0.87            # body side half width between the haunches
 FLARE = 0.2         # haunch over each wheel (to WID/2 with the arch lip)
 ARCH = 0.48
 
+# Designs (cage_designs.json, CAGE_DESIGN=<name>): the body is always built in
+# the Tallgrass frame above (so every proven station, crease and detail stays
+# as tuned), with that design's greenhouse and shoulder overrides, then scaled
+# to the design's own box (KX, KY, KZ) before the wheel arches are cut at the
+# design's real axles. Tallgrass itself is the identity.
+DESIGN = {}
+if os.environ.get('CAGE_DESIGN'):
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cage_designs.json')) as fh:
+        DESIGN = json.load(fh)[os.environ['CAGE_DESIGN']]
+T = DESIGN.get('frame', {})          # Tallgrass-frame shape overrides
+F = DESIGN.get('final', {})          # the real car: box, axles, wheels
+KX = F.get('length', LEN) / LEN
+KY = F.get('width', WID) / WID
+AX_F, WR_F, AZ_F = F.get('axle', AX), F.get('wheelRadius', WR), F.get('track', AZ)
+TW_F, RIM_F, ARCH_F = F.get('tireWidth', TW), F.get('rimRadius', RIM), F.get('arch', ARCH)
+AX = AX_F / KX                       # haunches sit over the real axles in the build frame
+FLARE = T.get('flare', FLARE)
+
 
 def sm(a, b, t):
     t = max(0.0, min(1.0, (t - a) / (b - a)))
@@ -44,9 +62,10 @@ def haunch(x):
 # top kind ('hood', 'ws' windshield line, 'cabin', 'bl' back glass, 'deck')
 # and top z. Front is +x.
 X_F, X_R = 2.62, -2.62
-WS_B, WS_T = 1.55, 0.3      # windshield base and top x
-BL_T, BL_B = -1.75, -2.5    # back glass top and base x
-ROOF = 1.71
+WS_B, WS_T = T.get('ws', [1.55, 0.3])      # windshield base and top x
+BL_T, BL_B = T.get('bl', [-1.75, -2.5])    # back glass top and base x
+ROOF = T.get('roof', 1.71)
+KZ = F.get('height', ROOF) / ROOF
 def _kind(x):
     if x < BL_B:
         return 'deck'
@@ -71,6 +90,7 @@ def _station(x):
 # shut line) instead of a tall painted cowl that twisted between 1.2 and 1.55
 XS = [-2.64, -2.6, -2.52, -2.4, -2.2, -1.9, -1.55, -1.2, -0.85, -0.45, 0.0, 0.45, 0.85, 1.2, 1.5, 1.55, 1.9, 2.2,
       2.4, 2.52, 2.6, 2.66]
+XS = T.get('stations', XS)
 STATIONS = [_station(x) for x in XS]
 NP = 10   # profile points per side, bottom center (0) to top center (9)
 
@@ -78,7 +98,8 @@ NP = 10   # profile points per side, bottom center (0) to top center (9)
 def belt_z(x):
     # wedge: the belt kicks up toward the tail, and eases down over the nose
     # with the hood so no valley forms between fender peak and hood
-    return 1.06 + 0.09 * sm(0.8, -2.0, x) - 0.06 * _hood_u(x) ** 2
+    b0, rise = T.get('belt', [1.06, 0.09])
+    return b0 + rise * sm(0.8, -2.0, x) - 0.06 * _hood_u(x) ** 2
 
 
 def _hood_u(x):
@@ -437,7 +458,7 @@ def details(body):
     pocket(body, 'gate_pk', 'paint', -1, zt - 0.27, zt - 0.11, L(-0.44, -0.47), L(0.44, 0.47), 0.02, 23, 4, False)
     pocket(body, 'diff_pk', 'black', -1, 0.38, 0.53, L(-0.74, -0.7), L(0.74, 0.7), 0.05, 31, 3, False)
     # door shut lines: front door leading edge, B-pillar split, rear door end
-    side_slot(body, 'seam', 'black', (0.98, -0.02, -0.98), lambda x: 0.44, lambda x: belt_z(x) + 0.02, 0.006, 0.008, 4)
+    side_slot(body, 'seam', 'black', tuple(T.get('seams', (0.98, -0.02, -0.98))), lambda x: 0.44, lambda x: belt_z(x) + 0.02, 0.006, 0.008, 4)
     bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     out, glow = [], []
     # lenses on the pocket floors, inset from every edge
@@ -456,32 +477,6 @@ def details(body):
             x = loc.x if loc else -2.62
             out.append(cylinder('tip', 'chrome', (x - 0.015, s * y, 0.455), 0.04, 0.07, 'X', 18))
             out.append(cylinder('tip_in', 'black', (x - 0.046, s * y, 0.455), 0.031, 0.012, 'X', 16))
-    # Wheel openings (Codex review P0): no separate cords. A painted return
-    # ribbon runs from the cut skin edge straight inboard to the liner, so the
-    # opening reads as one thick rolled fender edge with no gap behind it.
-    for ax in (AX, -AX):
-        for s in (1, -1):
-            sk, inn = [], []
-            for k in range(25):
-                a = math.radians(-6 + 192 * k / 24)
-                ca, sa = math.cos(a), math.sin(a)
-                x, z = ax + (ARCH + 0.004) * ca, WR + (ARCH + 0.004) * sa
-                hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))[0]
-                if hit is None:
-                    continue
-                sk.append((ax + (ARCH - 0.002) * ca, hit.y - s * 0.004, WR + (ARCH - 0.002) * sa))
-                inn.append((ax + (ARCH - 0.002) * ca, s * (HW - 0.12), WR + (ARCH - 0.002) * sa))
-            if len(sk) > 3:
-                me = bpy.data.meshes.new('arch_ret')
-                bm = bmesh.new()
-                A = [bm.verts.new(p) for p in sk]
-                B = [bm.verts.new(p) for p in inn]
-                for i in range(len(A) - 1):
-                    q = (A[i], A[i + 1], B[i + 1], B[i])
-                    bm.faces.new(q if s > 0 else q[::-1])
-                bm.to_mesh(me)
-                bm.free()
-                out.append(kit._finish(kit.new_obj('arch_ret', me), 'black', True))
     # side glass: a slim bright surround along the window base and head, so
     # the glass reads as windows framed in a floating black roof
     from kit import tube
@@ -496,23 +491,61 @@ def details(body):
             if len(pts) > 3:
                 out.append(tube('dlo', 'chrome', pts, 0.007, 4))
     # integrated roof spoiler over the back glass
-    zr = roof_z(BL_T)
-    out.append(block('spoiler', 'gloss_black', (BL_T - 0.02, -0.6, zr - 0.02), (BL_T + 0.16, 0.6, zr + 0.012), 0.012, 2))
+    if T.get('spoiler', 'roof') == 'roof':
+        zr = roof_z(BL_T)
+        out.append(block('spoiler', 'gloss_black', (BL_T - 0.02, -0.6, zr - 0.02), (BL_T + 0.16, 0.6, zr + 0.012), 0.012, 2))
+    else:                               # ducktail on the deck edge
+        hit = bvh.ray_cast((-2.5, 0.0, 3.0), (0, 0, -1))[0]
+        zd = hit.z if hit else belt_z(-2.5) + 0.06
+        out.append(block('spoiler', 'gloss_black', (-2.6, -0.58, zd - 0.01), (-2.44, 0.58, zd + 0.03), 0.015, 2))
     # mirrors and door handles
     for s in (1, -1):
-        out.append(block('mirror', 'gloss_black', (1.08, s * (HW + 0.02) - 0.1, belt_z(1.1) + 0.06), (1.26, s * (HW + 0.02) + 0.1, belt_z(1.1) + 0.17), 0.03, 2))
-        for x in (0.32, -0.9):
+        mx = T.get('mirror', 1.08)
+        out.append(block('mirror', 'gloss_black', (mx, s * (HW + 0.02) - 0.1, belt_z(mx) + 0.06), (mx + 0.18, s * (HW + 0.02) + 0.1, belt_z(mx) + 0.17), 0.03, 2))
+        for x in T.get('handles', (0.32, -0.9)):
             loc = bvh.ray_cast((x, s * 3.0, belt_z(x) - 0.09), (0, -s, 0))[0]
             yy = loc.y if loc else s * HW
             out.append(block('handle', 'chrome', (x - 0.09, yy - 0.012, belt_z(x) - 0.105), (x + 0.09, yy + 0.012, belt_z(x) - 0.08), 0.006, 1))
     return out, glow
 
 
+def arch_returns(body):
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    out = []
+    # Wheel openings (Codex review P0): no separate cords. A painted return
+    # ribbon runs from the cut skin edge straight inboard to the liner, so the
+    # opening reads as one thick rolled fender edge with no gap behind it.
+    for ax in (AX_F, -AX_F):
+        for s in (1, -1):
+            sk, inn = [], []
+            for k in range(25):
+                a = math.radians(-6 + 192 * k / 24)
+                ca, sa = math.cos(a), math.sin(a)
+                x, z = ax + (ARCH_F + 0.004) * ca, WR_F + (ARCH_F + 0.004) * sa
+                hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))[0]
+                if hit is None:
+                    continue
+                sk.append((ax + (ARCH_F - 0.002) * ca, hit.y - s * 0.004, WR_F + (ARCH_F - 0.002) * sa))
+                inn.append((ax + (ARCH_F - 0.002) * ca, s * (HW * KY - 0.12), WR_F + (ARCH_F - 0.002) * sa))
+            if len(sk) > 3:
+                me = bpy.data.meshes.new('arch_ret')
+                bm = bmesh.new()
+                A = [bm.verts.new(p) for p in sk]
+                B = [bm.verts.new(p) for p in inn]
+                for i in range(len(A) - 1):
+                    q = (A[i], A[i + 1], B[i + 1], B[i])
+                    bm.faces.new(q if s > 0 else q[::-1])
+                bm.to_mesh(me)
+                bm.free()
+                out.append(kit._finish(kit.new_obj('arch_ret', me), 'black', True))
+    return out
+
+
 def side_glass_pillars(body):
     """Black pillars between the side windows: the B and C pillars."""
     out = []
     bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
-    for (x0, x1) in ((-0.09, 0.05),):
+    for (x0, x1) in T.get('pillars', ((-0.09, 0.05),)):
         for s in (1, -1):
             z0, z1 = belt_z(x0) + 0.04, _glass_top(x0) - 0.03
             hit = bvh.ray_cast((x0, s * 3.0, (z0 + z1) / 2), (0, -s, 0))[0]
@@ -553,7 +586,7 @@ def build_body(upto='C', keep_hi=False):
         for v in ob.data.vertices:
             v.co.x *= sx2
         ob.data.update()
-    if upto != 'C':
+    if upto != 'C' and not keep_hi:
         skin_normals(body)
         bpy.data.objects.remove(HI, do_unlink=True)
     print(json.dumps({'cage_scale': [round(sx, 3), round(sy, 3)], 'height': round(max(zs), 3)}))
@@ -597,26 +630,46 @@ def skin_normals(body):
     me.normals_split_custom_set(out)
 
 
+def to_final(objs):
+    """Scale build-frame objects to the design's box (identity for Tallgrass)."""
+    if KX == KY == KZ == 1.0:
+        return
+    for o in objs:
+        o.data = o.data.copy() if o.data.users > 1 else o.data
+        for v in o.data.vertices:
+            v.co.x *= KX
+            v.co.y *= KY
+            v.co.z *= KZ
+        o.data.update()
+
+
 def main():
-    body = build_body('C', keep_hi=True)
+    # build frame: shell, pockets, seams, lenses, trim (everything tuned on Tallgrass)
+    body = build_body('B', keep_hi=True)
     parts = [body]
     # dark cabin volume behind the tinted glass (no see-through to the far body side)
-    parts.append(block('cabin_box', 'dash', (-1.9, -HW + 0.28, 0.6), (0.9, HW - 0.28, ROOF - 0.26), 0.1, 2))
+    cx0, cx1 = T.get('cabin', (-1.9, 0.9))
+    parts.append(block('cabin_box', 'dash', (cx0, -HW + 0.28, 0.6), (cx1, HW - 0.28, ROOF - 0.26), 0.1, 2))
     extra, glow = details(body)
-    skin_normals(body)                  # after every carve, so seams and pockets shade cleanly
-    bpy.data.objects.remove(HI, do_unlink=True)
     extra += side_glass_pillars(body)
     parts += extra + glow
-    for x in (AX, -AX):
+    # the real car: scale, then wheel arches at the real axles
+    to_final(parts + [HI])
+    for x in (AX_F, -AX_F):
+        _carve(body, cylinder('archcut', 'black', (x, 0, WR_F), ARCH_F, 3.0, 'Y', 48), 'black', 'archcut')
+    parts += arch_returns(body)
+    skin_normals(body)                  # after every carve, so seams, pockets and arches shade cleanly
+    bpy.data.objects.remove(HI, do_unlink=True)
+    for x in (AX_F, -AX_F):
         for s in (1, -1):
-            parts.append(cylinder('liner', 'black', (x, s * (HW - 0.12), WR), ARCH - 0.005, 0.2, 'Y', 28))
-    wheel = kit.passenger_wheel(WR, TW, RIM, spokes=6, split=False, spoke_w=0.03, seg=24)
+            parts.append(cylinder('liner', 'black', (x, s * (HW * KY - 0.12), WR_F), ARCH_F - 0.005, 0.2, 'Y', 28))
+    wheel = kit.passenger_wheel(WR_F, TW_F, RIM_F, spokes=F.get('spokes', 6), split=False, spoke_w=0.03, seg=24)
     corners = []
-    for x in (AX, -AX):
+    for x in (AX_F, -AX_F):
         for s in (1, -1):
             c = wheel.copy()
             c.data = wheel.data
-            c.location = (x, s * AZ, WR)
+            c.location = (x, s * AZ_F, WR_F)
             if s > 0:
                 c.rotation_euler = (0, 0, math.pi)
             bpy.context.scene.collection.objects.link(c)
@@ -686,7 +739,7 @@ if __name__ == '__main__':
             tris[k] = n
         rep = {'length': round(max(p.x for p in pts) - min(p.x for p in pts), 3),
                'width': round(max(p.y for p in pts) - min(p.y for p in pts), 3),
-               'height': round(max(p.z for p in pts), 3), 'wheelbase': 2 * AX, 'wheelRadius': WR,
+               'height': round(max(p.z for p in pts), 3), 'wheelbase': round(2 * AX_F, 3), 'wheelRadius': WR_F,
                # extents split out (Codex review P1): painted body shell alone,
                # and overall including mirrors, splitter and tips
                'bodyLength': round(max(p.x for p in bp) - min(p.x for p in bp), 3),

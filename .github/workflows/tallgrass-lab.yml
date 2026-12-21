@@ -9,11 +9,11 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/project-thread-5nund4']
-    paths: ['scripts/blender-kit/cage.py', 'scripts/blender-kit/cage_diag.py', '.github/workflows/tallgrass-lab.yml']
+    paths: ['scripts/blender-kit/cage.py', 'scripts/blender-kit/cage_diag.py', 'scripts/blender-kit/cage_designs.json', '.github/workflows/tallgrass-lab.yml']
 permissions:
   contents: write
 concurrency:
-  group: tallgrass-lab-${{ github.ref }}
+  group: cage-lab-${{ github.ref }}
   cancel-in-progress: true
 env:
   CHECKPOINT_B: 4eadfda48355b721b5d904b03edfabb887cade1c   # review/tallgrass-lab commit for candidate B (1e8eb1b6)
@@ -21,6 +21,18 @@ jobs:
   lab:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # one job per cage design: Tallgrass (default frame) and the designs in
+    # scripts/blender-kit/cage_designs.json; each publishes to its own branch
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { design: tallgrass, spec: suv, env: '' }
+          - { design: kestrel, spec: sports, env: kestrel }
+    env:
+      CAGE_DESIGN: ${{ matrix.env }}
+      M: ${{ matrix.design }}
+      S: ${{ matrix.spec }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,9 +53,9 @@ jobs:
           sudo apt-get install -y -qq imagemagick >/dev/null
       - name: Build candidate and measure
         run: |
-          python scripts/blender-kit/cage.py --out build/blender-kit/tallgrass.json
-          node scripts/blender-kit/pack.mjs tallgrass
-          mkdir -p lab && cp build/blender-kit/tallgrass.measure.json lab/measure.json
+          python scripts/blender-kit/cage.py --out build/blender-kit/$M.json
+          node scripts/blender-kit/pack.mjs $M
+          mkdir -p lab && cp build/blender-kit/$M.measure.json lab/measure.json
       - name: Surface inspection and shading stages
         run: |
           python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint clay
@@ -55,14 +67,14 @@ jobs:
           DIAG_VIEWS=fclose,rclose,junction python scripts/blender-kit/cage_diag.py lab/close --stages E --paint orange
       - name: Game renders (production vs candidate)
         run: |
-          node scripts/blender-kit/trial.mjs suv=tallgrass --no-v6 --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
           mkdir -p lab/game/normal && cp build/kit-trial/shots/kit/*.jpg lab/game/normal/ && mkdir -p lab/game/production && cp build/kit-trial/shots/production/*.jpg lab/game/production/
           cp build/kit-trial/shots.json lab/shots-normal.json
-          node scripts/blender-kit/trial.mjs suv=tallgrass --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium
           mkdir -p lab/game/low && for f in build/kit-trial/shots/kit/*.jpg; do cp "$f" lab/game/low/; done
           for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
           cp build/kit-trial/shots.json lab/shots-low.json
-          node scripts/blender-kit/perf-table.mjs tallgrass lab/shots-normal.json lab/shots-low.json > lab/perf.md
+          node scripts/blender-kit/perf-table.mjs $M lab/shots-normal.json lab/shots-low.json > lab/perf.md
           cat lab/perf.md >> "$GITHUB_STEP_SUMMARY"
       - name: Contact sheets and image diffs (ImageMagick)
         run: |
@@ -71,21 +83,21 @@ jobs:
           montage stages/*.png -tile 4x -geometry 400x225+2+2 -background '#202020' sheet-stages.jpg
           montage game/production/*_13.jpg game/normal/*_13.jpg -tile 4x -geometry 480x216+2+2 -background '#202020' sheet-game-day.jpg
           montage close/*.png -tile 3x -geometry 533x300+2+2 -background '#202020' sheet-close.jpg
-          git -C .. fetch -q --depth 1 origin review/tallgrass-lab && git -C .. worktree add -q "$RUNNER_TEMP/prev" FETCH_HEAD || mkdir -p "$RUNNER_TEMP/prev"
+          git -C .. fetch -q --depth 1 origin review/$M-lab && git -C .. worktree add -q "$RUNNER_TEMP/prev" FETCH_HEAD || mkdir -p "$RUNNER_TEMP/prev"
           # Candidate B checkpoint (lab commit for 1e8eb1b6): a comparison baseline,
           # never an approval. Matched sheet rows: production | checkpoint B | revised.
-          git -C .. fetch -q --depth 1 origin "$CHECKPOINT_B" && git -C .. worktree add -q "$RUNNER_TEMP/ckb" "$CHECKPOINT_B" || mkdir -p "$RUNNER_TEMP/ckb"
+          [ "$M" = tallgrass ] && git -C .. fetch -q --depth 1 origin "$CHECKPOINT_B" && git -C .. worktree add -q "$RUNNER_TEMP/ckb" "$CHECKPOINT_B" || mkdir -p "$RUNNER_TEMP/ckb"
           m="$RUNNER_TEMP/matched"; mkdir -p "$m"; rows=()
           add() { [ -f "$2" ] && cp "$2" "$m/$1.jpg" || convert -size 560x252 xc:'#202020' "$m/$1.jpg"; rows+=("$m/$1.jpg"); }
           for v in f3q_13 side_13 r3q_13 front_13 f3q_22 r3q_22; do
-            add "$v production" "game/production/suv_$v.jpg"
-            add "$v checkpoint B" "$RUNNER_TEMP/ckb/game/normal/suv_$v.jpg"
-            add "$v revised B" "game/normal/suv_$v.jpg"
+            add "$v production" "game/production/${S}_$v.jpg"
+            add "$v checkpoint B" "$RUNNER_TEMP/ckb/game/normal/${S}_$v.jpg"
+            add "$v revised B" "game/normal/${S}_$v.jpg"
           done
           for v in close_13 medium_13; do
-            add "Low $v production" "game/low/production-suv_$v.jpg"
-            add "Low $v checkpoint B" "$RUNNER_TEMP/ckb/game/low/suv_$v.jpg"
-            add "Low $v revised B" "game/low/suv_$v.jpg"
+            add "Low $v production" "game/low/production-${S}_$v.jpg"
+            add "Low $v checkpoint B" "$RUNNER_TEMP/ckb/game/low/${S}_$v.jpg"
+            add "Low $v revised B" "game/low/${S}_$v.jpg"
           done
           montage -label '%t' "${rows[@]}" -tile 3x -geometry 560x252+3+3 -pointsize 14 -fill '#dddddd' -background '#202020' sheet-matched.jpg
           echo '{' > diff.json; first=1
@@ -96,7 +108,7 @@ jobs:
             printf '"%s": %s' "$f" "${n%% *}" >> diff.json
           done
           for v in f3q_13 side_13 r3q_13 front_13; do
-            f="game/normal/suv_$v.jpg"; p="$RUNNER_TEMP/ckb/$f"; [ -f "$p" ] || continue
+            f="game/normal/${S}_$v.jpg"; p="$RUNNER_TEMP/ckb/$f"; [ -f "$p" ] || continue
             n=$(compare -metric AE -fuzz 4% "$f" "$p" null: 2>&1 || true)
             [ $first = 1 ] || echo ',' >> diff.json; first=0
             printf '"vs-checkpoint-B/%s": %s' "$f" "${n%% *}" >> diff.json
@@ -107,13 +119,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tallgrass-lab-${{ github.run_id }}
+          name: ${{ matrix.design }}-lab-${{ github.run_id }}
           retention-days: 14
           path: lab/
-      - name: Publish to review/tallgrass-lab
+      - name: Publish to review/<design>-lab
         run: |
           git worktree remove --force "$RUNNER_TEMP/prev" 2>/dev/null || true
-          git fetch -q origin review/tallgrass-lab && git worktree add -q pub FETCH_HEAD || { git worktree add -q --detach pub && (cd pub && git checkout -q --orphan tmp && git rm -rqf .); }
+          git fetch -q origin review/$M-lab && git worktree add -q pub FETCH_HEAD || { git worktree add -q --detach pub && (cd pub && git checkout -q --orphan tmp && git rm -rqf .); }
           rsync -a --delete --exclude .git lab/ pub/
           printf '# Tallgrass lab\n\nRun %s/%s/actions/runs/%s at %s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > pub/README.md
           cd pub
@@ -121,5 +133,5 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -A
           git diff --cached --quiet && { echo 'unchanged'; exit 0; }
-          git commit -q -m "Tallgrass lab for ${GITHUB_SHA::7}"
-          git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review/tallgrass-lab
+          git commit -q -m "$M lab for ${GITHUB_SHA::7}"
+          git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review/$M-lab
