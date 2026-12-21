@@ -62,7 +62,7 @@ const PIC_YAW = 0.6, PIC_TURN = 0.45, PIC_EVERY = 3, PIC_DRAG = 0.012; // the bi
 const KEY = { u: -2.6, v: -3.8, y: 4.6, i: 3.4 }, FILL_I = 1.5;
 // The showroom camera while the Tuning screen is open: high in the front right corner, looking at the car
 // between the two panes; a drag on the picture swings it round (radians a pixel, the most either way).
-const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_MAX = 1.15;
+const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_MAX = 1.15, ORBIT_NEAR = 3.8;
 const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
 
 export function createInteriors(game, uiRoot, opts = {}) {
@@ -104,27 +104,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
   // Where the HUD hangs the door and the car on show (world points, set on entering).
   const marks = { exit: { x: 0, y: 0, z: 0 }, show: null, showText: 'Cars on show: buy at the counter' }, showPt = { x: 0, y: 0, z: 0 };
   let pulls = 0;
-  // The orbit camera's drag (pointer events on the game canvas, only while it is on).
-  const orb = { yaw: 0, id: -1, x: 0, el: null, dir: { x: 0, y: 0, z: 0 } };
+  // The orbit camera: turned and zoomed from the Tuning screen (systems/tuning.js turnView, zoomView).
+  const orb = { yaw: 0, r: ORBIT_R, dir: { x: 0, y: 0, z: 0 } };
   const orbiting = () => !!(inside && inside.id === 'showroom' && game.tuning && game.tuning.isOpen && mesh && mesh.carMesh && game.player && !game.player.vehicle);
-  const orbDown = (e) => { if (orbiting()) { orb.id = e.pointerId; orb.x = e.clientX; } };
-  const orbMove = (e) => {
-    if (e.pointerId !== orb.id || !orbiting()) return;
-    orb.yaw = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orb.yaw - (e.clientX - orb.x) * ORBIT_PX));
-    orb.x = e.clientX;
-  };
-  const orbUp = (e) => { if (e.pointerId === orb.id) orb.id = -1; };
-  function orbitListen(on) {
-    const el = on ? game.renderer && game.renderer.domElement : orb.el;
-    if (!el || !el.addEventListener) return;
-    const f = on ? 'addEventListener' : 'removeEventListener';
-    el[f]('pointerdown', orbDown);
-    el[f]('pointermove', orbMove);
-    el[f]('pointerup', orbUp);
-    el[f]('pointercancel', orbUp);
-    orb.el = on ? el : null;
-    orb.id = -1;
-  }
 
   function dress(id) {
     if (dressed === id) return;
@@ -153,7 +135,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     if (pl.id === 'showroom') {
       if (game.graphics && game.graphics.setStudio) game.graphics.setStudio(true);
       orb.yaw = 0;
-      orbitListen(true);
+      orb.r = ORBIT_R;
     }
     // Draw the room only: the camera sees ROOM_LAYER, which the room, the player and the two lights are on.
     const cam = game.camera;
@@ -187,7 +169,6 @@ export function createInteriors(game, uiRoot, opts = {}) {
     if (hud) hud.hide();
     if (pl.id === 'showroom') {
       if (game.graphics && game.graphics.setStudio) game.graphics.setStudio(false);
-      orbitListen(false);
       if (uiRoot && uiRoot.classList) uiRoot.classList.remove('rw-shoporbit');
     }
     if (mesh) mesh.dispose();
@@ -508,6 +489,13 @@ export function createInteriors(game, uiRoot, opts = {}) {
     get inside() { return inside ? inside.id : ''; },
     get world() { return world; },
     get prompt() { return prompt; },
+    /** The Tuning screen's finger (dx, CSS px) and pinch (ratio over 1: closer) on the car on show. */
+    turnCar(dx) {
+      if (orbiting() && Number.isFinite(dx)) orb.yaw = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orb.yaw - dx * ORBIT_PX));
+    },
+    zoomCar(ratio) {
+      if (orbiting() && ratio > 0) orb.r = Math.max(ORBIT_NEAR, Math.min(ORBIT_R, orb.r / ratio));
+    },
     get layout() { return layout; },
     get mesh() { return mesh; },
     get hud() { return hud; },
@@ -626,9 +614,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (uiRoot && uiRoot.classList && orbit !== uiRoot.classList.contains('rw-shoporbit')) uiRoot.classList.toggle('rw-shoporbit', orbit);
       if (orbit) {
         const d = layout.display, a = ORBIT_FROM + orb.yaw;
-        C.u = d.u + Math.cos(a) * ORBIT_R;
-        C.v = d.v + Math.sin(a) * ORBIT_R;
-        C.y = ORBIT_Y;
+        C.u = d.u + Math.cos(a) * orb.r;
+        C.v = d.v + Math.sin(a) * orb.r;
+        C.y = 0.62 + (ORBIT_Y - 0.62) * (orb.r / ORBIT_R);
         clampInside(layout, C, 0.5);
         toWorld(inside.frame, C.u, C.v, P);
         cam.position.set(P.x, C.y + floorY, P.z);

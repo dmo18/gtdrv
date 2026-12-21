@@ -11,12 +11,15 @@ import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
   partsOf, kitOf, fit, statView, kitView,
 } from '../core/tuning.js';
-import { PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName } from '../core/custom.js';
 import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { applyKit, keepKit } from '../render/tunekit.js';
 import { applyLook } from '../render/vehiclemats.js';
 import { UPGRADES, upgradeBar } from '../core/carcard.js';
+import {
+  TUNE_CAM, createTuneCam, dragTuneCam, zoomTuneCam, facePart, stepTuneCam, clearReach, createRev, holdRev, stepRev, stopRev, revPull,
+} from '../core/tunecam.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', finish: 'Finish', wheels: 'Wheels' };
@@ -67,6 +70,35 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   let panel = null, isOpen = false, pausedHere = false, sel = 'engine', draft = 0, carV = null, specId = '';
   // What the last fit changed (shown until another part or level is looked at): { part, text, bar }.
   let changed = null;
+  // The view round the car (on the street; the showroom has its own, systems/interiors.js) and hold to rev.
+  const view3 = createTuneCam(), rev = createRev();
+  let turned = false, heldChase = false, showColor = null;
+  const inShowroom = () => !!(game.interiors && game.interiors.inside);
+  // Only round a car that is here: the last car driven may be streets away.
+  const viewOn = () => isOpen && !!carV && !carV.standIn && !carV.removed && !inShowroom()
+    && (game.player.vehicle === carV || Math.hypot(carV.x - game.player.x, carV.z - game.player.z) < 120);
+  const solidAt = (x, z) => (game.world && game.world.collision && game.world.collision.heightAt ? game.world.collision.heightAt(x, z) : 0);
+  const reachAt = (yaw, pitch, dist) => clearReach(carV.x, carV.y || 0, carV.z, yaw, pitch, dist, solidAt, game.vehicles, carV);
+  const roomAt = (yaw, pitch) => reachAt(yaw, pitch, TUNE_CAM.dist);
+  const calm = () => !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);
+  function face(snap) {
+    if (viewOn()) facePart(view3, sel, carV.heading || 0, roomAt, snap || calm());
+  }
+  function turnView(dx, dy) {
+    turned = true;
+    if (inShowroom()) { if (game.interiors.turnCar) game.interiors.turnCar(dx); } else dragTuneCam(view3, dx, dy);
+  }
+  function zoomView(ratio) {
+    if (inShowroom()) { if (game.interiors.zoomCar) game.interiors.zoomCar(ratio); } else zoomTuneCam(view3, ratio);
+  }
+  /** Hold to rev: the engine of the car on show, with the level looked at. */
+  function setRev(on) {
+    if (on && isOpen && carV) {
+      const lv = Object.assign({}, tuneFor(specId).lv);
+      if (TUNE_STATS.includes(sel)) lv[sel] = draft;
+      holdRev(rev, carV, revPull(tunedSpec(VEHICLE_SPECS[specId], lv)));
+    } else rev.held = false;
+  }
   /** The car the screen is for: the one the player is in, else the last one they drove. */
   function target() {
     const v = game.player && game.player.vehicle;
@@ -77,7 +109,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   function previewMesh() {
     const it = game.interiors;
     if (!(game.player && game.player.vehicle) && it && it.inside === 'showroom' && it.mesh && it.mesh.setCar && carV) {
-      const color = carV.color == null ? VEHICLE_SPECS[specId].colors[0] : carV.color;
+      const color = showColor != null ? showColor : carV.color == null ? VEHICLE_SPECS[specId].colors[0] : carV.color;
       it.mesh.setCar(specId, color);
       const m = it.mesh.carMesh;
       if (m && game.custom) applyLook(m, game.custom.lookFor(specId), color);
@@ -131,7 +163,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
       const d = kitView(t, sel, draft, bal);
       detail = {
         kind: 'choice', name: NAMES[sel],
-        options: d.options.map((o) => ({ name: o.name, sub: o.on ? 'Fitted' : o.price > 0 ? fmt(o.price) + ' pts' : 'Yours', picked: o.picked })),
+        options: d.options.map((o) => ({ name: o.name, sub: o.on ? (d.now ? 'Fitted' : 'Stock') : o.price > 0 ? fmt(o.price) + ' pts' : 'Yours', picked: o.picked })),
         message: d.message, action: d.action, bar: null, state: d.now ? 'Fitted: ' + KIT[sel][d.now][0] : 'Stock',
       };
     } else if (sel === 'paint') {
@@ -142,6 +174,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
           const open = i < PAINTS.length || !game.custom || game.custom.open('paint', i);
           return { name: p[0], color: open ? p[1] : null, picked: look.paint === i, locked: !open, sub: open ? '' : 'Story reward' };
         })),
+        lockNote: STORY_PAINTS.some((p, j) => game.custom && !game.custom.open('paint', PAINTS.length + j)) ? 'Story reward' : '',
         action: null, bar: null, state: look.paint < 0 ? 'Stock color' : 'Fitted: ' + paintName(look.paint),
       };
     } else if (sel === 'finish') {
@@ -180,6 +213,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     if (part !== sel) changed = null;
     sel = part;
     draft = draftOf(tuneFor(specId), part);
+    face(false);
     showFitted();
     paint();
     return true;
@@ -212,7 +246,12 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     const was = Object.assign({}, t.lv), wasKit = KIT[sel] ? t[sel] : 0;
     const r = fit(t, sel, draft, spend);
     if (r.ok) {
-      if (!store(specId, t)) { toast('Too many tuned cars', 2.5); return r; }
+      if (!store(specId, t)) {
+        toast('Too many tuned cars', 2.5);
+        changed = { part: sel, bar: null, text: 'Too many tuned cars' };
+        paint();
+        return r;
+      }
       // What changed, in plain words, with the bar before and after the fit.
       const base = VEHICLE_SPECS[specId];
       if (TUNE_STATS.includes(sel)) {
@@ -234,10 +273,22 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     onOption: (i) => setDraft(i),
     onAction: () => fitDraft(),
     onClose: () => close(),
+    onTurn: turnView,
+    onZoom: zoomView,
+    onZoomStep: (d) => zoomView(d > 0 ? TUNE_CAM.step : 1 / TUNE_CAM.step),
+    onRev: setRev,
   };
-  /** Open the screen for the current car. from: 'garage' | 'showroom' | 'menu'. False (with a word) when there is no car. */
-  function open(from = 'menu') {
-    const v = target();
+  /** Open the screen for the current car. from: 'garage' | 'showroom' | 'menu'. False (with a word) when there is no car.
+   *  want: { specId, color }: that class instead (the showroom's pick; tunes are kept per class, so no car of it has to be on the street). */
+  function open(from = 'menu', want = null) {
+    let v = target();
+    showColor = null;
+    if (want) {
+      const s = Object.hasOwn(VEHICLE_SPECS, want.specId) ? VEHICLE_SPECS[want.specId] : null;
+      if (!s || !tunable(s)) { toast('This one cannot be tuned', 3); return false; }
+      if (Number.isFinite(want.color)) showColor = want.color;
+      if (!v || stockSpec(v.spec).id !== s.id) v = { kind: 'car', id: 'tune-' + s.id, spec: s, color: showColor, standIn: true, x: 0, y: 0, z: 0, heading: 0, speed: 0 };
+    }
     if (!v) {
       toast(game.player && game.player.vehicle ? 'This one cannot be tuned' : 'Drive a car here first, then tune it', 3);
       return false;
@@ -252,6 +303,11 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     if (!game.paused) { game.paused = true; pausedHere = true; }
     isOpen = true;
     if (game.touch && game.touch.setVisible) game.touch.setVisible(false);
+    // From the Hood or Cockpit view the body is hidden: the chase view while the screen is open.
+    if (viewOn() && game.chase && game.chase.holdChase) heldChase = game.chase.holdChase(true);
+    turned = false;
+    view3.toDist = TUNE_CAM.dist;
+    face(true);
     showFitted();
     paint();
     if (events) events.emit('tuning', from, true);
@@ -260,6 +316,9 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   function close() {
     if (!isOpen) return false;
     isOpen = false;
+    stopRev(rev);
+    if (heldChase) game.chase.holdChase(false);
+    heldChase = false;
     if (specId) showFitted();
     if (panel) panel.hide();
     if (game.touch && game.touch.setVisible) game.touch.setVisible(true);
@@ -285,6 +344,17 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     /** The pause key: true when the open screen took it (it closes). */
     pauseKey() { return close(); },
     get changed() { return changed; },
+    /** The rev preview, read by systems/audio.js: { active, car, rpm, load, level }. */
+    rev,
+    setRev,
+    turnView,
+    zoomView,
+    get camera() { return view3; },
+    get turned() { return turned; },
+    // Runs while the screen holds the game paused.
+    always(dt) {
+      if (rev.active) stepRev(rev, dt);
+    },
     fixedUpdate() {
       // A car the player sits in without an 'enter' (a load, a respawn into it) gets its tune once.
       const v = game.player && game.player.vehicle;
@@ -293,9 +363,26 @@ export function createTuning(game, uiRoot = null, opts = {}) {
         if (usable(v)) { lastCar = v; apply(v); }
       }
     },
-    render() {
+    render(alpha, dt) {
       const v = game.player && game.player.vehicle;
       if (v && v.mesh) keepKit(v.mesh);
+      const cam = game.camera;
+      if (!isOpen || !cam || !viewOn()) return;
+      // After the chase camera has placed its frame (systems render after it).
+      stepTuneCam(view3, dt);
+      const y = carV.y || 0, clear = reachAt(view3.yaw, view3.pitch, view3.dist);
+      // In at once, out gently.
+      view3.reach = clear < view3.reach ? clear : view3.reach + (clear - view3.reach) * Math.min(1, (dt || 0) * TUNE_CAM.ease);
+      const flat = Math.cos(view3.pitch) * view3.reach;
+      // The panes are not equally wide: a step sideways puts the car in the middle of the gap between them.
+      const side = panel ? -panel.gapShift * 2 * view3.reach * Math.tan(TUNE_CAM.fov * Math.PI / 360) * (cam.aspect || 2) : 0;
+      const sx = Math.sin(view3.yaw) * side, sz = -Math.cos(view3.yaw) * side;
+      cam.position.set(carV.x + sx + Math.cos(view3.yaw) * flat, y + TUNE_CAM.look + Math.sin(view3.pitch) * view3.reach, carV.z + sz + Math.sin(view3.yaw) * flat);
+      cam.lookAt(carV.x + sx, y + TUNE_CAM.look, carV.z + sz);
+      if (Math.abs(cam.fov - TUNE_CAM.fov) > 0.01) {
+        cam.fov = TUNE_CAM.fov;
+        cam.updateProjectionMatrix();
+      }
     },
   };
 }
