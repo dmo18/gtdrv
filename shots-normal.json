@@ -213,11 +213,11 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 28524,
+   "tris": 27781,
    "draws": 5,
    "size": [
-    4.521,
-    1.236,
+    4.533,
+    1.235,
     1.928
    ],
    "materials": [
@@ -236,11 +236,11 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 28524,
+   "tris": 27781,
    "draws": 5,
    "size": [
-    4.521,
-    1.236,
+    4.533,
+    1.235,
     1.928
    ],
    "materials": [
@@ -259,11 +259,11 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 28524,
+   "tris": 27781,
    "draws": 5,
    "size": [
-    4.521,
-    1.236,
+    4.533,
+    1.235,
     1.928
    ],
    "materials": [
@@ -282,12 +282,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7718,
+   "tris": 7695,
    "draws": 5,
    "size": [
-    4.521,
+    4.532,
     1.235,
-    1.921
+    1.926
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -305,12 +305,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7718,
+   "tris": 7695,
    "draws": 5,
    "size": [
-    4.521,
+    4.532,
     1.235,
-    1.921
+    1.926
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -328,12 +328,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7718,
+   "tris": 7695,
    "draws": 5,
    "size": [
-    4.521,
+    4.532,
     1.235,
-    1.921
+    1.926
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -351,12 +351,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8579,
+   "tris": 8556,
    "draws": 6,
    "size": [
-    4.521,
+    4.532,
     1.235,
-    1.921
+    1.926
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -374,12 +374,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16356,
+   "tris": 16203,
    "draws": 10,
    "size": [
-    4.521,
+    4.532,
     1.235,
-    1.921
+    1.926
    ],
    "materials": [
     "MeshPhysicalMaterial",
