@@ -47,7 +47,7 @@ for (const c of cols) {
   const dist = join(out, 'dist-' + name);
   await buildGame({ minify: true, outDir: dist, entry: join(t, 'scripts/vehicle-lab/gameplay-entry.js') });
   const server = await serve(0, dist);
-  const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+  const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
   await page.addInitScript(() => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 0, qualityBenchmarked: true } })));
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__lab && window.__lab.ready(), null, { timeout: 120000 });
@@ -63,7 +63,7 @@ for (const c of cols) {
   const shoot = async (lvl) => {
     const rep = await page.evaluate(([v, l]) => { window.__lab.level(l, false); window.__lab.camera(v); window.__lab.draw(); return window.__lab.draw(); }, [cam, lvl]);
     const file = join(out, `${name}-${lvl}.png`);
-    await page.screenshot({ path: file, type: 'png' });
+    await page.screenshot({ path: file, type: 'png', timeout: 90000 });
     return { file, rep: rep[0] || null };
   };
   await page.evaluate(() => window.__lab.place([]));

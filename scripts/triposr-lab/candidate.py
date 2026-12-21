@@ -46,7 +46,9 @@ me = raw.data
 n = len(me.vertices)
 V = [Vector(v.co) for v in me.vertices]
 ca = me.color_attributes[0] if me.color_attributes else None
-cols = [tuple(ca.data[i].color[:3]) for i in range(n)] if ca and ca.domain == 'POINT' else [(0.5, 0.5, 0.5)] * n
+# sRGB values as TripoSR wrote them (a byte colour's .color is linear and reads far too dark)
+get = (lambda d: d.color_srgb[:3]) if ca and hasattr(ca.data[0], 'color_srgb') else (lambda d: d.color[:3])
+cols = [tuple(get(ca.data[i])) for i in range(n)] if ca and ca.domain == 'POINT' else [(0.5, 0.5, 0.5)] * n
 
 # 1. principal axes (3x3 covariance, power iteration on a symmetric matrix)
 c = sum(V, Vector()) / n
@@ -142,6 +144,33 @@ rm.mode = 'VOXEL'
 rm.voxel_size = VOXEL
 rm.adaptivity = 0.0
 kit.apply_all(raw)
+def arch_cut(ob):
+    """Baked TripoSR wheels out: arch cylinders at the real axles, on the clean
+    voxel surface (before smoothing, which can self-intersect). Checked: the
+    body must keep its width and lose what sat inside the arches; otherwise
+    the next solver is tried. Returns the solver that worked."""
+    def inside(o):
+        return sum(1 for v in o.data.vertices if any((v.co.x - x) ** 2 + (v.co.z - WR) ** 2 < (ARCH - 0.03) ** 2 for x in (AX, -AX)))
+    before = ob.data.copy()
+    for solver, tol in (('EXACT', False), ('EXACT', True), ('FLOAT', False)):
+        for x in (AX, -AX):
+            cyl = kit.cylinder('archcut', 'arch', (x, 0, WR), ARCH, 3.0, 'Y', 48)
+            if cyl.data.materials and cyl.data.materials[0].name not in [m.name for m in ob.data.materials]:
+                ob.data.materials.append(cyl.data.materials[0])
+            b = ob.modifiers.new('cut', 'BOOLEAN')
+            b.operation, b.object, b.solver = 'DIFFERENCE', cyl, solver
+            if solver == 'EXACT':
+                b.use_hole_tolerant = tol
+            kit.apply_all(ob)
+            bpy.data.objects.remove(cyl, do_unlink=True)
+        ys = [v.co.y for v in ob.data.vertices]
+        if ys and max(ys) - min(ys) > 0.9 * W and inside(ob) < 0.002 * len(ob.data.vertices):
+            return solver + (' hole-tolerant' if tol else '')
+        ob.data = before.copy()
+    return 'failed'
+
+
+rep['arch_cut'] = arch_cut(raw)
 sm = raw.modifiers.new('smooth', 'LAPLACIANSMOOTH')
 sm.iterations = int(arg('smooth', 6))
 sm.lambda_factor = 0.6
@@ -159,7 +188,8 @@ body.name = 'body'
 
 # 5. materials from the vertex colours (majority of the face's neighbours)
 me = body.data
-for m in ('paint', 'glass', 'gloss_black'):
+me.materials.clear()
+for m in ('paint', 'glass', 'gloss_black', 'arch'):
     me.materials.append(kit.get_mat(m))
 cls = []
 for poly in me.polygons:
@@ -169,8 +199,12 @@ for poly in me.polygons:
             col[j] += CL[i][j] / 4
     lum = 0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]
     sat = max(col) - min(col)
-    dark = lum < 0.2 and sat < 0.14
-    cls.append(1 if dark and poly.center.z > BELT and poly.normal.z > -0.3 else 2 if dark else 0)
+    dark = lum < 0.16 and sat < 0.12
+    q = poly.center
+    if any((q.x - x) ** 2 + (q.z - WR) ** 2 < (ARCH + 0.02) ** 2 for x in (AX, -AX)):
+        cls.append(3)                    # arch tunnel walls: dark liner, as the cage generator
+        continue
+    cls.append(1 if dark and q.z > BELT and poly.normal.z > -0.3 else 2 if dark else 0)
 bm = bmesh.new()
 bm.from_mesh(me)
 bm.faces.ensure_lookup_table()
@@ -182,11 +216,9 @@ for f, k in zip(bm.faces, out):
     f.material_index = k
 bm.to_mesh(me)
 bm.free()
-rep['faces_by_class'] = {'paint': out.count(0), 'glass': out.count(1), 'trim': out.count(2)}
+rep['faces_by_class'] = {'paint': out.count(0), 'glass': out.count(1), 'trim': out.count(2), 'arch': out.count(3)}
 
 # 6. arches at the real axles, liners; the production wheel is reused
-for x in (AX, -AX):
-    kit.cut(body, kit.cylinder('archcut', 'arch', (x, 0, WR), ARCH, 3.0, 'Y', 48))
 parts = [body]
 for x in (AX, -AX):
     for s in (1, -1):
