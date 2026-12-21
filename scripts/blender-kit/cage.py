@@ -411,16 +411,18 @@ def side_slot(body, name, mat, xs, z0, z1, width, depth, nv=8):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me)
     bm.free()
-    _carve(body, kit.new_obj(name, me), mat, name)
+    # float first: on some designs the exact solver ran out of memory on these
+    # thin slots (Kestrel, 2026-12-21); a slot is simple enough for float
+    _carve(body, kit.new_obj(name, me), mat, name, ('FLOAT', 'EXACT'))
 
 
-def _carve(body, cutter, mat, name):
+def _carve(body, cutter, mat, name, solvers=('EXACT', 'FLOAT')):
     m = kit.get_mat(mat)
     cutter.data.materials.append(m)
     if m.name not in [x.name for x in body.data.materials]:
         body.data.materials.append(m)
     before, n0 = body.data.copy(), len(body.data.polygons)
-    for solver in ('EXACT', 'FLOAT'):
+    for solver in solvers:
         b = body.modifiers.new('carve', 'BOOLEAN')
         b.operation, b.object, b.solver = 'DIFFERENCE', cutter, solver
         if solver == 'EXACT':
@@ -458,7 +460,7 @@ def details(body):
     pocket(body, 'gate_pk', 'paint', -1, zt - 0.27, zt - 0.11, L(-0.44, -0.47), L(0.44, 0.47), 0.02, 23, 4, False)
     pocket(body, 'diff_pk', 'black', -1, 0.38, 0.53, L(-0.74, -0.7), L(0.74, 0.7), 0.05, 31, 3, False)
     # door shut lines: front door leading edge, B-pillar split, rear door end
-    side_slot(body, 'seam', 'black', tuple(T.get('seams', (0.98, -0.02, -0.98))), lambda x: 0.44, lambda x: belt_z(x) + 0.02, 0.006, 0.008, 4)
+    side_slot(body, 'seam', 'black', tuple(T.get('seams', (0.98, -0.02, -0.98))), lambda x: 0.44, lambda x: belt_z(x) - 0.005, 0.006, 0.008, 4)
     bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     out, glow = [], []
     # lenses on the pocket floors, inset from every edge
@@ -656,7 +658,7 @@ def main():
     # the real car: scale, then wheel arches at the real axles
     to_final(parts + [HI])
     for x in (AX_F, -AX_F):
-        _carve(body, cylinder('archcut', 'black', (x, 0, WR_F), ARCH_F, 3.0, 'Y', 48), 'black', 'archcut')
+        _carve(body, cylinder('archcut', 'black', (x, 0, WR_F), ARCH_F, 3.0, 'Y', 48), 'black', 'archcut', ('FLOAT', 'EXACT'))
     parts += arch_returns(body)
     skin_normals(body)                  # after every carve, so seams, pockets and arches shade cleanly
     bpy.data.objects.remove(HI, do_unlink=True)
