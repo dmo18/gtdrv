@@ -672,10 +672,9 @@ def details(body):
                             q = None
                             break
                         q.append(bm.verts.new((hit.x, hit.y + s * 0.003, hit.z)))
-                    if q:
+                    if q:                 # -x then +z winds outward on +y
                         bm.faces.new(q if s > 0 else q[::-1])
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.to_mesh(me)
+        bm.to_mesh(me)                    # no recalc: open quads, it flipped one side inward
         bm.free()
         out.append(kit._finish(kit.new_obj('checker', me), 'stripe', False))
     if T.get('roofSign'):                 # taxi sign on the roof centre
