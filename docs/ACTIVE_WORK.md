@@ -27,6 +27,12 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Tuning screen: brand restyle, turn and zoom, hold to rev (thread "Compare garage UI to car tuner", 2026-12-21)
+- Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,
+  `src/core/tunecam.js`, `src/render/tunekit.js`. The Coral Motors thread builds on it and owns
+  `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
+- Shareable build codes: held for later.
+
 ## Visual regression, ImageMagick (thread "Build ImageMagick visual regression testing", 2026-12-20)
 - Live from 0.58.61 (PR 266 via release PR 279). Capture determinism fixes
   in 0.58.61: every traffic model loaded before the first scene, stand-in
