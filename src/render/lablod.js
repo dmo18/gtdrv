@@ -725,8 +725,14 @@ function rayToBody(o, d, body) {
 
 // One level's lamps: the collapse `lamp`, with each flat island whose
 // outline (same triangle count) is seen clearly better swapped in.
-function levelLamps(lamp, islands, body) {
+function levelLamps(lamp, islands, body, d) {
+  lift(lamp, d);
   const P = lamp.position, I = lamp.index, own = new Int32Array(I.length / 3).fill(-1);
+  // The level's box stays as it was: the review studio and the gameplay
+  // views frame a car by it, so a lamp moved past the old outline would move
+  // every camera that frames this car.
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (const Q of [P, body.position]) for (let i = 0; i < Q.length; i++) { lo[i % 3] = Math.min(lo[i % 3], Q[i]); hi[i % 3] = Math.max(hi[i % 3], Q[i]); }
   for (let t = 0; t < I.length; t += 3) {
     const c = [0, 1, 2].map((j) => (P[I[t] * 3 + j] + P[I[t + 1] * 3 + j] + P[I[t + 2] * 3 + j]) / 3);
     own[t / 3] = islands.findIndex((s) => c.every((x, j) => x >= s.lo[j] - 0.01 && x <= s.hi[j] + 0.01));
@@ -748,7 +754,8 @@ function levelLamps(lamp, islands, body) {
     }
     const position = Float32Array.from(hull.flatMap((p) => s.corners[p.h]));
     const normal = Float32Array.from(hull.flatMap(() => s.n));
-    clearOfBody({ position, normal }, body, 0.08);
+    clearOfBody(lift({ position, normal }, d), body, 0.08);
+    for (let i = 0; i < position.length; i++) position[i] = Math.min(hi[i % 3], Math.max(lo[i % 3], position[i]));
     const fan = [];
     for (let i = 1; i < hull.length - 1; i++) for (const h of [0, i, i + 1]) fan.push(position[h * 3], position[h * 3 + 1], position[h * 3 + 2]);
     if (seenArea(fan, s.view, body) < OUTLINE_GAIN * seenArea(mine, s.view, body) + 1e-5) return;
@@ -789,8 +796,9 @@ export function reduceFleet({ body, glass, lamps, wheel, at }) {
   // The medium level keeps a collapse of the lamps (182 triangles hold their
   // shape); the Low and distant levels draw their outlines.
   const Lp = collapseLevels([lamps], lampN), islands = lampIslands(lamps);
-  for (const i of [1, 2]) Lp[i] = levelLamps(Lp[i], islands, B[i]);
+  // Lifted here (each level its own LAMP_LIFT), the medium one below.
+  for (const i of [1, 2]) Lp[i] = levelLamps(Lp[i], islands, B[i], LAMP_LIFT[i]);
   const wheelNear = nearWheel(wheel, LAB_WHEEL_TRIS);
-  const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
+  const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], i ? Lp[i] : lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
   return { near, wheel: wheelNear, mid, low, far };
 }
