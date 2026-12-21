@@ -1,12 +1,14 @@
 // Pack a baked room (scripts/blender-room/showroom.py) into the module the
 // game loads: positions as 16-bit steps of the room's box, the day and night
 // light as 8-bit sRGB up to LIGHT_MAX, 16-bit indices.
-//   node scripts/blender-room/pack.mjs build/blender-room/showroom.json src/render/rooms/showroom.gen.js
+//   node scripts/blender-room/pack.mjs build/blender-room/showroom.json src/render/rooms/showroom.gen.js [exposure] [saturation]
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { decodeRoom, LIGHT_MAX } from '../../src/render/roompack.js';
 
 const [src, dst] = process.argv.slice(2);
+// The game's tone curve is brighter and richer than Cycles' plain light: these bring the room to the street's level.
+const EXPOSURE = +(process.argv[4] || 0.6), SATURATION = +(process.argv[5] || 0.85);
 const R = JSON.parse(readFileSync(src, 'utf8'));
 const n = R.position.length / 3;
 if (n > 65535) throw new Error('too many vertices: ' + n);
@@ -15,10 +17,19 @@ R.position.forEach((c, i) => { min[i % 3] = Math.min(min[i % 3], c); max[i % 3] 
 const P = new Uint16Array(n * 3), day = new Uint8Array(n * 3), night = new Uint8Array(n * 3), I = Uint16Array.from(R.index);
 const toSrgb = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055);
 const byte = (c) => Math.round(255 * toSrgb(Math.max(0, Math.min(1, c / LIGHT_MAX))));
+function graded(c) {
+  const out = new Float32Array(c.length);
+  for (let i = 0; i < c.length; i += 3) {
+    const l = 0.2126 * c[i] + 0.7152 * c[i + 1] + 0.0722 * c[i + 2];
+    for (let k = 0; k < 3; k++) out[i + k] = EXPOSURE * (l + (c[i + k] - l) * SATURATION);
+  }
+  return out;
+}
+const DAY = graded(R.day), NIGHT = graded(R.night);
 for (let i = 0; i < n * 3; i++) {
   P[i] = Math.round((R.position[i] - min[i % 3]) / (max[i % 3] - min[i % 3]) * 65535);
-  day[i] = byte(R.day[i]);
-  night[i] = byte(R.night[i]);
+  day[i] = byte(DAY[i]);
+  night[i] = byte(NIGHT[i]);
 }
 const bytes = Buffer.concat([P, I, day, night].map((a) => Buffer.from(a.buffer, a.byteOffset, a.byteLength)));
 const head = { vertices: n, indices: I.length, min, max };

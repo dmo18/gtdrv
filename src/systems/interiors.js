@@ -69,7 +69,7 @@ const KEY = { u: -2.6, v: -3.8, y: 4.6, i: 3.4 }, FILL_I = 1.5;
 // between the two panes; a drag on the picture swings it round (radians a pixel, the most either way).
 const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_MAX = 1.15;
 const ROOM_LOAD_R = 60; // m on foot from a door that reads the shop's modeled room ahead of the visit
-const SHOW_R = 3.35; // m from the middle of the turntable that offers the car on show (its solid edge is at 2.9)
+const SHOW_R = 3.48; // m from the middle of the turntable that offers the car on show (its solid edge is at 2.9)
 const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
 
 export function createInteriors(game, uiRoot, opts = {}) {

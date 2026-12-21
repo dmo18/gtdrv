@@ -35,7 +35,9 @@ const vp = new THREE.Vector4(), sci = new THREE.Vector4(), keepClear = new THREE
 const keep = { pos: new THREE.Vector3(), tgt: new THREE.Vector3(), col: new THREE.Color(), i: 0, hi: 0, hc: new THREE.Color(), hg: new THREE.Color() };
 // The 2D finish, made once (unit gradients drawn through a transform).
 let beamG = null, poolG = null, floorG = null, vigG = null;
-function finish(ctx, W, H, gy) {
+// gy: the floor under the car's middle; fy0: under its nearest wheel, where the reflection begins to fade
+// (from the middle, the fade cut across the car's own doors).
+function finish(ctx, W, H, gy, fy0) {
   if (!beamG) {
     beamG = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
     beamG.addColorStop(0, 'rgba(255, 236, 214, 0.2)');
@@ -46,8 +48,8 @@ function finish(ctx, W, H, gy) {
     poolG.addColorStop(0.5, 'rgba(255, 150, 140, 0.12)');
     poolG.addColorStop(1, 'rgba(91, 42, 134, 0)');
     floorG = ctx.createLinearGradient(0, 0, 0, 1);
-    floorG.addColorStop(0, 'rgba(14, 8, 24, 0.3)');
-    floorG.addColorStop(0.6, 'rgba(14, 8, 24, 0.82)');
+    floorG.addColorStop(0, 'rgba(14, 8, 24, 0)');
+    floorG.addColorStop(0.45, 'rgba(14, 8, 24, 0.78)');
     floorG.addColorStop(1, 'rgba(10, 5, 18, 0.97)');
     vigG = ctx.createRadialGradient(0, 0, 0.35, 0, 0, 1);
     vigG.addColorStop(0, 'rgba(0, 0, 0, 0)');
@@ -55,8 +57,8 @@ function finish(ctx, W, H, gy) {
   }
   ctx.save();
   // the glass floor: the reflection fades out downward
-  const fy = Math.min(H - 2, Math.max(0, gy));
-  ctx.setTransform(W, 0, 0, Math.max(1, H - fy), 0, fy);
+  const fy = Math.min(H - 2, Math.max(0, gy)), ff = Math.min(H - 2, Math.max(fy, fy0));
+  ctx.setTransform(W, 0, 0, Math.max(1, H - ff), 0, ff);
   ctx.fillStyle = floorG;
   ctx.fillRect(0, 0, 1, 1);
   // the spotlight: a beam down from the top, a pool on the floor (screen: lights the floor and the
@@ -153,7 +155,7 @@ export function createCarThumbs(renderer, scene, lights) {
     // A little farther and aimed lower than a tight fit, so the car stands in the upper part of the
     // picture with its reflection under it.
     const tf = Math.tan((cam.fov * Math.PI) / 360);
-    const d = Math.max(size * 0.5 / (tf * aspect), size * 0.27 / tf) * 1.1;
+    const d = Math.max(size * 0.5 / (tf * aspect), size * 0.22 / tf) * 1.1;
     cam.position.set(_c.x + d * 0.94, mid + d * 0.3, _c.z + d * 0.0);
     cam.lookAt(_c.x, mid - size * 0.1, _c.z);
     cam.near = Math.max(0.1, d - size * 1.5);
@@ -164,6 +166,14 @@ export function createCarThumbs(renderer, scene, lights) {
     // where the floor meets the car's middle, in canvas pixels
     _p.set(_c.x, low, _c.z).project(cam);
     const gy = (1 - _p.y) * 0.5 * H;
+    // and the nearest wheel: the car's wheels stand about 0.33 of its length and 0.45 of its width from the middle
+    let fy0 = gy;
+    const L = car.spec.length * 0.33, B = car.spec.width * 0.45, cy = Math.cos(yaw), sy = Math.sin(yaw);
+    for (let k = 0; k < 4; k++) {
+      const a = k & 1 ? L : -L, b = k & 2 ? B : -B;
+      _p.set(_c.x + a * cy - b * sy, low, _c.z + a * sy + b * cy).project(cam);
+      fy0 = Math.max(fy0, (1 - _p.y) * 0.5 * H);
+    }
     const sun = lights && lights.sun, hemi = lights && lights.hemi;
     const pr = renderer.getPixelRatio() || 1;
     const auto = renderer.shadowMap.autoUpdate, sct = renderer.getScissorTest(), bg = scene.background, alpha = renderer.getClearAlpha();
@@ -194,7 +204,7 @@ export function createCarThumbs(renderer, scene, lights) {
       renderer.render(scene, cam);
       // The bottom left corner of the drawing buffer, read in the same task as the draw.
       ctx.drawImage(gl, 0, gl.height - RH, RW, RH, 0, 0, W, H);
-      finish(ctx, W, H, gy);
+      finish(ctx, W, H, gy, fy0);
       drawn++;
     } finally {
       if (sun) {

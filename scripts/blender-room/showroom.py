@@ -30,9 +30,9 @@ def lin(h): return tuple(srgb(((h >> s) & 255) / 255) for s in (16, 8, 0))
 MATS = {
     'slab': (0xcfc4b6, None, None), 'slab2': (0xc4b8a9, None, None), 'slab3': (0xd6ccc0, None, None),
     'plaster': (0xe9dccb, None, None), 'taupe': (0xc9b3a0, None, None), 'plum': (0x4a2a6e, None, None), 'plumdk': (0x2b1550, None, None),
-    'ceil': (0xe6dcd2, None, None), 'soffit': (0xf0e8de, None, None), 'bronze': (0x4d3a2e, None, None), 'brass': (0xd0a050, None, None),
-    'walnut': (0x8a5a38, None, None), 'walnut2': (0x7a4d2f, None, None), 'back': (0x2a1c18, None, None), 'stone': (0xf1ebe3, None, None),
-    'velvet': (0x1b8d8a, None, None), 'velvet2': (0x177b79, None, None), 'boucle': (0xefe3d3, None, None), 'coral': (0xff6f62, None, None),
+    'ceil': (0xe6dcd2, None, None), 'soffit': (0xf0e8de, None, None), 'bronze': (0x4d3a2e, None, None), 'brass': (0xc2a06a, None, None),
+    'walnut': (0x7d5a42, None, None), 'walnut2': (0x6c4c38, None, None), 'back': (0x2a1c18, None, None), 'stone': (0xf1ebe3, None, None),
+    'velvet': (0x2b8482, None, None), 'velvet2': (0x257472, None, None), 'boucle': (0xefe3d3, None, None), 'coral': (0xff6f62, None, None),
     'mustard': (0xf0b53c, None, None), 'rug': (0xe3d3bf, None, None), 'rug2': (0x2f9b95, None, None), 'rug3': (0xf08a6c, None, None),
     'pot': (0xf3ece2, None, None), 'pot2': (0x3a2b45, None, None), 'soil': (0x2d2018, None, None), 'stem': (0x6f8a4a, None, None), 'bark': (0x7c6247, None, None),
     'leaf': (0x2f7d43, None, None), 'leaf2': (0x4a9a52, None, None), 'graphite': (0x26242c, None, None), 'fin': (0xf3e6d6, None, None),
@@ -51,7 +51,18 @@ NAMES = list(MATS)
 
 # ---- the soup: vertices, faces, a material and a both-sides flag a face --------------
 VERTS, FACES, FMAT, BOTH = [], [], [], []
-def add(vs, fs, mat, both=False, flip=False):
+REF = Vector((0.0, 5.0, 1.7))  # the middle of the room: open sheets face it (the game draws front faces only)
+def add(vs, fs, mat, both=False, to=None, out=False):
+    # out: a closed shape, its faces turned away from its own middle; else a sheet turned toward `to`
+    vs = [Vector(v) for v in vs]
+    mid = sum(vs, Vector()) / len(vs)
+    side = 0.0
+    for f in fs:
+        c = sum((vs[i] for i in f), Vector()) / len(f)
+        n = Vector()
+        for k in range(len(f)): n += (vs[f[k]] - c).cross(vs[f[(k + 1) % len(f)]] - c)
+        side += n.dot(c - mid if out else (Vector(to) if to else REF) - c)
+    flip = side < 0
     o = len(VERTS)
     VERTS.extend([tuple(v) for v in vs])
     for f in fs:
@@ -59,17 +70,17 @@ def add(vs, fs, mat, both=False, flip=False):
         FMAT.append(mat)
         BOTH.append(both)
 
-def grid(p, du, dv, nu, nv, mat, skip=None):
-    """A flat sheet from corner p along du and dv; its front is du x dv. mat: a name or fn(i, j)."""
+def grid(p, du, dv, nu, nv, mat, skip=None, to=None):
+    """A flat sheet from corner p along du and dv, turned toward `to`. mat: a name or fn(i, j)."""
     p, du, dv = Vector(p), Vector(du), Vector(dv)
     vs = [p + du * (i / nu) + dv * (j / nv) for j in range(nv + 1) for i in range(nu + 1)]
     for j in range(nv):
         for i in range(nu):
             if skip and skip(p + du * ((i + 0.5) / nu) + dv * ((j + 0.5) / nv)): continue
             a = j * (nu + 1) + i
-            add([vs[a], vs[a + 1], vs[a + nu + 2], vs[a + nu + 1]], [(0, 1, 2, 3)], mat(i, j) if callable(mat) else mat)
+            add([vs[a], vs[a + 1], vs[a + nu + 2], vs[a + nu + 1]], [(0, 1, 2, 3)], mat(i, j) if callable(mat) else mat, to=to)
 
-def surf(rows, mat, close=False, both=False, flip=False):
+def surf(rows, mat, close=False, both=False, out=False, to=None):
     """Skin a list of rings (equal length); close joins each ring's ends."""
     n = len(rows[0])
     vs = [v for r in rows for v in r]
@@ -78,14 +89,14 @@ def surf(rows, mat, close=False, both=False, flip=False):
         for i in range(n if close else n - 1):
             k = (i + 1) % n
             fs.append((j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i))
-    add(vs, fs, mat, both, flip)
+    add(vs, fs, mat, both, to, out)
 
-def lathe(u, v, prof, n, mat, a0=0.0, span=math.tau, su=1.0, sv=1.0):
+def lathe(u, v, prof, n, mat, a0=0.0, span=math.tau, su=1.0, sv=1.0, to=None):
     """prof: [(r, z)] from the bottom outside up to the top middle."""
     full = abs(span - math.tau) < 1e-6
     m = n if full else n + 1
     rows = [[(u + math.cos(a0 + span * i / n) * r * su, v + math.sin(a0 + span * i / n) * r * sv, z) for i in range(m)] for r, z in prof]
-    surf(rows, mat, close=full)
+    surf(rows, mat, close=full, out=len(prof) > 2, to=to)
 
 def tube(path, r, n, mat, close=False):
     P = [Vector(p) for p in path]
@@ -98,7 +109,7 @@ def tube(path, r, n, mat, close=False):
         rr = r[i] if isinstance(r, (list, tuple)) else r
         rows.append([p + (s * math.cos(math.tau * k / n) + up * math.sin(math.tau * k / n)) * rr for k in range(n)])
     if close: rows.append(rows[0])
-    surf(rows, mat, close=True, flip=True)
+    surf(rows, mat, close=True, out=True)
 
 def rbox(c, s, r, mat, seg=2, rot=0.0, cuts=(1, 1, 1), nobottom=True, tilt=0.0):
     """A box with rounded edges, turned rot about z and tilted about its own x."""
@@ -120,9 +131,9 @@ def rbox(c, s, r, mat, seg=2, rot=0.0, cuts=(1, 1, 1), nobottom=True, tilt=0.0):
         vs.append((c[0] + x * cs - y * sn, c[1] + x * sn + y * cs, c[2] + z))
     fs = [tuple(q.index for q in f.verts) for f in bm.faces if not (nobottom and f.normal.z < -0.9)]
     bm.free()
-    add(vs, fs, mat)
+    add(vs, fs, mat, out=True)
 
-def section(w, h, r, n=3):
+def section(w, h, r, n=2):
     """A rounded rectangle, counter clockwise, centered on 0."""
     pts = []
     for cx, cy, a in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90), (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
@@ -135,19 +146,20 @@ def cushion(cu, cv, R, a0, a1, z, w, h, r, mat, n=6):
     """An upholstered bar bent round (cu, cv) at radius R, its ends rounded like the edges."""
     sec, rows = section(w, h, r), []
     e = r / R
-    stops = [(a0, 0.0), (a0 + e * 0.12, 0.5), (a0 + e * 0.45, 0.84), (a0 + e, 1.0)]
+    stops = [(a0, 0.0), (a0 + e * 0.3, 0.72), (a0 + e, 1.0)]
     stops += [(a0 + e + (a1 - a0 - 2 * e) * k / n, 1.0) for k in range(1, n)]
-    stops += [(a1 - e, 1.0), (a1 - e * 0.45, 0.84), (a1 - e * 0.12, 0.5), (a1, 0.0)]
+    stops += [(a1 - e, 1.0), (a1 - e * 0.3, 0.72), (a1, 0.0)]
     for a, k in stops:
         # the ends shrink by the corner radius, not to a point: a flat, soft end
         fx, fy = (w - 2 * r * (1 - k)) / w, (h - 2 * r * (1 - k)) / h
         rows.append([(cu + math.cos(a) * (R + x * fx), cv + math.sin(a) * (R + x * fx), z + y * fy) for x, y in sec])
-    surf(rows, mat, close=True, flip=True)
-    m = len(sec)
-    add(rows[0], [tuple(range(m))], mat)
-    add(rows[-1], [tuple(reversed(range(m)))], mat)
+    surf(rows, mat, close=True, out=True)
+    m, inner = len(sec), (cu + math.cos((a0 + a1) / 2) * R, cv + math.sin((a0 + a1) / 2) * R, z)
+    for r0 in (rows[0], rows[-1]):
+        c = sum((Vector(p) for p in r0), Vector()) / m
+        add(r0, [tuple(range(m))], mat, to=c + (c - Vector(inner)))
 
-def pillow(c, s, mat, yaw=0.0, lean=0.0, nu=10, nv=6):
+def pillow(c, s, mat, yaw=0.0, lean=0.0, nu=8, nv=5):
     rows = []
     sp = lambda x, p: math.copysign(abs(x) ** p, x)
     for j in range(nv + 1):
@@ -160,14 +172,14 @@ def pillow(c, s, mat, yaw=0.0, lean=0.0, nu=10, nv=6):
             y, z = y * math.cos(lean) - z * math.sin(lean), y * math.sin(lean) + z * math.cos(lean)
             row.append((c[0] + x * math.cos(yaw) - y * math.sin(yaw), c[1] + x * math.sin(yaw) + y * math.cos(yaw), c[2] + z))
         rows.append(row)
-    surf(rows, mat, close=True, flip=True)
+    surf(rows, mat, close=True, out=True)
 
 # ---- the shell -----------------------------------------------------------------------------
 def floor():
-    cell = 0.3
+    cell = 0.45
     nu, nv = round(W / cell), round((D - V0) / cell)
     def mat(i, j):
-        k = (i // 5) * 7 + (j // 5) * 3
+        k = (i // 4) * 7 + (j // 4) * 3
         return ('slab', 'slab2', 'slab3')[k % 3]
     # the well is cut on its own lines, so the stage's brass edge meets the slabs exactly
     u0, u1, v0, v1 = WELL
@@ -180,21 +192,21 @@ WINS = ((1.3, 3.5), (4.1, 6.3))
 WY = (0.85, 3.0)
 def shell():
     # left wall: warm plaster; right wall: taupe with two deep windows; ceiling and a lowered soffit with a light cove
-    grid((-HW, D, 0), (0, V0 - D, 0), (0, 0, H - 0.2), 20, 7, 'plaster')
+    grid((-HW, D, 0), (0, V0 - D, 0), (0, 0, H - 0.2), 17, 6, 'plaster')
     stops = [V0, WINS[0][0], WINS[0][1], WINS[1][0], WINS[1][1], D]
     for k in range(5):
         a, b = stops[k], stops[k + 1]
         n = max(1, round((b - a) / 0.5))
-        for z0, z1, m in (((0, WY[0], 2), (WY[1], H - 0.2, 1)) if k in (1, 3) else ((0, H - 0.2, 7),)):
+        for z0, z1, m in (((0, WY[0], 2), (WY[1], H - 0.2, 1)) if k in (1, 3) else ((0, H - 0.2, 5),)):
             grid((HW, a, z0), (0, b - a, 0), (0, 0, z1 - z0), n, m, 'taupe')
-    grid((-HW, V0 + 0.02, H), (0, D - V0 - 0.02, 0), (W, 0, 0), 16, 18, 'ceil')
+    grid((-HW, V0 + 0.02, H), (0, D - V0 - 0.02, 0), (W, 0, 0), 8, 9, 'ceil')
     s, z = 0.62, H - 0.24
     for a0, a1, b0, b1 in ((-HW, HW, D - s, D), (-HW, HW, V0, V0 + s), (-HW, -HW + s, V0 + s, D - s), (HW - s, HW, V0 + s, D - s)):
-        grid((a0, b0, z), (0, b1 - b0, 0), (a1 - a0, 0, 0), max(1, round((b1 - b0) / 0.6)), max(1, round((a1 - a0) / 0.6)), 'soffit')
+        grid((a0, b0, z), (0, b1 - b0, 0), (a1 - a0, 0, 0), max(1, round((b1 - b0) / 0.75)), 1 if a1 - a0 < 1 else 14, 'soffit')
     # the lip of the soffit and the strip hidden behind it
     i0, i1, j0, j1 = -HW + s, HW - s, V0 + s, D - s
     for p, d in (((i0, j1), (i1 - i0, 0)), ((i1, j0), (i0 - i1, 0)), ((i0, j0), (0, j1 - j0)), ((i1, j1), (0, j0 - j1))):
-        L = math.hypot(*d); n = round(L / 0.6)
+        L = math.hypot(*d); n = round(L / 0.9)
         q = (d[1] / L, -d[0] / L)
         # facing into the room
         grid((p[0], p[1], z), (d[0], d[1], 0), (0, 0, 0.1), n, 1, 'soffit')
@@ -206,11 +218,12 @@ def shell():
 def windows():
     for a, b in WINS:
         z0, z1, o = WY[0], WY[1], HW + 0.2
+        mid = (HW, (a + b) / 2, (z0 + z1) / 2)
         # the reveal: sill, head and two jambs
-        grid((HW, a, z0), (0.2, 0, 0), (0, b - a, 0), 1, 5, 'stone')
-        grid((HW, a, z1), (0, b - a, 0), (0.2, 0, 0), 5, 1, 'soffit')
-        grid((HW, a, z0), (0, 0, z1 - z0), (0.2, 0, 0), 5, 1, 'soffit')
-        grid((HW, b, z0), (0.2, 0, 0), (0, 0, z1 - z0), 1, 5, 'soffit')
+        grid((HW, a, z0), (0.2, 0, 0), (0, b - a, 0), 1, 4, 'stone', to=mid)
+        grid((HW, a, z1), (0, b - a, 0), (0.2, 0, 0), 4, 1, 'soffit', to=mid)
+        grid((HW, a, z0), (0, 0, z1 - z0), (0.2, 0, 0), 4, 1, 'soffit', to=mid)
+        grid((HW, b, z0), (0.2, 0, 0), (0, 0, z1 - z0), 1, 4, 'soffit', to=mid)
         # the light outside: sea, haze, sky
         n = len(DUSK)
         for k in range(n):
@@ -227,15 +240,15 @@ def windows():
 def backwall():
     z1, split = H - 0.24, 2.05
     # the plum side: fluted plaster, floor to soffit
-    p, n = 0.185, round((split + HW) / 0.185)
+    n = 34
     p = (split + HW) / n
     pts = []
     for i in range(n):
-        for k in range(4):
-            t = math.pi * k / 4
-            pts.append((-HW + p * (i + 0.5 - 0.5 * math.cos(t)), D - 0.075 * math.sin(t)))
+        for k in range(3):
+            t = math.pi * k / 3
+            pts.append((-HW + p * (i + 0.5 - 0.5 * math.cos(t)), D - 0.085 * math.sin(t)))
     pts.append((split, D))
-    surf([[(x, y, z1 * k / 5) for x, y in pts] for k in range(6)], 'plum')
+    surf([[(x, y, z1 * k / 3) for x, y in pts] for k in range(4)], 'plum')
     # the striped sun behind the car
     cu, cz, r, m = CAR[0], 1.78, 1.42, len(SUN)
     top, h = cz + r, 2 * r / m
@@ -245,20 +258,17 @@ def backwall():
         x = lambda z: math.sqrt(max(0, r * r - (z - cz) ** 2))
         zs = [a + (b - a) * j / 2 for j in range(3)]
         surf([[(cu - x(z) + 2 * x(z) * i / 8, D - 0.17, z) for i in range(9)] for z in zs], 'sun%d' % k)
-        # its lower and upper edge, so each band reads as a solid bar
-        for z, f in ((a, False), (b, True)):
-            surf([[(cu - x(z) + 2 * x(z) * i / 8, D - 0.17 + 0.05 * j, z) for i in range(9)] for j in range(2)], 'coral', flip=not f)
-    ring = [(cu + math.cos(math.tau * i / 48) * (r + 0.09), D - 0.15, cz + math.sin(math.tau * i / 48) * (r + 0.09)) for i in range(48)]
-    tube(ring, 0.022, 4, 'brass', close=True)
+    ring = [(cu + math.cos(math.tau * i / 40) * (r + 0.09), D - 0.15, cz + math.sin(math.tau * i / 40) * (r + 0.09)) for i in range(40)]
+    tube(ring, 0.024, 3, 'brass', close=True)
     # the counter side: walnut slats on a dark board, a brass post between the two
     grid((split, D - 0.01, 0), (HW - split, 0, 0), (0, 0, z1), 10, 6, 'back')
-    k, step = 0, 0.132
+    k, step = 0, 0.15
     x = split + 0.12
     while x < HW - 0.03:
-        w, d = 0.076, 0.07
+        w, d = 0.088, 0.07
         mat = 'walnut' if k % 3 else 'walnut2'
-        for q in range(5):
-            a, b = z1 * q / 5, z1 * (q + 1) / 5
+        for q in range(2):
+            a, b = z1 * q / 2, z1 * (q + 1) / 2
             add([(x - w / 2, D - 0.01, a), (x - w / 2, D - d, a), (x + w / 2, D - d, a), (x + w / 2, D - 0.01, a),
                  (x - w / 2, D - 0.01, b), (x - w / 2, D - d, b), (x + w / 2, D - d, b), (x + w / 2, D - 0.01, b)],
                 [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6)], mat)
@@ -273,37 +283,35 @@ def paintwall():
     for i in range(12):
         c, r = i % 6, i // 6
         y, z = a0 + c * step, 1.05 + 0.33 + (1 - r) * 0.86
-        n, rows = 20, []
-        for f, o in ((1.0, 0.03), (0.97, 0.062), (0.8, 0.088), (0.45, 0.102)):
+        n, rows = 16, []
+        for f, o in ((1.0, 0.03), (0.95, 0.068), (0.62, 0.1)):
             row = []
             for k in range(n):
                 t = math.tau * k / n
                 sq = lambda q: math.copysign(abs(q) ** 0.5, q)
                 row.append((-HW + o, y + sq(math.cos(t)) * size / 2 * f, z + sq(math.sin(t)) * size / 2 * f))
             rows.append(row)
-        surf(rows, 'chip%d' % i, close=True)
+        surf(rows, 'chip%d' % i, close=True, to=(0, y, z))
         o = len(rows[-1])
         add(rows[-1], [tuple(range(o))], 'chip%d' % i)
         edge = [(-HW + 0.02, y + math.copysign(abs(math.cos(math.tau * k / n)) ** 0.5, math.cos(math.tau * k / n)) * (size / 2 + 0.02),
                  z + math.copysign(abs(math.sin(math.tau * k / n)) ** 0.5, math.sin(math.tau * k / n)) * (size / 2 + 0.02)) for k in range(n)]
-        back = [(-HW + 0.004, q[1], q[2]) for q in edge]
-        surf([back, edge, rows[0]], 'brass', close=True)
+        add(edge, [tuple(range(n))], 'brass', to=(0, y, z))
     mid, ln = a0 + 2.5 * step, 6 * step + 0.1
     rbox((-HW + 0.13, mid, 0.86), (0.26, ln, 0.06), 0.015, 'walnut', seg=1, cuts=(1, 10, 1), nobottom=False)
     rbox((-HW + 0.08, mid, 2.78), (0.16, ln, 0.05), 0.01, 'walnut', seg=1, cuts=(1, 10, 1), nobottom=False)
     grid((-HW + 0.05, mid - ln / 2 + 0.05, 2.75), (0, ln - 0.1, 0), (0.05, 0, 0), 12, 1, 'covew')
-    grid((-HW + 0.05, mid - ln / 2 + 0.05, 0.826), (0, ln - 0.1, 0), (0.05, 0, 0), 12, 1, 'teal')
+    grid((-HW + 0.05, mid - ln / 2 + 0.05, 0.826), (0, ln - 0.1, 0), (0.05, 0, 0), 12, 1, 'teal', to=(-HW, mid, 0))
 
 def ceilinglights():
-    ring = [(CAR[0] + math.cos(math.tau * i / 44) * 2.05, CAR[1] + math.sin(math.tau * i / 44) * 2.05, 3.22) for i in range(44)]
-    tube(ring, 0.04, 6, 'ring', close=True)
+    ring = [(CAR[0] + math.cos(math.tau * i / 40) * 2.05, CAR[1] + math.sin(math.tau * i / 40) * 2.05, 3.22) for i in range(40)]
+    tube(ring, 0.05, 3, 'ring', close=True)
     for k in range(4):
         t = math.tau * (k + 0.5) / 4
         x, y = CAR[0] + math.cos(t) * 2.05, CAR[1] + math.sin(t) * 2.05
         tube([(x, y, 3.25), (x, y, H)], 0.006, 3, 'graphite')
     for x, y in ((2.7, 1.6), (4.4, 1.6), (3.2, 4.6), (4.9, 5.2), (3.1, 6.6), (4.7, 6.6), (-3.6, 1.5), (-1.5, 1.5), (0.6, 1.5)):
         lathe(x, y, [(0.0, H - 0.012), (0.085, H - 0.012)], 12, 'can')
-        lathe(x, y, [(0.085, H - 0.014), (0.115, H - 0.014), (0.12, H)], 12, 'brass')
 
 # ---- the counter -----------------------------------------------------------------------------
 def counter():
@@ -320,8 +328,8 @@ def counter():
     base = stadium(0, 24, 40)
     P, S = [Vector(p) for p in base], [0.0]
     for i in range(len(P)): S.append(S[-1] + (P[(i + 1) % len(P)] - P[i]).length)
-    flutes = round(S[-1] / 0.105)
-    m, line = flutes * 4, []
+    flutes = round(S[-1] / 0.13)
+    m, line = flutes * 3, []
     j = 0
     for i in range(m):
         s = S[-1] * i / m
@@ -329,18 +337,17 @@ def counter():
         a, b = P[j], P[(j + 1) % len(P)]
         q = a.lerp(b, (s - S[j]) / max(1e-9, S[j + 1] - S[j]))
         t = (b - a).normalized(); nrm = Vector((t.y, -t.x))
-        q = q - nrm * (0.03 * (1 - abs(math.sin(math.pi * (i % 4) / 4))) + 0.02)
+        q = q - nrm * (0.03 * (1 - (0.0 if i % 3 == 0 else 1.0)) + 0.02)
         line.append(q)
     front = [q for q in line]
-    surf([[(q.x, q.y, z) for q in front] for z in (0.09, 0.36, 0.64, 0.92)], 'walnut', close=True)
-    foot = stadium(-0.06, 10, 4)
-    surf([[(x, y, z) for x, y in foot] for z in (0.0, 0.09)], 'brass', close=True)
+    surf([[(q.x, q.y, z) for q in front] for z in (0.09, 0.5, 0.92)], 'walnut', close=True, out=True)
+    foot = stadium(-0.06, 6, 3)
+    surf([[(x, y, z) for x, y in foot] for z in (0.0, 0.09)], 'brass', close=True, out=True)
     # a light line under the top, then a thick stone top with a soft edge
-    rows = [(-0.05, 0.92, 'covew'), (-0.05, 0.95, None)]
-    st = [stadium(o, 10, 6) for o in (-0.05, 0.05, 0.065, 0.05, -0.12)]
+    st = [stadium(o, 8, 5) for o in (-0.05, 0.05, 0.065, 0.05, -0.12)]
     z = (0.95, 0.95, 0.985, 1.02, 1.025)
-    surf([[(x, y, 0.92) for x, y in st[0]], [(x, y, 0.95) for x, y in st[0]]], 'covew', close=True)
-    surf([[(x, y, z[k]) for x, y in st[k]] for k in range(5)], 'stone', close=True)
+    surf([[(x, y, 0.92) for x, y in st[0]], [(x, y, 0.95) for x, y in st[0]]], 'covew', close=True, out=True)
+    surf([[(x, y, z[k]) for x, y in st[k]] for k in range(5)], 'stone', close=True, out=True)
     n = len(st[4]); add([(x, y, 1.025) for x, y in st[4]], [tuple(range(n))], 'stone')
     # a slim screen facing the clerk's side a little, a card tray, a brochure stack
     rbox((4.72, 7.66, 1.035), (0.2, 0.16, 0.016), 0.006, 'brass', seg=1)
@@ -354,9 +361,9 @@ def lounge():
     # a curved velvet sofa round the coffee table: a plinth, two seat cushions, a back in three soft channels
     cu, cv, R = 3.05, 2.4, 2.32
     a = 0.41
-    cushion(cu, cv, R, -a + 0.02, a - 0.02, 0.09, 0.62, 0.1, 0.02, 'bronze', n=6)
-    cushion(cu, cv, R - 0.03, -a, -0.004, 0.31, 0.78, 0.3, 0.09, 'velvet', n=5)
-    cushion(cu, cv, R - 0.03, 0.004, a, 0.31, 0.78, 0.3, 0.09, 'velvet', n=5)
+    cushion(cu, cv, R, -a + 0.02, a - 0.02, 0.09, 0.62, 0.1, 0.02, 'bronze', n=3)
+    cushion(cu, cv, R - 0.03, -a, -0.004, 0.31, 0.78, 0.3, 0.09, 'velvet', n=4)
+    cushion(cu, cv, R - 0.03, 0.004, a, 0.31, 0.78, 0.3, 0.09, 'velvet', n=4)
     for k in range(3):
         b0, b1 = -a - 0.02 + (2 * a + 0.04) * k / 3, -a - 0.02 + (2 * a + 0.04) * (k + 1) / 3
         cushion(cu, cv, R + 0.36, b0 + 0.002, b1 - 0.002, 0.52, 0.24, 0.68, 0.1, 'velvet2' if k == 1 else 'velvet', n=3)
@@ -366,13 +373,13 @@ def lounge():
     for mat, r0, r1, n in (('rug', 0.0, 0.95, 3), ('rug2', 0.95, 1.08, 1), ('rug', 1.08, 1.3, 1), ('rug3', 1.3, 1.36, 1), ('rug', 1.36, 1.5, 1)):
         for k in range(n):
             q0, q1 = r0 + (r1 - r0) * k / n, r0 + (r1 - r0) * (k + 1) / n
-            lathe(4.2, 2.85, [(q1, 0.014), (q0, 0.014)], 36, mat)
-    lathe(4.2, 2.85, [(1.515, 0.002), (1.5, 0.014)], 36, 'rug')
+            lathe(4.2, 2.85, [(q1, 0.014), (q0, 0.014)], 30, mat)
+    lathe(4.2, 2.85, [(1.515, 0.002), (1.5, 0.014)], 30, 'rug')
     # the coffee table: a fluted drum, a thick round top, two books and a bowl
-    n, rows = 48, []
-    for z in (0.02, 0.17, 0.32):
+    n, rows = 36, []
+    for z in (0.02, 0.32):
         rows.append([(4.4 + math.cos(math.tau * i / n) * (0.2 + 0.014 * (i % 2)), 2.4 + math.sin(math.tau * i / n) * (0.2 + 0.014 * (i % 2)), z) for i in range(n)])
-    surf(rows, 'walnut', close=True)
+    surf(rows, 'walnut', close=True, out=True)
     lathe(4.4, 2.4, [(0.33, 0.32), (0.365, 0.33), (0.375, 0.35), (0.365, 0.372), (0.33, 0.38), (0.0, 0.381)], 28, 'stone')
     rbox((4.33, 2.31, 0.4), (0.24, 0.17, 0.035), 0.004, 'rug2', seg=1, rot=0.5)
     rbox((4.33, 2.31, 0.432), (0.21, 0.15, 0.028), 0.004, 'coral', seg=1, rot=0.7)
@@ -380,8 +387,8 @@ def lounge():
     # a barrel chair turned to the table
     c = (4.4, 4.05)
     a0 = math.radians(270)
-    cushion(c[0], c[1], 0.3, a0 + 0.98, a0 + math.tau - 0.98, 0.42, 0.13, 0.58, 0.055, 'boucle', n=14)
-    lathe(c[0], c[1] - 0.02, [(0.25, 0.14), (0.285, 0.18), (0.3, 0.27), (0.295, 0.38), (0.26, 0.425), (0.14, 0.44), (0.0, 0.443)], 20, 'boucle')
+    cushion(c[0], c[1], 0.3, a0 + 0.98, a0 + math.tau - 0.98, 0.42, 0.13, 0.58, 0.055, 'boucle', n=9)
+    lathe(c[0], c[1] - 0.02, [(0.25, 0.14), (0.285, 0.18), (0.3, 0.27), (0.295, 0.38), (0.24, 0.43), (0.0, 0.443)], 16, 'boucle')
     lathe(c[0], c[1], [(0.24, 0.0), (0.24, 0.05), (0.2, 0.14)], 20, 'brass')
     pillow((c[0], c[1] + 0.13, 0.6), (0.36, 0.3, 0.13), 'coral', yaw=0, lean=-0.25)
     # an arc lamp: a stone foot behind the sofa's end, a brass arc, a dome over the table
@@ -389,14 +396,14 @@ def lounge():
     lathe(base[0], base[1], [(0.17, 0.0), (0.17, 0.06), (0.15, 0.075), (0.0, 0.076)], 20, 'stone')
     path = [(base[0], base[1], 0.07), (base[0], base[1], 0.9), (base[0], base[1], 1.5)]
     tip = (4.45, 2.5)
-    for k in range(1, 11):
-        t = math.pi * 0.96 * k / 11
+    for k in range(1, 10):
+        t = math.pi * 0.96 * k / 10
         f = (1 - math.cos(t)) / 2
         path.append((base[0] + (tip[0] - base[0]) * f, base[1] + (tip[1] - base[1]) * f, 1.5 + math.sin(t) * 0.62 + 0.18 * f))
-    tube(path, 0.014, 6, 'brass')
+    tube(path, 0.016, 4, 'brass')
     q = path[-1]
     lathe(q[0], q[1], [(0.2, q[2] - 0.17), (0.19, q[2] - 0.1), (0.14, q[2] - 0.03), (0.05, q[2] + 0.01), (0.0, q[2] + 0.012)], 20, 'brass')
-    lathe(q[0], q[1], [(0.0, q[2] - 0.15), (0.19, q[2] - 0.165)], 20, 'lamp')
+    lathe(q[0], q[1], [(0.0, q[2] - 0.15), (0.19, q[2] - 0.165)], 16, 'lamp', to=(q[0], q[1], 0))
 
 def art():
     # one framed picture on the right wall past the windows: a sun over two waves in the brand's colors
@@ -412,13 +419,13 @@ def art():
             p, q = top[k], top[k + 1]
             flat([(p[0], -h / 2), (q[0], -h / 2), q, p], o, mat)
 
-def palm(u, v, s, pot, seed):
+def palm(u, v, s, pot, seed, trunks=3):
     r = random.Random(seed)
-    lathe(u, v, [(0.2 * s, 0.0), (0.24 * s, 0.03 * s), (0.31 * s, 0.5 * s), (0.315 * s, 0.56 * s), (0.28 * s, 0.56 * s), (0.27 * s, 0.5 * s)], 20, pot)
-    lathe(u, v, [(0.275 * s, 0.5 * s), (0.0, 0.52 * s)], 14, 'soil')
+    lathe(u, v, [(0.2 * s, 0.0), (0.24 * s, 0.03 * s), (0.31 * s, 0.5 * s), (0.315 * s, 0.56 * s), (0.275 * s, 0.56 * s)], 18, pot)
+    lathe(u, v, [(0.275 * s, 0.55 * s), (0.0, 0.56 * s)], 12, 'soil', to=(u, v, 9))
     lim = lambda p: (min(HW - 0.05, max(-HW + 0.06, p[0])), min(D - 0.22, max(V0 + 0.06, p[1])), min(H - 0.32, p[2]))
-    for t in range(3):
-        a = math.tau * t / 3 + r.uniform(-0.4, 0.4)
+    for t in range(trunks):
+        a = math.tau * t / trunks + r.uniform(-0.4, 0.4)
         bx, by = u + math.cos(a) * 0.07 * s, v + math.sin(a) * 0.07 * s
         hgt = r.uniform(0.35, 0.75) * s
         tube([(bx, by, 0.5 * s), (bx + math.cos(a) * 0.03, by + math.sin(a) * 0.03, 0.5 * s + hgt)], [0.028 * s, 0.018 * s], 6, 'bark')
@@ -430,8 +437,8 @@ def palm(u, v, s, pot, seed):
             for k in range(9):
                 q = k / 8
                 P.append(Vector((bx + ca * (0.03 + ln * 0.78 * q ** 1.25), by + sa * (0.03 + ln * 0.78 * q ** 1.25), 0.5 * s + hgt + ln * rise * (q - 0.62 * q * q * q))))
-            tube([lim(p) for p in P[::2]], [0.009 * s, 0.008 * s, 0.006 * s, 0.004 * s, 0.002 * s], 3, 'stem')
-            for k in range(2, 9):
+            tube([lim(p) for p in P[::4]], [0.009 * s, 0.006 * s, 0.002 * s], 3, 'stem')
+            for k in range(3, 9):
                 p, t2 = P[k], (P[k] - P[k - 1]).normalized()
                 q = k / 8
                 L = ln * 0.44 * (math.sin(math.pi * (0.18 + 0.78 * q)) * 0.85 + 0.15)
@@ -444,7 +451,7 @@ def palm(u, v, s, pot, seed):
                     add([lim(p), lim(m1 - w), lim(tip), lim(m1 + w)], [(0, 1, 2, 3)], 'leaf2' if (k + f) % 3 == 0 else 'leaf', both=True)
 
 floor(); shell(); windows(); backwall(); paintwall(); ceilinglights(); counter(); lounge(); art()
-palm(-5.35, 1.15, 1.1, 'pot', 3); palm(-5.35, 9.75, 1.12, 'pot2', 7); palm(5.4, 9.8, 1.0, 'pot', 11)
+palm(-5.35, 1.15, 1.1, 'pot', 3); palm(-5.35, 9.75, 1.12, 'pot2', 7); palm(5.4, 9.8, 1.0, 'pot', 11, trunks=2)
 print('faces', len(FACES), 'verts', len(VERTS))
 
 # ---- Blender ---------------------------------------------------------------------------------------
@@ -503,13 +510,13 @@ def area(name, loc, look, size, hexc, day, night):
     sc.collection.objects.link(ob)
     return l, day, night
 LIGHTS = [
-    area('front', (0, V0 + 0.05, 1.7), (0, 9, 1.0), (11, 2.8), 0xfff0dc, 150, 12),
-    area('win1', (HW - 0.02, 2.4, 1.95), (0, 2.6, 0.2), (2.1, 2.0), 0xffdcae, 85, 5),
-    area('win2', (HW - 0.02, 5.2, 1.95), (0, 5.2, 0.2), (2.1, 2.0), 0xffdcae, 85, 5),
-    area('ringdown', (CAR[0], CAR[1], 3.15), (CAR[0], CAR[1], 0), (3.4, 3.4), 0xfff2e0, 60, 95),
-    area('desk', (3.9, 7.1, 3.5), (3.9, 7.6, 0), (2.4, 0.6), 0xffe6c4, 26, 44),
-    area('loungelt', (4.45, 2.6, 3.5), (4.45, 2.6, 0), (1.8, 1.8), 0xffe6c4, 20, 40),
-    area('paintlt', (-4.9, 4.55, 3.45), (-6, 4.55, 1.5), (0.5, 5.5), 0xfff0dc, 30, 46),
+    area('front', (0, V0 + 0.05, 1.7), (0, 9, 1.0), (11, 2.8), 0xfff7ee, 150, 12),
+    area('win1', (HW - 0.02, 2.4, 1.95), (0, 2.6, 0.2), (2.1, 2.0), 0xffecd2, 85, 5),
+    area('win2', (HW - 0.02, 5.2, 1.95), (0, 5.2, 0.2), (2.1, 2.0), 0xffecd2, 85, 5),
+    area('ringdown', (CAR[0], CAR[1], 3.15), (CAR[0], CAR[1], 0), (3.4, 3.4), 0xfff8f0, 60, 95),
+    area('desk', (3.9, 7.1, 3.5), (3.9, 7.6, 0), (2.4, 0.6), 0xfff0dc, 26, 44),
+    area('loungelt', (4.45, 2.6, 3.5), (4.45, 2.6, 0), (1.8, 1.8), 0xfff0dc, 20, 40),
+    area('paintlt', (-4.9, 4.55, 3.45), (-6, 4.55, 1.5), (0.5, 5.5), 0xfff7ee, 30, 46),
 ]
 def light(k):
     for l, day, night in LIGHTS: l.energy = (day, night)[k]

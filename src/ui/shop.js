@@ -58,7 +58,7 @@ const CSS = `
 .rw-store-card .rw-store-cols { display: none; }
 .rw-store-card .rw-store-detail { display: flex; }
 .rw-store-dl { flex: 1 1 52%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--ui-s2); }
-.rw-store-big { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; border-radius: var(--ui-r-card); background: #1b0f2c; box-shadow: inset 0 0 0 1px var(--ui-line); }
+.rw-store-big { flex: 1 1 0; min-height: 0; width: 100%; object-fit: cover; border-radius: var(--ui-r-card); background: #0e0818; box-shadow: inset 0 0 0 1px var(--ui-line); }
 .rw-store-dr { flex: 1 1 48%; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .rw-store-dname { flex: none; display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s2); }
 .rw-store-dname b { font-size: 20px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -585,7 +585,7 @@ export function createShopHud(uiRoot, handlers = {}) {
     if (!point || !project(cam, point)) { off(T); return; }
     const W = uiRoot.clientWidth, H = uiRoot.clientHeight;
     if (S.behind || S.x < -W * 0.25 || S.x > W * 1.25 || S.y > H) { off(T); return; }
-    put(T, Math.max(130, Math.min(W - 130, S.x)), Math.max(118, Math.min(H - 40, S.y)));
+    put(T, Math.max(130, Math.min(W - 130, S.x)), Math.max(140, Math.min(H - 40, S.y)));
   }
 
   return {
