@@ -1,0 +1,114 @@
+{
+ "columns": [
+  {
+   "name": "production",
+   "tree": "/home/runner/work/gtdrv/gtdrv",
+   "label": "Production"
+  },
+  {
+   "name": "kit",
+   "tree": "/home/runner/work/gtdrv/gtdrv/build/kit-trial/tree-kit",
+   "label": "Construction kit"
+  }
+ ],
+ "pairs": [
+  [
+   "van",
+   "cartway"
+  ]
+ ],
+ "shots": [
+  {
+   "column": "production",
+   "file": "van_close_13.jpg",
+   "spec": "van",
+   "hour": 13,
+   "view": "close",
+   "id": "van",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 31212,
+   "draws": 5,
+   "size": [
+    6.018,
+    2.103,
+    2.059
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "van_medium_13.jpg",
+   "spec": "van",
+   "hour": 13,
+   "view": "medium",
+   "id": "van",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 31212,
+   "draws": 5,
+   "size": [
+    6.018,
+    2.103,
+    2.059
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "van_close_13.jpg",
+   "spec": "van",
+   "hour": 13,
+   "view": "close",
+   "id": "van",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 30208,
+   "draws": 5,
+   "size": [
+    5.963,
+    2.116,
+    2.03
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "van_medium_13.jpg",
+   "spec": "van",
+   "hour": 13,
+   "view": "medium",
+   "id": "van",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 30208,
+   "draws": 5,
+   "size": [
+    5.963,
+    2.116,
+    2.03
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  }
+ ]
+}
