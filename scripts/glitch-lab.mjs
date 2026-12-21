@@ -548,8 +548,35 @@ async function checkLevels(browser, base) {
       }
       await page.evaluate(() => { window.__rw.removeVehicle(window.__car); window.__car = null; window.__lv = null; });
     }
+    // A car parked right beside the driver draws full detail, also on Low
+    // with its single close-car slot, and also with a car tailgating the
+    // player under the chase camera (owner screenshot, 0.58.61: the yellow
+    // car beside the starter showed its one-draw level, windows a black
+    // jagged patch, while the slot went to the unseen car under the lens).
+    const beside = await page.evaluate(() => {
+      const g = window.__rw, T = window.__st, p = g.player.vehicle;
+      const c = Math.cos(T.h), s = Math.sin(T.h);
+      const a = g.debug.spawnCar('sedan', T.x - s * 3.1, T.z + c * 3.1, T.h);
+      const b = g.debug.spawnCar('sedan', T.x - c * 5.6, T.z - s * 5.6, T.h);
+      for (const v of [a, b]) v.controls = { steer: 0, throttle: 0, brake: 1, handbrake: true };
+      const r = g.renderer, real = r.render;
+      r.render = () => {};
+      try {
+        for (let i = 0; i < 60; i++) {
+          p.x = p.px = T.x; p.z = p.pz = T.z; p.heading = p.pheading = T.h; p.vx = p.vz = p.speed = 0;
+          a.x = a.px = T.x - s * 3.1; a.z = a.pz = T.z + c * 3.1; a.heading = a.pheading = T.h; a.vx = a.vz = a.speed = 0;
+          b.x = b.px = T.x - c * 5.6; b.z = b.pz = T.z - s * 5.6; b.heading = b.pheading = T.h; b.vx = b.vz = b.speed = 0;
+          g.step(1 / 60); g.draw(1, 1 / 60);
+        }
+      } finally { r.render = real; }
+      const lvl = (v) => (v.mesh && v.mesh.userData.fleet ? v.mesh.userData.nearLevel : -1);
+      const out = { beside: lvl(a), behind: lvl(b) };
+      g.removeVehicle(a); g.removeVehicle(b);
+      return out;
+    });
+    if (beside.beside !== 0) res.fails.push(`${name}: a car parked 3.1 m beside the driver draws level ${beside.beside} (full detail, 0, expected; a car tailgating under the camera draws ${beside.behind})`);
     await page.close();
-    res[name] = { street: st.name, cars, changes: rows, errors };
+    res[name] = { street: st.name, cars, changes: rows, beside, errors };
     if (!rows.length) res.fails.push(`${name}: no level change was seen (the walk found nothing to compare)`);
     if (errors.length) res.fails.push(`${name}: page errors: ${errors[0]}`);
   }
