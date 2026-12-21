@@ -537,7 +537,7 @@ function sign(K, L, p) {
     wallBox(K, F, p.a, p.y + lh / 2, width + 0.5, lh + 0.44, 0.05, 0, p.boardColor || 'dark');
     wallNeon(K, F, p.a - width / 2 - 0.2, p.a + width / 2 + 0.2, p.y - 0.16, 0.025, [1, 0.96, 0.85, 1], 0.06);
   }
-  wallText(K, F, p.a, p.y, lh, p.text, ink, p.board ? 0.06 : 0.01, halo);
+  wallText(K, F, p.a, p.y, lh, p.text, ink, p.board ? 0.06 : p.out || 0.01, halo);
 }
 
 function palm(K, L, p, rng) {
@@ -1016,7 +1016,7 @@ export function buildRoomGeometry(layout, night = 0) {
     const { positions, colors, triangles } = decodeRoom(model.HEAD, model.DATA, night);
     for (let i = 0; i < colors.length; i++) colors[i] = Math.min(1.5, colors[i] * BAKE_GAIN[i % 3]);
     glassStage(K, layout);
-    for (const p of layout.props) if (OWN.has(p.kind)) BUILD[p.kind](K, layout, p.kind === 'sign' ? { ...p, board: false } : p, rng);
+    for (const p of layout.props) if (OWN.has(p.kind)) BUILD[p.kind](K, layout, p.kind === 'sign' ? { ...p, board: false, out: 0.1 } : p, rng);
     floorMarks(K, layout);
     const g = K.build(positions, colors);
     return { lit: g.lit, glow: g.glow, litTriangles: K.litTriangles + triangles, glowTriangles: K.glowTriangles, modeled: true };

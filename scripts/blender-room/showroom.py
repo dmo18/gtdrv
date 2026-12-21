@@ -163,7 +163,7 @@ def pillow(c, s, mat, yaw=0.0, lean=0.0, nu=8, nv=5):
     rows = []
     sp = lambda x, p: math.copysign(abs(x) ** p, x)
     for j in range(nv + 1):
-        b = -math.pi / 2 + math.pi * j / nv
+        b = 0.86 * (-math.pi / 2 + math.pi * j / nv)  # a small flat face at each end, not a point (a point bakes black)
         row = []
         for i in range(nu):
             a = math.tau * i / nu
@@ -173,6 +173,9 @@ def pillow(c, s, mat, yaw=0.0, lean=0.0, nu=8, nv=5):
             row.append((c[0] + x * math.cos(yaw) - y * math.sin(yaw), c[1] + x * math.sin(yaw) + y * math.cos(yaw), c[2] + z))
         rows.append(row)
     surf(rows, mat, close=True, out=True)
+    for r0, r1 in ((rows[0], rows[1]), (rows[-1], rows[-2])):
+        a, b = sum((Vector(q) for q in r0), Vector()) / nu, sum((Vector(q) for q in r1), Vector()) / nu
+        add(r0, [tuple(range(nu))], mat, to=a + (a - b))
 
 # ---- the shell -----------------------------------------------------------------------------
 def floor():
@@ -196,8 +199,8 @@ def shell():
     stops = [V0, WINS[0][0], WINS[0][1], WINS[1][0], WINS[1][1], D]
     for k in range(5):
         a, b = stops[k], stops[k + 1]
-        n = max(1, round((b - a) / 0.5))
-        for z0, z1, m in (((0, WY[0], 2), (WY[1], H - 0.2, 1)) if k in (1, 3) else ((0, H - 0.2, 5),)):
+        n = max(1, round((b - a) / 0.44))
+        for z0, z1, m in (((0, WY[0], 3), (WY[1], H - 0.2, 1)) if k in (1, 3) else ((0, H - 0.2, 5),)):
             grid((HW, a, z0), (0, b - a, 0), (0, 0, z1 - z0), n, m, 'taupe')
     grid((-HW, V0 + 0.02, H), (0, D - V0 - 0.02, 0), (W, 0, 0), 8, 9, 'ceil')
     s, z = 0.62, H - 0.24
@@ -284,7 +287,7 @@ def paintwall():
         c, r = i % 6, i // 6
         y, z = a0 + c * step, 1.05 + 0.33 + (1 - r) * 0.86
         n, rows = 16, []
-        for f, o in ((1.0, 0.03), (0.95, 0.068), (0.62, 0.1)):
+        for f, o in ((1.0, 0.045), (0.95, 0.075), (0.62, 0.1)):
             row = []
             for k in range(n):
                 t = math.tau * k / n
@@ -294,9 +297,6 @@ def paintwall():
         surf(rows, 'chip%d' % i, close=True, to=(0, y, z))
         o = len(rows[-1])
         add(rows[-1], [tuple(range(o))], 'chip%d' % i)
-        edge = [(-HW + 0.02, y + math.copysign(abs(math.cos(math.tau * k / n)) ** 0.5, math.cos(math.tau * k / n)) * (size / 2 + 0.02),
-                 z + math.copysign(abs(math.sin(math.tau * k / n)) ** 0.5, math.sin(math.tau * k / n)) * (size / 2 + 0.02)) for k in range(n)]
-        add(edge, [tuple(range(n))], 'brass', to=(0, y, z))
     mid, ln = a0 + 2.5 * step, 6 * step + 0.1
     rbox((-HW + 0.13, mid, 0.86), (0.26, ln, 0.06), 0.015, 'walnut', seg=1, cuts=(1, 10, 1), nobottom=False)
     rbox((-HW + 0.08, mid, 2.78), (0.16, ln, 0.05), 0.01, 'walnut', seg=1, cuts=(1, 10, 1), nobottom=False)
@@ -516,6 +516,7 @@ LIGHTS = [
     area('ringdown', (CAR[0], CAR[1], 3.15), (CAR[0], CAR[1], 0), (3.4, 3.4), 0xfff8f0, 60, 95),
     area('desk', (3.9, 7.1, 3.5), (3.9, 7.6, 0), (2.4, 0.6), 0xfff0dc, 26, 44),
     area('loungelt', (4.45, 2.6, 3.5), (4.45, 2.6, 0), (1.8, 1.8), 0xfff0dc, 20, 40),
+    area('walllt', (4.9, 5.0, 3.45), (6, 5.0, 1.3), (0.5, 7.5), 0xfff7ee, 22, 34),
     area('paintlt', (-4.9, 4.55, 3.45), (-6, 4.55, 1.5), (0.5, 5.5), 0xfff7ee, 30, 46),
 ]
 def light(k):
