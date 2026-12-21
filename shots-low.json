@@ -1,0 +1,156 @@
+{
+ "columns": [
+  {
+   "name": "production",
+   "tree": "/home/runner/work/gtdrv/gtdrv",
+   "label": "Production"
+  },
+  {
+   "name": "kit",
+   "tree": "/home/runner/work/gtdrv/gtdrv/build/kit-trial/tree-kit",
+   "label": "Construction kit"
+  }
+ ],
+ "pairs": [
+  [
+   "taxi",
+   "cab"
+  ]
+ ],
+ "shots": [
+  {
+   "column": "production",
+   "file": "taxi_close_13.jpg",
+   "spec": "taxi",
+   "hour": 13,
+   "view": "close",
+   "id": "taxi",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9150,
+   "draws": 5,
+   "size": [
+    5.146,
+    1.677,
+    1.911
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "taxi_medium_13.jpg",
+   "spec": "taxi",
+   "hour": 13,
+   "view": "medium",
+   "id": "taxi",
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3098,
+   "draws": 2,
+   "size": [
+    5.143,
+    1.677,
+    1.887
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "taxi_far_13.jpg",
+   "spec": "taxi",
+   "hour": 13,
+   "view": "far",
+   "id": "taxi",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 998,
+   "draws": 2,
+   "size": [
+    5.139,
+    1.668,
+    1.865
+   ],
+   "materials": [
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "taxi_close_13.jpg",
+   "spec": "taxi",
+   "hour": 13,
+   "view": "close",
+   "id": "taxi",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7654,
+   "draws": 5,
+   "size": [
+    5.111,
+    1.61,
+    1.848
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "taxi_medium_13.jpg",
+   "spec": "taxi",
+   "hour": 13,
+   "view": "medium",
+   "id": "taxi",
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3084,
+   "draws": 2,
+   "size": [
+    5.11,
+    1.61,
+    1.848
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "taxi_far_13.jpg",
+   "spec": "taxi",
+   "hour": 13,
+   "view": "far",
+   "id": "taxi",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 990,
+   "draws": 2,
+   "size": [
+    5.093,
+    1.601,
+    1.844
+   ],
+   "materials": [
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  }
+ ]
+}
