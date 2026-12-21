@@ -595,7 +595,7 @@ async function checkRoad(browser, base) {
           for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24) n++;
           return n / (a.length / 4);
         };
-        const KEYS = ${JSON.stringify(['paint', 'decal', 'ao'])};
+        const KEYS = ${JSON.stringify(['paint', 'decal', 'ao', 'aoCast'])};
         return { along: ${along}, tiles: far.length, changed: share((k) => KEYS.includes(k)), objects: share((k) => !KEYS.includes(k)) };
       })()`);
       spots.push(r);

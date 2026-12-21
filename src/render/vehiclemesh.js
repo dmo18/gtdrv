@@ -309,12 +309,19 @@ function attemptModel(spec, key, n) {
     return new Promise((r) => setTimeout(r, STREAM.pause[n])).then(() => attemptModel(spec, key, n + 1));
   });
 }
+// Model requests still in flight (tools: the visual regression capture
+// waits for them, so whether a car shows its model does not depend on how
+// fast the runner loaded it).
+let inFlight = 0;
+export function vehicleModelsPending() { return inFlight; }
+export function vehicleModelsIdle() { return Promise.allSettled([...requests.values()]).then(() => inFlight); }
 export function requestVehicleModel(spec) {
   if (!streaming || !spec) return null;
   const key = modelKey(spec);
   if (!hasAuthored(key)) return null;
   if (requests.has(key)) return requests.get(key);
-  const p = attemptModel(spec, key, 0);
+  inFlight++;
+  const p = attemptModel(spec, key, 0).finally(() => { inFlight--; });
   requests.set(key, p);
   return p;
 }

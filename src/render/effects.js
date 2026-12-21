@@ -1745,6 +1745,12 @@ export function createEffects(game) {
       stepPool(A, dt);
       stepPool(B, dt);
     },
+    // The cars' reflection map and its strength now, not at the next 16th
+    // frame (tools: a picture right after a scene's sky or studio changed;
+    // on Low a blue car drew near white in one capture and not the next).
+    refreshEnv() {
+      updateEnv();
+    },
     render() {
       const h = Number.isFinite(game.clock) ? game.clock : 12;
       night = nightAt(h);

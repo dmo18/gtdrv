@@ -320,13 +320,13 @@ class QuarterBuilder {
   }
 }
 const FACADES = ['glass', 'brick', 'office', 'stucco', 'siding', 'corrugated', 'roofing', 'shopfront', 'havana'];
-const QUARTERED = new Set(['plain', 'treeDetail', 'props', 'ao', 'lotSolid', 'trim', ...FACADES]);
+const QUARTERED = new Set(['plain', 'treeDetail', 'props', 'ao', 'aoCast', 'lotSolid', 'trim', ...FACADES]);
 // Quartered builders drawn as one mesh per tile (fewer draws; the
 // quarters only split the shadow proxies, or cull too little to pay).
 // The props (with the trim merged in) are drawn by quarter (0.13.8), so
 // a quarter past PROPS_R is left out: they were 50k of the 290k
 // triangles of the Downtown street view, most of them far off.
-const ONE_MESH = new Set(['ao', 'lotSolid', 'trim', ...FACADES]);
+const ONE_MESH = new Set(['ao', 'aoCast', 'lotSolid', 'trim', ...FACADES]);
 
 // The shadow casters of a tile (the solid, opaque ones) cast through
 // one position-only proxy mesh per quarter on SHADOW_LAYER (the sun's
@@ -649,7 +649,7 @@ function shadeHexF(hex, f) {
 // plus street props on their own (hidden at the middle level).
 const TILE_KEYS = [
   ['asphalt', true, 8], ['ground', true, 6], ['land', true, 10], ['sidewalk', true, 4.8], ['grass', true, 10], ['wood', true, 2],
-  ['paint', true, 2], ['decal', true, 1], ['ao', false, 1], ['plain', false, 1], ['detail', true, 1], ['glow', false, 1],
+  ['paint', true, 2], ['decal', true, 1], ['ao', false, 1], ['aoCast', false, 1], ['plain', false, 1], ['detail', true, 1], ['glow', false, 1],
   ['glass', true, 1], ['brick', true, 1], ['office', true, 1], ['stucco', true, 1], ['siding', true, 1], ['corrugated', true, 1],
   ['roofing', true, 1], ['shopfront', true, 1], ['props', false, 1], ['propsDetail', true, 1], ['havana', true, 1], ['treeDetail', true, 1],
   ['sand', true, 6], ['lotSolid', false, 1], ['trim', false, 1],
@@ -660,7 +660,7 @@ function tileMeshPlan(M) {
   return [
     ['asphalt', M.asphaltMat, ground], ['ground', M.groundMat, ground], ['land', M.landMat, ground], ['sidewalk', M.sidewalkMat, ground],
     ['grass', M.grassMat, ground], ['wood', M.woodMat, ground],
-    ['paint', M.paintMat, { order: 1, receive: true }, true], ['decal', M.decalMat, { order: 2, receive: true }, true], ['ao', M.aoMat, { order: 3 }, true],
+    ['paint', M.paintMat, { order: 1, receive: true }, true], ['decal', M.decalMat, { order: 2, receive: true }, true], ['ao', M.aoMat, { order: 3 }, true], ['aoCast', M.aoCastMat, { order: 3 }, true],
     ['plain', M.plainMat, solid], ['detail', M.detailMat, solid, true], ['glow', M.glowMat, {}, true],
     ['glass', M.glass, { ...solid, name: 'facade-glass' }], ['brick', M.brick, { ...solid, name: 'facade-brick' }],
     ['office', M.office, { ...solid, name: 'facade-office' }], ['stucco', M.stucco, { ...solid, name: 'facade-stucco' }],
@@ -1195,7 +1195,7 @@ export function buildRealCity(city, collision, opts = {}) {
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = workNow(); }
         if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
         // Low tier building shadows reach past the tile's own buildings (castshade.js).
-        if (key === 'ao' && holder[0] && holder[0].geometry.boundingSphere) holder[0].geometry.boundingSphere.radius += CAST_REACH;
+        if (key === 'aoCast' && holder[0] && holder[0].geometry.boundingSphere) holder[0].geometry.boundingSphere.radius += CAST_REACH;
         put(holder[0], isSmall);
       }
       for (const k of [key, ...extra]) {
