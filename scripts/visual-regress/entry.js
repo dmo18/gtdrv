@@ -208,6 +208,7 @@ window.__vr = {
   hold() {
     const g = G();
     g.loop.stop();
+    window.__vrFrozen = false; // capture.mjs: the world paused until now
     wrapRender();
     if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; if (g.resize) g.resize(); }
     for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first']) g.progress.medals['hint_' + k] = 'bronze';

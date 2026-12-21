@@ -101,6 +101,24 @@ async function captureTier(browser, base, tier, failures) {
   page.on('pageerror', (e) => errors.push(String(e.message || e).slice(0, 200)));
   // The tier comes from the saved setting (no first-run quality probe).
   await page.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })), TIERS[tier]);
+  // The world stands still from the moment the game exists until hold():
+  // the steps a runner managed while it loaded (more on a fast one) moved the
+  // traffic, and the same build's pictures differed by a car (PR 279
+  // determinism, hud-drive and street-day). Paused, only the always-on
+  // systems run (streaming, the interface); drawing and loading go on.
+  await page.addInitScript(() => {
+    let g = null;
+    Object.defineProperty(window, '__rw', {
+      configurable: true,
+      get: () => g,
+      set(v) {
+        g = v;
+        if (!v || window.__vrFrozen === false) return;
+        let p = !!v.paused;
+        Object.defineProperty(v, 'paused', { configurable: true, enumerable: true, get: () => window.__vrFrozen !== false || p, set(x) { p = x; } });
+      },
+    });
+  });
   const t0 = Date.now();
   await page.goto(base + '/?autostart');
   await page.waitForFunction(() => window.__lab && window.__lab.ready() && window.__vr, null, { timeout: 300000 });
