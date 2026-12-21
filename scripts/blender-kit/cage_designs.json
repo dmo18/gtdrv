@@ -675,7 +675,14 @@
         0.56
       ],
       "bladeTall": 0.05,
-      "glassOpacity": 0.32
+      "glassOpacity": 0.32,
+      "seats": [
+        -0.4
+      ],
+      "tonneau": [
+        -0.62,
+        -1.78
+      ]
     },
     "final": {
       "length": 4.95,

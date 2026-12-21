@@ -934,6 +934,9 @@ def main():
         x0, x1 = T['topless']
         zc = belt_z(0.0) + 0.03
         _carve(body, block('topcut', 'black', (x1, -HW + 0.07, zc), (x0, HW - 0.07, 3.0)), 'dash', 'topcut', ('EXACT', 'FLOAT'))
+        if T.get('tonneau'):           # painted hard cover over the rear of the open cabin (two-seater)
+            t0, t1 = T['tonneau']
+            parts.append(block('tonneau', 'paint', (t1, -HW + 0.09, zc - 0.06), (t0, HW - 0.09, zc + 0.015), 0.03, 2))
         for xs in T.get('seats', (-0.35, -1.15)):
             for s in (1, -1):
                 parts.append(block('seat', 'dash', (xs - 0.12, s * 0.38 - 0.22, zc - 0.25), (xs + 0.02, s * 0.38 + 0.22, zc + 0.24), 0.05, 2))
