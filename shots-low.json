@@ -1,0 +1,114 @@
+{
+ "columns": [
+  {
+   "name": "production",
+   "tree": "/home/runner/work/gtdrv/gtdrv",
+   "label": "Production"
+  },
+  {
+   "name": "kit",
+   "tree": "/home/runner/work/gtdrv/gtdrv/build/kit-trial/tree-kit",
+   "label": "Construction kit"
+  }
+ ],
+ "pairs": [
+  [
+   "muscle",
+   "redtail"
+  ]
+ ],
+ "shots": [
+  {
+   "column": "production",
+   "file": "muscle_close_13.jpg",
+   "spec": "muscle",
+   "hour": 13,
+   "view": "close",
+   "id": "muscle",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 39169,
+   "draws": 5,
+   "size": [
+    4.85,
+    1.362,
+    1.904
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "muscle_medium_13.jpg",
+   "spec": "muscle",
+   "hour": 13,
+   "view": "medium",
+   "id": "muscle",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 39169,
+   "draws": 5,
+   "size": [
+    4.85,
+    1.362,
+    1.904
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "muscle_close_13.jpg",
+   "spec": "muscle",
+   "hour": 13,
+   "view": "close",
+   "id": "muscle",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28267,
+   "draws": 5,
+   "size": [
+    4.81,
+    1.385,
+    1.92
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "muscle_medium_13.jpg",
+   "spec": "muscle",
+   "hour": 13,
+   "view": "medium",
+   "id": "muscle",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28267,
+   "draws": 5,
+   "size": [
+    4.81,
+    1.385,
+    1.92
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  }
+ ]
+}
