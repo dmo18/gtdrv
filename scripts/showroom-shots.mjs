@@ -119,7 +119,7 @@ try {
         if (big) { const d = big.getContext('2d').getImageData(0, 0, big.width, big.height).data; for (let k = 0; k < d.length; k += 16) sum = (sum * 31 + d[k]) >>> 0; }
         const clipped = [...document.querySelectorAll('.rw-store-stats small, .rw-store-stats span, .rw-store-dname b, .rw-store-finish, .rw-store-dsub span, .rw-store-dsub b, .rw-store-vid, .rw-store-earn b, .rw-store-earn small')].filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent);
         // BUY and BACK fully on screen, and the status line shown.
-        const off = ['.rw-store-buy', '.rw-store-back', '.rw-store-dsub'].filter((q) => { const e = document.querySelector(q); const b = e && e.getBoundingClientRect(); return !b || b.height < 1 || b.bottom > innerHeight || b.top < 0; });
+        const off = ['.rw-store-buy', '.rw-store-close', '.rw-store-dsub'].filter((q) => { const e = document.querySelector(q); const b = e && e.getBoundingClientRect(); return !b || b.height < 1 || b.bottom > innerHeight || b.top < 0; });
         // The paints never run into the right pane, and the foot stays inside the panel.
         const pr = document.querySelector('.rw-store-paints').getBoundingClientRect(), dr = document.querySelector('.rw-store-dr').getBoundingClientRect();
         const fb = document.querySelector('.rw-store-dfoot').getBoundingClientRect();

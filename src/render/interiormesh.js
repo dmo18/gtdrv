@@ -8,6 +8,10 @@
 //   lit   every solid surface, one vertex colored mesh drawn through an
 //         InstancedMesh of one: the material settings of the crowd
 //         (render/crowd.js), so it shares that program.
+//         The showroom's room and furniture come from Blender with their
+//         light baked in (scripts/blender-room/, loadRoomModel): the same
+//         mesh and material, its normals all up, so the two lights are one
+//         plain gain that BAKE_GAIN takes out again.
 //   glow  lamps, neon, the sign's letters, window panes, light shafts and
 //         the polished floor's colored reflections: one unlit see-through
 //         vertex colored mesh with the settings of the street signs
@@ -16,7 +20,8 @@
 // Built on entry, disposed on exit; update(dt) only moves what exists.
 import * as THREE from 'three';
 import { createPersonMesh, updatePersonMesh, releasePersonMesh, PERSON_PALETTES } from './personmesh.js';
-import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, requestVehicleModel } from './vehiclemesh.js';
+import { decodeRoom } from './roompack.js';
 import { createCarMirror } from './carmirror.js';
 import { createWalker } from '../entities/onfoot.js';
 import { createVehicle } from '../entities/vehicle.js';
@@ -175,11 +180,20 @@ function createKit() {
     tri, htri, quad, sheet, box, lathe, cyl, bar, gtri, gquad, gdisc, gring, gband, gcone,
     get litTriangles() { return lp.length / 9; },
     get glowTriangles() { return gp.length / 9; },
-    build() {
+    // bakedP, bakedC (optional): triangles that carry their own light, put first with normals straight up.
+    build(bakedP = null, bakedC = null) {
       const lit = new THREE.BufferGeometry();
-      lit.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lp), 3));
-      lit.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(ln), 3));
-      lit.setAttribute('color', new THREE.BufferAttribute(new Float32Array(lc), 3));
+      const nb = bakedP ? bakedP.length : 0;
+      const pos = new Float32Array(nb + lp.length), nrm = new Float32Array(nb + ln.length), colr = new Float32Array(nb + lc.length);
+      if (nb) {
+        pos.set(bakedP);
+        colr.set(bakedC);
+        for (let i = 1; i < nb; i += 3) nrm[i] = 1;
+      }
+      pos.set(lp, nb); nrm.set(ln, nb); colr.set(lc, nb);
+      lit.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      lit.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      lit.setAttribute('color', new THREE.BufferAttribute(colr, 3));
       const glow = new THREE.BufferGeometry();
       glow.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gp), 3));
       glow.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gc), 4));
@@ -974,6 +988,21 @@ const BUILD = {
 };
 const FLOORS = { tile: 1, concrete: 1, wood: 1 };
 
+// ---- the room made in Blender --------------------------------------------------------
+// What the game still draws itself in a modeled room: the parts that move, glow or mirror the car.
+const OWN = new Set(['plinth', 'spot', 'sign']);
+// The showroom's lights on a surface facing up (systems/interiors.js KEY, FILL_I), over pi: baked light
+// is divided by this, so it shows as it was baked.
+const BAKE_GAIN = [1 / 1.2, 1 / 1.17, 1 / 1.15];
+const MODELS = { showroom: () => import('./rooms/showroom.gen.js') };
+const models = new Map();
+/** Load the modeled room of a shop ahead of the first visit (a file of the game's own, kept offline). True when it is in. */
+export function loadRoomModel(id) {
+  if (models.get(id)) return Promise.resolve(true);
+  if (!MODELS[id]) return Promise.resolve(false);
+  return MODELS[id]().then((m) => { models.set(id, m); return true; }, () => false);
+}
+
 /**
  * The room's two meshes as geometry (no scene needed): { lit, glow,
  * litTriangles, glowTriangles }. `night` (0..1) closes the windows to the dark.
@@ -982,6 +1011,16 @@ export function buildRoomGeometry(layout, night = 0) {
   const K = createKit();
   const rng = createRng(4021 + layout.id.length * 31);
   const dark = night > 0.5;
+  const model = models.get(layout.id);
+  if (model) {
+    const { positions, colors, triangles } = decodeRoom(model.HEAD, model.DATA, night);
+    for (let i = 0; i < colors.length; i++) colors[i] = Math.min(1.5, colors[i] * BAKE_GAIN[i % 3]);
+    glassStage(K, layout);
+    for (const p of layout.props) if (OWN.has(p.kind)) BUILD[p.kind](K, layout, p.kind === 'sign' ? { ...p, board: false } : p, rng);
+    floorMarks(K, layout);
+    const g = K.build(positions, colors);
+    return { lit: g.lit, glow: g.glow, litTriangles: K.litTriangles + triangles, glowTriangles: K.glowTriangles, modeled: true };
+  }
   for (const b of layout.boxes) {
     if (FLOORS[b.color] && b.y < 0) {
       outside(layout.well, b.u - b.su / 2, b.v - b.sv / 2, b.u + b.su / 2, b.v + b.sv / 2, (u0, v0, u1, v1) => K.box((u0 + u1) / 2, (v0 + v1) / 2, b.y, u1 - u0, v1 - v0, b.sy, 'grout'));
@@ -1093,9 +1132,10 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
   const carMirror = layout.well && layout.display ? createCarMirror(layer) : null;
   if (carMirror) scene.add(carMirror.group);
   const syncMirror = () => carMirror.sync(carMesh, floorY + layout.display.y);
-  function setCar(specId, color) {
+  // dress(mesh): the player's own look and kit on it (systems/interiors.js); dressKey names them, so a change redraws.
+  function setCar(specId, color, dress = null, dressKey = '') {
     if (!layout.display) return false;
-    const key = specId + ':' + color;
+    const key = specId + ':' + color + (dressKey ? ':' + dressKey : '');
     if (key === carKey) return true;
     if (carMesh) {
       scene.remove(carMesh);
@@ -1107,9 +1147,13 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     cx = at.x; cz = at.z;
     car = createVehicle(specId, at.x, at.z, base + d.yaw + spin, null);
     car.color = color;
+    // The finest model the tier allows, as in the panel's pictures (render/carthumbs.js): one car everywhere.
+    car.driver = 'player';
+    requestVehicleModel(car.spec);
     car.px = car.x; car.pz = car.z; car.pheading = car.heading;
     car.y = car.py = floorY + d.y;
     carMesh = createVehicleMesh(car.spec, color);
+    if (dress) dress(carMesh);
     carMesh.traverse(onLayer);
     scene.add(carMesh);
     updateVehicleMesh(carMesh, car, 1, 0);
@@ -1129,6 +1173,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
   return {
     group,
     stats: { draws: 2 + people.length, triangles, litTriangles: geo.litTriangles, glowTriangles: geo.glowTriangles, boxes: layout.boxes.length, props: layout.props.length },
+    modeled: !!geo.modeled,
     counterPoint,
     setCar,
     get carKey() { return carKey; },

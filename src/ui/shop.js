@@ -1,4 +1,4 @@
-import { ensureUiTokens, uiIcon, backButton } from './tokens.js';
+import { ensureUiTokens, backButton } from './tokens.js';
 // The buy panel of a walk-in place (docs/DESIGN_SB.md D2): the car showroom
 // and the clothing shop. It only draws what core/shopstock.js panelView
 // says and reports taps; the weapons keep the wallet's own Shop panel
@@ -72,6 +72,8 @@ const CSS = `
 .rw-store-dmsg { flex: 1 1 auto; min-height: 0; overflow: hidden; font-size: 16px; line-height: 1.25; display: flex; align-items: center; }
 .rw-store-dfoot { flex: none; display: flex; gap: var(--ui-s2); margin-top: auto; }
 .rw-store-dfoot .rw-store-buy { flex: 2 1 0; }
+.rw-store-dfoot .rw-store-tune { flex: 1 1 0; min-width: 0; }
+.rw-store-head .rw-store-tune { max-width: 40%; }
 /* status of each car (owned, can buy, short of points, locked) on its tile and up close */
 .rw-store-item.rw-st-afford small { color: #ffc49e; }
 .rw-store-item.rw-st-short small { color: var(--ui-dim); }
@@ -174,7 +176,7 @@ export const THUMB_W = 256, THUMB_H = 112, BIG_W = 512, BIG_H = 288;
  * Returns { show(view, swatches, extra), hide(), isOpen(), pics(), showHowTo(card), hideHowTo() }
  * or null without a DOM.
  * swatches: optional { itemId: [colors] } drawn as dots on an item's line.
- * extra: optional { tune: true } shows the TUNE MY CAR button in the head.
+ * extra: optional { tune: 'Baywood Grand' } shows the Tune button for the car of that name.
  * pics(): { thumbs: { id: canvas }, big: canvas, card: picked car id or '' } for render/carthumbs.js.
  */
 /** What the panel's buttons were built for: the shop and its item ids in order. */
@@ -208,12 +210,17 @@ export function createShopPanel(uiRoot, handlers) {
   const head = mk('div', 'rw-store-head rw-ui-head', box);
   const titleEl = mk('h2', 'rw-ui-title', head);
   const balEl = mk('span', 'rw-store-bal rw-ui-chip', head);
-  // The showroom's way to the Tuning screen (systems/tuning.js) for the player's own car.
-  const tuneBtn = button('rw-store-tune rw-ui-btn', head, 'Tune my car', () => { if (handlers.onTune) handlers.onTune(); });
+  // The showroom's way to the Tuning screen (systems/tuning.js). It names the car it opens: in the head of
+  // the grid the car the player drove here, up close the owned car in the picture.
+  const tuneBtn = button('rw-store-tune rw-ui-btn', head, 'Tune', () => { if (handlers.onTune) handlers.onTune(); });
   tuneBtn.dataset.role = 'store-tune';
   tuneBtn.style.display = 'none';
-  // Back is first in the head (as in the pause menu and every panel), on screen in every view.
-  const closeBtn = backButton(document, head, 'Back', () => handlers.onClose(), 'Back: close the store');
+  // Back is first in the head (as in the pause menu and every panel), on screen in every view, and the only
+  // Back there is: from a car up close to all the cars, from there out of the panel.
+  const closeBtn = backButton(document, head, 'Back', () => {
+    if (cardId && handlers.onBack) handlers.onBack();
+    else handlers.onClose();
+  }, 'Back');
   closeBtn.classList.add('rw-store-close');
   closeBtn.dataset.role = 'store-close';
   const cols = mk('div', 'rw-store-cols', box);
@@ -270,12 +277,8 @@ export function createShopPanel(uiRoot, handlers) {
   finishes.dataset.role = 'store-finishes';
   const dmsg = mk('div', 'rw-store-dmsg', dr);
   dmsg.setAttribute('aria-live', 'polite');
-  const dfoot = mk('div', 'rw-store-dfoot', dr);
   // One BUY button: in the side pane (clothing), moved into the car up close (showroom).
-  const back = button('rw-store-btn rw-store-back rw-ui-btn', dfoot, '', () => { if (handlers.onBack) handlers.onBack(); });
-  back.innerHTML = uiIcon('back');
-  back.appendChild(document.createTextNode('Back'));
-  back.dataset.role = 'store-back';
+  const dfoot = mk('div', 'rw-store-dfoot', dr);
   // After a buy: where it is and how to drive it.
   const howto = mk('div', 'rw-store-howto', box);
   howto.setAttribute('role', 'dialog');
@@ -349,6 +352,8 @@ export function createShopPanel(uiRoot, handlers) {
     box.classList.toggle('rw-store-card', !!card);
     const home = card ? dfoot : foot;
     if (buyBtn.parentNode !== home) home.insertBefore(buyBtn, home.firstChild);
+    const tuneHome = card ? dfoot : head;
+    if (tuneBtn.parentNode !== tuneHome) tuneHome.appendChild(tuneBtn);
     if (!card) return;
     dnameB.textContent = card.name;
     dprice.textContent = card.priceText;
@@ -394,7 +399,10 @@ export function createShopPanel(uiRoot, handlers) {
   }
   return {
     show(view, swatches, extra) {
-      tuneBtn.style.display = extra && extra.tune ? '' : 'none';
+      const tune = (extra && extra.tune) || '';
+      tuneBtn.style.display = tune ? '' : 'none';
+      tuneBtn.textContent = view.card ? 'Tune' : 'Tune ' + tune;
+      tuneBtn.setAttribute('aria-label', 'Tune the ' + tune);
       // Built again when the shop or its list changes: a story outfit won
       // since the last visit hangs on the rail as a new line (the burn-in:
       // the panel had no button for it, threw, and the shop never opened again).
@@ -577,7 +585,7 @@ export function createShopHud(uiRoot, handlers = {}) {
     if (!point || !project(cam, point)) { off(T); return; }
     const W = uiRoot.clientWidth, H = uiRoot.clientHeight;
     if (S.behind || S.x < -W * 0.25 || S.x > W * 1.25 || S.y > H) { off(T); return; }
-    put(T, Math.max(130, Math.min(W - 130, S.x)), Math.max(88, Math.min(H - 40, S.y)));
+    put(T, Math.max(130, Math.min(W - 130, S.x)), Math.max(118, Math.min(H - 40, S.y)));
   }
 
   return {

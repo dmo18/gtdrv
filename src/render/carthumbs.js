@@ -90,8 +90,8 @@ export function createCarThumbs(renderer, scene, lights) {
   const mirror = createCarMirror(THUMB_LAYER, true);
   scene.add(mirror.group);
 
-  function build(specId, color) {
-    const k = specId + ':' + color;
+  function build(specId, color, dress, dressKey) {
+    const k = specId + ':' + color + ':' + dressKey;
     if (k === key && mesh) return true;
     drop();
     car = createVehicle(specId, 0, 0, 0, null);
@@ -101,6 +101,7 @@ export function createCarThumbs(renderer, scene, lights) {
     car.color = color;
     car.y = car.py = DOWN;
     mesh = createVehicleMesh(car.spec, color);
+    if (dress) dress(mesh);
     mesh.traverse(onLayer);
     scene.add(mesh);
     updateVehicleMesh(mesh, car, 1, 0);
@@ -126,8 +127,9 @@ export function createCarThumbs(renderer, scene, lights) {
   /**
    * Draw `specId` in `color` turned `yaw` (radians; about 0.6 is a three
    * quarter view from the front) into the 2D canvas. False when it cannot.
+   * dress(mesh) puts the player's own look and kit on it; dressKey names them.
    */
-  function draw(specId, color, canvas, yaw = 0.6) {
+  function draw(specId, color, canvas, yaw = 0.6, dress = null, dressKey = '') {
     const gl = renderer.domElement;
     const W = canvas && canvas.width | 0, H = canvas && canvas.height | 0;
     if (!W || !H || !gl.width || !gl.height) return false;
@@ -135,7 +137,7 @@ export function createCarThumbs(renderer, scene, lights) {
     const k = Math.min(1, gl.width / W, gl.height / H);
     const RW = Math.max(1, Math.floor(W * k)), RH = Math.max(1, Math.floor(H * k));
     const ctx = canvas.getContext('2d');
-    if (!ctx || !build(specId, color)) return false;
+    if (!ctx || !build(specId, color, dress, dressKey)) return false;
     // The car turns about its own middle; the camera stays on the far side of +x, a little above.
     car.heading = car.pheading = yaw;
     car.x = car.px = 0;

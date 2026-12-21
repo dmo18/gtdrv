@@ -130,12 +130,12 @@ test('panel: Buy is off when the balance is short, on when it is not', () => {
   for (const id of ['sedan', 'suv', 'pickup']) assert.equal(v.lines.find((l) => l.id === id).state, 'OWNED', id);
   carDeal(w, 0, 'compact', 0);
   v = panelView('showroom', w, 0, 'compact', 0);
-  assert.deepEqual([v.action.label, v.action.enabled], ['DELIVER', true]);
+  assert.deepEqual([v.action.label, v.action.enabled], ['Bring to the door', true]);
   assert.equal(v.lines.find((l) => l.id === 'compact').state, 'OWNED');
   // clothing: the worn outfit cannot be bought or worn again
   v = panelView('clothing', w, 0, 'street', 0);
   assert.equal(v.paints, null);
-  assert.deepEqual([v.action.label, v.action.enabled], ['WEAR', false]);
+  assert.deepEqual([v.action.label, v.action.enabled], ['Wear', false]);
   assert.equal(v.lines.find((l) => l.id === 'street').state, 'WEARING');
   v = panelView('clothing', w, 0, 'night', 0);
   assert.deepEqual([v.action.label, v.action.enabled], ['Buy ' + PRICES['outfit-night'].toLocaleString('en-US'), true]);
@@ -234,7 +234,7 @@ test('showroom: an earned car is never sold, and once owned it is delivered free
   w.owned.push(carKey('sunchaser'));
   const d = carDeal(w, 0, 'sunchaser', 3);
   assert.deepEqual([d.result, d.deliver, d.charged], [BUY_OWNED, true, 0]);
-  assert.equal(panelView('showroom', w, 0, 'sunchaser', 0).action.label, 'DELIVER');
+  assert.equal(panelView('showroom', w, 0, 'sunchaser', 0).action.label, 'Bring to the door');
 });
 
 test('showroom: the finish picked is the finish delivered, and only free finishes are offered', () => {
@@ -280,7 +280,7 @@ test('earned cars (owner decision 2026-12-16): never for points or videos, shown
   const owner = (key) => (key === 'car-sunchaser' ? { state: 'owned', earn: null } : { state: 'short', short: 10 });
   const w2 = { ...defaultWallet(), owned: ['car-sunchaser'] };
   const o = panelView('showroom', w2, 0, 'sunchaser', 0, 0, owner);
-  assert.deepEqual([o.action.label, o.card.earn, o.card.showColor], ['DELIVER', null, -1]);
+  assert.deepEqual([o.action.label, o.card.earn, o.card.showColor], ['Bring to the door', null, -1]);
 });
 
 test('showroom: optional videos show for a car on sale that the economy opens with videos', () => {

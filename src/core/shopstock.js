@@ -239,7 +239,8 @@ function offerVideos(offer, id) {
  * item (state text, flags), the action button and a message.
  * `sel` is the picked item id ('' = none), `paint` the picked paint,
  * `finish` the picked showroom finish (CAR_FINISHES index), `offer` the
- * economy's optional offer lookup (see carStatus).
+ * economy's optional offer lookup (see carStatus). A paint of -1 is the
+ * car as the player has it (an owned car nobody repainted here).
  */
 export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, offer = null, ex = null) {
   const b = balance(w, total);
@@ -265,17 +266,17 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
   const action = { label: 'Buy', enabled: false };
   let message = cars ? 'Pick a car, then a color' : 'Pick an outfit';
   if (cur) {
-    const paintName = cars ? ' in ' + CAR_PAINTS[paintIndex(paint)][0] + (finishIndex(finish) ? ' ' + CAR_FINISHES[finishIndex(finish)][0].toLowerCase() : '') : '';
+    const paintName = cars && paint >= 0 ? ' in ' + CAR_PAINTS[paintIndex(paint)][0] + (finishIndex(finish) ? ' ' + CAR_FINISHES[finishIndex(finish)][0].toLowerCase() : '') : '';
     if (cur.owned) {
-      action.label = cars ? 'DELIVER' : 'WEAR';
+      action.label = cars ? 'Bring to the door' : 'Wear';
       action.enabled = !cur.on;
-      message = cur.on ? 'You are wearing ' + cur.name : cars ? cur.name + paintName + ': yours, brought to the door for free' : cur.name + ' is yours';
+      message = cur.on ? 'You are wearing ' + cur.name : cars ? cur.name + paintName + ': yours. Colors are free' : cur.name + ' is yours';
     } else if (cars && cur.status === ST_LOCKED) {
       action.label = 'Locked';
       const g = earnedGoal(cur.id, ex, offerProgress(offer, cur.id));
       message = g && g.hint ? g.hint : cur.name + ': ' + cur.lock;
     } else if (cur.poor) {
-      action.label = 'Buy';
+      action.label = cars ? 'Need ' + fmt(cur.short) + ' more' : 'Buy';
       message = cars ? fmt(cur.short) + ' more points for the ' + cur.name : 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
     } else {
       action.label = 'Buy ' + fmt(cur.price);
@@ -297,7 +298,7 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
   } : null;
   return {
     title: SHOPS[shopId] ? SHOPS[shopId].title : '', balance: b, balanceText: fmt(b) + ' POINTS', lines, action, message,
-    paints: cars ? CAR_PAINTS : null, paint: paintIndex(paint), finishes: cars ? CAR_FINISHES : null, finish: finishIndex(finish), card,
+    paints: cars ? CAR_PAINTS : null, paint: paint < 0 ? -1 : paintIndex(paint), finishes: cars ? CAR_FINISHES : null, finish: finishIndex(finish), card,
   };
 }
 

@@ -107,7 +107,7 @@ export async function run(h) {
         camBad += toS.camBad;
         need(toS.left <= 0.6 && toS.s <= WALK_MAX_S.show, pl.id + ': walked to the car on show in ' + toS.s + ' s');
         const sh = await page.evaluate(() => { const t = document.querySelector('[data-role="shop-show-tag"]'); const r = t.getBoundingClientRect(); return r.x > -100 && r.x < innerWidth ? t.textContent : ''; });
-        need(/Cars on show/.test(sh), pl.id + ': the car on show has its tag (' + sh + ')');
+        need(/On show: /.test(sh), pl.id + ': the car on show has its tag (' + sh + ')');
         await h.shot(tag + '-' + pl.id + '-walk-show');
       }
       // Toward the front wall beside the door, then on toward the wall: the pull takes the player out.
@@ -208,7 +208,7 @@ export async function run(h) {
       const big = document.querySelector('.rw-store-big'), r = big.getBoundingClientRect();
       const bars = [...document.querySelectorAll('.rw-store-stats [data-stat]')].map((e) => e.dataset.stat);
       const buy = document.querySelector('.rw-store-dfoot .rw-store-buy').getBoundingClientRect();
-      const back = document.querySelector('.rw-store-back').getBoundingClientRect();
+      const back = document.querySelector('.rw-store-close').getBoundingClientRect();
       const fonts = [...document.querySelectorAll('.rw-store-detail *')].filter((e) => e.childElementCount === 0 && e.textContent.trim() && e.getClientRects().length).map((e) => parseFloat(getComputedStyle(e).fontSize));
       const box = document.querySelector('.rw-store-box').getBoundingClientRect();
       const d = big.getContext('2d').getImageData(0, 0, big.width, big.height).data;

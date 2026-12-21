@@ -161,6 +161,8 @@ export async function run(h) {
       await h.shot('panel-showroom-picked');
       await tap('.rw-store-buy');
       await h.shot('panel-showroom-bought');
+      await tap('.rw-store-ok'); // the how-to card
+      await tap('.rw-store-close'); // back to all the cars
       await tap('.rw-store-close');
     } else if (pl.id === 'gear') {
       price = PRICES['weapon-' + WEAPON]; ownedKey = 'weapon-' + WEAPON;

@@ -67,7 +67,7 @@ try {
     }
     await page.evaluate(() => window.__rw.tuning.close());
     if (w === 915) {
-      // The showroom counter: on foot inside Coral Motors, the store panel's TUNE MY CAR opens the screen for the car driven here.
+      // The showroom counter: on foot inside Coral Motors, the store panel's Tune button opens the screen for the car driven here.
       const s = await page.evaluate(() => {
         const g = window.__rw, it = g.interiors;
         const v = g.player.vehicle;
@@ -79,7 +79,7 @@ try {
         if (b) b.click();
         return { entered: true, shown, open: g.tuning.isOpen, car: g.tuning.view && g.tuning.isOpen ? g.tuning.view().car : '' };
       });
-      check(s.entered && s.shown && s.open, `showroom: TUNE MY CAR opens the screen (${JSON.stringify(s)})`);
+      check(s.entered && s.shown && s.open, `showroom: Tune opens the screen (${JSON.stringify(s)})`);
       await page.evaluate(() => { const g = window.__rw; g.tuning.pick('spoiler'); g.tuning.setDraft(2); });
       await page.waitForTimeout(400);
       await page.screenshot({ path: 'shots/tune-showroom.png' });
