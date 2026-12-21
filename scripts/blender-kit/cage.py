@@ -423,6 +423,47 @@ def side_slot(body, name, mat, xs, z0, z1, width, depth, nv=8):
     _carve(body, kit.new_obj(name, me), mat, name, ('FLOAT', 'EXACT'))
 
 
+def side_scoop(body, name, mat, x0, x1, z0, z1, depth, nu=14, nv=4):
+    """A sculpted side scoop cut into both flanks (sports cars): a wedge that
+    opens toward the rear axle, z0(t)..z1(t) over t = 0 front .. 1 rear, and
+    deepens toward the rear (depth(t)), so it reads as a real intake feeding
+    the rear wheels rather than a decal."""
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    me = bpy.data.meshes.new(name)
+    bm = bmesh.new()
+    for s in (1, -1):
+        out, inn = [], []
+        for r in range(nv + 1):
+            ro, ri = [], []
+            for c in range(nu + 1):
+                t = c / nu
+                x = x0 + (x1 - x0) * t
+                z = z0(t) + (z1(t) - z0(t)) * r / nv
+                hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))[0]
+                if hit is None:
+                    raise RuntimeError(f'{name}: ray missed the side at x={x:.3f} z={z:.3f}')
+                ro.append(bm.verts.new((hit.x, hit.y + s * 0.05, hit.z)))
+                ri.append(bm.verts.new((hit.x, hit.y - s * depth(t), hit.z)))
+            out.append(ro)
+            inn.append(ri)
+        def quad(q):
+            bm.faces.new(q)
+        for r in range(nv):
+            for c in range(nu):
+                quad((out[r][c], out[r][c + 1], out[r + 1][c + 1], out[r + 1][c]))
+                quad((inn[r][c], inn[r + 1][c], inn[r + 1][c + 1], inn[r][c + 1]))
+        for c in range(nu):
+            quad((out[0][c], inn[0][c], inn[0][c + 1], out[0][c + 1]))
+            quad((out[nv][c], out[nv][c + 1], inn[nv][c + 1], inn[nv][c]))
+        for r in range(nv):
+            quad((out[r][0], out[r + 1][0], inn[r + 1][0], inn[r][0]))
+            quad((out[r][nu], inn[r][nu], inn[r + 1][nu], out[r + 1][nu]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    _carve(body, kit.new_obj(name, me), mat, name, ('FLOAT', 'EXACT'))
+
+
 def _carve(body, cutter, mat, name, solvers=('EXACT', 'FLOAT')):
     m = kit.get_mat(mat)
     cutter.data.materials.append(m)
@@ -494,6 +535,12 @@ def details(body):
     pocket(body, 'diff_pk', 'black', -1, 0.38, 0.53, L(-0.74, -0.7), L(0.74, 0.7), 0.05, 31, 3, False)
     # door shut lines: front door leading edge, B-pillar split, rear door end
     side_slot(body, 'seam', 'black', tuple(T.get('seams', (0.98, -0.02, -0.98))), lambda x: 0.44, lambda x: belt_z(x) - 0.005, 0.006, 0.008, 4)
+    if T.get('scoop'):
+        # front of the scoop on the door, open end just ahead of the rear arch
+        x0, x1 = T['scoop']
+        zb0 = belt_z(x1)
+        side_scoop(body, 'scoop', 'gloss_black', x0, x1,
+                   lambda t: zb0 - 0.2 - 0.1 * t, lambda t: zb0 - 0.17 + 0.02 * t, lambda t: 0.004 + 0.05 * t ** 1.5)
     bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     out, glow = [], []
     # lenses on the pocket floors, inset from every edge
