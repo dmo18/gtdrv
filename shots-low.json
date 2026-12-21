@@ -25,10 +25,10 @@
    "hour": 13,
    "view": "close",
    "id": "convertible",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 30139,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8734,
    "draws": 5,
    "size": [
     4.993,
@@ -48,18 +48,39 @@
    "hour": 13,
    "view": "medium",
    "id": "convertible",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 30139,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3098,
+   "draws": 2,
    "size": [
-    4.993,
-    1.375,
-    1.86
+    4.992,
+    1.374,
+    1.887
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "convertible_far_13.jpg",
+   "spec": "convertible",
+   "hour": 13,
+   "view": "far",
+   "id": "convertible",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 998,
+   "draws": 2,
+   "size": [
+    4.991,
+    1.356,
+    1.887
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
@@ -71,15 +92,15 @@
    "hour": 13,
    "view": "close",
    "id": "convertible",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 27112,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7691,
    "draws": 5,
    "size": [
     4.961,
     1.38,
-    1.88
+    1.879
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -94,18 +115,39 @@
    "hour": 13,
    "view": "medium",
    "id": "convertible",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 27112,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3092,
+   "draws": 2,
    "size": [
-    4.961,
+    4.954,
     1.38,
-    1.88
+    1.876
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "convertible_far_13.jpg",
+   "spec": "convertible",
+   "hour": 13,
+   "view": "far",
+   "id": "convertible",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 992,
+   "draws": 2,
+   "size": [
+    4.934,
+    1.37,
+    1.87
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
