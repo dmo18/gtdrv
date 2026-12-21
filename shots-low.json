@@ -25,10 +25,10 @@
    "hour": 13,
    "view": "close",
    "id": "suv",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 41740,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 10191,
    "draws": 5,
    "size": [
     5.442,
@@ -48,18 +48,39 @@
    "hour": 13,
    "view": "medium",
    "id": "suv",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 41740,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3093,
+   "draws": 2,
    "size": [
-    5.442,
+    5.436,
     1.923,
-    2.16
+    2.146
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "suv_far_13.jpg",
+   "spec": "suv",
+   "hour": 13,
+   "view": "far",
+   "id": "suv",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 990,
+   "draws": 2,
+   "size": [
+    5.422,
+    1.912,
+    2.146
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
@@ -71,15 +92,15 @@
    "hour": 13,
    "view": "close",
    "id": "suv",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 28890,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7686,
    "draws": 5,
    "size": [
-    5.35,
+    5.352,
     1.722,
-    2.059
+    2.058
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -94,18 +115,39 @@
    "hour": 13,
    "view": "medium",
    "id": "suv",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 28890,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3096,
+   "draws": 2,
    "size": [
-    5.35,
-    1.722,
-    2.059
+    5.348,
+    1.721,
+    2.057
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "suv_far_13.jpg",
+   "spec": "suv",
+   "hour": 13,
+   "view": "far",
+   "id": "suv",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 992,
+   "draws": 2,
+   "size": [
+    5.328,
+    1.708,
+    2.054
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
