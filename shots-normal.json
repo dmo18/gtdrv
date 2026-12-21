@@ -213,7 +213,7 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29261,
+   "tris": 28894,
    "draws": 5,
    "size": [
     5.35,
@@ -236,7 +236,7 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29261,
+   "tris": 28894,
    "draws": 5,
    "size": [
     5.35,
@@ -259,7 +259,7 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29261,
+   "tris": 28894,
    "draws": 5,
    "size": [
     5.35,
@@ -374,7 +374,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16175,
+   "tris": 16160,
    "draws": 10,
    "size": [
     5.35,
