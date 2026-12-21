@@ -38,6 +38,7 @@ jobs:
           - { design: cartway, spec: van, env: cartway }
           - { design: shoreline, spec: convertible, env: shoreline }
           - { design: homestead, spec: minivan, env: homestead }
+          - { design: cab, spec: taxi, env: cab }
     env:
       CAGE_DESIGN: ${{ matrix.env }}
       M: ${{ matrix.design }}
@@ -79,7 +80,7 @@ jobs:
           node scripts/blender-kit/trial.mjs $S=$M --no-v6 --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
           mkdir -p lab/game/normal && cp build/kit-trial/shots/kit/*.jpg lab/game/normal/ && mkdir -p lab/game/production && cp build/kit-trial/shots/production/*.jpg lab/game/production/
           cp build/kit-trial/shots.json lab/shots-normal.json
-          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium,far
           mkdir -p lab/game/low && for f in build/kit-trial/shots/kit/*.jpg; do cp "$f" lab/game/low/; done
           for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
           cp build/kit-trial/shots.json lab/shots-low.json
@@ -103,12 +104,15 @@ jobs:
             add "$v checkpoint B" "$RUNNER_TEMP/ckb/game/normal/${S}_$v.jpg"
             add "$v revised B" "game/normal/${S}_$v.jpg"
           done
-          for v in close_13 medium_13; do
+          for v in close_13 medium_13 far_13; do
             add "Low $v production" "game/low/production-${S}_$v.jpg"
             add "Low $v checkpoint B" "$RUNNER_TEMP/ckb/game/low/${S}_$v.jpg"
             add "Low $v revised B" "game/low/${S}_$v.jpg"
           done
           montage -label '%t' "${rows[@]}" -tile 3x -geometry 560x252+3+3 -pointsize 14 -fill '#dddddd' -background '#202020' sheet-matched.jpg
+          # the review card: production beside the candidate, day, night, chase and each Low level
+          sub=$(python3 -c "import json;m=json.load(open('measure.json'));print(f\"{m['length']:.2f} x {m['width']:.2f} x {m['height']:.2f} m  |  {m['trianglesNearAssembled']:,} tris near  |  run $GITHUB_RUN_ID\")")
+          python ../scripts/blender-kit/card.py . "$S" "${M^}  |  $S" "$sub" card.jpg
           echo '{' > diff.json; first=1
           for f in surface/*.png stages/*.png; do
             p="$RUNNER_TEMP/prev/$f"; [ -f "$p" ] || continue

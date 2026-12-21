@@ -6,7 +6,7 @@
 //   [--v6 cartway=<gen.js>] a prebuilt V6 candidate (another branch) for the V6 column
 //   [--color 0xd9803a] paint both columns in one of the spec's colors;
 //   [--no-v6] production vs kit only; [--quality 0] Low graphics (default 1, Normal)
-//   Views medium and close use the level the game picks at that distance (traffic).
+//   Views close, medium and far force the near (non-hero), L1 and L2 levels.
 //
 // Needs build/blender-kit/<model>.gen.js (scripts/blender-kit/pack.mjs). The V6
 // column is built from scripts/vehicle-lab-v6/designs/<model>.mjs when that
@@ -83,6 +83,7 @@ function camera(view, c, L, H) {
     rear: [p(-8.2 * k, 0, 1.3 + 0.2 * H), p(0, 0, mid), 40],
     drive: [p(-(L / 2 + 4.2 + 1.2 * k), 0, H + 1.0), p(L, 0, H * 0.45), 60],
     medium: [p(30, -1, 2.6), p(0, 0, mid), 18 * k],
+    far: [p(70, -2, 4.0), p(0, 0, mid), 9 * k],
     close: [p(7.5 * k, 6 * k, 1.7), p(0, 0, mid), 50],
   }[view];
   return { x: V[0].x, y: V[0].y, z: V[0].z, tx: V[1].x, ty: V[1].y, tz: V[1].z, fov: V[2] };
@@ -116,7 +117,11 @@ for (const col of columns) {
       await page.evaluate((p) => window.__lab.place(p), [{ id: spec, ...spot }]);
       for (const view of views) {
         if (hour !== hours[0] && !['f3q', 'r3q', 'drive'].includes(view)) continue; // sunset and night: the three that matter
-        await page.evaluate(([v, med]) => { window.__lab.level(med ? 'auto' : 'near', true); window.__lab.camera(v); }, [camera(view, spot, S.length, S.height), view === 'medium' || view === 'close']);
+        // close, medium and far force the level the game uses at that range
+        // (near past the hero slot, L1, L2), so each level is shown and
+        // measured on its own; the hero views force the hero slot.
+        const lvl = { close: 'mid0', medium: 'medium', far: 'distant' }[view] || 'near';
+        await page.evaluate(([v, l]) => { window.__lab.level(l, l === 'near'); window.__lab.camera(v); }, [camera(view, spot, S.length, S.height), lvl]);
         const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
         const file = `${spec}_${view}_${String(hour).replace('.', 'h')}.jpg`;
         await page.screenshot({ path: join(out, 'shots', col.name, file), type: 'jpeg', quality: 88, timeout: 90000 });

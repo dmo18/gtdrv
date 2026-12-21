@@ -613,6 +613,32 @@ def details(body):
             if len(pts) > 3:
                 out.append(tube('dlo', 'chrome', pts, 0.007, 4))
     # integrated roof spoiler over the back glass
+    if T.get('checker'):                  # taxi checker band along both sides
+        xa, xb = T['checker']
+        me = bpy.data.meshes.new('checker')
+        bm = bmesh.new()
+        sq = 0.07
+        n = int((xa - xb) / sq)
+        for s in (1, -1):
+            for r in range(2):
+                for c in range(n):
+                    if (r + c) % 2:
+                        continue
+                    x0 = xa - c * sq
+                    zb = belt_z(x0) - 0.16 + r * sq
+                    q = []
+                    for (x, z) in ((x0, zb), (x0 - sq, zb), (x0 - sq, zb + sq), (x0, zb + sq)):
+                        hit = bvh.ray_cast((x, s * 3.0, z), (0, -s, 0))[0]
+                        if hit is None:
+                            q = None
+                            break
+                        q.append(bm.verts.new((hit.x, hit.y + s * 0.003, hit.z)))
+                    if q:
+                        bm.faces.new(q if s > 0 else q[::-1])
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.to_mesh(me)
+        bm.free()
+        out.append(kit._finish(kit.new_obj('checker', me), 'stripe', False))
     if T.get('roofSign'):                 # taxi sign on the roof centre
         zr = roof_z(-0.35)
         out.append(block('sign', 'sign', (-0.55, -0.32, zr - 0.02), (-0.15, 0.32, zr + 0.16), 0.03, 2))
