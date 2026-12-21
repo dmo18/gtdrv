@@ -52,11 +52,13 @@ owner.
 
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256). Generator `scripts/blender-kit/cage.py`,
-per-car designs in `cage_designs.json` (tallgrass, kestrel, sandpiper, brigham,
-redtail, marlow, avenel), workflow `tallgrass-lab.yml` renders each in game beside
-production. Cards: project files `blender-fleet/overnight/` (run 50719375502).
-Nothing promoted; needs D's per-car approval, then hand PR 256 to the integration
-owner. Tallgrass also awaits Codex review and D's height decision (1.92 spec vs 1.72 built).
+designs `cage_designs.json`, workflow `tallgrass-lab.yml` (one job per car, card.jpg on
+`review/<car>-lab`). Review page for Codex: `docs/vehicle-review/README.md`.
+After Codex review 2026-12-21: lab covers Tallgrass, Shoreline, Brigham, Sandpiper,
+Avenel, Cab only (approve-with-fixes); the other six were rejected for category
+and production keeps them. Nothing promoted; needs D's per-car approval, then hand
+PR 256 to the integration owner. Tallgrass built at 1.72 m: collision, seat and
+camera still to adjust before promotion.
 
 ## Look matched to D's reference videos (2026-12-20, thread "Match visuals to reference videos")
 - Live in **0.58.49** (PR 246, merged bc7e302): new games start at 10:30
