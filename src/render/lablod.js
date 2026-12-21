@@ -601,6 +601,183 @@ export function nearWheel(wheel, budget) {
   return merged([rim, tire]);
 }
 
+// The Low and distant levels can draw a lamp from its outline instead of
+// its collapse. A thin lamp strip collapsed to a few triangles shrank to a
+// sliver, often under the coarser body (Kestrel: the head lamps all but
+// vanished past 30 m, Codex review 2026-12-21). For each flat lamp island
+// (normals mostly agree, convex outline seen along the mean normal close to
+// the lamp's own area) the outline is trimmed to the triangles the collapse
+// gave that island (smallest corner first), moved clear of the level's body
+// and fanned. It replaces the collapse only where a street camera sees
+// clearly more lamp: the triangle count never grows, and wrap-around tails,
+// marker rows and lamps the collapse already kept stay as they were.
+// Build time only; deterministic.
+const FLAT_NORMAL = 0.6, FLAT_FILL = 1.25, OUTLINE_GAIN = 1.15;
+function lampIslands(lamps) {
+  const g = gather([lamps]);
+  const P = g.pos, I = g.idx, nv = P.length / 3;
+  const root = new Int32Array(nv);
+  for (let i = 0; i < nv; i++) root[i] = i;
+  const find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) root[Math.max(a, b)] = Math.min(a, b); };
+  const seen = new Map();
+  for (let i = 0; i < nv; i++) {
+    const key = Math.round(P[i * 3] * 500) + ',' + Math.round(P[i * 3 + 1] * 500) + ',' + Math.round(P[i * 3 + 2] * 500);
+    if (seen.has(key)) join(i, seen.get(key)); else seen.set(key, i);
+  }
+  for (let t = 0; t < I.length; t += 3) { join(I[t], I[t + 1]); join(I[t], I[t + 2]); }
+  const isl = new Map();
+  for (let t = 0; t < I.length; t += 3) {
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const ar = Math.hypot(nx, ny, nz) / 2;
+    const r = find(I[t]);
+    let s = isl.get(r);
+    if (!s) isl.set(r, (s = { r, area: 0, n: [0, 0, 0], col: [0, 0, 0], verts: new Set(), lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }));
+    s.area += ar; s.n[0] += nx / 2; s.n[1] += ny / 2; s.n[2] += nz / 2;
+    for (const k of [I[t], I[t + 1], I[t + 2]]) {
+      s.verts.add(k);
+      for (let j = 0; j < 3; j++) {
+        s.col[j] += (g.col[k * 3 + j] * ar) / 3;
+        s.lo[j] = Math.min(s.lo[j], P[k * 3 + j]); s.hi[j] = Math.max(s.hi[j], P[k * 3 + j]);
+      }
+    }
+  }
+  const flat = [];
+  for (const s of [...isl.values()].sort((a, b) => b.area - a.area || a.r - b.r)) {
+    const nl = Math.hypot(...s.n);
+    if (!(s.area > 1e-6) || nl < FLAT_NORMAL * s.area) continue;
+    const n = s.n.map((v) => v / nl);
+    const ax = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = [n[1] * ax[2] - n[2] * ax[1], n[2] * ax[0] - n[0] * ax[2], n[0] * ax[1] - n[1] * ax[0]];
+    const ul = Math.hypot(...u); u[0] /= ul; u[1] /= ul; u[2] /= ul;
+    const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    const pts = [...s.verts].sort((a, b) => a - b).map((k) => {
+      const x = P[k * 3], y = P[k * 3 + 1], z = P[k * 3 + 2];
+      return { k, a: x * u[0] + y * u[1] + z * u[2], b: x * v[0] + y * v[1] + z * v[2] };
+    }).sort((p, q) => p.a - q.a || p.b - q.b || p.k - q.k);
+    // Convex outline (monotone chain), counter-clockwise around n.
+    const lo = [], hi = [];
+    for (const p of pts) { while (lo.length > 1 && cross2(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length > 1 && cross2(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+    const hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+    if (hull.length < 3) continue;
+    let hullArea = 0;
+    for (let i = 1; i < hull.length - 1; i++) hullArea += cross2(hull[0], hull[i], hull[i + 1]) / 2;
+    if (hullArea > FLAT_FILL * nl) continue;
+    // Seen from a street camera: straight ahead or behind (or from the side
+    // for a side lamp), a little from above.
+    const side = Math.abs(n[2]) > Math.abs(n[0]);
+    const view = side ? [0, 0.1, Math.sign(n[2])] : [Math.sign(n[0]), 0.1, 0];
+    const vl = Math.hypot(...view);
+    flat.push({ ...s, n, hull, view: view.map((x) => x / vl), corners: hull.map((p) => [P[p.k * 3], P[p.k * 3 + 1], P[p.k * 3 + 2]]) });
+  }
+  return flat;
+}
+const cross2 = (o, p, q) => (p.a - o.a) * (q.b - o.b) - (p.b - o.b) * (q.a - o.a);
+
+// Area of triangles `tris` (flat list of 9 numbers each) a camera along
+// `view` sees past `body`, from 10 samples per triangle.
+const SEE = [];
+for (let p = 0; p < 4; p++) for (let q = 0; q < 4 - p; q++) SEE.push([(p + 1 / 3) / 4, (q + 1 / 3) / 4]);
+function seenArea(tris, view, body) {
+  let seen = 0;
+  const o = [0, 0, 0];
+  for (let t = 0; t < tris.length; t += 9) {
+    const ux = tris[t + 3] - tris[t], uy = tris[t + 4] - tris[t + 1], uz = tris[t + 5] - tris[t + 2];
+    const vx = tris[t + 6] - tris[t], vy = tris[t + 7] - tris[t + 1], vz = tris[t + 8] - tris[t + 2];
+    const area = ((uy * vz - uz * vy) * view[0] + (uz * vx - ux * vz) * view[1] + (ux * vy - uy * vx) * view[2]) / 2;
+    if (area <= 0) continue;
+    let hits = 0;
+    for (const [e, f] of SEE) {
+      o[0] = tris[t] + ux * e + vx * f; o[1] = tris[t + 1] + uy * e + vy * f; o[2] = tris[t + 2] + uz * e + vz * f;
+      if (rayToBody(o, view, body) > 1) hits++;
+    }
+    seen += (area * hits) / SEE.length;
+  }
+  return seen;
+}
+
+// Distance along `d` from `o` to the nearest body triangle (Infinity if none).
+function rayToBody(o, d, body) {
+  const BP = body.position, BI = body.index;
+  let best = Infinity;
+  for (let t = 0; t < BI.length; t += 3) {
+    const a = BI[t] * 3, b = BI[t + 1] * 3, c = BI[t + 2] * 3;
+    const e1x = BP[b] - BP[a], e1y = BP[b + 1] - BP[a + 1], e1z = BP[b + 2] - BP[a + 2];
+    const e2x = BP[c] - BP[a], e2y = BP[c + 1] - BP[a + 1], e2z = BP[c + 2] - BP[a + 2];
+    const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
+    const det = e1x * px + e1y * py + e1z * pz;
+    if (Math.abs(det) < 1e-12) continue;
+    const sx = o[0] - BP[a], sy = o[1] - BP[a + 1], sz = o[2] - BP[a + 2];
+    const u = (sx * px + sy * py + sz * pz) / det;
+    if (u < 0 || u > 1) continue;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x;
+    const v = (d[0] * qx + d[1] * qy + d[2] * qz) / det;
+    if (v < 0 || u + v > 1) continue;
+    const dist = (e2x * qx + e2y * qy + e2z * qz) / det;
+    if (dist > 0 && dist < best) best = dist;
+  }
+  return best;
+}
+
+// One level's lamps: the collapse `lamp`, with each flat island whose
+// outline (same triangle count) is seen clearly better swapped in.
+function levelLamps(lamp, islands, body) {
+  const P = lamp.position, I = lamp.index, own = new Int32Array(I.length / 3).fill(-1);
+  for (let t = 0; t < I.length; t += 3) {
+    const c = [0, 1, 2].map((j) => (P[I[t] * 3 + j] + P[I[t + 1] * 3 + j] + P[I[t + 2] * 3 + j]) / 3);
+    own[t / 3] = islands.findIndex((s) => c.every((x, j) => x >= s.lo[j] - 0.01 && x <= s.hi[j] + 0.01));
+  }
+  const pos = [], nor = [], col = [], cls = [], idx = [], drop = new Set();
+  islands.forEach((s, w) => {
+    const mine = [];
+    for (let t = 0; t < I.length; t += 3) if (own[t / 3] === w) for (let j = 0; j < 3; j++) mine.push(P[I[t + j] * 3], P[I[t + j] * 3 + 1], P[I[t + j] * 3 + 2]);
+    const k = mine.length / 9;
+    if (!k) return;
+    const hull = s.hull.map((p, h) => ({ ...p, h }));
+    while (hull.length > k + 2) {
+      let w2 = 0, wa = Infinity;
+      for (let i = 0; i < hull.length; i++) {
+        const ar = Math.abs(cross2(hull[(i + hull.length - 1) % hull.length], hull[i], hull[(i + 1) % hull.length]));
+        if (ar < wa) { wa = ar; w2 = i; }
+      }
+      hull.splice(w2, 1);
+    }
+    const position = Float32Array.from(hull.flatMap((p) => s.corners[p.h]));
+    const normal = Float32Array.from(hull.flatMap(() => s.n));
+    clearOfBody({ position, normal }, body, 0.08);
+    const fan = [];
+    for (let i = 1; i < hull.length - 1; i++) for (const h of [0, i, i + 1]) fan.push(position[h * 3], position[h * 3 + 1], position[h * 3 + 2]);
+    if (seenArea(fan, s.view, body) < OUTLINE_GAIN * seenArea(mine, s.view, body) + 1e-5) return;
+    for (let t = 0; t < I.length; t += 3) if (own[t / 3] === w) drop.add(t);
+    const base = pos.length / 3, c = s.col.map((x) => x / s.area);
+    for (let h = 0; h < hull.length; h++) { pos.push(position[h * 3], position[h * 3 + 1], position[h * 3 + 2]); nor.push(...s.n); col.push(...c); cls.push(GLOW); }
+    for (let i = 1; i < hull.length - 1; i++) idx.push(base, base + i, base + i + 1);
+  });
+  if (!drop.size) return lamp;
+  const keep = [];
+  for (let t = 0; t < I.length; t += 3) if (!drop.has(t)) keep.push(I[t], I[t + 1], I[t + 2]);
+  return merged([{ ...lamp, index: Uint32Array.from(keep) },
+    { position: Float32Array.from(pos), normal: Float32Array.from(nor), color: Float32Array.from(col), cls: Float32Array.from(cls), index: Uint32Array.from(idx) }]);
+}
+
+// The coarser body closes the pocket a lamp is set into (the Kestrel's head
+// lamps sat up to 6 cm under the distant body). Each outline corner whose
+// outward ray meets the level's body within `cap` m moves out past it
+// (+4 mm). Hits further out are other parts of the car, not the pocket.
+function clearOfBody(lamp, body, cap) {
+  const LP = lamp.position, LN = lamp.normal, o = [0, 0, 0], d = [0, 0, 0];
+  for (let i = 0; i < LP.length; i += 3) {
+    for (let j = 0; j < 3; j++) { o[j] = LP[i + j]; d[j] = LN[i + j]; }
+    const best = rayToBody(o, d, body);
+    if (best <= cap) { const m = best + 0.004; for (let j = 0; j < 3; j++) LP[i + j] += d[j] * m; }
+  }
+  return lamp;
+}
+
 export function reduceFleet({ body, glass, lamps, wheel, at }) {
   const lampN = LEVELS.map((t) => Math.round(t * LAMP_SHARE)), wheelN = LEVELS.map((t) => Math.floor((t * WHEEL_SHARE) / at.length));
   // One collapse per part for all its levels (each level continues the last,
@@ -609,7 +786,10 @@ export function reduceFleet({ body, glass, lamps, wheel, at }) {
   const W = wheelN.map((t) => roundWheel(wheel, t));
   // The body takes what the lamps and the round wheels leave of each level.
   const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - (W[i].index.length / 3) * at.length)]);
-  const Lp = collapseLevels([lamps], lampN);
+  // The medium level keeps a collapse of the lamps (182 triangles hold their
+  // shape); the Low and distant levels draw their outlines.
+  const Lp = collapseLevels([lamps], lampN), islands = lampIslands(lamps);
+  for (const i of [1, 2]) Lp[i] = levelLamps(Lp[i], islands, B[i]);
   const wheelNear = nearWheel(wheel, LAB_WHEEL_TRIS);
   const [mid, low, far] = LEVELS.map((t, i) => merged([B[i], lift(Lp[i], LAMP_LIFT[i]), { ...W[i], at }]));
   return { near, wheel: wheelNear, mid, low, far };
