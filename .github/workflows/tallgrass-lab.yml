@@ -63,7 +63,7 @@ jobs:
         run: |
           python scripts/blender-kit/cage.py --out build/blender-kit/$M.json
           node scripts/blender-kit/pack.mjs $M
-          mkdir -p lab && cp build/blender-kit/$M.measure.json lab/measure.json
+          mkdir -p lab/candidate && cp build/blender-kit/$M.measure.json lab/measure.json && cp build/blender-kit/$M.gen.js lab/candidate/
       - name: Surface inspection and shading stages
         run: |
           python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint clay
@@ -146,3 +146,74 @@ jobs:
           git diff --cached --quiet && { echo 'unchanged'; exit 0; }
           git commit -q -m "$M lab for ${GITHUB_SHA::7}"
           git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review/$M-lab
+
+  # All candidates in one throwaway game tree (never committed): fit against
+  # the spec (collision box, seat, camera), Coral Motors with the delivered
+  # car's spec and paint checked, and the garage, before and after. Evidence
+  # for D's per-car decision, never a promotion.
+  candidates:
+    needs: lab
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq imagemagick >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-lab-${{ github.run_id }}'
+          path: labs
+      - name: Garage with production cars
+        run: |
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=production --cars=suv,crossover,sedan,midsize
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=production-2 --cars=convertible,taxi,suv,sedan --no-build
+      - name: Candidates into the throwaway tree, fit check
+        run: |
+          mkdir -p out
+          : > out/fit.md; fit=0
+          for p in tallgrass:suv sandpiper:crossover brigham:sedan avenel:midsize shoreline:convertible cab:taxi; do
+            d=${p%%:*}; s=${p##*:}
+            cp "labs/$d-lab-$GITHUB_RUN_ID/candidate/$d.gen.js" "src/render/models/$d.gen.js"
+            node scripts/blender-kit/fit-check.mjs "$s" "labs/$d-lab-$GITHUB_RUN_ID/measure.json" "$d" >> out/fit.md || fit=1
+          done
+          cat out/fit.md >> "$GITHUB_STEP_SUMMARY"
+          echo "fit=$fit" >> "$GITHUB_ENV"
+      - name: Coral Motors with the candidates (spec and paint of the delivered car)
+        run: |
+          node scripts/showroom-shots.mjs --sizes 915x412 --only suv,crossover,sedan,midsize,convertible 2>&1 | tee out/showroom.log
+          mkdir -p out/showroom && cp build/showroom/*.jpg build/showroom/report.json out/showroom/
+      - name: Garage with the candidates
+        if: always()
+        run: |
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=candidates --cars=suv,crossover,sedan,midsize --no-build
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=candidates-2 --cars=convertible,taxi,suv,sedan --no-build
+          cd out && montage -label '%f' garage/*.jpg -tile 2x -geometry 640x288+3+3 -pointsize 13 -fill '#dddddd' -background '#202020' sheet-garage.jpg
+          [ -d showroom ] && montage -label '%f' showroom/*.jpg -tile 3x -geometry 520x234+3+3 -pointsize 13 -fill '#dddddd' -background '#202020' sheet-showroom.jpg || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidates-${{ github.run_id }}
+          retention-days: 14
+          path: out/
+      - name: Publish to review/candidates-lab
+        if: always()
+        run: |
+          git fetch -q origin review/candidates-lab && git worktree add -q pub FETCH_HEAD || { git worktree add -q --detach pub && (cd pub && git checkout -q --orphan tmp && git rm -rqf .); }
+          rsync -a --delete --exclude .git out/ pub/
+          printf '# Cage candidates in one game tree\n\nRun %s/%s/actions/runs/%s at %s\n\nfit.md, sheet-showroom.jpg, sheet-garage.jpg, showroom/report.json\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > pub/README.md
+          cd pub
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet && { echo 'unchanged'; exit 0; }
+          git commit -q -m "candidates lab for ${GITHUB_SHA::7}"
+          git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review/candidates-lab
+      - name: Fail on a fit outside tolerance (not an exception)
+        if: always()
+        run: test "${fit:-0}" = 0
