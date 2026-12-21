@@ -86,6 +86,96 @@
    ]
   },
   {
+   "column": "production",
+   "file": "sedan_side2_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "side2",
+   "id": "sedan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9152,
+   "draws": 5,
+   "size": [
+    5.147,
+    1.472,
+    1.911
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sedan_sideclose_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "sideclose",
+   "id": "sedan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9152,
+   "draws": 5,
+   "size": [
+    5.147,
+    1.472,
+    1.911
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sedan_sidemedium_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "sidemedium",
+   "id": "sedan",
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 1500,
+   "draws": 2,
+   "size": [
+    5.143,
+    1.465,
+    1.865
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sedan_sidefar_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "sidefar",
+   "id": "sedan",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 1000,
+   "draws": 2,
+   "size": [
+    5.139,
+    1.463,
+    1.865
+   ],
+   "materials": [
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
    "column": "kit",
    "file": "sedan_close_13.jpg",
    "spec": "sedan",
@@ -136,6 +226,96 @@
    "spec": "sedan",
    "hour": 13,
    "view": "far",
+   "id": "sedan",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 990,
+   "draws": 2,
+   "size": [
+    5.093,
+    1.452,
+    1.841
+   ],
+   "materials": [
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sedan_side2_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "side2",
+   "id": "sedan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7655,
+   "draws": 5,
+   "size": [
+    5.111,
+    1.48,
+    1.849
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sedan_sideclose_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "sideclose",
+   "id": "sedan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7655,
+   "draws": 5,
+   "size": [
+    5.111,
+    1.48,
+    1.849
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sedan_sidemedium_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "sidemedium",
+   "id": "sedan",
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 1494,
+   "draws": 2,
+   "size": [
+    5.101,
+    1.475,
+    1.848
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sedan_sidefar_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "sidefar",
    "id": "sedan",
    "level": "distant",
    "source": "generated-lod",

@@ -13,6 +13,10 @@
 | close near | 9152 | 7655 | -16% | 5 | 5 | 3 | 3 |
 | medium medium | 3099 | 3084 | -0% | 2 | 2 | 2 | 2 |
 | far distant | 1000 | 990 | -1% | 2 | 2 | 2 | 2 |
+| side2 near | 9152 | 7655 | -16% | 5 | 5 | 3 | 3 |
+| sideclose near | 9152 | 7655 | -16% | 5 | 5 | 3 | 3 |
+| sidemedium medium | 1500 | 1494 | -0% | 2 | 2 | 2 | 2 |
+| sidefar distant | 1000 | 990 | -1% | 2 | 2 | 2 | 2 |
 
 Packed model (base64 module): production 610 KB, candidate 410 KB -33%
 
