@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VEHICLE_SPECS, createVehicle } from '../src/entities/vehicle.js';
-import { loadAuthored, authoredParts, hasAuthored } from '../src/render/authored.js';
+import { loadAuthored, authoredParts, hasAuthored, ROOF_SNAP_M } from '../src/render/authored.js';
 import { createVehicleMesh, updateVehicleMesh, setHeroDetail } from '../src/render/vehiclemesh.js';
 import { STARTER_SPEC } from '../src/core/wallet.js';
 
@@ -38,6 +38,29 @@ test('every packed car has a solid roof: no up-facing glass at roof height', asy
     assert.ok(m.glass.index.count > 0, `${id} keeps its windows`);
     const k = m.body.attributes.aCls;
     for (let i = 0; i < k.count; i++) assert.ok(Number.isFinite(k.getX(i)));
+  }
+});
+
+// Owner screenshot 0.58.61: the yellow sports car's paint roof ended in a
+// row of teeth over its dark back glass (the cut went by whole triangles).
+// A step of up to ROOF_SNAP_M (3 cm) at the cut is allowed.
+test('the solid roof ends in straight lines: no up-facing glass crosses the cut', async () => {
+  await loadAuthored();
+  const UP = 0.5, EPS = ROOF_SNAP_M + 1e-4;
+  for (const id of CARS) {
+    const m = authoredParts(id);
+    if (!m || !m.roofCut) continue;
+    const [x0, x1] = m.roofCut;
+    const gp = m.glass.attributes.position, I = m.glass.index.array;
+    for (let t = 0; t < I.length; t += 3) {
+      const a = I[t], b = I[t + 1], c = I[t + 2];
+      const ux = gp.getX(b) - gp.getX(a), uy = gp.getY(b) - gp.getY(a), uz = gp.getZ(b) - gp.getZ(a);
+      const vx = gp.getX(c) - gp.getX(a), vy = gp.getY(c) - gp.getY(a), vz = gp.getZ(c) - gp.getZ(a);
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz);
+      if (!(l > 1e-9 && ny / l > UP)) continue;
+      const lo = Math.min(gp.getX(a), gp.getX(b), gp.getX(c)), hi = Math.max(gp.getX(a), gp.getX(b), gp.getX(c));
+      assert.ok(hi <= x0 + EPS || lo >= x1 - EPS, `${id}: up-facing glass from x ${lo.toFixed(3)} to ${hi.toFixed(3)} reaches into the roof cut ${x0.toFixed(3)} to ${x1.toFixed(3)}`);
+    }
   }
 });
 
