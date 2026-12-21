@@ -186,8 +186,11 @@ jobs:
           echo "fit=$fit" >> "$GITHUB_ENV"
       - name: Coral Motors with the candidates (spec and paint of the delivered car)
         run: |
-          node scripts/showroom-shots.mjs --sizes 915x412 --only suv,crossover,sedan,midsize,convertible 2>&1 | tee out/showroom.log
+          set -o pipefail
+          ok=0
+          node scripts/showroom-shots.mjs --sizes 915x412,640x360 --only suv,crossover,sedan,midsize,convertible 2>&1 | tee out/showroom.log || ok=$?
           mkdir -p out/showroom && cp build/showroom/*.jpg build/showroom/report.json out/showroom/
+          exit $ok
       - name: Garage with the candidates
         if: always()
         run: |
