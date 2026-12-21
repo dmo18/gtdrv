@@ -25,15 +25,15 @@
    "hour": 13,
    "view": "close",
    "id": "crossover",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 33861,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8451,
    "draws": 5,
    "size": [
     4.8,
     1.703,
-    1.918
+    1.914
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -48,18 +48,39 @@
    "hour": 13,
    "view": "medium",
    "id": "crossover",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 33861,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3098,
+   "draws": 2,
    "size": [
-    4.8,
+    4.802,
     1.703,
-    1.918
+    1.91
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "crossover_far_13.jpg",
+   "spec": "crossover",
+   "hour": 13,
+   "view": "far",
+   "id": "crossover",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 998,
+   "draws": 2,
+   "size": [
+    4.821,
+    1.694,
+    1.883
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
@@ -71,10 +92,10 @@
    "hour": 13,
    "view": "close",
    "id": "crossover",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 28658,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7723,
    "draws": 5,
    "size": [
     4.76,
@@ -94,18 +115,39 @@
    "hour": 13,
    "view": "medium",
    "id": "crossover",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 28658,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3096,
+   "draws": 2,
    "size": [
-    4.76,
-    1.712,
+    4.748,
+    1.711,
     1.88
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "crossover_far_13.jpg",
+   "spec": "crossover",
+   "hour": 13,
+   "view": "far",
+   "id": "crossover",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 992,
+   "draws": 2,
+   "size": [
+    4.718,
+    1.699,
+    1.88
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
