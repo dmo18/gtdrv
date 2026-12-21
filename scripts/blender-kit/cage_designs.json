@@ -54,7 +54,11 @@
    "cabin": [
     -1.5,
     0.1
-   ]
+   ],
+   "noseLift": 0.24,
+   "tailLift": 0.2,
+   "beltDrop": 0.13,
+   "hoodDroop": 0.06
   },
   "final": {
    "length": 4.55,

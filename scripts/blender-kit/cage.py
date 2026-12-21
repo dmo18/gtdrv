@@ -79,7 +79,7 @@ def _kind(x):
 
 
 def _station(x):
-    zf = 0.26 + 0.15 * sm(2.3, 2.66, x) ** 1.5 + 0.17 * sm(-2.3, -2.64, x) ** 1.5
+    zf = 0.26 + T.get('noseLift', 0.15) * sm(2.3, 2.66, x) ** 1.5 + T.get('tailLift', 0.17) * sm(-2.3, -2.64, x) ** 1.5
     k = 1.0 - 0.035 * sm(2.5, 2.66, x) - 0.05 * sm(-2.5, -2.64, x)
     return (x, zf, k, _kind(x))
 
@@ -99,7 +99,7 @@ def belt_z(x):
     # wedge: the belt kicks up toward the tail, and eases down over the nose
     # with the hood so no valley forms between fender peak and hood
     b0, rise = T.get('belt', [1.06, 0.09])
-    return b0 + rise * sm(0.8, -2.0, x) - 0.06 * _hood_u(x) ** 2
+    return b0 + rise * sm(0.8, -2.0, x) - T.get('beltDrop', 0.06) * _hood_u(x) ** 2
 
 
 def _hood_u(x):
@@ -109,7 +109,7 @@ def _hood_u(x):
 def hood_z(x):
     # one smooth parabolic droop from the cowl to the nose (C1 at the cowl):
     # a smoothstep over uneven stations rippled the reflections
-    return belt_z(x) + 0.04 - 0.03 * _hood_u(x) ** 2
+    return belt_z(x) + 0.04 - T.get('hoodDroop', 0.03) * _hood_u(x) ** 2
 
 
 def roof_z(x):
