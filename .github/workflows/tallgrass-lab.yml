@@ -30,6 +30,7 @@ jobs:
           - { design: tallgrass, spec: suv, env: '' }
           - { design: kestrel, spec: sports, env: kestrel }
           - { design: sandpiper, spec: crossover, env: sandpiper }
+          - { design: brigham, spec: sedan, env: brigham }
     env:
       CAGE_DESIGN: ${{ matrix.env }}
       M: ${{ matrix.design }}

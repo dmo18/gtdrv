@@ -495,9 +495,9 @@ def details(body):
         zr = roof_z(BL_T)
         out.append(block('spoiler', 'gloss_black', (BL_T - 0.02, -0.6, zr - 0.02), (BL_T + 0.16, 0.6, zr + 0.012), 0.012, 2))
     else:                               # ducktail on the deck edge
-        hit = bvh.ray_cast((-2.5, 0.0, 3.0), (0, 0, -1))[0]
+        hit = bvh.ray_cast((-2.45, 0.0, 3.0), (0, 0, -1))[0]
         zd = hit.z if hit else belt_z(-2.5) + 0.06
-        out.append(block('spoiler', 'gloss_black', (-2.6, -0.58, zd - 0.01), (-2.44, 0.58, zd + 0.03), 0.015, 2))
+        out.append(block('spoiler', 'gloss_black', (-2.52, -0.55, zd - 0.01), (-2.38, 0.55, zd + 0.025), 0.012, 2))
     # mirrors and door handles
     for s in (1, -1):
         mx = T.get('mirror', 1.08)
