@@ -86,6 +86,96 @@
    ]
   },
   {
+   "column": "production",
+   "file": "midsize_side2_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "side2",
+   "id": "midsize",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8450,
+   "draws": 5,
+   "size": [
+    4.949,
+    1.453,
+    1.758
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "midsize_sideclose_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "sideclose",
+   "id": "midsize",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8450,
+   "draws": 5,
+   "size": [
+    4.949,
+    1.453,
+    1.758
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "midsize_sidemedium_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "sidemedium",
+   "id": "midsize",
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 1498,
+   "draws": 2,
+   "size": [
+    4.956,
+    1.451,
+    1.857
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "midsize_sidefar_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "sidefar",
+   "id": "midsize",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 996,
+   "draws": 2,
+   "size": [
+    4.968,
+    1.444,
+    1.857
+   ],
+   "materials": [
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
    "column": "kit",
    "file": "midsize_close_13.jpg",
    "spec": "midsize",
@@ -95,11 +185,11 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7728,
+   "tris": 7729,
    "draws": 5,
    "size": [
     4.91,
-    1.46,
+    1.459,
     1.858
    ],
    "materials": [
@@ -118,11 +208,11 @@
    "level": "medium",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 3090,
+   "tris": 3091,
    "draws": 2,
    "size": [
     4.905,
-    1.459,
+    1.456,
     1.858
    ],
    "materials": [
@@ -144,7 +234,97 @@
    "draws": 2,
    "size": [
     4.872,
-    1.456,
+    1.452,
+    1.853
+   ],
+   "materials": [
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "midsize_side2_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "side2",
+   "id": "midsize",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7729,
+   "draws": 5,
+   "size": [
+    4.91,
+    1.459,
+    1.858
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "midsize_sideclose_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "sideclose",
+   "id": "midsize",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7729,
+   "draws": 5,
+   "size": [
+    4.91,
+    1.459,
+    1.858
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "midsize_sidemedium_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "sidemedium",
+   "id": "midsize",
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 1490,
+   "draws": 2,
+   "size": [
+    4.895,
+    1.454,
+    1.858
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "midsize_sidefar_13.jpg",
+   "spec": "midsize",
+   "hour": 13,
+   "view": "sidefar",
+   "id": "midsize",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 990,
+   "draws": 2,
+   "size": [
+    4.872,
+    1.452,
     1.853
    ],
    "materials": [
