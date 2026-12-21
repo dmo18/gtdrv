@@ -282,7 +282,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7695,
+   "tris": 7696,
    "draws": 5,
    "size": [
     5.962,
@@ -305,7 +305,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7695,
+   "tris": 7696,
    "draws": 5,
    "size": [
     5.962,
@@ -328,7 +328,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7695,
+   "tris": 7696,
    "draws": 5,
    "size": [
     5.962,
@@ -351,7 +351,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8556,
+   "tris": 8557,
    "draws": 6,
    "size": [
     5.962,
@@ -374,7 +374,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16383,
+   "tris": 16464,
    "draws": 10,
    "size": [
     5.962,
