@@ -71,6 +71,15 @@ physical, or implemented with verified.
   (`scripts/vehicle-lab/`) passed them, looked worse, got zero approvals.
 - [fact] V6 generator: `scripts/vehicle-lab-v6/`, `docs/VEHICLE-V6.md`;
   `trial.mjs` + `compare.py` render matched sheets.
+- [fact] Cage generator (Blender, `scripts/blender-kit/cage.py`, designs in
+  `cage_designs.json`, lab `tallgrass-lab.yml`): one SUV section template
+  scaled per car. Good for SUV, crossover, sedan, midsize, convertible, taxi;
+  Codex rejected it for sports, muscle, compact, pickup, van, minivan (lost
+  their category), which need category construction (V6 has it). Lamp
+  housings must stop where the nose turns away (`_clip`), or booleans shred.
+  Low-sample Cycles renders show denoiser noise that looks like ripples.
+- [fact] Emulator Play Lab cannot measure frame rate (software GPU, 250 ms
+  frames for every build): use it for correctness, phones for performance.
 - [decision] 2026-12-17: all current vehicle and craft approvals withheld
   (PR 185 SUV, crossover, minivan, pickup, crew cab, panel van, box truck;
   PR 186 Surfline 24, Tern Roadster, Merlin RS, Wake Dart, Gator Copter).

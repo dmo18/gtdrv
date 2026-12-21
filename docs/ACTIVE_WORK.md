@@ -4,7 +4,7 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-20 03:05 UTC (0.58.48 glitch fixes; 0.58.47 on-foot traffic); before: 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
+**Last updated:** 2026-12-21 21:40 UTC (cage lab after the Codex second review); before: 2026-12-20 03:05 UTC (0.58.48 glitch fixes; 0.58.47 on-foot traffic); before: 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
 acceleration window: interim Codex handoff below)). Updated by: integration
 owner.
 
@@ -51,14 +51,18 @@ owner.
   a sedan starter (now Baywood Grand); H1 budget timing test noisy here.
 
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
-Branch `claude/project-thread-5nund4` (PR 256). Generator `scripts/blender-kit/cage.py`,
-designs `cage_designs.json`, workflow `tallgrass-lab.yml` (one job per car, card.jpg on
-`review/<car>-lab`). Review page for Codex: `docs/vehicle-review/README.md`.
-After Codex review 2026-12-21: lab covers Tallgrass, Shoreline, Brigham, Sandpiper,
-Avenel, Cab only (approve-with-fixes); the other six were rejected for category
-and production keeps them. Nothing promoted; needs D's per-car approval, then hand
-PR 256 to the integration owner. Tallgrass built at 1.72 m: collision, seat and
-camera still to adjust before promotion.
+Branch `claude/project-thread-5nund4` (PR 256, not mergeable with main yet).
+Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow
+`tallgrass-lab.yml`: one job per car (card.jpg on `review/<car>-lab`) plus a
+`candidates` job (all six in one throwaway tree: fit, Coral Motors, garage) on
+`review/candidates-lab`. Review page: `docs/vehicle-review/README.md`.
+Codex second review: Tallgrass, Sandpiper, Brigham approve visually; Shoreline,
+Cab, Avenel approve with fixes (fixes applied after). Rejected six stay
+production. Nothing promoted: needs D's approval per car, then PR 256 goes to
+the integration owner. Tallgrass 1.72 m vs spec 1.92 m awaits D.
+Play Lab evidence came from lab-only branch `play-lab/cage-candidates`
+(deleted after; runs listed on the review page). Taxi checkers at medium and
+far levels: shared reduction in `src/render/lablod.js` (LOD owner).
 
 ## Look matched to D's reference videos (2026-12-20, thread "Match visuals to reference videos")
 - Live in **0.58.49** (PR 246, merged bc7e302): new games start at 10:30

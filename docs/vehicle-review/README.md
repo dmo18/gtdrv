@@ -17,6 +17,7 @@ low graphics setting forced to the near, medium and far detail levels).
 | Sandpiper | crossover | [card](https://github.com/dmo18/gtdrv/blob/review/sandpiper-lab/card.jpg) | [branch](https://github.com/dmo18/gtdrv/tree/review/sandpiper-lab) |
 | Avenel | midsize | [card](https://github.com/dmo18/gtdrv/blob/review/avenel-lab/card.jpg) | [branch](https://github.com/dmo18/gtdrv/tree/review/avenel-lab) |
 | Brigham Cab | taxi | [card](https://github.com/dmo18/gtdrv/blob/review/cab-lab/card.jpg) | [branch](https://github.com/dmo18/gtdrv/tree/review/cab-lab) |
+| All six in one game | | [fit](https://github.com/dmo18/gtdrv/blob/review/candidates-lab/fit.md) | [branch](https://github.com/dmo18/gtdrv/tree/review/candidates-lab) (Coral Motors, garage) |
 
 Every branch also has `README.md` (run link and commit), `measure.json`
 (size and triangles), `sheet-*.jpg` (surface, stages, close-ups) and the raw
@@ -52,9 +53,49 @@ renders under `game/`.
   construction (the V6 engine in `scripts/vehicle-lab-v6/` already has bed,
   box and category gates).
 
+## Response to the second review (2026-12-21 evening)
+
+Second-review verdicts were given on run 50811731909 (commit 8b4bf4a), which
+matched the cards at the time. Changes since then:
+
+- Shoreline: windscreen glass opacity 0.32 (was 0.78, read as black), slash
+  headlights 5 cm taller so they read at night, smaller rounded headrests, and
+  two seats under a painted tonneau (Coral Motors lists it as a 2-seater; the
+  reviewed build showed four seats).
+- Avenel: its own grille (staggered diamond mesh) and a fastback rear
+  (back glass to the tail, ducktail), so it no longer shares Brigham's
+  notchback profile.
+- Taxi: the checker band now faces out on both flanks (one side faced inward
+  in the reviewed build). The lab also shoots the far flank at the forced
+  near, medium and far levels. Result: the checkers show on both flanks at
+  the near level; at medium and far the shared fleet reduction drops them for
+  production and candidate alike (`src/render/lablod.js`, LOD owner's area).
+- Tallgrass, Sandpiper, Brigham: unchanged since the second review.
+
+Evidence (run 50878303184; garage rerun pending in the latest run):
+- Fit vs spec (`scripts/blender-kit/fit-check.mjs`): every measure within
+  tolerance except two listed exceptions: Tallgrass height 1.72 m vs 1.92 m
+  (awaits D), taxi height including the roof sign.
+- Coral Motors (`showroom-shots.mjs --only`): tile and big picture drawn, the
+  delivered car is the chosen spec, paint and finish, the garage keeps them.
+  Open failure: the repeated-browsing memory check (geometries and textures
+  back to where they were) fails on GitHub with the candidates in all three
+  runs (+3 to +4 geometries, +1 to +2 textures after warm-up) and passes
+  twice locally with the same models. The lab now runs the same check on
+  production first in the same job, to tell a real leak from runner timing.
+- Android Play Lab, emulator only (lab-only branch with the six swapped in,
+  D allowed 2026-12-21, deleted after): drive and garage suites pass on all
+  six profiles (Android 11, 13, 15, compact and large), including collision
+  keeping both cars and paint, every ownable car keeping its model across
+  detail levels, garage and Coral Motors paint. Runs 50885956780 (candidates)
+  and 50886018206 (production). Core suite: 50891610079 and 50891614100.
+  Frame time: the emulator's software GPU pins both at a 250 ms median, so it
+  says nothing about phone frame rate. Scene triangles (about 103k to 117k)
+  and draw calls (103 to 113) are within run-to-run traffic spread for both.
+
 ## Still open
 
 - Tallgrass at 1.72 m: collision box, driver seat and camera must be adjusted
   and checked in game before promotion.
-- Phone frame rate, load time and memory, collision, paint after crashes and
-  Coral Motors or garage previews are not yet verified for any candidate.
+- Real-phone frame rate, load time and memory: emulator results only so far.
+- Taxi checkers at medium and far levels (shared reduction, LOD owner).
