@@ -27,6 +27,20 @@ after D's Master Engineering Directive.
 | Rollback | tags `v0.58.x` |
 | Held | PR 266 (visual regression): its compare is red on the real starter-car finding (Low near to medium 46.2 % of the car against 35 %); waits for the levels fix, then baseline seeding per docs/VISUAL_REGRESSION.md. |
 
+## Visual regression, ImageMagick (thread "Build ImageMagick visual regression testing", 2026-12-20)
+- PR 266, branch `claude/project-thread-umfplo`, no version claim (tooling
+  only, no game code). `scripts/visual-regress/`, `visual-regress.yml`,
+  `docs/VISUAL_REGRESSION.md`. Hand to the integration owner when CI is green.
+- After merge: no baselines exist yet. Seed them with a manual run
+  (`mode: propose`, `from_run` = a full run, review link, reason), then
+  create the `visual-baselines` branch from the proposal branch.
+- Finding for the levels owner: the starter car's detail levels at one
+  camera (GitHub): near to medium changes 33 to 35 % of the car and its mean
+  color 12 to 13 on every tier (ambiguous, just under the 35 % limit).
+- Also seen: the studio views (vehicle review's neutral studio) show large
+  white patches on the paint and white tires in software GL; look at them
+  before seeding those baselines.
+
 ## Streaming and frame pacing (thread "Fix streaming overruns and frame pacing", 2026-12-20)
 - PR 262 merged (in 0.58.58 per the integration commit). Stream audit run
   50660172162 (GitHub, 4x CPU, 60 s, head vs base): frames with over 4 ms of
