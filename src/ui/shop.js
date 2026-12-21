@@ -469,7 +469,7 @@ export function createShopPanel(uiRoot, handlers) {
 // counter does.
 export const SHOP_HUD_HIDES = ['.rw-fire', '.rw-dbfire', '.rw-lock', '.rw-a-swap', '.rw-a-carswap', '.rw-a-run', '.rw-a-reload', '.rw-more', '.rw-sec',
   '.rw-extra', '.rw-mark', '.rw-snapcam', '.rw-tl', '.rw-objcell', '.rw-nav', '.rw-street', '.rw-speedbox', '.rw-boostbar', '.rw-radiocap', '.rw-chud',
-  '.rw-wanted', '.rw-combo'];
+  '.rw-wanted', '.rw-combo', '.rw-k-hint', '.rw-k-objective', '.rw-k-district']; // the last three: driving hints and street news
 const HUD_CSS = SHOP_HUD_HIDES.map((s) => '.rw-inshop ' + s).join(', ') + ` { display: none !important; }
 .rw-inshop .rw-prompt { width: 360px; margin-left: -180px; height: 38px; line-height: 38px; font-size: 18px; font-weight: 800; box-shadow: 0 0 0 2px #ffd34d, 0 6px 18px rgba(0, 0, 0, 0.35); }
 .rw-inshop .rw-enter:not(.rw-dim) .rw-face { animation: rw-shop-pulse 1.1s ease-in-out infinite; background: #ffd34d; color: #1a120d; opacity: 1; }
