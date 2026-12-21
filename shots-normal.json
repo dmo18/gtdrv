@@ -1,0 +1,392 @@
+{
+ "columns": [
+  {
+   "name": "production",
+   "tree": "/home/runner/work/gtdrv/gtdrv",
+   "label": "Production"
+  },
+  {
+   "name": "kit",
+   "tree": "/home/runner/work/gtdrv/gtdrv/build/kit-trial/tree-kit",
+   "label": "Construction kit"
+  }
+ ],
+ "pairs": [
+  [
+   "compact",
+   "marlow"
+  ]
+ ],
+ "shots": [
+  {
+   "column": "production",
+   "file": "compact_f3q_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "f3q",
+   "id": "compact",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 36394,
+   "draws": 5,
+   "size": [
+    4.681,
+    1.433,
+    1.776
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "compact_side_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "side",
+   "id": "compact",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 36394,
+   "draws": 5,
+   "size": [
+    4.681,
+    1.433,
+    1.776
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "compact_r3q_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "r3q",
+   "id": "compact",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 36394,
+   "draws": 5,
+   "size": [
+    4.681,
+    1.433,
+    1.776
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "compact_front_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "front",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9279,
+   "draws": 5,
+   "size": [
+    4.681,
+    1.432,
+    1.758
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "compact_f3q_22.jpg",
+   "spec": "compact",
+   "hour": 22,
+   "view": "f3q",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9279,
+   "draws": 5,
+   "size": [
+    4.681,
+    1.432,
+    1.758
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "compact_r3q_22.jpg",
+   "spec": "compact",
+   "hour": 22,
+   "view": "r3q",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9279,
+   "draws": 5,
+   "size": [
+    4.681,
+    1.432,
+    1.758
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "compact_chase_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "chase",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 10140,
+   "draws": 6,
+   "size": [
+    4.681,
+    1.432,
+    1.758
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "compact_cockpit_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "cockpit",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 17169,
+   "draws": 10,
+   "size": [
+    4.681,
+    1.432,
+    1.758
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial",
+    "MeshLambertMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_f3q_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "f3q",
+   "id": "compact",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28553,
+   "draws": 5,
+   "size": [
+    4.64,
+    1.44,
+    1.76
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_side_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "side",
+   "id": "compact",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28553,
+   "draws": 5,
+   "size": [
+    4.64,
+    1.44,
+    1.76
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_r3q_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "r3q",
+   "id": "compact",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 28553,
+   "draws": 5,
+   "size": [
+    4.64,
+    1.44,
+    1.76
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_front_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "front",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7694,
+   "draws": 5,
+   "size": [
+    4.64,
+    1.44,
+    1.759
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_f3q_22.jpg",
+   "spec": "compact",
+   "hour": 22,
+   "view": "f3q",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7694,
+   "draws": 5,
+   "size": [
+    4.64,
+    1.44,
+    1.759
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_r3q_22.jpg",
+   "spec": "compact",
+   "hour": 22,
+   "view": "r3q",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7694,
+   "draws": 5,
+   "size": [
+    4.64,
+    1.44,
+    1.759
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_chase_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "chase",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8555,
+   "draws": 6,
+   "size": [
+    4.64,
+    1.44,
+    1.759
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "compact_cockpit_13.jpg",
+   "spec": "compact",
+   "hour": 13,
+   "view": "cockpit",
+   "id": "compact",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 16201,
+   "draws": 10,
+   "size": [
+    4.64,
+    1.44,
+    1.759
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial",
+    "MeshLambertMaterial"
+   ]
+  }
+ ]
+}
