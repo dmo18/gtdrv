@@ -73,7 +73,7 @@ try {
       return { calls: r.calls, tris: r.triangles, shown: window.__rw.garages.storedShown() };
     });
     const file = join(out, `${s.name}-${CW}x${CH}-${tag}.jpg`);
-    await page.screenshot({ path: file, type: 'jpeg', quality: 80 });
+    await page.screenshot({ path: file, type: 'jpeg', quality: 80, timeout: 90000 }); // software GL on CI runners can take over 30 s
     report.push({ shot: s.name, tag, ...info, ...st, file });
     console.log(s.name, JSON.stringify({ ...info, ...st }));
     await page.close();

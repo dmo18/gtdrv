@@ -170,10 +170,12 @@ jobs:
           pattern: '*-lab-${{ github.run_id }}'
           path: labs
       - name: Garage with production cars
+        if: always()   # each check reports on its own; a failure still fails the job
         run: |
           node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=production --cars=suv,crossover,sedan,midsize
           node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=production-2 --cars=convertible,taxi,suv,sedan --no-build
       - name: Candidates into the throwaway tree, fit check
+        if: always()   # each check reports on its own; a failure still fails the job
         run: |
           mkdir -p out
           : > out/fit.md; fit=0
@@ -185,6 +187,7 @@ jobs:
           cat out/fit.md >> "$GITHUB_STEP_SUMMARY"
           echo "fit=$fit" >> "$GITHUB_ENV"
       - name: Coral Motors with the candidates (spec and paint of the delivered car)
+        if: always()   # each check reports on its own; a failure still fails the job
         run: |
           set -o pipefail
           ok=0
