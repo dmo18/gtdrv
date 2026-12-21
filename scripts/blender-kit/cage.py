@@ -51,6 +51,9 @@ AX = AX_F / KX                       # haunches sit over the real axles in the b
 FLARE = T.get('flare', FLARE)
 
 
+POCKET_N, LENS_N = 0.42, 0.5   # facing-normal limits for housings and lenses (see _clip)
+
+
 def sm(a, b, t):
     t = max(0.0, min(1.0, (t - a) / (b - a)))
     return t * t * (3 - 2 * t)
@@ -308,6 +311,22 @@ def strip(name, mat, bvh, facing, zc, h, y0, y1, off=0.004, n=20, mirror=True):
     return kit._finish(kit.new_obj(name, me), mat, True)
 
 
+def _clip(bvh, facing, z, a, b, sgn, nmin):
+    """Outer end of a row on the front (or rear) face: from a toward b, stop
+    where the surface turns away (normal along the facing axis below nmin).
+    A pocket or lens carried round a corner meets the surface at a grazing
+    angle and the boolean shreds it into slivers (Codex review: incomplete
+    lamp edges), so every housing ends while the face still looks forward."""
+    last = a
+    for i in range(41):
+        y = a + (b - a) * i / 40
+        hit = bvh.ray_cast((facing * 6.0, sgn * y, z), (-facing, 0, 0))
+        if hit[0] is None or hit[1].x * facing < nmin:
+            break
+        last = y
+    return last
+
+
 def panel(name, mat, bvh, facing, z0, z1, ya, yb, off=0.006, nu=16, nv=6, mirror=True):
     """A shaped patch on the front (facing 1) or rear (-1) face: rows from z0
     to z1, each spanning ya(t)..yb(t) across (t = 0 bottom .. 1 top), so
@@ -322,6 +341,8 @@ def panel(name, mat, bvh, facing, z0, z1, ya, yb, off=0.006, nu=16, nv=6, mirror
             t = r / nv
             z = z0 + (z1 - z0) * t
             a, b = ya(t), yb(t)
+            if mirror and facing > 0:
+                b = _clip(bvh, facing, z, a, b, sgn, LENS_N)
             row = []
             for c in range(nu + 1):
                 y = sgn * (a + (b - a) * c / nu)
@@ -355,6 +376,8 @@ def pocket(body, name, mat, facing, z0, z1, ya, yb, depth, nu=16, nv=6, mirror=T
             t = r / nv
             z = z0 + (z1 - z0) * t
             a, b = ya(t), yb(t)
+            if mirror and facing > 0:     # the tails wrap their corners cleanly
+                b = _clip(bvh, facing, z, a, b, sgn, POCKET_N)
             ro, ri = [], []
             for c in range(nu + 1):
                 y = sgn * (a + (b - a) * c / nu)
@@ -514,6 +537,13 @@ def details(body):
         pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.07, zn + 0.01, lya, lyb, 0.018, 12, 6)
         pocket(body, 'grille_pk', 'gloss_black', 1, zn - 0.2, zn + 0.0, L(-0.4, -0.44), L(0.4, 0.44), 0.05, 25, 6, False)
         pocket(body, 'intake_pk', 'gloss_black', 1, 0.47, 0.58, L(-0.5, -0.46), L(0.5, 0.46), 0.05, 25, 4, False)
+    elif face == 'lightbar':
+        # midsize: one connected light bar across the nose that thickens into
+        # the lamp units at the ends, a wide low mouth (no upright grille)
+        lya = lambda t: 0.004 + 0.54 * (1 - sm(0.62, 0.8, t))
+        lyb = lambda t: 0.8
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.055, zn + 0.006, lya, lyb, 0.016, 26, 6)
+        pocket(body, 'intake_pk', 'gloss_black', 1, 0.47, 0.62, L(-0.62, -0.54), L(0.62, 0.54), 0.06, 31, 5, False)
     elif face == 'split':
         # crossover: slim DRL brow up top, main lamps low in the bumper corners
         lya = lambda t: 0.42 - 0.04 * t
@@ -573,6 +603,12 @@ def details(body):
             zb = zn - 0.17 + 0.045 * k
             out.append(panel('slat', 'chrome' if k == 3 else 'alu_dark', bvh, 1, zb, zb + 0.008, C(-0.39), C(0.39), 0.03, 23, 1, False))
         out.append(panel('ibar', 'alu_dark', bvh, 1, 0.515, 0.525, C(-0.46), C(0.46), 0.03, 23, 1, False))
+    elif face == 'lightbar':
+        glow.append(panel('drl', 'head', bvh, 1, zn - 0.009, zn - 0.001, lambda t: 0.012, lambda t: 0.79, 0.003, 30, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.046, zn - 0.022, C(0.58), C(0.78), 0.004, 6, 1))
+        for k in range(2):
+            zb = 0.52 + 0.05 * k
+            out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.01, C(-0.58 + 0.04 * k), C(0.58 - 0.04 * k), 0.03, 23, 1, False))
     elif face == 'split':
         glow.append(panel('drl', 'head', bvh, 1, zn - 0.008, zn + 0.0, lambda t: lya(0.5) + 0.01, lambda t: lyb(0.5) - 0.01, 0.003, 24, 1))
         glow.append(panel('lamp', 'head', bvh, 1, 0.62, 0.68, C(0.62), C(0.68), 0.004, 3, 1))
@@ -588,12 +624,15 @@ def details(body):
             zb = 0.53 + 0.05 * k
             out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.012, C(-0.58 + 0.06 * k), C(0.58 - 0.06 * k), 0.035, 23, 1, False))
     out.append(panel('splitter', 'black', bvh, 1, 0.43, 0.47, L(-0.74, -0.78), L(0.74, 0.78), 0.012, 31, 2, False))
+    if T.get('skid', not DESIGN):      # Tallgrass default                   # SUV: brushed skid plates under both bumpers
+        out.append(panel('skid', 'alu_dark', bvh, 1, 0.405, 0.43, L(-0.46, -0.5), L(0.46, 0.5), 0.014, 23, 1, False))
+        out.append(panel('skid', 'alu_dark', bvh, -1, 0.36, 0.385, L(-0.5, -0.52), L(0.5, 0.52), 0.014, 23, 1, False))
     if tail == 'twin':
         glow.append(panel('tail', 'tail', bvh, -1, zt - 0.02, zt + 0.01, L(0.36, 0.4), C(0.78), 0.004, 12, 2))
     else:
         glow.append(panel('tail', 'tail', bvh, -1, zt - 0.012, zt + 0.012, C(-0.76), C(0.76), 0.004, 39, 1, False))
     # quad tips, seated in the diffuser pocket, faces just proud of the bumper
-    for y in (0.42, 0.58):
+    for y in T.get('tips', (0.42, 0.58)):
         for s in (1, -1):
             loc = bvh.ray_cast((-6.0, s * y, 0.455), (1, 0, 0))[0]
             x = loc.x if loc else -2.62
@@ -879,7 +918,8 @@ def main():
         _carve(body, block('topcut', 'black', (x1, -HW + 0.07, zc), (x0, HW - 0.07, 3.0)), 'dash', 'topcut', ('EXACT', 'FLOAT'))
         for xs in T.get('seats', (-0.35, -1.15)):
             for s in (1, -1):
-                parts.append(block('seat', 'dash', (xs - 0.12, s * 0.38 - 0.22, zc - 0.25), (xs + 0.02, s * 0.38 + 0.22, zc + 0.3), 0.05, 2))
+                parts.append(block('seat', 'dash', (xs - 0.12, s * 0.38 - 0.22, zc - 0.25), (xs + 0.02, s * 0.38 + 0.22, zc + 0.24), 0.05, 2))
+                parts.append(block('headrest', 'dash', (xs - 0.1, s * 0.38 - 0.13, zc + 0.27), (xs + 0.0, s * 0.38 + 0.13, zc + 0.43), 0.04, 2))
     extra, glow = details(body)
     extra += side_glass_pillars(body)
     if T.get('stripes'):
@@ -897,7 +937,9 @@ def main():
     for x in (AX_F, -AX_F):
         for s in (1, -1):
             parts.append(cylinder('liner', 'black', (x, s * (HW * KY - 0.12), WR_F), ARCH_F - 0.005, 0.2, 'Y', 28))
-    wheel = kit.passenger_wheel(WR_F, TW_F, RIM_F, spokes=F.get('spokes', 6), split=False, spoke_w=0.03, seg=24)
+    # wheel design per car: spoke count, twin spokes, spoke width (wide = aero)
+    wheel = kit.passenger_wheel(WR_F, TW_F, RIM_F, spokes=F.get('spokes', 6), split=F.get('splitSpokes', False),
+                                spoke_w=F.get('spokeW', 0.03), seg=24)
     corners = []
     for x in (AX_F, -AX_F):
         for s in (1, -1):

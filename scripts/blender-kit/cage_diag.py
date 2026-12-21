@@ -3,7 +3,7 @@
 # neutral paint and overhead light stripes whose reflections show every
 # curvature break, rendered after each build stage so the first stage where
 # a shading defect appears is visible.
-#   python scripts/blender-kit/cage_diag.py <out_dir> [--stages A,B,C,D] [--paint black|silver|clay|orange]
+#   python scripts/blender-kit/cage_diag.py <out_dir> [--stages A,B,C,D,E,H] [--paint black|silver|clay|orange]
 import math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
@@ -95,7 +95,12 @@ def main():
     stages = sys.argv[sys.argv.index('--stages') + 1].split(',') if '--stages' in sys.argv else ['A', 'B', 'C', 'D']
     paint = sys.argv[sys.argv.index('--paint') + 1] if '--paint' in sys.argv else 'black'
     for st in stages:
-        if st == 'E':      # full assembly: pockets, lenses, trim, lips, wheels
+        if st == 'H':           # the level-4 twin of the raw cage (near the limit surface)
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            cage.kit.K._mats.clear()
+            bpy.data.objects.remove(cage.build_cage(), do_unlink=True)
+            body = cage.HI
+        elif st == 'E':      # full assembly: pockets, lenses, trim, lips, wheels
             parts, wheel, corners = cage.main()
             wheel.hide_render = True
             cage.split_glass(parts[0])

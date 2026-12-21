@@ -103,8 +103,11 @@
       "face": "split",
       "sill": [
         0.3,
-        0.5
-      ]
+        0.56
+      ],
+      "roofPaint": true,
+      "tail": "twin",
+      "tips": []
     },
     "final": {
       "length": 4.75,
@@ -116,7 +119,8 @@
       "tireWidth": 0.26,
       "rimRadius": 0.31,
       "arch": 0.43,
-      "spokes": 6
+      "spokes": 5,
+      "spokeW": 0.065
     }
   },
   "brigham": {
@@ -170,13 +174,17 @@
         -1.0
       ],
       "mirror": 1.0,
-      "spoiler": "deck",
+      "spoiler": "none",
       "cabin": [
         -1.6,
         0.6
       ],
       "face": "grille",
-      "tail": "twin"
+      "tail": "twin",
+      "lowerCrease": 0.7,
+      "tips": [
+        0.5
+      ]
     },
     "final": {
       "length": 5.1,
@@ -188,7 +196,9 @@
       "tireWidth": 0.25,
       "rimRadius": 0.3,
       "arch": 0.41,
-      "spokes": 5
+      "spokes": 5,
+      "splitSpokes": true,
+      "spokeW": 0.022
     }
   },
   "redtail": {
@@ -396,14 +406,17 @@
         -1.0
       ],
       "mirror": 1.0,
-      "spoiler": "deck",
+      "spoiler": "roof",
       "cabin": [
         -1.6,
         0.6
       ],
-      "face": "stick",
+      "face": "lightbar",
       "tail": "bar",
-      "roofPaint": true
+      "roofPaint": false,
+      "tips": [
+        0.55
+      ]
     },
     "final": {
       "length": 4.9,
@@ -415,7 +428,8 @@
       "tireWidth": 0.25,
       "rimRadius": 0.29,
       "arch": 0.41,
-      "spokes": 6
+      "spokes": 7,
+      "spokeW": 0.024
     }
   },
   "fieldhand": {
@@ -655,6 +669,10 @@
         2.52,
         2.6,
         2.66
+      ],
+      "tips": [
+        0.45,
+        0.56
       ]
     },
     "final": {
@@ -667,7 +685,9 @@
       "tireWidth": 0.25,
       "rimRadius": 0.3,
       "arch": 0.41,
-      "spokes": 5
+      "spokes": 5,
+      "splitSpokes": true,
+      "spokeW": 0.026
     }
   },
   "homestead": {
@@ -821,7 +841,9 @@
       "tireWidth": 0.25,
       "rimRadius": 0.3,
       "arch": 0.41,
-      "spokes": 5
+      "spokes": 5,
+      "splitSpokes": true,
+      "spokeW": 0.022
     }
   }
 }

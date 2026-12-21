@@ -26,18 +26,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Codex review 2026-12-21: only the five approve-with-fixes designs and
+        # the taxi stay in the lab; Kestrel, Redtail, Marlow, Fieldhand,
+        # Cartway and Homestead were rejected for their category (their
+        # designs stay in cage_designs.json, production keeps those cars)
         include:
           - { design: tallgrass, spec: suv, env: '' }
-          - { design: kestrel, spec: sports, env: kestrel }
           - { design: sandpiper, spec: crossover, env: sandpiper }
           - { design: brigham, spec: sedan, env: brigham }
-          - { design: redtail, spec: muscle, env: redtail }
-          - { design: marlow, spec: compact, env: marlow }
           - { design: avenel, spec: midsize, env: avenel }
-          - { design: fieldhand, spec: pickup, env: fieldhand }
-          - { design: cartway, spec: van, env: cartway }
           - { design: shoreline, spec: convertible, env: shoreline }
-          - { design: homestead, spec: minivan, env: homestead }
           - { design: cab, spec: taxi, env: cab }
     env:
       CAGE_DESIGN: ${{ matrix.env }}
