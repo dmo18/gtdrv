@@ -10,6 +10,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 
 const G = () => window.__rw;
 const LAYER = 7;
+const onStudio = (o) => { if (o.layers.isEnabled(0)) o.layers.enable(LAYER); };
 let studio = null, saved = null;
 
 function makeStudio(g) {
@@ -105,7 +106,9 @@ window.__review = {
       scene.onBeforeRender = () => {
         scene.background = studio.bg; scene.fog = null;
         if (!own) { scene.environment = studio.env; scene.environmentIntensity = 0.6; }
-        for (const v of g.vehicles) v.mesh.traverse((o) => o.layers.enable(LAYER));
+        // Only what the street camera draws: the shadow-only stand-ins
+        // (graphics.js carShadow, layer 2) would draw as flat white shapes.
+        for (const v of g.vehicles) v.mesh.traverse(onStudio);
       };
     } else if (saved) {
       if (studio) scene.remove(studio.group);
