@@ -70,7 +70,7 @@ jobs:
           $PY -m pip freeze > lab/pip-freeze-tsr.txt
           ${{ steps.py313.outputs.python-path }} -m pip install -q bpy==5.3.1 pillow
           npm ci --no-audit --no-fund
-          sudo apt-get install -y -qq imagemagick >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick >/dev/null && convert -version | head -1 | tee -a lab/provenance.txt
           echo "install seconds $(( $(date +%s) - t ))" | tee -a lab/provenance.txt
       - name: Concept image (production Kestrel, transparent background)
         run: |
