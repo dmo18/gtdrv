@@ -31,6 +31,9 @@ jobs:
           - { design: kestrel, spec: sports, env: kestrel }
           - { design: sandpiper, spec: crossover, env: sandpiper }
           - { design: brigham, spec: sedan, env: brigham }
+          - { design: redtail, spec: muscle, env: redtail }
+          - { design: marlow, spec: compact, env: marlow }
+          - { design: avenel, spec: midsize, env: avenel }
     env:
       CAGE_DESIGN: ${{ matrix.env }}
       M: ${{ matrix.design }}
