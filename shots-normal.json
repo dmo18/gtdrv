@@ -1,0 +1,392 @@
+{
+ "columns": [
+  {
+   "name": "production",
+   "tree": "/home/runner/work/gtdrv/gtdrv",
+   "label": "Production"
+  },
+  {
+   "name": "kit",
+   "tree": "/home/runner/work/gtdrv/gtdrv/build/kit-trial/tree-kit",
+   "label": "Construction kit"
+  }
+ ],
+ "pairs": [
+  [
+   "minivan",
+   "homestead"
+  ]
+ ],
+ "shots": [
+  {
+   "column": "production",
+   "file": "minivan_f3q_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "f3q",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 35792,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.979
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_side_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "side",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 35792,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.979
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_r3q_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "r3q",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 35792,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.979
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_front_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "front",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8451,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.976
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_f3q_22.jpg",
+   "spec": "minivan",
+   "hour": 22,
+   "view": "f3q",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8451,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.976
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_r3q_22.jpg",
+   "spec": "minivan",
+   "hour": 22,
+   "view": "r3q",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8451,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.976
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_chase_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "chase",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9312,
+   "draws": 6,
+   "size": [
+    5.228,
+    1.783,
+    1.976
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_cockpit_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "cockpit",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 16380,
+   "draws": 10,
+   "size": [
+    5.228,
+    1.783,
+    1.976
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial",
+    "MeshLambertMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_f3q_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "f3q",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 29852,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_side_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "side",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 29852,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_r3q_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "r3q",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 29852,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_front_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "front",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7714,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_f3q_22.jpg",
+   "spec": "minivan",
+   "hour": 22,
+   "view": "f3q",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7714,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_r3q_22.jpg",
+   "spec": "minivan",
+   "hour": 22,
+   "view": "r3q",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7714,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_chase_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "chase",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 8575,
+   "draws": 6,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_cockpit_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "cockpit",
+   "id": "minivan",
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 16332,
+   "draws": 10,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial",
+    "MeshLambertMaterial"
+   ]
+  }
+ ]
+}

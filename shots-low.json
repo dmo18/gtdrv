@@ -1,0 +1,114 @@
+{
+ "columns": [
+  {
+   "name": "production",
+   "tree": "/home/runner/work/gtdrv/gtdrv",
+   "label": "Production"
+  },
+  {
+   "name": "kit",
+   "tree": "/home/runner/work/gtdrv/gtdrv/build/kit-trial/tree-kit",
+   "label": "Construction kit"
+  }
+ ],
+ "pairs": [
+  [
+   "minivan",
+   "homestead"
+  ]
+ ],
+ "shots": [
+  {
+   "column": "production",
+   "file": "minivan_close_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "close",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 35792,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.979
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "minivan_medium_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "medium",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 35792,
+   "draws": 5,
+   "size": [
+    5.228,
+    1.783,
+    1.979
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_close_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "close",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 29852,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "minivan_medium_13.jpg",
+   "spec": "minivan",
+   "hour": 13,
+   "view": "medium",
+   "id": "minivan",
+   "level": "near-full",
+   "source": "generated-full",
+   "heroOn": true,
+   "tris": 29852,
+   "draws": 5,
+   "size": [
+    5.191,
+    1.793,
+    1.99
+   ],
+   "materials": [
+    "MeshPhysicalMaterial",
+    "MeshStandardMaterial",
+    "MeshBasicMaterial"
+   ]
+  }
+ ]
+}
