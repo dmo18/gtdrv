@@ -1647,6 +1647,8 @@ export function addBuilding(C, b) {
   // (A part on a lower part's roof has no frame: its podium's shadow
   // stands for it, and Low has no triangles to spare for more.)
   if (b.foot) return;
-  if (b.style !== 'container') C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52, h);
-  else C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55, h);
+  // Frames that cast (h > 0) go to their own mesh when there is one (citymesh.js makeAoCastMaterial).
+  const aoB = (h > 0 && C.aoCast) || C.ao;
+  if (b.style !== 'container') aoB.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52, h);
+  else aoB.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55, h);
 }

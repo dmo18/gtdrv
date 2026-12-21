@@ -1,10 +1,10 @@
 // Building shadows on the Low tier (look pass, owner 2026-12-18). Low
 // draws no shadow map, so streets looked flat; here each building's
-// contact-shadow frame (meshbuilder.js aoSkirt, already in the city's
-// one 'ao' mesh a tile) is turned by the vertex shader into the building's
-// footprint swept along the sun: the shadow it casts on the ground. No
-// extra draw calls, no extra triangles, no per-frame JavaScript beyond
-// filling four numbers. The frame's four sides sweep into four
+// contact-shadow frame (meshbuilder.js aoSkirt, in the city's 'aoCast'
+// mesh a tile, apart from the props' contact discs in 'ao') is turned by
+// the vertex shader into the building's footprint swept along the sun:
+// the shadow it casts on the ground. No extra triangles, no per-frame
+// JavaScript beyond filling four numbers. The frame's four sides sweep into four
 // parallelograms that overlap a little at the corners; a stencil test
 // (graphics.js turns it on with the mode) darkens each pixel once, so the
 // overlaps and neighbors' shadows never stack.

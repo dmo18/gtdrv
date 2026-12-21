@@ -132,9 +132,12 @@ export function skyAt(hour, out = {}) {
     out[k] = a[k] + (b[k] - a[k]) * t;
   }
   // Sun on a tilted daily circle: rises about 6:25, sets about 19:25,
-  // east (+x) in the morning, a little to the south (+z).
+  // east (+x) in the morning, to the south (+z): about 66 degrees up at
+  // noon (was 74), so palms, awnings and the hotels on Ocean Drive throw
+  // shadows a player can see from the chase camera, as in D's Miami
+  // daytime samples, and still short ones (under half the caster's height).
   const ang = ((h - 12.9) / 24) * TAU;
-  let sx = -Math.sin(ang) * 0.9, sy = 0.95 * Math.cos(ang) + 0.12, sz = 0.3;
+  let sx = -Math.sin(ang) * 0.9, sy = 0.95 * Math.cos(ang) + 0.12, sz = 0.47;
   let n = Math.hypot(sx, sy, sz);
   sx /= n; sy /= n; sz /= n;
   const mAng = ang + Math.PI + 0.35;
