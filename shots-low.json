@@ -74,12 +74,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 28296,
+   "tris": 29124,
    "draws": 5,
    "size": [
     4.533,
-    1.223,
-    1.928
+    1.24,
+    1.927
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -97,12 +97,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 28296,
+   "tris": 29124,
    "draws": 5,
    "size": [
     4.533,
-    1.223,
-    1.928
+    1.24,
+    1.927
    ],
    "materials": [
     "MeshPhysicalMaterial",
