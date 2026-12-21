@@ -5,8 +5,9 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-21 06:55 UTC, by the integration owner (thread
-"Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`).
+**Last updated:** 2026-12-21 10:22 UTC, release record by the "Integrate and publish
+vehicle graphics campaign" thread (0.58.63); integration owner remains
+thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
@@ -20,10 +21,9 @@ Verify everything below against GitHub before acting on it.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-21 06:50 UTC) | **0.58.62**, Android code 228, merge `df6229c` (PR 281 = PR 280 review studio fix), every check green |
-| Publishing next | **0.58.63**, code 229: PR 283 (black jagged patch on the parked sports car), release PR from `claude/project-thread-1ob4jo` |
+| Live (verified on the site 2026-12-21 10:21 UTC) | **0.58.63**, Android code 229, merge `c3779ea` (release PR 284 = PR 283 black jagged patch on the parked sports car fixed), every check green |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
-| Earlier | 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
+| Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
