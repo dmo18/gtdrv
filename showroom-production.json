@@ -1,0 +1,294 @@
+{
+ "sizes": [
+  {
+   "w": 915,
+   "h": 412,
+   "cars": 26,
+   "status": {
+    "compact": "owned",
+    "midsize": "owned",
+    "pocket-coupe": "afford",
+    "sedan": "owned",
+    "streetbike": "afford",
+    "taxi": "afford",
+    "baywood-grand": "owned",
+    "minivan": "afford",
+    "pickup": "owned",
+    "van": "afford",
+    "crossover": "short",
+    "crewcab": "short",
+    "tradewind": "short",
+    "suv": "owned",
+    "causeway-xl": "short",
+    "convertible": "short",
+    "truck": "short",
+    "sportbike": "short",
+    "muscle": "short",
+    "ember-428": "short",
+    "voltline-gt": "short",
+    "keyrunner": "short",
+    "sports": "short",
+    "sunchaser": "locked",
+    "tidewinder": "locked",
+    "nightheron": "locked"
+   },
+   "memory": {
+    "before": [
+     400,
+     149
+    ],
+    "closed": [
+     [
+      411,
+      153
+     ],
+     [
+      415,
+      155
+     ],
+     [
+      415,
+      155
+     ],
+     [
+      419,
+      157
+     ]
+    ]
+   }
+  },
+  {
+   "w": 640,
+   "h": 360,
+   "cars": 26,
+   "status": {
+    "compact": "owned",
+    "midsize": "owned",
+    "pocket-coupe": "afford",
+    "sedan": "owned",
+    "streetbike": "afford",
+    "taxi": "afford",
+    "baywood-grand": "owned",
+    "minivan": "afford",
+    "pickup": "owned",
+    "van": "afford",
+    "crossover": "short",
+    "crewcab": "short",
+    "tradewind": "short",
+    "suv": "owned",
+    "causeway-xl": "short",
+    "convertible": "short",
+    "truck": "short",
+    "sportbike": "short",
+    "muscle": "short",
+    "ember-428": "short",
+    "voltline-gt": "short",
+    "keyrunner": "short",
+    "sports": "short",
+    "sunchaser": "locked",
+    "tidewinder": "locked",
+    "nightheron": "locked"
+   },
+   "memory": {
+    "before": [
+     403,
+     151
+    ],
+    "closed": [
+     [
+      419,
+      157
+     ],
+     [
+      426,
+      160
+     ],
+     [
+      426,
+      160
+     ],
+     [
+      431,
+      162
+     ]
+    ]
+   }
+  }
+ ],
+ "cars": [
+  {
+   "size": "915x412",
+   "id": "midsize",
+   "paint": 1,
+   "off": [],
+   "clipped": [],
+   "card": "midsize",
+   "bigFill": 0.5314602322048612,
+   "bigSum": 3101510034,
+   "picsDrawn": 33,
+   "car": "midsize",
+   "result": "owned",
+   "color": 31613482,
+   "spec": "midsize",
+   "vcolor": 31613482,
+   "gcolor": 31613482
+  },
+  {
+   "size": "915x412",
+   "id": "sedan",
+   "paint": 3,
+   "off": [],
+   "clipped": [],
+   "card": "sedan",
+   "bigFill": 0.5088026258680556,
+   "bigSum": 562572357,
+   "picsDrawn": 40,
+   "car": "sedan",
+   "result": "owned",
+   "color": 58704927,
+   "spec": "sedan",
+   "vcolor": 58704927,
+   "gcolor": 58704927
+  },
+  {
+   "size": "915x412",
+   "id": "crossover",
+   "paint": 10,
+   "off": [],
+   "clipped": [],
+   "card": "crossover",
+   "bigFill": 0.5695868598090278,
+   "bigSum": 2989491450,
+   "picsDrawn": 47,
+   "car": "crossover",
+   "result": "ok",
+   "color": 49344750,
+   "spec": "crossover",
+   "vcolor": 49344750,
+   "gcolor": 49344750
+  },
+  {
+   "size": "915x412",
+   "id": "suv",
+   "paint": 1,
+   "off": [],
+   "clipped": [],
+   "card": "suv",
+   "bigFill": 0.5256279839409722,
+   "bigSum": 632705128,
+   "picsDrawn": 55,
+   "car": "suv",
+   "result": "owned",
+   "color": 31613482,
+   "spec": "suv",
+   "vcolor": 31613482,
+   "gcolor": 31613482
+  },
+  {
+   "size": "915x412",
+   "id": "convertible",
+   "paint": 3,
+   "off": [],
+   "clipped": [],
+   "card": "convertible",
+   "bigFill": 0.5073513454861112,
+   "bigSum": 3470638152,
+   "picsDrawn": 62,
+   "car": "convertible",
+   "result": "ok",
+   "color": 58704927,
+   "spec": "convertible",
+   "vcolor": 58704927,
+   "gcolor": 58704927
+  },
+  {
+   "size": "640x360",
+   "id": "midsize",
+   "paint": 1,
+   "off": [],
+   "clipped": [],
+   "card": "midsize",
+   "bigFill": 0.5314602322048612,
+   "bigSum": 3101510034,
+   "picsDrawn": 33,
+   "car": "midsize",
+   "result": "owned",
+   "color": 31613482,
+   "spec": "midsize",
+   "vcolor": 31613482,
+   "gcolor": 31613482
+  },
+  {
+   "size": "640x360",
+   "id": "sedan",
+   "paint": 3,
+   "off": [],
+   "clipped": [],
+   "card": "sedan",
+   "bigFill": 0.5088026258680556,
+   "bigSum": 562572357,
+   "picsDrawn": 41,
+   "car": "sedan",
+   "result": "owned",
+   "color": 58704927,
+   "spec": "sedan",
+   "vcolor": 58704927,
+   "gcolor": 58704927
+  },
+  {
+   "size": "640x360",
+   "id": "crossover",
+   "paint": 10,
+   "off": [],
+   "clipped": [],
+   "card": "crossover",
+   "bigFill": 0.5246988932291666,
+   "bigSum": 4146740957,
+   "picsDrawn": 49,
+   "car": "crossover",
+   "result": "ok",
+   "color": 49344750,
+   "spec": "crossover",
+   "vcolor": 49344750,
+   "gcolor": 49344750
+  },
+  {
+   "size": "640x360",
+   "id": "suv",
+   "paint": 1,
+   "off": [],
+   "clipped": [],
+   "card": "suv",
+   "bigFill": 0.5256279839409722,
+   "bigSum": 632705128,
+   "picsDrawn": 56,
+   "car": "suv",
+   "result": "owned",
+   "color": 31613482,
+   "spec": "suv",
+   "vcolor": 31613482,
+   "gcolor": 31613482
+  },
+  {
+   "size": "640x360",
+   "id": "convertible",
+   "paint": 3,
+   "off": [],
+   "clipped": [],
+   "card": "convertible",
+   "bigFill": 0.5073513454861112,
+   "bigSum": 3470638152,
+   "picsDrawn": 64,
+   "car": "convertible",
+   "result": "ok",
+   "color": 58704927,
+   "spec": "convertible",
+   "vcolor": 58704927,
+   "gcolor": 58704927
+  }
+ ],
+ "fails": [
+  "915x412: repeated browsing frees its pictures (after warm-up: geometries 415 -> 419, textures 155 -> 157)",
+  "640x360: repeated browsing frees its pictures (after warm-up: geometries 426 -> 431, textures 160 -> 162)"
+ ]
+}
