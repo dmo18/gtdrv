@@ -7,7 +7,7 @@
 #  3. symmetry: keep the side the camera saw, mirror it (the hidden side is a guess);
 #  4. watertight voxel remesh, volume-preserving smoothing (no marching-cube
 #     steps), decimation to the body budget, sharp edges by angle;
-#  5. materials from TripoSR's vertex colours: dark above the belt = glass,
+#  5. materials from TripoSR's vertex colors: dark above the belt = glass,
 #     dark below = trim, the rest paint (no texture: every defect stays visible);
 #  6. baked wheels removed: arches cut at the real axles (x = +-1.36, r 0.34),
 #     dark liners; the production wheel and lamp parts are reused unchanged so
@@ -46,7 +46,7 @@ me = raw.data
 n = len(me.vertices)
 V = [Vector(v.co) for v in me.vertices]
 ca = me.color_attributes[0] if me.color_attributes else None
-# sRGB values as TripoSR wrote them (a byte colour's .color is linear and reads far too dark)
+# sRGB values as TripoSR wrote them (a byte color's .color is linear and reads far too dark)
 get = (lambda d: d.color_srgb[:3]) if ca and hasattr(ca.data[0], 'color_srgb') else (lambda d: d.color[:3])
 cols = [tuple(get(ca.data[i])) for i in range(n)] if ca and ca.domain == 'POINT' else [(0.5, 0.5, 0.5)] * n
 
@@ -114,7 +114,7 @@ for v, p in zip(me.vertices, P):
     v.co = p
 me.update()
 
-# colour lookup in the fitted frame, both sides (the mirror reuses the seen side)
+# color lookup in the fitted frame, both sides (the mirror reuses the seen side)
 kd = kdtree.KDTree(2 * n)
 CL = []
 k = 0
@@ -186,7 +186,7 @@ kit.apply_all(raw)
 body = raw
 body.name = 'body'
 
-# 5. materials from the vertex colours (majority of the face's neighbours)
+# 5. materials from the vertex colors (majority of the face's neighbours)
 me = body.data
 me.materials.clear()
 for m in ('paint', 'glass', 'gloss_black', 'arch'):

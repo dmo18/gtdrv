@@ -1,5 +1,5 @@
 # Phase 1 evidence: the raw TripoSR mesh as it comes out (no repair), four
-# views around its own bounding box, once with its vertex colours and once as
+# views around its own bounding box, once with its vertex colors and once as
 # neutral clay, so its surface quality is judged without any game shading.
 #   python scripts/triposr-lab/inspect_raw.py mesh.ply outdir
 import math, os, sys, json

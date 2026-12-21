@@ -90,7 +90,7 @@ row('Body L x W x H (m)', lambda c: ' x '.join(str(meas[c].get(k, '-')) for k in
 row('Build seconds (runner)', lambda c: (J(c, 'build-time.json') or {}).get('build_seconds', '-'))
 row('Production lamps to new surface (m)', lambda c: json.dumps(meas[c].get('lamp_fit_m', '-')))
 for k, (a, b) in enumerate((('near', 'medium'), ('medium', 'distant'))):
-    row(f'Low {a} to {b}, same camera (share, colour; limits 35 %, 16)',
+    row(f'Low {a} to {b}, same camera (share, color; limits 35 %, 16)',
         lambda c, k=k: ('{:.1%}, {}{}'.format(levels[c]['steps'][k]['share'], levels[c]['steps'][k]['color'], '' if levels[c]['steps'][k]['pass'] else ' FAIL')) if c in levels else '-')
 row('Drawn at near (id, level, source, tris, draws)', lambda c: (lambda r: f"{r['id']}, {r['level']}, {r['source']}, {r['tris']}, {r['draws']}" if r else '-')(levels.get(c, {}).get('drawn', {}).get('mid0')))
 L += ['', 'Frame time, load time and memory on a phone: not measured here (needs the Android Play Lab or a device).', '']

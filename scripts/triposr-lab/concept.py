@@ -1,7 +1,7 @@
 # TripoSR input image: the project's own Kestrel (production model, built by
 # scripts/blender/kestrel.py) rendered in headless Blender as a clean front
 # three-quarter view with a transparent background, warm orange paint (so the
-# dark glass separates from the body by colour), no branding. This tests
+# dark glass separates from the body by color), no branding. This tests
 # geometry feasibility, not new styling: the only original Kestrel design the
 # repository holds is the production model itself.
 #   node scripts/blender-kit/studio-dump.mjs kestrel production=src/render/models/kestrel.gen.js
