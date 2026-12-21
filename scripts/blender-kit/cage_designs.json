@@ -249,7 +249,9 @@
       "beltDrop": 0.08,
       "hoodDroop": 0.03,
       "face": "grille",
-      "tail": "bar"
+      "tail": "bar",
+      "roofPaint": true,
+      "dome": 0.07
     },
     "final": {
       "length": 4.8,
@@ -321,7 +323,8 @@
       "beltDrop": 0.1,
       "hoodDroop": 0.05,
       "face": "blade",
-      "tail": "twin"
+      "tail": "twin",
+      "roofPaint": true
     },
     "final": {
       "length": 4.63,
@@ -393,7 +396,8 @@
         0.6
       ],
       "face": "stick",
-      "tail": "bar"
+      "tail": "bar",
+      "roofPaint": true
     },
     "final": {
       "length": 4.9,

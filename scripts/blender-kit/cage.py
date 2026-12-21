@@ -19,7 +19,7 @@ from kit import block, cylinder
 # restrained dark wheels (Codex review: no bright starbursts). In game the
 # ALLOY class mirrors the street and TRIM still takes a sky sheen (lab run
 # 50687302633); the matte RUBBER class keeps the rims a dark graphite.
-kit.MATS['rim'] = ('RUBBER', (0.42, 0.43, 0.45))   # satin grey spokes, read against the dark dish
+kit.MATS['rim'] = ('TRIM', (0.3, 0.31, 0.33))   # satin graphite spokes: a soft sheen, no chrome starburst
 # the wheel dish behind the spokes (lab run 50689987859: the bright part was this
 # chrome-class disc, not the spokes): dark, so the spokes read against depth
 kit.MATS['disc'] = ('RUBBER', (0.09, 0.092, 0.1))
@@ -132,7 +132,7 @@ def profile(x, zf, k, kind):
     if kind == 'hood':
         zh = hood_z(x)
         u = _hood_u(x)
-        dome = 0.025 * 4 * u * (1 - u)                        # restrained central power dome
+        dome = T.get('dome', 0.025) * 4 * u * (1 - u)                        # restrained central power dome
         # at the cowl the hood points sit under the A-pillar base, then fan in toward
         # the nose: no sideways shear between the last windshield station and the hood
         c = (1 - u) ** 2
@@ -251,7 +251,7 @@ def build_cage():
             elif glassy:
                 m = 2
             else:
-                m = 3                             # gloss black roof (floating roof)
+                m = 0 if T.get('roofPaint') else 3  # gloss black floating roof, or body colour
             if kinds == {'hood', 'ws'}:
                 m = 0 if j > 6 else 0
         f.material_index = m
