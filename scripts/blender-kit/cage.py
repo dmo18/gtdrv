@@ -544,7 +544,7 @@ def build_body(upto='C', keep_hi=False):
         for v in ob.data.vertices:
             x, y, z = v.co
             if x > 1.8:
-                v.co.x -= 0.16 * sm(2.0, 2.7, x) * (y / HW) ** 2 + 0.1 * sm(0.5, 1.05, z) * sm(2.2, 2.7, x)
+                v.co.x -= 0.16 * sm(2.0, 2.7, x) * (y / HW) ** 2 + float(os.environ.get('RAKE', '0.15')) * sm(0.6, 0.86, z) * sm(2.2, 2.7, x)
             if x < -1.9:
                 v.co.x += 0.22 * sm(-1.9, -2.7, x) * (y / HW) ** 2 + 0.12 * sm(0.7, 1.2, z) * sm(-2.2, -2.7, x)
         if sx2 is None:
