@@ -74,11 +74,11 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 28273,
+   "tris": 28296,
    "draws": 5,
    "size": [
     4.533,
-    1.235,
+    1.223,
     1.928
    ],
    "materials": [
@@ -97,11 +97,11 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 28273,
+   "tris": 28296,
    "draws": 5,
    "size": [
     4.533,
-    1.235,
+    1.223,
     1.928
    ],
    "materials": [
