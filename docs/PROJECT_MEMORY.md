@@ -191,7 +191,7 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 ## 15. Proven solutions
 Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compact people
 geometry, traffic LOD packs, Android pause, Low look pass, pop-free road
-detail, start time and window glass).
+detail, start time and window glass, car shadows).
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque

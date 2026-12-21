@@ -406,6 +406,7 @@ export function createMinimap(canvas, mapRenderer) {
     const blips = s.blips;
     if (blips) for (let i = 0; i < blips.length; i++) sum += blips[i].x * 1.37 + blips[i].z * 0.73 + (blips[i].label ? blips[i].label.length * 0.011 : 0) + (blips[i].type === 'police' && blips[i].color === COP_BLUE ? 0.173 : 0);
     if (s.waypoint) sum += s.waypoint.x * 3.1 + s.waypoint.z * 2.3;
+    if (s.goal) sum += s.goal.x * 1.9 + s.goal.z * 4.7;
     if (s.route && s.route.ok) sum += s.route.rev * 7.7 + (s.routeSeg | 0) * 0.37;
     if (s.northUp) sum += 0.5;
     if (s.turf) sum += s.turf.rev * 0.917;
@@ -475,13 +476,40 @@ export function createMinimap(canvas, mapRenderer) {
     }
 
     // Waypoint and blips (screen space).
-    if (s.waypoint) {
+    const gl = s.goal;
+    const pinIsGoal = !!(gl && s.waypoint && Math.abs(gl.x - s.waypoint.x) < 1 && Math.abs(gl.z - s.waypoint.z) < 1);
+    if (s.waypoint && !pinIsGoal) {
       project(s.waypoint.x - s.x, s.waypoint.z - s.z);
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = COL.accent;
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(px, py, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Where the GPS leads: a GPS-blue dot ringed white, held on the rim with a
+    // pointer outward when it is off the map (D 0.58.46: "the map doesn't
+    // always show where you're going").
+    if (gl) {
+      project(gl.x - s.x, gl.z - s.z);
+      if (clamped) {
+        // the dot a little in from the rim, the pointer's tip on it (inside the clip)
+        const ox = px - cx, oy = py - cy, ol = Math.hypot(ox, oy) || 1, ux = ox / ol, uy = oy / ol;
+        px -= ux * 7; py -= uy * 7;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(px + ux * 12, py + uy * 12);
+        ctx.lineTo(px + ux * 5 - uy * 6, py + uy * 5 + ux * 6);
+        ctx.lineTo(px + ux * 5 + uy * 6, py + uy * 5 - ux * 6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = ROUTE_COLOR;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
@@ -1312,6 +1340,15 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
       }
       px = tmpS.x; py = tmpS.y;
     }
+    g.stroke();
+    // The end of the line: where the GPS leads (a mission step has no pin of its own here).
+    toScreen(r.x[r.n - 1], r.z[r.n - 1], tmpS);
+    g.fillStyle = ROUTE_COLOR;
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.arc(tmpS.x, tmpS.y, Math.max(7, w * 0.9), 0, Math.PI * 2);
+    g.fill();
     g.stroke();
   }
 

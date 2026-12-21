@@ -53,3 +53,20 @@ export function liftGrow(c) {
   if (!(c > 0)) return 1;
   return 1 + BLOB_GROW * Math.min(1, c / BLOB_FAINT_M);
 }
+
+// The ground blob's footprint (effects.js makes its 64 px texture from
+// this): a soft rounded oblong, not a box. The quad is 1.08 car lengths by
+// 1.2 car widths; u, v run -1..1 across it. Full over the middle of the
+// car, then a smooth fall to nothing at the quad's edge (about 0.35 m of
+// soft edge across a car's width), with round corners (exponent 4).
+// D 2026-12-20: the old texture, a rounded rectangle whose blur a phone
+// may not apply, drew a hard car-sized box, most of all the Low tier's
+// sun-cast blob.
+export const BLOB_EXP = 4, BLOB_IN = 0.7;
+export function blobAlpha(u, v) {
+  const d = Math.pow(Math.pow(Math.abs(u), BLOB_EXP) + Math.pow(Math.abs(v), BLOB_EXP), 1 / BLOB_EXP);
+  if (d >= 1) return 0;
+  if (d <= BLOB_IN) return 1;
+  const t = (d - BLOB_IN) / (1 - BLOB_IN);
+  return 1 - t * t * (3 - 2 * t);
+}

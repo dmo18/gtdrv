@@ -24,7 +24,7 @@
 // whatever is drawn: only meshes stream, never collision shapes, so the
 // simulation does not depend on when a frame happened.
 import * as THREE from 'three';
-import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic } from './meshbuilder.js';
+import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic, TIER_PARTS, TIER_ORDER, tierRanges, setTierRange } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
 import { CAST_REACH } from './castshade.js';
@@ -224,12 +224,11 @@ export function* boundsOf(pos, n, bb, over) {
   }
   bb[6] = Math.sqrt(bb[6]);
 }
-// The parts of builder cb for the given quarters (subs), by tier:
-// [[tier 0 builders], [tier 1], [tier 2]] (tier-major, so the tiers'
-// draw ranges stay contiguous).
+// The parts of builder cb for the given quarters (subs), by quality part
+// (meshbuilder.js TIER_PARTS): [[part 0 builders], [1], [2], [Low only]].
 function partsOf(cb, subs) {
-  const out = [[], [], []];
-  for (let t = 0; t < 3; t++) for (const sub of subs) { const p = cb.map.get(sub * 3 + t); if (p && p.count) out[t].push(p); }
+  const out = [[], [], [], []];
+  for (let t = 0; t < TIER_PARTS; t++) for (const sub of subs) { const p = cb.map.get(sub * TIER_PARTS + t); if (p && p.count) out[t].push(p); }
   return out;
 }
 // One mesh from tier lists of builders. posOnly: positions and indices
@@ -251,10 +250,11 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
   if (over()) yield 'mesh';
   const idx = takeIndices(ni, nv > 65535);
   if (over()) yield 'mesh';
-  const tiered = tiers[1].length > 0 || tiers[2].length > 0;
-  const counts = [];
+  const tiered = tiers[1].length > 0 || tiers[2].length > 0 || tiers[3].length > 0;
+  const counts = [0, 0, 0, 0];
   let v = 0, k = 0;
-  for (const list of tiers) {
+  for (const q of TIER_ORDER) {
+    const list = tiers[q], k0 = k;
     for (const p of list) {
       yield* copyInto(pos, p.P, p.count * 3, v * 3, over);
       if (!posOnly) {
@@ -270,7 +270,7 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
       k += p.ni;
       if (!posOnly) p.release();
     }
-    counts.push(k);
+    counts[q] = k - k0;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', pooledAttr(pos, nv * 3, 3));
@@ -289,8 +289,8 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
   const m = new THREE.Mesh(geo, material);
   m.matrixAutoUpdate = false;
   if (tiered) {
-    m.userData.tierCounts = counts;
-    geo.setDrawRange(0, counts[1]);
+    m.userData.tierRanges = tierRanges(counts);
+    setTierRange(m, 1);
   }
   m.renderOrder = o.order || 0;
   m.castShadow = !!o.cast;
@@ -313,7 +313,7 @@ class QuarterBuilder {
     this.map = new Map();
   }
   at(x, z, q = 0) {
-    const k = ((z < this.cz ? 0 : 2) + (x < this.cx ? 0 : 1)) * 3 + q;
+    const k = ((z < this.cz ? 0 : 2) + (x < this.cx ? 0 : 1)) * TIER_PARTS + q;
     let b = this.map.get(k);
     if (!b) this.map.set(k, (b = new MeshBuilder(this.withUv, this.uvScale)));
     return b;
@@ -1155,8 +1155,8 @@ export function buildRealCity(city, collision, opts = {}) {
       g.add(m);
       meshes.push(m);
       if (isSmall) small.push(m);
-      if (m.userData.tierCounts) {
-        m.geometry.setDrawRange(0, m.userData.tierCounts[ud.tier ?? 1]);
+      if (m.userData.tierRanges) {
+        setTierRange(m, ud.tier ?? 1);
         tiered.push(m);
       }
     };
@@ -1164,10 +1164,10 @@ export function buildRealCity(city, collision, opts = {}) {
     // drawn meshes then take and release).
     if (proxies) {
       for (let q = 0; q < 4; q++) {
-        const tiersQ = [[], [], []];
+        const tiersQ = [[], [], [], []];
         for (const key of CAST_KEYS) {
           const pq = partsOf(B[key], [q]);
-          for (let k = 0; k < 3; k++) tiersQ[k].push(...pq[k]);
+          for (let k = 0; k < TIER_PARTS; k++) tiersQ[k].push(...pq[k]);
         }
         const holder = [];
         for (const step of buildParts(tiersQ, false, proxyMat, { cast: true, name: 'shadow-proxy' }, over, holder, true)) { yield step; ts = workNow(); }
@@ -1190,7 +1190,7 @@ export function buildRealCity(city, collision, opts = {}) {
           // Building trim (cornices, sills, roof edges) is Normal detail:
           // the Low tier's draw range ends before it (A2: 120k triangles).
           const up = e === 'trim' ? 1 : 0;
-          for (let k = 0; k < 3; k++) parts[Math.max(k, up)].push(...pe[k]);
+          for (let k = 0; k < TIER_PARTS; k++) parts[k === 3 ? k : Math.max(k, up)].push(...pe[k]);
         }
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = workNow(); }
         if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
@@ -1400,10 +1400,12 @@ export function buildRealCity(city, collision, opts = {}) {
   const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1, netLater: 0, netRedone: 0 };
   // Tree detail by distance: each quarter mesh on within r of the camera
   // (ground distance to its bounds, with a little hysteresis).
-  function inDetailRange(bb, x, z, r) {
+  // hy: the camera's height over the detail, so detail seen from the air
+  // goes as it would that far off on the ground.
+  function inDetailRange(bb, x, z, r, hy = 0) {
     const dx = Math.max(0, bb.min.x - x, x - bb.max.x);
     const dz = Math.max(0, bb.min.z - z, z - bb.max.z);
-    return dx * dx + dz * dz < r * r;
+    return dx * dx + dz * dz + hy * hy < r * r;
   }
   function treeDetail(t, x, z, r, fx, fz) {
     const list = t.trees;
@@ -1420,8 +1422,10 @@ export function buildRealCity(city, collision, opts = {}) {
     }
   }
   // Props quarters by distance (PROPS_R): on within r of the camera, never
-  // at the middle level. propsOn: 1 on, 0 off, 2 not set yet.
-  function propsDetail(t, x, z, r, fx, fz) {
+  // at the middle level. propsOn: 1 on, 0 off, 2 not set yet. hy: the
+  // camera's height (m; props stand on the ground, so from a helicopter
+  // 60 m up the Low tier's 60 m range holds none of them).
+  function propsDetail(t, x, z, r, fx, fz, hy) {
     const list = t.props;
     if (!list || !list.length) return;
     if (!t.propsOn) t.propsOn = new Uint8Array(list.length).fill(2);
@@ -1430,7 +1434,7 @@ export function buildRealCity(city, collision, opts = {}) {
       if (!t.mid) {
         const bb = list[i].geometry.boundingBox;
         const rr = t.propsOn[i] === 1 ? r + PROPS_HYST : r;
-        on = inDetailRange(bb, x, z, rr) || inDetailRange(bb, fx, fz, rr) ? 1 : 0;
+        on = inDetailRange(bb, x, z, rr, hy) || inDetailRange(bb, fx, fz, rr, hy) ? 1 : 0;
       }
       if (on !== t.propsOn[i]) {
         t.propsOn[i] = on;
@@ -1557,7 +1561,7 @@ export function buildRealCity(city, collision, opts = {}) {
             bulbsStale = true;
           }
           treeDetail(t, x, z, treeR, fx, fz);
-          propsDetail(t, x, z, propsR, fx, fz);
+          propsDetail(t, x, z, propsR, fx, fz, Math.max(0, camera.position.y));
         } else if (d > LOD.drop && t !== jobTile && (!lead || dist(t, lx, lz, 0) >= nearR + LOD.hyst)) {
           dropTile(t);
           stats.dropped++;
@@ -1670,7 +1674,7 @@ export function buildRealCity(city, collision, opts = {}) {
           t.treeOn = null;
           treeDetail(t, x, z, treeR, fx, fz);
           t.propsOn = null;
-          propsDetail(t, x, z, propsR, fx, fz);
+          propsDetail(t, x, z, propsR, fx, fz, Math.max(0, camera.position.y));
         } else dropOld(t);
         if (budgetMs === Infinity) {
           if (one) { stats.lastOne = t.k; break; }

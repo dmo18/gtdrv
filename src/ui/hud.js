@@ -42,6 +42,11 @@ const NAV_CSS = `
 .rw-nav.rw-soon .rw-navicon { background: #c98a00; }
 .rw-navtext { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rw-navrem { display: none; flex: 0 0 auto; font-size: 11px; font-weight: 700; color: #ffe08a; }
+/* While the turn pill guides, it is the one GPS readout: the compass arrow (which points at a spot
+   45 m along the route, across the corner, not the way the turn goes; D 0.58.46 "very confusing")
+   steps aside and its distance to go rides at the end of the pill. */
+.rw-navon .rw-objcell { display: none; }
+.rw-navon .rw-navrem { display: block; padding-left: 6px; border-left: 1px solid rgba(255, 255, 255, 0.28); }
 .rw-navon .rw-m1 { top: 64px; }
 .rw-navon .rw-m1:not([hidden]) ~ .rw-m2 { display: none; }
 .rw-street {
@@ -66,10 +71,6 @@ const NAV_CSS = `
   .rw-touch.rw-lefty ~ .rw-hud .rw-street { top: calc(var(--rw-st) + 62px); }
   .rw-touch.rw-lefty ~ .rw-hud .rw-hpmeter:not(.rw-none) ~ .rw-street,
   .rw-touch.rw-lefty ~ .rw-hud .rw-boostbar.rw-hp:not(.rw-none) ~ .rw-street { top: calc(var(--rw-st) + 78px); }
-}
-@media (max-height: 300px) {
-  .rw-navon .rw-objcell { display: none; }
-  .rw-navon .rw-navrem { display: block; }
 }
 `;
 // The Flow meter and the event line (docs/LOOP.md section a). One slim

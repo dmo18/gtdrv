@@ -61,6 +61,8 @@ export const VIEWS = [
   { name: 'downtown-night', what: 'Downtown street level, night', map: 'miami-downtown', hour: 22, at: 'spawn' },
   { name: 'skyline', what: 'Downtown skyline from the bay, 30 m', map: 'miami-downtown', hour: 18, cam: [[-280, 30, 760], [-1100, 60, 700]] },
   { name: 'bay', what: 'The bay with boats (boat, Bayfront)', map: 'miami-downtown', hour: 16, boat: [-420, 700, -Math.PI / 2], boats: true },
+  // Last: the helicopter it leaves in the world would change the views after it.
+  { name: 'roofs', what: 'Helicopter 70 m over the South Beach rooftops', map: '', hour: 13, heli: [4880, -40, 70, -0.97] },
 ];
 const pick = arg('--views', '');
 const views = pick ? VIEWS.filter((v) => pick.split(',').includes(v.name)) : VIEWS;
@@ -130,6 +132,17 @@ const measure = (page, view) => page.evaluate(([view, breakdown]) => {
       window.__pvBoats = [];
       for (let i = 0; i < 4; i++) window.__pvBoats.push(g.debug.spawnBoat('speedboat', x + 60 + i * 35, z - 40 + i * 30, h + i));
     }
+  } else if (view.heli) {
+    // The player's helicopter hovering over the city, chase camera behind it
+    // (vehicle detail then follows the camera, as in flight).
+    const [x, z, y, h] = view.heli;
+    if (!window.__pvCar) window.__pvCar = p.vehicle;
+    if (!window.__pvHeli) window.__pvHeli = g.debug.spawnAircraft('heli', x, z, h, y);
+    const a = window.__pvHeli;
+    place(a, x, z, h);
+    a.y = a.py = y; a.vy = 0; a.onGround = false;
+    if (p.vehicle !== a) g.enterVehicle(a);
+    v = a;
   } else {
     if (!window.__pvCar) window.__pvCar = p.vehicle;
     const car = window.__pvCar;
@@ -236,7 +249,7 @@ const measure = (page, view) => page.evaluate(([view, breakdown]) => {
     parts,
     calls, tris, programs: info.programs ? info.programs.length : 0,
     stepMs: +(step / N).toFixed(2), drawMs: +(draw / N).toFixed(1), tier: tn.name || '', shed: tn.shed || 0, ratio: g.renderer.getPixelRatio(),
-    mode: p.mode, craft: p.vehicle ? p.vehicle.spec.id || p.vehicle.kind : null,
+    mode: p.mode, craft: p.vehicle ? p.vehicle.spec.id || p.vehicle.kind : null, alt: p.vehicle ? Math.round(p.vehicle.y || 0) : 0,
   };
 }, [view, breakdown]);
 

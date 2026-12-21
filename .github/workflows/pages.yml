@@ -75,6 +75,34 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run test:perf
+  # Low tier view budgets (scripts/perf-views.mjs, docs/PERF.md): calls,
+  # triangles and programs of every view on Low in Chromium, as a table in
+  # the run summary. Report only for now: Downtown at night is over its 130
+  # calls (134, 2026-12-20). Once it is under, add --check here so a view
+  # over budget fails the run (and add the job to publish's needs).
+  views:
+    if: github.event_name == 'pull_request' || !contains(github.event.head_commit.message, '[wip]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install Chromium for the pinned playwright
+        run: npx playwright install --with-deps chromium
+      - name: Low views
+        run: mkdir -p build && node scripts/perf-views.mjs --tiers low --out build/perf-views.json | tee build/perf-views.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## Low view budgets'; grep -E '^\|' build/perf-views.txt || true; grep -E 'OVER' build/perf-views.txt | sed 's/^/    /' || true; } >> "$GITHUB_STEP_SUMMARY"
   # Headless browser check (build, phone size Chromium, fails on any page error).
   # playwright is a pinned devDependency, so it comes from the lockfile. The job
   # blocks publishing (publish needs it). CI cannot be

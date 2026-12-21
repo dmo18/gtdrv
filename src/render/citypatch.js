@@ -156,7 +156,8 @@ const FAR_COLOR = `
 			diffuseColor.rgb *= mix( 1.0, 0.86 + 0.24 * rwPh, rwPane * ( 1.0 - rwFade ) );
 			diffuseColor.rgb = mix( diffuseColor.rgb * 1.18, diffuseColor.rgb * vec3( 0.78, 0.86, 0.94 ), rwPane );
 			vec2 rwSeg = vec2( floor( rwAlong / 12.0 ), floor( rwC.y ) ) + floor( vRwWp.xz * 0.02 );
-			float rwOn = step( 0.58, rwgHash( rwSeg + vec2( 5.0, 11.0 ) ) );
+			// (2026-12-20, D's night reference clip) More of a tower lit at night: 58 % of the floor stretches, was 42 %.
+			float rwOn = step( 0.42, rwgHash( rwSeg + vec2( 5.0, 11.0 ) ) );
 			float rwT = rwgHash( rwSeg + vec2( 23.0, 7.0 ) );
 			vec3 rwTint = rwT < 0.6 ? vec3( 0.8, 1.0, 1.35 ) : rwT < 0.85 ? vec3( 1.0 ) : vec3( 1.2, 0.95, 0.7 );
 			rwFarLit = rwTint * mix( rwOn * rwPane, 0.22, rwFade ) * step( 5.0, vRwWp.y ) * 0.9;
@@ -498,6 +499,24 @@ if ( uRwFx.w > 0.5 ) {
 	}
 	// Dark asphalt still shows a pool (its sheen scatters some light back).
 	reflectedLight.indirectDiffuse += max( material.diffuseColor, vec3( 0.07, 0.065, 0.06 ) ) * rwL;
+	// (2026-12-20, D's night reference video) Street lamps glint in the
+	// asphalt: the road mirrors a lamp head about 5 m up, so the point
+	// that shows it lies further from the camera by 5 m times the ground
+	// distance over the camera's height. One more read of the lamp map;
+	// stronger at a glancing look and on a wet road.
+	if ( uRwGround > 0.5 && uRwGround < 1.5 && uLampK > 0.01 ) {
+		vec3 rwV = vRwWp - cameraPosition;
+		float rwDh = length( rwV.xz );
+		vec2 rwDir = rwV.xz / max( rwDh, 1e-3 );
+		float rwOff = min( 5.0 * rwDh / max( cameraPosition.y - vRwWp.y, 0.8 ), 80.0 );
+		vec3 rwRl = texture2D( uLampMap, ( vRwWp.xz + rwDir * rwOff - uLampBox.xy ) * uLampBox.zw ).rgb;
+		// Only the bright cores under the lamp heads glint, not the whole pool.
+		rwRl *= rwRl;
+		rwRl *= rwRl * 2.5;
+		float rwGl = 1.0 - clamp( - rwV.y / max( length( rwV ), 1e-3 ), 0.0, 1.0 );
+		float rwFr = 0.08 + 0.92 * rwGl * rwGl * rwGl;
+		reflectedLight.indirectSpecular += rwRl * ( uLampK * rwFr * mix( 0.15, 0.8, uWet ) );
+	}
 }`;
 
 // Crosswalk strips (world/junctions.js paint kind 2, citymesh.js): u is

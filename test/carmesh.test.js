@@ -4,7 +4,7 @@ import { LAB_FLEET } from '../src/entities/labfleet.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
-import { buildCar, buildWheel, wheelLayout, wheelStyle, tireProfile, FLEET_MODELS, buildCarL1, buildCarL2, loftRings, eyePoint, styleFor, SHADOW_FULL_M, SHADOW_GONE_M } from '../src/render/carbody.js';
+import { buildCar, buildWheel, wheelLayout, wheelStyle, tireProfile, FLEET_MODELS, buildCarL1, buildCarL2, loftRings, eyePoint, styleFor, SHADOW_FULL_M, SHADOW_GONE_M, CONTACT_RINGS, CONTACT_CORE } from '../src/render/carbody.js';
 import { createVehicleMesh, updateVehicleMesh, vehicleStats, MID_LOD_M, setVehicleLod, setVehicleNearLevel, FLEET_L0_M, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, setContactGround, contactClearance } from '../src/render/vehiclemesh.js';
 import { lampAtlasPixels, PLATE_TEXT, CLS, carGlassMaterial } from '../src/render/vehiclemats.js';
 import * as THREE from 'three';
@@ -714,6 +714,29 @@ test('0.13.7: the player car is never drawn far, whatever the 75 m slice check l
     updateVehicleMesh(m, v, 1, 0);
     assert.equal(ud.lodFar, true, id + ' far again once left');
   }
+});
+
+test('contact shadow: soft, rounded, faint past the body, same triangles (D 2026-12-20)', () => {
+  // The old rings were a near-square outline (exponent 6) at 0.56 right
+  // at the body's edge and gone 0.32 m past it: a dark rectangle.
+  for (const [sx, sz, pad, op, e] of CONTACT_RINGS) {
+    assert.ok(sx > 0 && sx <= 1 && sz > 0 && sz <= 1 && pad >= 0 && op >= 0 && op <= 0.9);
+    assert.ok(e <= 4, 'rounded corners, exponent ' + e);
+  }
+  const outer = CONTACT_RINGS[CONTACT_RINGS.length - 1];
+  assert.equal(outer[3], 0, 'fades to nothing');
+  assert.ok(outer[2] >= 0.6, 'a long soft tail, not a cut 0.32 m out');
+  // Opacity only ever falls going outward, and 0.25 m past the body it is at most about 0.6.
+  for (let i = 1; i < CONTACT_RINGS.length; i++) assert.ok(CONTACT_RINGS[i][3] <= CONTACT_RINGS[i - 1][3]);
+  assert.ok(CONTACT_CORE >= CONTACT_RINGS[0][3]);
+  const past = CONTACT_RINGS.find((r) => r[2] >= 0.25);
+  assert.ok(past && past[3] <= 0.62);
+  // Cost: the same rings as before (center, four rings, tire patches).
+  const spec = VEHICLE_SPECS.sedan;
+  const g = buildCar(spec, true).glass, k = g.attributes.aCls, idx = g.index.array;
+  let tris = 0;
+  for (let t = 0; t < idx.length; t += 3) if (k.getX(idx[t]) === CLS.SHADOW) tris++;
+  assert.equal(tris, 16 * 7 + 4 * 6, 'sedan contact shadow triangles');
 });
 
 test('0.13.7: the contact shadow stays on the surface under a jumping car and fades with its clearance', () => {
