@@ -23,6 +23,7 @@ kit.MATS['rim'] = ('TRIM', (0.3, 0.31, 0.33))   # satin graphite spokes: a soft 
 # the wheel dish behind the spokes (lab run 50689987859: the bright part was this
 # chrome-class disc, not the spokes): dark, so the spokes read against depth
 kit.MATS['stripe'] = ('LIVERY', (0.05, 0.05, 0.056))   # twin racing stripes (fixed colour, any paint)
+kit.MATS['sign'] = ('LIVERY', (0.96, 0.94, 0.86))   # taxi roof sign
 kit.MATS['disc'] = ('RUBBER', (0.09, 0.092, 0.1))
 
 LEN, WID, HT = 5.35 - 0.011, 2.06, 1.92   # LEN: shell; splitter and tips add 11 mm to reach 5.35
@@ -490,7 +491,7 @@ def _carve(body, cutter, mat, name, solvers=('EXACT', 'FLOAT')):
 
 def details(body):
     zn = hood_z(2.62) - 0.05
-    zt = belt_z(-2.6) - 0.06
+    zt = belt_z(-2.6) - 0.06 - T.get('tailDrop', 0.0)
     C = lambda v: (lambda t: v)
     L = lambda a, b: (lambda t: a + (b - a) * t)
     # Recesses first (Codex review P0): lamps, intake, curtains, tail bar and
@@ -536,6 +537,17 @@ def details(body):
     pocket(body, 'diff_pk', 'black', -1, 0.38, 0.53, L(-0.74, -0.7), L(0.74, 0.7), 0.05, 31, 3, False)
     # door shut lines: front door leading edge, B-pillar split, rear door end
     side_slot(body, 'seam', 'black', tuple(T.get('seams', (0.98, -0.02, -0.98))), lambda x: 0.44, lambda x: belt_z(x) - 0.005, 0.006, 0.008, 4)
+    if T.get('bed'):
+        # pickup: an open load bed carved down from the deck, walls keep paint
+        bx0, bx1 = T['bed']
+        zb = belt_z(bx1) - T.get('bedDepth', 0.45)
+        for solver in ('EXACT', 'FLOAT'):
+            _carve(body, block('bedcut', 'black', (bx1, -HW + 0.1, zb), (bx0, HW - 0.1, 3.0)), 'black', 'bedcut', (solver,))
+            hit = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get()).ray_cast(((bx0 + bx1) / 2, 0.0, 5.0), (0, 0, -1))[0]
+            if hit is not None and hit.z < zb + 0.05:
+                break                       # the floor is where it should be: the cut took
+        else:
+            raise RuntimeError('bedcut: no solver opened the bed')
     if T.get('scoop'):
         # front of the scoop on the door, open end just ahead of the rear arch
         x0, x1 = T['scoop']
@@ -599,7 +611,12 @@ def details(body):
             if len(pts) > 3:
                 out.append(tube('dlo', 'chrome', pts, 0.007, 4))
     # integrated roof spoiler over the back glass
-    if T.get('spoiler', 'roof') == 'roof':
+    if T.get('roofSign'):                 # taxi sign on the roof centre
+        zr = roof_z(-0.35)
+        out.append(block('sign', 'sign', (-0.55, -0.32, zr - 0.02), (-0.15, 0.32, zr + 0.16), 0.03, 2))
+    if T.get('spoiler', 'roof') == 'none':
+        pass
+    elif T.get('spoiler', 'roof') == 'roof':
         zr = roof_z(BL_T)
         out.append(block('spoiler', 'gloss_black', (BL_T - 0.02, -0.6, zr - 0.02), (BL_T + 0.16, 0.6, zr + 0.012), 0.012, 2))
     else:                               # ducktail on the deck edge
