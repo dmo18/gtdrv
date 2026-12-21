@@ -25,15 +25,15 @@
    "hour": 13,
    "view": "close",
    "id": "sedan",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 41216,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 9152,
    "draws": 5,
    "size": [
     5.147,
-    1.473,
-    1.92
+    1.472,
+    1.911
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -48,18 +48,39 @@
    "hour": 13,
    "view": "medium",
    "id": "sedan",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 41216,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3099,
+   "draws": 2,
    "size": [
-    5.147,
-    1.473,
-    1.92
+    5.144,
+    1.471,
+    1.887
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "production",
+   "file": "sedan_far_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "far",
+   "id": "sedan",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 1000,
+   "draws": 2,
+   "size": [
+    5.139,
+    1.463,
+    1.865
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
@@ -71,15 +92,15 @@
    "hour": 13,
    "view": "close",
    "id": "sedan",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 28177,
+   "level": "near",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 7655,
    "draws": 5,
    "size": [
     5.111,
-    1.481,
-    1.85
+    1.48,
+    1.849
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -94,18 +115,39 @@
    "hour": 13,
    "view": "medium",
    "id": "sedan",
-   "level": "near-full",
-   "source": "generated-full",
-   "heroOn": true,
-   "tris": 28177,
-   "draws": 5,
+   "level": "medium",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 3084,
+   "draws": 2,
    "size": [
-    5.111,
-    1.481,
-    1.85
+    5.11,
+    1.479,
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
+    "MeshBasicMaterial"
+   ]
+  },
+  {
+   "column": "kit",
+   "file": "sedan_far_13.jpg",
+   "spec": "sedan",
+   "hour": 13,
+   "view": "far",
+   "id": "sedan",
+   "level": "distant",
+   "source": "generated-lod",
+   "heroOn": false,
+   "tris": 990,
+   "draws": 2,
+   "size": [
+    5.093,
+    1.452,
+    1.841
+   ],
+   "materials": [
     "MeshStandardMaterial",
     "MeshBasicMaterial"
    ]
