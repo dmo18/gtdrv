@@ -59,8 +59,8 @@
       ],
       "noseLift": 0.24,
       "tailLift": 0.2,
-      "beltDrop": 0.14,
-      "hoodDroop": 0.07,
+      "beltDrop": 0.3,
+      "hoodDroop": 0.1,
       "face": "blade",
       "tail": "twin",
       "scoop": [
@@ -558,7 +558,7 @@
       ],
       "seams": [
         1.75,
-        0.9,
+        1.05,
         -0.6
       ],
       "mirror": 1.8,
@@ -573,7 +573,9 @@
       ],
       "face": "split",
       "tail": "twin",
-      "pillars": []
+      "pillars": [],
+      "cargo": 1.05,
+      "roofPaint": true
     },
     "final": {
       "length": 5.95,

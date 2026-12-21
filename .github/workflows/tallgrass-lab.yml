@@ -36,7 +36,6 @@ jobs:
           - { design: avenel, spec: midsize, env: avenel }
           - { design: fieldhand, spec: pickup, env: fieldhand }
           - { design: cartway, spec: van, env: cartway }
-          - { design: brighamcab, spec: taxi, env: brighamcab }
     env:
       CAGE_DESIGN: ${{ matrix.env }}
       M: ${{ matrix.design }}

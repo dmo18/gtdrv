@@ -256,6 +256,8 @@ def build_cage():
                 m = 0 if T.get('roofPaint') else 3  # gloss black floating roof, or body colour
             if kinds == {'hood', 'ws'}:
                 m = 0 if j > 6 else 0
+            if T.get('cargo') is not None and max(rows[i][3], rows[i + 1][3]) <= T['cargo'] and m in (2, 3):
+                m = 0                             # panel van: no glass behind the front doors
         f.material_index = m
     me = bpy.data.meshes.new('cage')
     bm.to_mesh(me)
