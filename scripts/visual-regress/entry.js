@@ -59,6 +59,11 @@ function envNow() {
   const gr = G().graphics;
   if (gr && gr.refreshEnvironment) gr.refreshEnvironment();
   // The cars take the map every 16th frame (effects.js updateEnv): now.
+  // The review studio puts its room map on the scene only as a draw starts
+  // (review-entry.js studio): put it there first, or the cars keep their
+  // own sky map over it in one run and not the next (Low studio scenes).
+  const sc = G().scene;
+  if (sc && sc.onBeforeRender) sc.onBeforeRender();
   const fx = G().effects;
   if (fx && fx.refreshEnv) fx.refreshEnv();
 }
