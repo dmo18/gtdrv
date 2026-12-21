@@ -500,13 +500,22 @@ export function createGraphics(game) {
     const featured = heroNearMax ? parkedSpecialtyIndex(vs, l0Car, l0D, nL0) : -1;
     // The two nearest other cars inside CLOSE_L0_M of the lens.
     closeCar[0] = closeCar[1] = -1; closeD[0] = closeD[1] = Infinity;
+    const ownCar = !!(own && own.kind === 'car' && !game.titleCam?.active);
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i], m = v.mesh;
       if (v === own || !m || !m.userData.fleet || m.userData.lodDist === true) continue;
       let sel = false;
       for (let k = 0; k < nL0; k++) if (l0Car[k] === i) sel = true;
       if (sel) continue;
-      const dx = v.x - cx, dz = v.z - cz, d2 = dx * dx + dz * dz;
+      // Driving, from the player's car; otherwise from the lens. A chase
+      // camera trails the car by several meters and looks down the street:
+      // a car parked right beside the driver was not "close" to the lens
+      // and drew its one-draw L1 (owner screenshot: a black jagged patch on
+      // the yellow car beside the starter, Low), while a car tailgating the
+      // player, under the lens and out of the picture, took Low's one slot.
+      let dx = v.x - cx, dz = v.z - cz;
+      if (ownCar) { dx = v.x - own.x; dz = v.z - own.z; }
+      const d2 = dx * dx + dz * dz;
       const r = m.userData.nearLevel === 0 ? closeR + 3 : closeR;
       if (d2 >= r * r) continue;
       if (d2 < closeD[0]) { closeD[1] = closeD[0]; closeCar[1] = closeCar[0]; closeD[0] = d2; closeCar[0] = i; }
