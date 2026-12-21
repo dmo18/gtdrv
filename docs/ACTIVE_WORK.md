@@ -5,9 +5,8 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-21 00:20 UTC, by the integration owner (thread
-"Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`),
-after D's Master Engineering Directive.
+**Last updated:** 2026-12-21 06:55 UTC, by the integration owner (thread
+"Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`).
 
 ## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
@@ -21,25 +20,25 @@ after D's Master Engineering Directive.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-21 00:15 UTC) | **0.58.59**, Android code 225, merge `69759ce` (PR 270 = Low savings + PR 271 title fix + PR 272 GPS + PR 273 night glints and windows + PR 274 soft car shadows), every check green incl. Glitch |
+| Live (verified on the site 2026-12-21 06:50 UTC) | **0.58.62**, Android code 228, merge `df6229c` (PR 281 = PR 280 review studio fix), every check green |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
-| Earlier | 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
+| Earlier | 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
-| Held | PR 266 (visual regression): its compare is red on the real starter-car finding (Low near to medium 46.2 % of the car against 35 %); waits for the levels fix, then baseline seeding per docs/VISUAL_REGRESSION.md. |
+| Held | none |
 
 ## Visual regression, ImageMagick (thread "Build ImageMagick visual regression testing", 2026-12-20)
-- PR 266, branch `claude/project-thread-umfplo`, no version claim (tooling
-  only, no game code). `scripts/visual-regress/`, `visual-regress.yml`,
-  `docs/VISUAL_REGRESSION.md`. Hand to the integration owner when CI is green.
-- After merge: no baselines exist yet. Seed them with a manual run
-  (`mode: propose`, `from_run` = a full run, review link, reason), then
-  create the `visual-baselines` branch from the proposal branch.
-- Finding for the levels owner: the starter car's detail levels at one
-  camera (GitHub): near to medium changes 33 to 35 % of the car and its mean
-  color 12 to 13 on every tier (ambiguous, just under the 35 % limit).
-- Also seen: the studio views (vehicle review's neutral studio) show large
-  white patches on the paint and white tires in software GL; look at them
-  before seeding those baselines.
+- Live from 0.58.61 (PR 266 via release PR 279). Capture determinism fixes
+  in 0.58.61: every traffic model loaded before the first scene, stand-in
+  lock and hero traffic reset per scene, game paused from load until hold(),
+  `effects.refreshEnv()` and the studio's room map before every picture.
+  Studio stand-in fix (PR 280) in 0.58.62.
+- Baselines: proposal `visual-baselines-proposal/50744059305` (29dd75f, from
+  run 50741129720, all green). Adoption (create `visual-baselines` from it)
+  is waiting on D's card in the integration thread. Known in it: black hood
+  patch on the yellow parked car on Low (owner: choppy-opening thread).
+  Stale proposal `visual-baselines-proposal/50738911151` (white stand-ins):
+  never adopt; deletion needs D.
+- Starter-car Low near to medium: 28.3 % on today's builds (limit 35 %).
 
 ## Streaming and frame pacing (thread "Fix streaming overruns and frame pacing", 2026-12-20)
 - PR 262 merged (in 0.58.58 per the integration commit). Stream audit run
