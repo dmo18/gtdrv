@@ -72,5 +72,38 @@
    "arch": 0.4,
    "spokes": 5
   }
+ },
+ "sandpiper": {
+  "spec": "crossover",
+  "frame": {
+   "ws": [
+    1.55,
+    0.25
+   ],
+   "bl": [
+    -1.3,
+    -2.45
+   ],
+   "roof": 1.71,
+   "belt": [
+    1.06,
+    0.11
+   ],
+   "flare": 0.2,
+   "noseLift": 0.17,
+   "tailLift": 0.19
+  },
+  "final": {
+   "length": 4.75,
+   "width": 1.88,
+   "height": 1.7,
+   "axle": 1.375,
+   "wheelRadius": 0.37,
+   "track": 0.8,
+   "tireWidth": 0.26,
+   "rimRadius": 0.31,
+   "arch": 0.43,
+   "spokes": 6
+  }
  }
 }

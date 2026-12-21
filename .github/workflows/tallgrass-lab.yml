@@ -29,6 +29,7 @@ jobs:
         include:
           - { design: tallgrass, spec: suv, env: '' }
           - { design: kestrel, spec: sports, env: kestrel }
+          - { design: sandpiper, spec: crossover, env: sandpiper }
     env:
       CAGE_DESIGN: ${{ matrix.env }}
       M: ${{ matrix.design }}
