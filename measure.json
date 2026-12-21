@@ -1,0 +1,17 @@
+{
+ "length": 4.91,
+ "width": 1.86,
+ "height": 1.46,
+ "wheelbase": 2.83,
+ "wheelRadius": 0.345,
+ "bodyLength": 4.9,
+ "bodyWidth": 1.86,
+ "mirrorWidth": 1.731,
+ "triangles": {
+  "body": 18476,
+  "glass": 1472,
+  "lamps": 206,
+  "wheel": 2063
+ },
+ "trianglesNearAssembled": 28406
+}
