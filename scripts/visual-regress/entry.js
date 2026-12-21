@@ -58,6 +58,9 @@ function wrapRender() {
 function envNow() {
   const gr = G().graphics;
   if (gr && gr.refreshEnvironment) gr.refreshEnvironment();
+  // The cars take the map every 16th frame (effects.js updateEnv): now.
+  const fx = G().effects;
+  if (fx && fx.refreshEnv) fx.refreshEnv();
 }
 function hidePeople() {
   const p = G().peds;
