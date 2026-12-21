@@ -33,9 +33,11 @@ const KEYS = [
   { h: 6.8, sky: 0x4a86d6, horizon: 0xffbe8a, fog: 0xd8baa8, sunColor: 0xffc48a, sunIntensity: 1.1, hemiSky: 0xb8ccf2, hemiGround: 0x7e6a58, hemiIntensity: 1.55, night: 0.12, windowGlow: 0.25 },
   // Golden morning (look pass, owner 2026-12-18): warm low light lingers.
   { h: 7.7, sky: 0x3278d8, horizon: 0xf2caa0, fog: 0xccc4bc, sunColor: 0xffd6a0, sunIntensity: 1.38, hemiSky: 0xb0c8f4, hemiGround: 0x8c7660, hemiIntensity: 1.7, night: 0, windowGlow: 0.05 },
-  { h: 8.5, sky: 0x2274e2, horizon: 0xa6d4f2, fog: 0xadcde6, sunColor: 0xffeccc, sunIntensity: 1.55, hemiSky: 0xa8ccff, hemiGround: 0x9a8468, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
-  { h: 12.5, sky: 0x176ade, horizon: 0x98cff2, fog: 0xa6cbe6, sunColor: 0xfff1da, sunIntensity: 1.8, hemiSky: 0xaed0ff, hemiGround: 0x9a8468, hemiIntensity: 1.9, night: 0, windowGlow: 0 },
-  { h: 16.5, sky: 0x1e6cda, horizon: 0xacd2ee, fog: 0xb4cde0, sunColor: 0xffe4b8, sunIntensity: 1.7, hemiSky: 0xb0ccf8, hemiGround: 0x9a8064, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
+  // (2026-12-21, D's noon samples) Daytime: a deeper blue sky and harder
+  // sun over less sky fill, so light and shadow read apart.
+  { h: 8.5, sky: 0x1460dc, horizon: 0x90c8f0, fog: 0xadcde6, sunColor: 0xffeccc, sunIntensity: 2.05, hemiSky: 0xa8ccff, hemiGround: 0x9a8468, hemiIntensity: 1.4, night: 0, windowGlow: 0 },
+  { h: 12.5, sky: 0x0a54d0, horizon: 0x7cbcec, fog: 0xa2c8e6, sunColor: 0xfff1da, sunIntensity: 2.4, hemiSky: 0xaed0ff, hemiGround: 0x9a8468, hemiIntensity: 1.35, night: 0, windowGlow: 0 },
+  { h: 16.5, sky: 0x105ad4, horizon: 0x90c2ea, fog: 0xb4cde0, sunColor: 0xffe4b8, sunIntensity: 2.2, hemiSky: 0xb0ccf8, hemiGround: 0x9a8064, hemiIntensity: 1.4, night: 0, windowGlow: 0 },
   // Golden afternoon: the sun turns honey gold well before sunset.
   // (2026-12-20, D's reference videos: the ground light stays near neutral
   // and the fog gray, so streets, lawns and sidewalks keep their own

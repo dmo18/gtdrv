@@ -257,9 +257,19 @@ const GROUND_COLOR = `
 			// Asphalt.
 			float rwM = ( rwgNoise( rwW * 0.035 ) - 0.5 ) * 0.2 + ( rwgNoise( rwW * 0.17 + 7.3 ) - 0.5 ) * 0.1;
 			diffuseColor.rgb *= ( 1.0 + rwM ) * vec3( 1.0 + rwM * 0.12, 1.0, 1.0 - rwM * 0.12 ) * rwGrain;
-			if ( rwDet > 0.5 && rwDist < 140.0 ) {
+			// (2026-12-21, D's noon samples) Sealed cracks: meandering tar
+			// lines (one noise's contour), on every tier, near by.
+			if ( rwDist < 80.0 ) {
+				float rwTn = rwgNoise( rwW * 0.065 + 11.0 );
+				float rwTw = max( fwidth( rwTn ), 1e-4 );
+				float rwTar = 1.0 - smoothstep( rwTw * 0.6, rwTw * 1.8, abs( rwTn - 0.5 ) );
+				rwTar *= smoothstep( 0.34, 0.5, rwgNoise( rwW * 0.021 + 5.0 ) ) * ( 1.0 - smoothstep( 45.0, 80.0, rwDist ) );
+				diffuseColor.rgb *= 1.0 - 0.6 * rwTar;
+			}
+			if ( rwDist < 140.0 ) {
 				float rwFade = 1.0 - smoothstep( 70.0, 140.0, rwDist );
-				// Repair patches: one cell in five, a rectangle of fresher or older asphalt.
+				// Repair patches: one cell in five, a rectangle of fresher or older
+				// asphalt (every tier since 2026-12-21: cheap, and seen from the chase camera).
 				vec2 rwC = floor( rwW / 11.0 );
 				vec2 rwH = rwgHash2( rwC + 17.0 );
 				if ( rwH.x > 0.78 ) {
@@ -274,9 +284,9 @@ const GROUND_COLOR = `
 					float rwSeam = 1.0 - smoothstep( 0.02, 0.02 + rwAa * 1.5, abs( rwSd ) );
 					diffuseColor.rgb *= 1.0 - 0.35 * rwSeam * rwFade;
 				}
-				// Alligator cracks in worn fields.
+				// Alligator cracks in worn fields (Normal and High).
 				float rwMask = smoothstep( 0.56, 0.72, rwgNoise( rwW * 0.045 + 31.0 ) );
-				if ( rwMask > 0.0 && rwDist < 70.0 ) {
+				if ( rwDet > 0.5 && rwMask > 0.0 && rwDist < 70.0 ) {
 					vec2 rwP = rwW / 0.9;
 					vec2 rwI = floor( rwP ), rwF = fract( rwP );
 					float rwD1 = 8.0, rwD2 = 8.0;
