@@ -148,14 +148,25 @@ function makeAoMaterial() {
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-    // Low tier building shadows (castshade.js): each pixel darkened once.
-    // graphics.js turns stencilWrite on with the mode.
-    stencilRef: 1,
-    stencilFunc: THREE.NotEqualStencilFunc,
-    stencilZPass: THREE.ReplaceStencilOp,
   });
   // The shared cast values (not cloned: a plain object).
   mat.uniforms.uCast = { value: CAST };
+  return mat;
+}
+
+// The buildings' contact frames, which are also the Low tier building
+// shadows (castshade.js), in a mesh of their own: the same program and
+// uniform objects as the AO material, plus a stencil (graphics.js turns
+// it on with the mode) so each pixel is darkened once. Before, the frames
+// shared the AO mesh and its stencil with the palms' and props' contact
+// discs, and a disc drawn first kept the next one off its pixels: pale
+// hexagons under the palms on Low by day.
+function makeAoCastMaterial(ao) {
+  const mat = ao.clone();
+  mat.uniforms = ao.uniforms;
+  mat.stencilRef = 1;
+  mat.stencilFunc = THREE.NotEqualStencilFunc;
+  mat.stencilZPass = THREE.ReplaceStencilOp;
   CAST_MATS.add(mat);
   return mat;
 }
@@ -206,6 +217,7 @@ export function makeMaterials(T) {
     shopfront: std({ map: T.shopfront.map, emissiveMap: T.shopfront.emissiveMap, roughnessMap: T.shopfront.roughnessMap, metalnessMap: T.shopfront.metalnessMap, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
   };
   M.paintMat.alphaToCoverage = true;
+  M.aoCastMat = makeAoCastMaterial(M.aoMat);
   // Land under everything: pushed back a touch so roads sit on top.
   M.landMat = std({ map: T.grass.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   M.landRimMat = std({ map: T.grass.map, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -522,6 +534,7 @@ export function buildCityMesh(city, collision) {
     paint: new ChunkedBuilder(S, GT, true, 2),
     decal: new ChunkedBuilder(S, GT, true),
     ao: new ChunkedBuilder(S, GT),
+    aoCast: new ChunkedBuilder(S, GT),
     plain: new ChunkedBuilder(S, TILES),
     detail: new ChunkedBuilder(S, TILES, true),
     glow: new ChunkedBuilder(S, GT),
@@ -711,6 +724,7 @@ export function buildCityMesh(city, collision) {
   B.paint.buildInto(group, M.paintMat, { order: 1, receive: true });
   B.decal.buildInto(group, M.decalMat, { order: 2, receive: true });
   B.ao.buildInto(group, M.aoMat, { order: 3 });
+  B.aoCast.buildInto(group, M.aoCastMat, { order: 3 });
   const tiered = [...B.plain.buildInto(group, M.plainMat, solid), ...B.detail.buildInto(group, M.detailMat, solid)];
   B.glow.buildInto(group, M.glowMat, {});
   for (const k of ['glass', 'brick', 'office', 'stucco', 'siding', 'corrugated', 'roofing', 'shopfront']) B[k].buildInto(group, M[k], { ...solid, name: 'facade-' + k });
