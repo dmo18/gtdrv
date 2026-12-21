@@ -363,8 +363,8 @@
         0.15
       ],
       "bl": [
-        -1.2,
-        -2.1
+        -0.75,
+        -2.4
       ],
       "roof": 1.68,
       "belt": [
@@ -406,7 +406,7 @@
         -1.0
       ],
       "mirror": 1.0,
-      "spoiler": "roof",
+      "spoiler": "deck",
       "cabin": [
         -1.6,
         0.6
@@ -673,7 +673,9 @@
       "tips": [
         0.45,
         0.56
-      ]
+      ],
+      "bladeTall": 0.05,
+      "glassOpacity": 0.32
     },
     "final": {
       "length": 4.95,

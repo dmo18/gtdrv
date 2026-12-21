@@ -13,7 +13,7 @@ export async function packKit(id, dir = 'build/blender-kit') {
   const { head, bytes } = packParts(model);
   const prodFile = resolve('src/render/models', id + '.gen.js');
   const prod = existsSync(prodFile) ? await import(pathToFileURL(prodFile).href) : null;
-  if (head.parts.glass) head.parts.glass.opacity = prod?.HEAD.parts.glass?.opacity || 0.78;
+  if (head.parts.glass) head.parts.glass.opacity = model.glassOpacity || prod?.HEAD.parts.glass?.opacity || 0.78;
   const tris = Object.fromEntries(Object.entries(head.parts).map(([k, v]) => [k, v.i / 3]));
   const b64 = Buffer.from(bytes).toString('base64');
   const out = join(dir, id + '.gen.js');

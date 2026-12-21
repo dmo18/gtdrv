@@ -4,7 +4,9 @@ from PIL import Image, ImageDraw, ImageFont
 # usage: card.py <labdir> <spec> <title> <subtitle> <out>
 d, M, title, sub, out = sys.argv[1:6]
 views = [('f3q_13', 'Front 3/4, day'), ('r3q_13', 'Rear 3/4, day'), ('side_13', 'Side, day'), ('chase_13', 'Chase camera'), ('f3q_22', 'Front 3/4, night')]
-low = [('close_13', 'Low, near level'), ('medium_13', 'Low, medium level'), ('far_13', 'Low, far level')]
+low = [('close_13', 'Low, near level'), ('medium_13', 'Low, medium level'), ('far_13', 'Low, far level'),
+       ('side2_13', 'Low, far side'), ('sideclose_13', 'Low, far side, near level'),
+       ('sidemedium_13', 'Low, far side, medium level'), ('sidefar_13', 'Low, far side, far level')]
 def font(s):
     for p in ('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', '/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf'):
         if os.path.exists(p): return ImageFont.truetype(p, s)

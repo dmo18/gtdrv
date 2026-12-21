@@ -85,6 +85,12 @@ function camera(view, c, L, H) {
     medium: [p(30, -1, 2.6), p(0, 0, mid), 18 * k],
     far: [p(70, -2, 4.0), p(0, 0, mid), 9 * k],
     close: [p(7.5 * k, 6 * k, 1.7), p(0, 0, mid), 50],
+    // the far side and side-on views at the forced levels (taxi checker band,
+    // side graphics: both flanks at every level)
+    side2: [p(0, -8.2 * k, 1.1 + 0.15 * H), p(0, 0, mid), 42],
+    sideclose: [p(1, -12 * k, 1.7), p(0, 0, mid), 34],
+    sidemedium: [p(3, -30, 2.4), p(0, 0, mid), 16 * k],
+    sidefar: [p(6, -70, 3.6), p(0, 0, mid), 8 * k],
   }[view];
   return { x: V[0].x, y: V[0].y, z: V[0].z, tx: V[1].x, ty: V[1].y, tz: V[1].z, fov: V[2] };
 }
@@ -120,7 +126,7 @@ for (const col of columns) {
         // close, medium and far force the level the game uses at that range
         // (near past the hero slot, L1, L2), so each level is shown and
         // measured on its own; the hero views force the hero slot.
-        const lvl = { close: 'mid0', medium: 'medium', far: 'distant' }[view] || 'near';
+        const lvl = { close: 'mid0', medium: 'medium', far: 'distant', sideclose: 'mid0', sidemedium: 'medium', sidefar: 'distant' }[view] || 'near';
         await page.evaluate(([v, l]) => { window.__lab.level(l, l === 'near'); window.__lab.camera(v); }, [camera(view, spot, S.length, S.height), lvl]);
         const rep = await page.evaluate(() => { window.__lab.draw(); return window.__lab.draw(); });
         const file = `${spec}_${view}_${String(hour).replace('.', 'h')}.jpg`;

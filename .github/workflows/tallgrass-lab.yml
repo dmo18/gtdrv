@@ -78,7 +78,7 @@ jobs:
           node scripts/blender-kit/trial.mjs $S=$M --no-v6 --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
           mkdir -p lab/game/normal && cp build/kit-trial/shots/kit/*.jpg lab/game/normal/ && mkdir -p lab/game/production && cp build/kit-trial/shots/production/*.jpg lab/game/production/
           cp build/kit-trial/shots.json lab/shots-normal.json
-          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium,far
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium,far,side2,sideclose,sidemedium,sidefar
           mkdir -p lab/game/low && for f in build/kit-trial/shots/kit/*.jpg; do cp "$f" lab/game/low/; done
           for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
           cp build/kit-trial/shots.json lab/shots-low.json

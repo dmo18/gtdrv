@@ -529,7 +529,8 @@ def details(body):
         # sports: a thin LED slash that climbs outboard, one wide low mouth
         lya = lambda t: 0.44 + 0.16 * t
         lyb = lambda t: 0.66 + 0.16 * t
-        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.05, zn + 0.004, lya, lyb, 0.016, 12, 5)
+        bt = T.get('bladeTall', 0.0)       # taller slash: a real lamp at night (Shoreline)
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.05 - bt, zn + 0.004, lya, lyb, 0.016, 12, 5)
         pocket(body, 'intake_pk', 'gloss_black', 1, 0.48, 0.66, L(-0.72, -0.56), L(0.72, 0.56), 0.08, 31, 6, False)
     elif face == 'grille':
         # sedan: upright grille between wide rectangular lamps, small lower mouth
@@ -591,7 +592,8 @@ def details(body):
     # lenses on the pocket floors, inset from every edge
     if face == 'blade':
         glow.append(panel('drl', 'head', bvh, 1, zn - 0.006, zn - 0.0, lambda t: lya(0.9) + 0.01, lambda t: lyb(0.9) - 0.01, 0.003, 16, 1))
-        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.04, zn - 0.022, lambda t: lya(0.2) + 0.03, lambda t: lyb(0.2) - 0.05, 0.004, 6, 1))
+        bt = T.get('bladeTall', 0.0)
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.04 - bt, zn - 0.016, lambda t: lya(0.2) + 0.03 - 0.6 * bt, lambda t: lyb(0.2) - 0.05 + 0.4 * bt, 0.004, 6, 2 if bt else 1))
         for k in range(4):
             zb = 0.505 + 0.04 * k
             out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.008, C(-0.66 + 0.03 * k), C(0.66 - 0.03 * k), 0.05, 23, 1, False))
@@ -606,9 +608,26 @@ def details(body):
     elif face == 'lightbar':
         glow.append(panel('drl', 'head', bvh, 1, zn - 0.009, zn - 0.001, lambda t: 0.012, lambda t: 0.79, 0.003, 30, 1))
         glow.append(panel('lamp', 'head', bvh, 1, zn - 0.046, zn - 0.022, C(0.58), C(0.78), 0.004, 6, 1))
-        for k in range(2):
-            zb = 0.52 + 0.05 * k
-            out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.01, C(-0.58 + 0.04 * k), C(0.58 - 0.04 * k), 0.03, 23, 1, False))
+        # staggered diamond mesh across the mouth (its own grille, not bars)
+        me = bpy.data.meshes.new('mesh_grille')
+        bm = bmesh.new()
+        for r in range(4):
+            zc = 0.495 + 0.034 * r
+            half = 0.56 - 0.02 * r
+            n = int(half / 0.05)
+            for c in range(-n, n + 1):
+                yc = c * 0.05 + (0.025 if r % 2 else 0.0)
+                if abs(yc) > half - 0.02:
+                    continue
+                hit = bvh.ray_cast((6.0, yc, zc), (-1, 0, 0))[0]
+                if hit is None:
+                    continue
+                x = hit.x - 0.03
+                q = [bm.verts.new((x, yc + dy, zc + dz)) for (dy, dz) in ((0.0, -0.013), (0.017, 0.0), (0.0, 0.013), (-0.017, 0.0))]
+                bm.faces.new(q)
+        bm.to_mesh(me)
+        bm.free()
+        out.append(kit._finish(kit.new_obj('mesh_grille', me), 'alu_dark', False))
     elif face == 'split':
         glow.append(panel('drl', 'head', bvh, 1, zn - 0.008, zn + 0.0, lambda t: lya(0.5) + 0.01, lambda t: lyb(0.5) - 0.01, 0.003, 24, 1))
         glow.append(panel('lamp', 'head', bvh, 1, 0.62, 0.68, C(0.62), C(0.68), 0.004, 3, 1))
@@ -918,7 +937,7 @@ def main():
         for xs in T.get('seats', (-0.35, -1.15)):
             for s in (1, -1):
                 parts.append(block('seat', 'dash', (xs - 0.12, s * 0.38 - 0.22, zc - 0.25), (xs + 0.02, s * 0.38 + 0.22, zc + 0.24), 0.05, 2))
-                parts.append(block('headrest', 'dash', (xs - 0.1, s * 0.38 - 0.13, zc + 0.27), (xs + 0.0, s * 0.38 + 0.13, zc + 0.43), 0.04, 2))
+                parts.append(block('headrest', 'dash', (xs - 0.1, s * 0.38 - 0.1, zc + 0.27), (xs - 0.01, s * 0.38 + 0.1, zc + 0.41), 0.045, 3))
     extra, glow = details(body)
     extra += side_glass_pillars(body)
     if T.get('stripes'):
@@ -998,6 +1017,12 @@ if __name__ == '__main__':
             c.hide_set(True)
         dst = sys.argv[sys.argv.index('--out') + 1]
         kit.export({'body': rest, 'glass': [glass], 'lamps': lamps, 'wheel': [wheel]}, dst)
+        if T.get('glassOpacity'):      # clearer glass (open car windscreen), read by pack.mjs
+            with open(dst) as fh:
+                model = json.load(fh)
+            model['glassOpacity'] = T['glassOpacity']
+            with open(dst, 'w') as fh:
+                json.dump(model, fh)
         # assembled measurements, wheels included (Codex review sections 6 and 8)
         pts = [o.matrix_world @ v.co for o in rest + [glass] + lamps + corners for v in o.data.vertices]
         bp = [body.matrix_world @ v.co for v in body.data.vertices]
