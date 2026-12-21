@@ -127,6 +127,10 @@ async function captureTier(browser, base, tier, failures) {
       // Models that the scene brought near (traffic cars taking their full
       // model on High) arrive after the steps: wait for them, as at the start.
       await settle(page, `${tier}/${sc.id}`, failures);
+      // Every model asked for in: a car drawn while its model was on the way
+      // takes it now (entry.js unlock), whatever the runner's loading speed.
+      await page.evaluate(() => window.__vr.modelsIdle());
+      await page.evaluate(() => window.__vr.unlock());
       // A fixed number of draws after the wait (two: uploads, then the picture).
       await page.evaluate(() => { const g = window.__rw; window.__vr.envNow(); g.draw(1, 0); g.draw(1, 0); window.__vr.finish(); });
       await shoot(sc, meta);

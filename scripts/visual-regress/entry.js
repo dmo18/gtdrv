@@ -7,6 +7,7 @@
 // capture folder; never part of the production bundle.
 import '../vehicle-review/review-entry.js';
 import * as THREE from 'three';
+import { vehicleModelsPending, vehicleModelsIdle } from '../../src/render/vehiclemesh.js';
 
 const G = () => window.__rw;
 const v3 = new THREE.Vector3();
@@ -65,6 +66,19 @@ function hidePeople() {
 function finish() {
   const gl = G().renderer.getContext();
   if (gl && gl.finish) gl.finish();
+}
+
+// A car drawn before its model arrived keeps its stand-in body for good
+// (vehiclemesh.js fallbackShown: no pop in play), so how fast a runner loaded
+// the model decided which body a picture showed (two High captures of one
+// build differed by a whole car). The capture lifts that lock at the start
+// of a scene and again once every model asked for is in (capture.mjs).
+function unlock() {
+  for (const v of G().vehicles) {
+    if (!v.mesh || !v.mesh.userData || !v.mesh.userData.fallbackShown) continue;
+    v.mesh.userData.fallbackShown = false;
+    v.meshDirty = true;
+  }
 }
 
 // The player's car stands on its start spot (every step: nothing drifts).
@@ -193,6 +207,7 @@ window.__vr = {
   // A world scene: hour, weather, camera view, on foot or in the car.
   world(sc) {
     const g = G();
+    unlock();
     if (g.menu && g.menu.isOpen && g.menu.isOpen()) g.menu.close();
     g.paused = false;
     const v = g.player.vehicle || window.__vrCar;
@@ -268,6 +283,9 @@ window.__vr = {
     }
     setPose();
   },
+  modelsPending: () => vehicleModelsPending(),
+  unlock,
+  modelsIdle: () => vehicleModelsIdle(),
   zones: () => vehicleZones(G().vehicles[0], 'vehicle'),
   finish,
   envNow,
