@@ -19,7 +19,7 @@ from kit import block, cylinder
 # restrained dark wheels (Codex review: no bright starbursts). In game the
 # ALLOY class mirrors the street and TRIM still takes a sky sheen (lab run
 # 50687302633); the matte RUBBER class keeps the rims a dark graphite.
-kit.MATS['rim'] = ('RUBBER', (0.24, 0.245, 0.255))
+kit.MATS['rim'] = ('RUBBER', (0.42, 0.43, 0.45))   # satin grey spokes, read against the dark dish
 # the wheel dish behind the spokes (lab run 50689987859: the bright part was this
 # chrome-class disc, not the spokes): dark, so the spokes read against depth
 kit.MATS['disc'] = ('RUBBER', (0.09, 0.092, 0.1))
@@ -608,7 +608,12 @@ def details(body):
     # mirrors and door handles
     for s in (1, -1):
         mx = T.get('mirror', 1.08)
-        out.append(block('mirror', 'gloss_black', (mx, s * (HW + 0.02) - 0.1, belt_z(mx) + 0.06), (mx + 0.18, s * (HW + 0.02) + 0.1, belt_z(mx) + 0.17), 0.03, 2))
+        # seat the mirror on the real door top (tumblehome moves the side
+        # inboard on low cars, and a fixed y left the mirror floating)
+        hit = bvh.ray_cast((mx + 0.09, s * 3.0, belt_z(mx) + 0.03), (0, -s, 0))[0]
+        yi = abs(hit.y) - 0.02 if hit else HW - 0.08
+        y0, y1 = sorted((s * yi, s * (yi + 0.19)))
+        out.append(block('mirror', 'gloss_black', (mx, y0, belt_z(mx) + 0.04), (mx + 0.18, y1, belt_z(mx) + 0.15), 0.03, 2))
         for x in T.get('handles', (0.32, -0.9)):
             loc = bvh.ray_cast((x, s * 3.0, belt_z(x) - 0.09), (0, -s, 0))[0]
             yy = loc.y if loc else s * HW
