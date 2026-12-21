@@ -22,6 +22,7 @@ from kit import block, cylinder
 kit.MATS['rim'] = ('TRIM', (0.3, 0.31, 0.33))   # satin graphite spokes: a soft sheen, no chrome starburst
 # the wheel dish behind the spokes (lab run 50689987859: the bright part was this
 # chrome-class disc, not the spokes): dark, so the spokes read against depth
+kit.MATS['stripe'] = ('LIVERY', (0.05, 0.05, 0.056))   # twin racing stripes (fixed colour, any paint)
 kit.MATS['disc'] = ('RUBBER', (0.09, 0.092, 0.1))
 
 LEN, WID, HT = 5.35 - 0.011, 2.06, 1.92   # LEN: shell; splitter and tips add 11 mm to reach 5.35
@@ -684,6 +685,37 @@ def sill(body):
     return [kit._finish(kit.new_obj('sill', me), 'gloss_black', True)]
 
 
+def stripes(body):
+    """Twin racing stripes over hood, roof and deck: ribbons laid on the real
+    top surface (ray cast down), skipped over glass, so they read as paint."""
+    y0, y1 = T['stripes']
+    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    names = [m.name.split('.')[0] for m in body.data.materials]
+    me = bpy.data.meshes.new('stripe')
+    bm = bmesh.new()
+    n = 90
+    for s in (1, -1):
+        rows = []
+        for k in range(n + 1):
+            x = 2.64 - 5.26 * k / n
+            row = []
+            for y in (y0, y1):
+                hit = bvh.ray_cast((x, s * y, 5.0), (0, 0, -1))
+                if hit[0] is None or hit[1].z < 0.75 or names[body.data.polygons[hit[2]].material_index] != 'paint':
+                    row = None
+                    break
+                row.append(bm.verts.new(hit[0] + hit[1] * 0.003))
+            rows.append(row)
+        for a, b in zip(rows, rows[1:]):
+            if a and b:
+                q = (a[0], a[1], b[1], b[0])
+                bm.faces.new(q if s < 0 else q[::-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    return [kit._finish(kit.new_obj('stripe', me), 'stripe', True)]
+
+
 def side_glass_pillars(body):
     """Black pillars between the side windows: the B and C pillars."""
     out = []
@@ -795,6 +827,8 @@ def main():
     parts.append(block('cabin_box', 'dash', (cx0, -HW + 0.28, 0.6), (cx1, HW - 0.28, ROOF - 0.26), 0.1, 2))
     extra, glow = details(body)
     extra += side_glass_pillars(body)
+    if T.get('stripes'):
+        extra += stripes(body)
     parts += extra + glow
     # the real car: scale, then wheel arches at the real axles
     to_final(parts + [HI])
