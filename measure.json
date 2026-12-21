@@ -8,10 +8,10 @@
  "bodyWidth": 1.88,
  "mirrorWidth": 1.75,
  "triangles": {
-  "body": 18446,
+  "body": 17962,
   "glass": 740,
   "lamps": 208,
   "wheel": 2495
  },
- "trianglesNearAssembled": 29374
+ "trianglesNearAssembled": 28890
 }
