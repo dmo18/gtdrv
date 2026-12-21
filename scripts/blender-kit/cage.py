@@ -843,7 +843,17 @@ def main():
     parts = [body]
     # dark cabin volume behind the tinted glass (no see-through to the far body side)
     cx0, cx1 = T.get('cabin', (-1.9, 0.9))
-    parts.append(block('cabin_box', 'dash', (cx0, -HW + 0.28, 0.6), (cx1, HW - 0.28, ROOF - 0.26), 0.1, 2))
+    ctop = belt_z(0.0) + 0.02 if T.get('topless') else ROOF - 0.26
+    parts.append(block('cabin_box', 'dash', (cx0, -HW + 0.28, 0.6), (cx1, HW - 0.28, ctop), 0.1, 2))
+    if T.get('topless'):
+        # open car: cut the roof and side glass away behind the windscreen
+        # header, keeping the door tops; seat backs fill the open cabin
+        x0, x1 = T['topless']
+        zc = belt_z(0.0) + 0.03
+        _carve(body, block('topcut', 'black', (x1, -HW + 0.07, zc), (x0, HW - 0.07, 3.0)), 'dash', 'topcut', ('EXACT', 'FLOAT'))
+        for xs in T.get('seats', (-0.35, -1.15)):
+            for s in (1, -1):
+                parts.append(block('seat', 'dash', (xs - 0.12, s * 0.38 - 0.22, zc - 0.25), (xs + 0.02, s * 0.38 + 0.22, zc + 0.3), 0.05, 2))
     extra, glow = details(body)
     extra += side_glass_pillars(body)
     if T.get('stripes'):

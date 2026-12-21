@@ -36,6 +36,8 @@ jobs:
           - { design: avenel, spec: midsize, env: avenel }
           - { design: fieldhand, spec: pickup, env: fieldhand }
           - { design: cartway, spec: van, env: cartway }
+          - { design: shoreline, spec: convertible, env: shoreline }
+          - { design: homestead, spec: minivan, env: homestead }
     env:
       CAGE_DESIGN: ${{ matrix.env }}
       M: ${{ matrix.design }}
