@@ -58,7 +58,9 @@
       "noseLift": 0.24,
       "tailLift": 0.2,
       "beltDrop": 0.13,
-      "hoodDroop": 0.06
+      "hoodDroop": 0.06,
+      "face": "blade",
+      "tail": "twin"
     },
     "final": {
       "length": 4.55,
@@ -91,7 +93,8 @@
       ],
       "flare": 0.2,
       "noseLift": 0.17,
-      "tailLift": 0.19
+      "tailLift": 0.19,
+      "face": "split"
     },
     "final": {
       "length": 4.75,
@@ -161,7 +164,9 @@
       "cabin": [
         -1.6,
         0.6
-      ]
+      ],
+      "face": "grille",
+      "tail": "twin"
     },
     "final": {
       "length": 5.1,

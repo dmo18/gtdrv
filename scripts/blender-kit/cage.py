@@ -136,9 +136,14 @@ def profile(x, zf, k, kind):
         # at the cowl the hood points sit under the A-pillar base, then fan in toward
         # the nose: no sideways shear between the last windshield station and the hood
         c = (1 - u) ** 2
-        p += [(hw - 0.07, zb + 0.015 - 0.02 * u * u), (hw - 0.22 + 0.1 * c, zh - 0.012),   # hood edge just under the crown: convex across, no valley
-              (hw - 0.48 + 0.26 * c, zh + 0.012 + dome * 0.4),
-              (0.0, zh + 0.02 + dome)]
+        y1, z1 = hw - 0.07, zb + 0.015 - 0.02 * u * u
+        y3, z3 = hw - 0.48 + 0.26 * c, zh + 0.012 + dome * 0.4
+        y2 = hw - 0.22 + 0.1 * c
+        # hood edge point sits just above the chord from the fender edge to the
+        # crown, so the section stays convex all the way to the nose (no valley
+        # between hood and fender that bends the reflections)
+        z2 = max(zh - 0.012, z1 + (z3 - z1) * (y1 - y2) / (y1 - y3) + 0.005)
+        p += [(y1, z1), (y2, z2), (y3, z3), (0.0, zh + 0.02 + dome)]
     elif kind == 'deck':
         p += [(hw - 0.07, zb + 0.02), (hw - 0.22, zb + 0.05), (hw - 0.5, zb + 0.06), (0.0, zb + 0.065)]
     else:
@@ -449,13 +454,39 @@ def details(body):
     # body's own clean edge and the lenses sit inside, below the paint.
     # Lamp: a hockey-stick pocket, projector box below, the thin signature
     # sweeping inboard along its top edge.
-    lya = lambda t: 0.47 - 0.25 * sm(0.55, 0.8, t)
-    lyb = lambda t: 0.8 + 0.04 * t
-    pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.075, zn + 0.016, lya, lyb, 0.018, 12, 7)
-    pocket(body, 'intake_pk', 'gloss_black', 1, 0.48, 0.68, L(-0.62, -0.5), L(0.62, 0.5), 0.07, 31, 6, False)
-    pocket(body, 'curtain_pk', 'gloss_black', 1, 0.47, 0.69, L(0.69, 0.72), L(0.79, 0.81), 0.05, 4, 6)
+    face = T.get('face', 'stick')
+    if face == 'blade':
+        # sports: a thin LED slash that climbs outboard, one wide low mouth
+        lya = lambda t: 0.44 + 0.16 * t
+        lyb = lambda t: 0.66 + 0.16 * t
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.05, zn + 0.004, lya, lyb, 0.016, 12, 5)
+        pocket(body, 'intake_pk', 'gloss_black', 1, 0.48, 0.66, L(-0.72, -0.56), L(0.72, 0.56), 0.08, 31, 6, False)
+    elif face == 'grille':
+        # sedan: upright grille between wide rectangular lamps, small lower mouth
+        lya, lyb = C(0.5), C(0.8)
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.07, zn + 0.01, lya, lyb, 0.018, 12, 6)
+        pocket(body, 'grille_pk', 'gloss_black', 1, zn - 0.2, zn + 0.0, L(-0.4, -0.44), L(0.4, 0.44), 0.05, 25, 6, False)
+        pocket(body, 'intake_pk', 'gloss_black', 1, 0.47, 0.58, L(-0.5, -0.46), L(0.5, 0.46), 0.05, 25, 4, False)
+    elif face == 'split':
+        # crossover: slim DRL brow up top, main lamps low in the bumper corners
+        lya = lambda t: 0.42 - 0.04 * t
+        lyb = lambda t: 0.82 + 0.02 * t
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.022, zn + 0.012, lya, lyb, 0.014, 14, 3)
+        pocket(body, 'low_pk', 'gloss_black', 1, 0.6, 0.7, C(0.6), C(0.77), 0.03, 6, 4)
+        pocket(body, 'intake_pk', 'gloss_black', 1, 0.47, 0.66, L(-0.52, -0.42), L(0.52, 0.42), 0.07, 25, 6, False)
+    else:
+        lya = lambda t: 0.47 - 0.25 * sm(0.55, 0.8, t)
+        lyb = lambda t: 0.8 + 0.04 * t
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.075, zn + 0.016, lya, lyb, 0.018, 12, 7)
+        pocket(body, 'intake_pk', 'gloss_black', 1, 0.48, 0.68, L(-0.62, -0.5), L(0.62, 0.5), 0.07, 31, 6, False)
+        pocket(body, 'curtain_pk', 'gloss_black', 1, 0.47, 0.69, L(0.69, 0.72), L(0.79, 0.81), 0.05, 4, 6)
+    tail = T.get('tail', 'bar')
     tyb = lambda t: 0.72 + 0.08 * math.sin(math.pi * t)
-    pocket(body, 'tail_pk', 'gloss_black', -1, zt - 0.026, zt + 0.026, lambda t: -tyb(t), tyb, 0.016, 23, 2, False)
+    if tail == 'twin':
+        # two separate wraparound units with paint between them
+        pocket(body, 'tail_pk', 'gloss_black', -1, zt - 0.03, zt + 0.02, L(0.34, 0.38), L(0.8, 0.8), 0.016, 12, 3)
+    else:
+        pocket(body, 'tail_pk', 'gloss_black', -1, zt - 0.026, zt + 0.026, lambda t: -tyb(t), tyb, 0.016, 23, 2, False)
     # rear: a recessed painted tailgate panel under the light bar
     pocket(body, 'gate_pk', 'paint', -1, zt - 0.27, zt - 0.11, L(-0.44, -0.47), L(0.44, 0.47), 0.02, 23, 4, False)
     pocket(body, 'diff_pk', 'black', -1, 0.38, 0.53, L(-0.74, -0.7), L(0.74, 0.7), 0.05, 31, 3, False)
@@ -464,14 +495,39 @@ def details(body):
     bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
     out, glow = [], []
     # lenses on the pocket floors, inset from every edge
-    glow.append(panel('drl', 'head', bvh, 1, zn + 0.0, zn + 0.009, lambda t: lya(1) + 0.012, lambda t: lyb(1) - 0.012, 0.003, 24, 1))
-    glow.append(panel('lamp', 'head', bvh, 1, zn - 0.058, zn - 0.03, C(0.53), C(0.63), 0.004, 4, 1))
-    glow.append(panel('lamp', 'head', bvh, 1, zn - 0.058, zn - 0.03, C(0.67), C(0.76), 0.004, 4, 1))
-    for k in range(3):
-        zb = 0.53 + 0.05 * k
-        out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.012, C(-0.58 + 0.06 * k), C(0.58 - 0.06 * k), 0.035, 23, 1, False))
+    if face == 'blade':
+        glow.append(panel('drl', 'head', bvh, 1, zn - 0.006, zn - 0.0, lambda t: lya(0.9) + 0.01, lambda t: lyb(0.9) - 0.01, 0.003, 16, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.04, zn - 0.022, lambda t: lya(0.2) + 0.03, lambda t: lyb(0.2) - 0.05, 0.004, 6, 1))
+        for k in range(4):
+            zb = 0.505 + 0.04 * k
+            out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.008, C(-0.66 + 0.03 * k), C(0.66 - 0.03 * k), 0.05, 23, 1, False))
+    elif face == 'grille':
+        glow.append(panel('drl', 'head', bvh, 1, zn - 0.064, zn - 0.056, C(0.52), C(0.78), 0.003, 12, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.045, zn - 0.005, C(0.54), C(0.64), 0.004, 4, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.045, zn - 0.005, C(0.67), C(0.77), 0.004, 4, 1))
+        for k in range(4):                  # fine horizontal bars, chrome top bar
+            zb = zn - 0.17 + 0.045 * k
+            out.append(panel('slat', 'chrome' if k == 3 else 'alu_dark', bvh, 1, zb, zb + 0.008, C(-0.39), C(0.39), 0.03, 23, 1, False))
+        out.append(panel('ibar', 'alu_dark', bvh, 1, 0.515, 0.525, C(-0.46), C(0.46), 0.03, 23, 1, False))
+    elif face == 'split':
+        glow.append(panel('drl', 'head', bvh, 1, zn - 0.008, zn + 0.0, lambda t: lya(0.5) + 0.01, lambda t: lyb(0.5) - 0.01, 0.003, 24, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, 0.62, 0.68, C(0.62), C(0.68), 0.004, 3, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, 0.62, 0.68, C(0.695), C(0.75), 0.004, 3, 1))
+        for k in range(3):
+            zb = 0.52 + 0.05 * k
+            out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.012, C(-0.48 + 0.03 * k), C(0.48 - 0.03 * k), 0.035, 23, 1, False))
+    else:
+        glow.append(panel('drl', 'head', bvh, 1, zn + 0.0, zn + 0.009, lambda t: lya(1) + 0.012, lambda t: lyb(1) - 0.012, 0.003, 24, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.058, zn - 0.03, C(0.53), C(0.63), 0.004, 4, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.058, zn - 0.03, C(0.67), C(0.76), 0.004, 4, 1))
+        for k in range(3):
+            zb = 0.53 + 0.05 * k
+            out.append(panel('ibar', 'alu_dark', bvh, 1, zb, zb + 0.012, C(-0.58 + 0.06 * k), C(0.58 - 0.06 * k), 0.035, 23, 1, False))
     out.append(panel('splitter', 'black', bvh, 1, 0.43, 0.47, L(-0.74, -0.78), L(0.74, 0.78), 0.012, 31, 2, False))
-    glow.append(panel('tail', 'tail', bvh, -1, zt - 0.012, zt + 0.012, C(-0.76), C(0.76), 0.004, 39, 1, False))
+    if tail == 'twin':
+        glow.append(panel('tail', 'tail', bvh, -1, zt - 0.02, zt + 0.01, L(0.36, 0.4), C(0.78), 0.004, 12, 2))
+    else:
+        glow.append(panel('tail', 'tail', bvh, -1, zt - 0.012, zt + 0.012, C(-0.76), C(0.76), 0.004, 39, 1, False))
     # quad tips, seated in the diffuser pocket, faces just proud of the bumper
     for y in (0.42, 0.58):
         for s in (1, -1):
