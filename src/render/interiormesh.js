@@ -20,7 +20,7 @@
 // Built on entry, disposed on exit; update(dt) only moves what exists.
 import * as THREE from 'three';
 import { createPersonMesh, updatePersonMesh, releasePersonMesh, PERSON_PALETTES } from './personmesh.js';
-import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, requestVehicleModel } from './vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, vehicleModelState } from './vehiclemesh.js';
 import { decodeRoom } from './roompack.js';
 import { createCarMirror } from './carmirror.js';
 import { createWalker } from '../entities/onfoot.js';
@@ -1119,7 +1119,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
   const counterPoint = { x: at.x, y: floorY + 1.75, z: at.z };
 
   // The showroom car, centered on the plinth by its own drawn middle, turning slowly.
-  let car = null, carMesh = null, carKey = '', spin = 0, cx = 0, cz = 0, lx = 0, lz = 0;
+  let car = null, carMesh = null, carKey = '', spin = 0, cx = 0, cz = 0, lx = 0, lz = 0, shape = 2;
   const base = Math.atan2(frame.tz, frame.tx);
   function placeCar() {
     const h = car.heading, cs = Math.cos(h), sn = Math.sin(h);
@@ -1131,7 +1131,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
   // The car mirrored in the black glass (layout.well), about the turntable's top (render/carmirror.js).
   const carMirror = layout.well && layout.display ? createCarMirror(layer) : null;
   if (carMirror) scene.add(carMirror.group);
-  const syncMirror = () => carMirror.sync(carMesh, floorY + layout.display.y);
+  const syncMirror = () => { if (carMesh.visible) carMirror.sync(carMesh, floorY + layout.display.y); else carMirror.hide(); };
   // dress(mesh): the player's own look and kit on it (systems/interiors.js); dressKey names them, so a change redraws.
   function setCar(specId, color, dress = null, dressKey = '') {
     if (!layout.display) return false;
@@ -1149,13 +1149,20 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     car.color = color;
     // The finest model the tier allows, as in the panel's pictures (render/carthumbs.js): one car everywhere.
     car.driver = 'player';
-    requestVehicleModel(car.spec);
+    shape = vehicleModelState(car.spec);
     car.px = car.x; car.pz = car.z; car.pheading = car.heading;
     car.y = car.py = floorY + d.y;
     carMesh = createVehicleMesh(car.spec, color);
     if (dress) dress(carMesh);
     carMesh.traverse(onLayer);
     scene.add(carMesh);
+    center();
+    carMesh.visible = shape > 0;
+    carKey = key;
+    if (carMirror) syncMirror();
+    return true;
+  }
+  function center() {
     updateVehicleMesh(carMesh, car, 1, 0);
     // The drawn middle of the car, in its own frame: the turn is about it.
     carMesh.updateMatrixWorld(true);
@@ -1165,9 +1172,15 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     lx = ox * cs + oz * sn;
     lz = -ox * sn + oz * cs;
     placeCar();
-    carKey = key;
+  }
+  // The car's own model came in: it takes the stand-in's place, about its own middle again.
+  function settle() {
+    const s = vehicleModelState(car.spec);
+    if (s === shape) return;
+    shape = s;
+    center();
+    carMesh.visible = true;
     if (carMirror) syncMirror();
-    return true;
   }
 
   return {
@@ -1178,6 +1191,18 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     setCar,
     get carKey() { return carKey; },
     get carMesh() { return carMesh; }, // the display car (systems/tuning.js previews a kit on it)
+    /** Every drawn frame, the game paused or not: the car's own model goes on as soon as it is loaded. */
+    settle() { if (carMesh && shape < 2) settle(); },
+    /** Turn the car on its turntable by hand (radians), all the way round. */
+    turn(a) {
+      if (!carMesh || !Number.isFinite(a)) return;
+      spin += a;
+      car.heading += a;
+      placeCar();
+      if (carMirror) syncMirror();
+    },
+    /** Point the car's nose at a heading (radians, world). */
+    aim(h) { if (carMesh) this.turn(h - car.heading); },
     get carHeading() { return car ? car.heading : 0; },
     update(dt = 0) {
       for (let i = 0; i < people.length; i++) updatePersonMesh(people[i].mesh, people[i].w, 1);

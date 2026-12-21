@@ -17,8 +17,8 @@
 // never in a step; a mesh is kept for the car on show and rebuilt only when
 // the car or the paint changes.
 import * as THREE from 'three';
-import { requestVehicleModel, createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
-import { createVehicle } from '../entities/vehicle.js';
+import { vehicleModelState, createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
+import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { createCarMirror } from './carmirror.js';
 
 export const THUMB_LAYER = 6;
@@ -93,13 +93,12 @@ export function createCarThumbs(renderer, scene, lights) {
   scene.add(mirror.group);
 
   function build(specId, color, dress, dressKey) {
-    const k = specId + ':' + color + ':' + dressKey;
+    const k = specId + ':' + color + ':' + dressKey + ':' + state(specId);
     if (k === key && mesh) return true;
     drop();
     car = createVehicle(specId, 0, 0, 0, null);
     car.driver = 'player'; // the hero level (vehiclemesh.js heroEntry): the finest model the tier allows
     if (!car) return false;
-    requestVehicleModel(car.spec);
     car.color = color;
     car.y = car.py = DOWN;
     mesh = createVehicleMesh(car.spec, color);
@@ -117,6 +116,8 @@ export function createCarThumbs(renderer, scene, lights) {
     key = k;
     return true;
   }
+  /** 2: this car's own model can be drawn; 1: only its stand-in body so far; 0: wait (vehiclemesh.js). */
+  function state(specId) { return VEHICLE_SPECS[specId] ? vehicleModelState(VEHICLE_SPECS[specId]) : 2; }
   function drop() {
     if (!mesh) return;
     mirror.hide();

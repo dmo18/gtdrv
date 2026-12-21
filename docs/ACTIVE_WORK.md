@@ -33,6 +33,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: held for later.
 
+## Coral Motors: one car everywhere, new showroom (thread "Coral Motors revamp", 2026-12-21)
+- Branch `claude/project-thread-fiy5ad`, built on the Tuning branch above (merge that first).
+  Owns `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js`, `src/render/interiormesh.js`,
+  `src/render/carthumbs.js`, `scripts/blender-room/`. Notes: docs/UI.md, "Coral Motors".
+
 ## Visual regression, ImageMagick (thread "Build ImageMagick visual regression testing", 2026-12-20)
 - Live from 0.58.61 (PR 266 via release PR 279). Capture determinism fixes
   in 0.58.61: every traffic model loaded before the first scene, stand-in

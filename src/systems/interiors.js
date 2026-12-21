@@ -66,8 +66,8 @@ const PIC_YAW = 0.6, PIC_TURN = 0.45, PIC_EVERY = 3, PIC_DRAG = 0.012; // the bi
 // bounce off the black glass; the rim is the studio reflection (render/graphics.js setStudio).
 const KEY = { u: -2.6, v: -3.8, y: 4.6, i: 3.4 }, FILL_I = 1.5;
 // The showroom camera while the Tuning screen is open: high in the front right corner, looking at the car
-// between the two panes; a drag on the picture swings it round (radians a pixel, the most either way).
-const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_MAX = 1.15, ORBIT_NEAR = 3.8;
+// between the two panes; a drag on the picture turns the car on its turntable, all the way round (radians a pixel).
+const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_NEAR = 3.8, TUNE_YAW = 0.55;
 const ROOM_LOAD_R = 60; // m on foot from a door that reads the shop's modeled room ahead of the visit
 const SHOW_R = 4.05; // m from the middle of the turntable that offers the car on show (a walker is held off at up to 3.8)
 const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
@@ -109,11 +109,11 @@ export function createInteriors(game, uiRoot, opts = {}) {
   let thumbs = null, picsDone = null, bigKey = '', bigYaw = PIC_YAW, bigT = 0, lastHowTo = null, picsDrawn = 0;
   const L = { u: 0, v: 0 }, P = { x: 0, z: 0 }, C = { u: 0, v: 0, y: 0 };
   // Where the HUD hangs the door and the car on show (world points, set on entering).
-  const marks = { exit: { x: 0, y: 0, z: 0 }, show: null, showText: 'On show' }, showPt = { x: 0, y: 0, z: 0 };
+  const marks = { exit: { x: 0, y: 0, z: 0 }, show: null, near: false, showText: 'On show' }, showPt = { x: 0, y: 0, z: 0 };
   const asked = {}; // shops whose modeled room was asked for
   let pulls = 0, atShow = false, shownId = '', fromPanel = false;
   // The orbit camera: turned and zoomed from the Tuning screen (systems/tuning.js turnView, zoomView).
-  const orb = { yaw: 0, r: ORBIT_R, dir: { x: 0, y: 0, z: 0 } };
+  const orb = { r: ORBIT_R, dir: { x: 0, y: 0, z: 0 } };
   const orbiting = () => !!(inside && inside.id === 'showroom' && game.tuning && game.tuning.isOpen && mesh && mesh.carMesh && game.player && !game.player.vehicle);
 
   function dress(id) {
@@ -148,7 +148,6 @@ export function createInteriors(game, uiRoot, opts = {}) {
     if (mesh && !mesh.modeled && opts.loadRoom) opts.loadRoom(pl.id).then((ok) => { if (ok && inside === pl) makeRoom(); });
     if (pl.id === 'showroom') {
       if (game.graphics && game.graphics.setStudio) game.graphics.setStudio(true);
-      orb.yaw = 0;
       orb.r = ORBIT_R;
     }
     // Draw the room only: the camera sees ROOM_LAYER, which the room, the player and the two lights are on.
@@ -501,27 +500,32 @@ export function createInteriors(game, uiRoot, opts = {}) {
   function drawPics(dt) {
     const pics = panel && panel.pics ? panel.pics() : null;
     if (!pics) return;
+    const state = (id) => (thumbs.state ? thumbs.state(id) : 2);
     if (!picsDone || picsDone.thumbs !== pics.thumbs) picsDone = { thumbs: pics.thumbs, done: {} };
     const color = showColorOf(pics.card), d = dressOf(pics.card);
     if (pics.card) {
-      const key = pics.card + ':' + color + ':' + d.key;
+      const st = state(pics.card), key = pics.card + ':' + color + ':' + d.key + ':' + st;
       if (key !== bigKey) {
+        if (!bigKey.startsWith(pics.card + ':')) bigYaw = PIC_YAW;
         bigKey = key;
-        bigYaw = PIC_YAW;
         bigT = 0;
+        // Its model is still loading: an empty stage for a moment, never another shape or the car picked before.
+        if (!st) { if (pics.big.getContext) pics.big.getContext('2d').clearRect(0, 0, pics.big.width, pics.big.height); return; }
         if (thumbs.draw(pics.card, color, pics.big, bigYaw, d.on, d.key)) picsDrawn++;
         return;
       }
     } else bigKey = '';
     for (const id in pics.thumbs) {
-      if (picsDone.done[id]) continue;
-      picsDone.done[id] = true;
+      if (picsDone.done[id] === 2) continue;
+      const st = state(id);
+      if (!st || st === picsDone.done[id]) continue;
+      picsDone.done[id] = st;
       // A tile shows the car in its own most colorful stock color (the paints are picked up close), an owned one as it is.
       const t = dressOf(id);
       if (thumbs.draw(id, mine(id) ? ownColor(id) : showColor(id), pics.thumbs[id], PIC_YAW, t.on, t.key)) picsDrawn++;
       return;
     }
-    if (pics.card && ++bigT >= PIC_EVERY) {
+    if (pics.card && !bigKey.endsWith(':0') && ++bigT >= PIC_EVERY) {
       bigYaw += PIC_TURN * Math.min(0.1, dt > 0 ? dt : 1 / 60) * bigT;
       bigT = 0;
       if (thumbs.draw(pics.card, color, pics.big, bigYaw, d.on, d.key)) picsDrawn++;
@@ -573,7 +577,16 @@ export function createInteriors(game, uiRoot, opts = {}) {
 
   // Back from Tuning: the panel it was opened from, at the same car, now wearing what was fitted.
   if (events) events.on('tuning', (from, on) => {
-    if (on || !fromPanel) return;
+    if (on) {
+      // Tuning opens on a three quarter view of the front, wherever the turntable stood.
+      if (orbiting() && mesh.aim) {
+        const d = layout.display, a = toWorld(inside.frame, d.u, d.v, P).x, b = P.z;
+        toWorld(inside.frame, d.u + Math.cos(ORBIT_FROM), d.v + Math.sin(ORBIT_FROM), P);
+        mesh.aim(Math.atan2(P.z - b, P.x - a) + TUNE_YAW);
+      }
+      return;
+    }
+    if (!fromPanel) return;
     fromPanel = false;
     if (!inside || inside.id !== 'showroom') return;
     showCar();
@@ -592,7 +605,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     get prompt() { return prompt; },
     /** The Tuning screen's finger (dx, CSS px) and pinch (ratio over 1: closer) on the car on show. */
     turnCar(dx) {
-      if (orbiting() && Number.isFinite(dx)) orb.yaw = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orb.yaw - dx * ORBIT_PX));
+      if (orbiting() && Number.isFinite(dx) && mesh.turn) mesh.turn(-dx * ORBIT_PX);
     },
     zoomCar(ratio) {
       if (orbiting() && ratio > 0) orb.r = Math.max(ORBIT_NEAR, Math.min(ORBIT_R, orb.r / ratio));
@@ -661,7 +674,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (!dressed || !inside) dress(wornOutfit(wal()));
       prompt = null;
       doorNear = null;
-      atCounter = atShow = false;
+      atCounter = atShow = marks.near = false;
       if (!w) return;
       if (inside) {
         toLocal(inside.frame, w.x, w.z, L);
@@ -674,7 +687,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
           atCounter = true;
           prompt = SHOPS[inside.id].counter;
         } else if (layout.display && shownId && Math.hypot(L.u - layout.display.u, L.v - layout.display.v) < SHOW_R) {
-          atShow = true;
+          atShow = marks.near = true;
           prompt = 'Tap ENTER: ' + VEHICLE_SPECS[shownId].label;
         }
         return;
@@ -706,7 +719,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     },
     render(alpha, dt) {
       if (!inside) return;
-      if (mesh) mesh.update(dt);
+      if (mesh) mesh.update(orbiting() ? 0 : dt); // in Tuning the car stands still: the player turns it
       if (panelOpen && thumbs && inside.id === 'showroom') drawPics(dt);
       // Shop light on the people at any hour (systems/daynight.js sets the sky light again every frame outside).
       const hemi = game.lights && game.lights.hemi;
@@ -716,13 +729,14 @@ export function createInteriors(game, uiRoot, opts = {}) {
         hemi.color.setRGB(1, 0.97, 0.9);
         hemi.groundColor.setRGB(0.5, 0.47, 0.42);
       }
+      if (mesh && mesh.settle) mesh.settle();
       const cam = game.camera, w = game.player.walker, body = game.personMesh;
       if (!cam) return;
       // The Tuning screen over the showroom: the orbit camera on the car, the tags and the player out of the way.
       const orbit = orbiting();
       if (uiRoot && uiRoot.classList && orbit !== uiRoot.classList.contains('rw-shoporbit')) uiRoot.classList.toggle('rw-shoporbit', orbit);
       if (orbit) {
-        const d = layout.display, a = ORBIT_FROM + orb.yaw;
+        const d = layout.display, a = ORBIT_FROM;
         C.u = d.u + Math.cos(a) * orb.r;
         C.v = d.v + Math.sin(a) * orb.r;
         C.y = 0.62 + (ORBIT_Y - 0.62) * (orb.r / ORBIT_R);

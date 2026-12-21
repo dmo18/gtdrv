@@ -144,3 +144,25 @@ test('every car the shop sells can be shown', () => {
   it.openPanel();
   for (const id of CAR_IDS) { it.pick(id); assert.equal(seen.car.id, id); }
 });
+
+test('in Tuning the room car is turned by hand, all the way round, and stands still otherwise', () => {
+  const { it, seen, game } = shop(['compact']);
+  const turned = [], fed = [];
+  let aimed = 0;
+  Object.assign(it.mesh, { carMesh: {}, turn(a) { turned.push(a); }, aim() { aimed++; }, update(dt) { fed.push(dt); } });
+  it.openPanel();
+  it.pick('compact');
+  game.camera = null;
+  it.render(1, 0.016);
+  seen.handlers.onTune();
+  assert.equal(game.tuning.isOpen, true);
+  assert.equal(aimed, 1);
+  for (let i = 0; i < 10; i++) it.turnCar(100);
+  assert.equal(turned.length, 10);
+  assert.ok(Math.abs(turned.reduce((a, b) => a + b, 0)) > Math.PI * 2, 'no stop on the way round');
+  it.render(1, 0.016);
+  assert.deepEqual(fed, [0.016, 0]);
+  game.tuning.close();
+  assert.equal(it.panelOpen, true, 'Back returns to the panel');
+  assert.equal(seen.view.card.id, 'compact', 'at the same car');
+});

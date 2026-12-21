@@ -620,7 +620,7 @@ export function createShopHud(uiRoot, handlers = {}) {
         tag.classList.toggle('rw-here', h);
       }
       hang(counterT, cam, point);
-      const wantHint = !h && !!hint.textContent;
+      const wantHint = !h && !(marks && marks.near) && !!hint.textContent;
       if (wantHint !== hintOn) { hintOn = wantHint; hint.classList.toggle('rw-on', wantHint); }
       if (!marks) return;
       // The door: over it when in view; behind the player, a note at the bottom left of the hint.
@@ -629,7 +629,7 @@ export function createShopHud(uiRoot, handlers = {}) {
         const back = S.behind || S.y > H || S.x < 0 || S.x > W;
         say(exitT, back ? 'Door: behind you' : 'Door: walk out to leave');
         exitT.el.classList.toggle('rw-behind', back);
-        if (back && h) off(exitT); // at the counter the prompt strip has the bottom
+        if (back && (h || marks.near)) off(exitT); // at the counter or the car the prompt strip has the bottom
         else if (back) put(exitT, Math.round(W / 2), H - (hintOn ? 56 : 12));
         else put(exitT, Math.max(130, Math.min(W - 130, S.x)), Math.max(88, Math.min(H - 40, S.y)));
       } else off(exitT);
