@@ -61,6 +61,9 @@ for (const [, model] of pairs) {
 }
 if (v6swaps.length && v6swaps.length === pairs.length) { copyTree(join(out, 'tree-v6'), v6swaps); columns.push({ name: 'v6', tree: join(out, 'tree-v6'), label: 'V6 candidate' }); }
 copyTree(join(out, 'tree-kit'), kitswaps);
+// Spec changes that ship with a promoted model (spec-patches.json) apply to the candidate tree only.
+const { applySpecPatches } = await import(pathToFileURL(resolve('scripts/blender-kit/spec-patches.mjs')).href);
+applySpecPatches(join(out, 'tree-kit'), pairs.map(([spec]) => spec));
 // The kit tree is the promoted state: the procedural stand-in follows the kit cab (truck-style.mjs).
 const { applyTruckStyle } = await import(pathToFileURL(resolve('scripts/blender-kit/truck-style.mjs')).href);
 if (kitswaps.some(([m]) => m === 'stockman')) applyTruckStyle(join(out, 'tree-kit'));

@@ -187,6 +187,7 @@ jobs:
         run: |
           mkdir -p out
           : > out/fit.md; fit=0
+          node scripts/blender-kit/spec-patches.mjs .   # spec changes that ship with the models (suv 1.72 m)
           for p in tallgrass:suv sandpiper:crossover brigham:sedan avenel:midsize shoreline:convertible cab:taxi; do
             d=${p%%:*}; s=${p##*:}
             cp "labs/$d-lab-$GITHUB_RUN_ID/candidate/$d.gen.js" "src/render/models/$d.gen.js"

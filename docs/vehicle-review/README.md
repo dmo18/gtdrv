@@ -78,11 +78,11 @@ Evidence (run 50878303184; garage rerun pending in the latest run):
   (awaits D), taxi height including the roof sign.
 - Coral Motors (`showroom-shots.mjs --only`): tile and big picture drawn, the
   delivered car is the chosen spec, paint and finish, the garage keeps them.
-  Open failure: the repeated-browsing memory check (geometries and textures
-  back to where they were) fails on GitHub with the candidates in all three
-  runs (+3 to +4 geometries, +1 to +2 textures after warm-up) and passes
-  twice locally with the same models. The lab now runs the same check on
-  production first in the same job, to tell a real leak from runner timing.
+  Open failure: the repeated-browsing memory check fails on GitHub runners
+  for the current production cars too (run 50908470203: +4 to +5 geometries,
+  +2 textures), so it predates the candidates; with the candidates it is +8
+  geometries, +4 textures. Both pass locally. Not yet explained; under
+  investigation before any approval.
 - Android Play Lab, emulator only (lab-only branch with the six swapped in,
   D allowed 2026-12-21, deleted after): drive and garage suites pass on all
   six profiles (Android 11, 13, 15, compact and large), including collision
@@ -95,7 +95,10 @@ Evidence (run 50878303184; garage rerun pending in the latest run):
 
 ## Still open
 
-- Tallgrass at 1.72 m: collision box, driver seat and camera must be adjusted
-  and checked in game before promotion.
+- Tallgrass at 1.72 m: D chose to keep it (2026-12-21). The spec change
+  (height 1.72, driver eye 1.44) is in `scripts/blender-kit/spec-patches.json`
+  and ships only in the promotion commit (`spec-patches.mjs <tree>`); the lab
+  applies it to its candidate tree, so cards, fit, cockpit, Coral Motors and
+  garage already use it.
 - Real-phone frame rate, load time and memory: emulator results only so far.
 - Taxi checkers at medium and far levels (shared reduction, LOD owner).

@@ -8,13 +8,14 @@ import { readFileSync } from 'node:fs';
 import { VEHICLE_SPECS } from '../../src/entities/vehicle.js';
 
 const [spec, file, design = ''] = process.argv.slice(2);
-const S = VEHICLE_SPECS[spec];
-if (!S) throw new Error(`no spec ${spec}`);
+// the spec as it would ship with the model (spec-patches.json, owner-approved changes)
+const PATCH = JSON.parse(readFileSync(new URL('./spec-patches.json', import.meta.url), 'utf8'))[spec] || {};
+if (!VEHICLE_SPECS[spec]) throw new Error(`no spec ${spec}`);
+const S = { ...VEHICLE_SPECS[spec], ...PATCH };
 const m = JSON.parse(readFileSync(file, 'utf8'));
 // tolerance per measure (fraction of the spec value)
 const TOL = { length: 0.02, width: 0.02, height: 0.03, wheelbase: 0.01, wheelRadius: 0.03 };
 const EXCEPTIONS = {
-  'tallgrass.height': 'built 1.72 m on Codex advice (spec 1.92 m): collision box, seat and camera need D\'s approval and a retune',
   'cab.height': 'the roof sign stands above the roof; the body itself is the sedan height',
 };
 const rows = [
@@ -25,7 +26,7 @@ const rows = [
   ['wheelRadius', m.wheelRadius, S.wheelRadius],
 ];
 let fail = 0;
-const out = [`### Fit: ${design || spec} vs spec ${spec}`, '', '| Measure | Candidate | Spec | Diff | Result |', '| --- | --- | --- | --- | --- |'];
+const out = [`### Fit: ${design || spec} vs spec ${spec}${Object.keys(PATCH).length ? ` (with spec-patches.json: ${Object.keys(PATCH).join(', ')})` : ''}`, '', '| Measure | Candidate | Spec | Diff | Result |', '| --- | --- | --- | --- | --- |'];
 for (const [k, got, want] of rows) {
   const d = (got - want) / want;
   const ok = Math.abs(d) <= TOL[k];
