@@ -76,10 +76,17 @@ function finish() {
 // first (preload) and lifts that lock at the start of each scene, so the
 // scene's own steps bring every car in on its model. (Lifted after the steps
 // instead, a car took its model in the last draws, half dissolved in.)
+// The hero level of the nearest traffic (graphics.js heroNear) keeps a
+// little hysteresis from frame to frame, and the frames drawn while the game
+// loaded depend on the runner: a traffic car 30 m ahead took the hero model
+// in one High run and not in the other (street-day). Each scene starts from
+// no hero traffic, so its own steps choose.
 function unlock() {
   for (const v of G().vehicles) {
-    if (!v.mesh || !v.mesh.userData || !v.mesh.userData.fallbackShown) continue;
-    v.mesh.userData.fallbackShown = false;
+    const ud = v.mesh && v.mesh.userData;
+    if (!ud || (!ud.fallbackShown && ud.heroNear !== true)) continue;
+    ud.fallbackShown = false;
+    ud.heroNear = false;
     v.meshDirty = true;
   }
 }
