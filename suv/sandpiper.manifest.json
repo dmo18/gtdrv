@@ -2,9 +2,9 @@
  "id": "sandpiper",
  "spec": "crossover",
  "generator": "shellkit-1",
- "inputsHash": "e0a49140881ce4c2",
- "sourceCommit": "61b1aadd35526f271a59942fe389636713454c21",
- "builtAt": "2026-12-20T20:12:51.609Z",
+ "inputsHash": "488419eb5ae2b80e",
+ "sourceCommit": "35fc6425a9cee5786fb4a90d695d5af38481a756",
+ "builtAt": "2026-12-21T01:46:22.317Z",
  "triangles": {
   "body": 16138,
   "glass": 196,

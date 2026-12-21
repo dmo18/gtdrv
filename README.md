@@ -1,6 +1,6 @@
 # Blender fleet rebuild review
 
-Last run: claude/project-thread-5nund4 at 25e06db56f4a80dc7fc237d3ee531690cbd59a3a, https://github.com/dmo18/gtdrv/actions/runs/50675219197
+Last run: claude/project-thread-5nund4 at 35fc6425a9cee5786fb4a90d695d5af38481a756, https://github.com/dmo18/gtdrv/actions/runs/50704034454
 
 ## muscle (inputs 2b7e1488e801027f)
 - redtail: 18824 triangles, 268 KB packed, dims vs spec {"length":0.4,"bodyWidth":1.9,"height":-0.7,"mirrorOverhangM":0.007}
@@ -14,8 +14,9 @@ Last run: claude/project-thread-5nund4 at 25e06db56f4a80dc7fc237d3ee531690cbd59a
 ## sports (inputs 9c7ae7c73a914aaf)
 - kestrel: 16748 triangles, 241 KB packed, dims vs spec {"length":0.3,"bodyWidth":1.7,"height":-1.7,"mirrorOverhangM":0}
 
-## suv
-unchanged (e0a49140881ce4c2), previous review kept
+## suv (inputs 488419eb5ae2b80e)
+- tallgrass: 21140 triangles, 315 KB packed, dims vs spec {"length":0.4,"bodyWidth":3.3,"height":2.2,"mirrorOverhangM":0.011}, CHECKS: bodyWidth differs from the spec by 3.3%
+- sandpiper: 19646 triangles, 293 KB packed, dims vs spec {"length":0.1,"bodyWidth":3.6,"height":2.2,"mirrorOverhangM":0.021}, CHECKS: bodyWidth differs from the spec by 3.6%
 
 ## van (inputs 0591abfa561b4d88)
 - cartway: 19290 triangles, 291 KB packed, dims vs spec {"length":-0.1,"bodyWidth":0.8,"height":0,"mirrorOverhangM":0.067}
