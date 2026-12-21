@@ -1,0 +1,96 @@
+name: TripoSR lab
+# Bounded zero-cost experiment (D 2026-12-21): can the open-source TripoSR
+# model (MIT source and weights, pinned in scripts/triposr-lab/pins.env) give
+# Kestrel a better starting body? Standard free ubuntu CPU runner only: no
+# GPU, no hosted model service, no API keys, no credentials. Lab evidence
+# only: nothing is registered, promoted or published (CLAUDE.md promotion rule).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-pdkyt2']
+    paths: ['scripts/triposr-lab/**', '.github/workflows/triposr-lab.yml']
+permissions:
+  contents: read
+concurrency:
+  group: triposr-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  feasibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        id: py311
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-python@v5
+        id: py313
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-triposr-${{ hashFiles('scripts/triposr-lab/requirements.txt') }}-bpy-5.3.1
+      - uses: actions/cache@v4
+        with:
+          path: ~/tsr-weights
+          key: tsr-weights-5b521936b01fbe1890f6f9baed0254ab6351c04a
+      - name: Runner
+        run: |
+          mkdir -p lab
+          { echo "runner: $RUNNER_NAME ($RUNNER_ENVIRONMENT), $(nproc) CPUs"; free -m; df -h / | tail -1; uname -r; } | tee lab/runner.txt
+      - name: Fetch pinned source and weights
+        run: |
+          set -a; . scripts/triposr-lab/pins.env; set +a
+          t=$(date +%s)
+          curl -fsSL -o "$RUNNER_TEMP/tsr.tgz" "https://codeload.github.com/VAST-AI-Research/TripoSR/tar.gz/$TSR_COMMIT"
+          mkdir -p "$RUNNER_TEMP/tsr-src" && tar -xzf "$RUNNER_TEMP/tsr.tgz" -C "$RUNNER_TEMP/tsr-src" --strip-components 1
+          W=~/tsr-weights; mkdir -p $W
+          [ -f $W/model.ckpt ] || curl -fsSL -o $W/model.ckpt "https://huggingface.co/stabilityai/TripoSR/resolve/$TSR_WEIGHTS_REV/model.ckpt"
+          curl -fsSL -o $W/config.yaml "https://huggingface.co/stabilityai/TripoSR/resolve/$TSR_WEIGHTS_REV/config.yaml"
+          curl -fsSL -o $W/README.md "https://huggingface.co/stabilityai/TripoSR/resolve/$TSR_WEIGHTS_REV/README.md"
+          curl -fsSL -o $W/dino-config.json "https://huggingface.co/facebook/dino-vitb16/resolve/$DINO_REV/config.json"
+          echo "$TSR_CKPT_SHA256  $W/model.ckpt" | sha256sum -c -
+          { echo "source $TSR_COMMIT tarball sha256 $(sha256sum "$RUNNER_TEMP/tsr.tgz" | cut -d' ' -f1)"
+            echo "source license: $(head -3 "$RUNNER_TEMP/tsr-src/LICENSE" | tr '\n' ' ')"
+            echo "weights $TSR_WEIGHTS_REV model.ckpt sha256 $TSR_CKPT_SHA256 (verified), $(stat -c %s $W/model.ckpt) bytes"
+            echo "weights card license: $(grep -m1 '^license' $W/README.md)"
+            echo "config.yaml sha256 $(sha256sum $W/config.yaml | cut -d' ' -f1); dino config.json ($DINO_REV) sha256 $(sha256sum $W/dino-config.json | cut -d' ' -f1)"
+            echo "fetch seconds $(( $(date +%s) - t ))"; } | tee lab/provenance.txt
+      - name: Install pinned CPU dependencies
+        run: |
+          t=$(date +%s)
+          PY=${{ steps.py311.outputs.python-path }}
+          $PY -m pip install -q --no-deps -r scripts/triposr-lab/requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
+          $PY -m pip check
+          $PY -m pip freeze > lab/pip-freeze-tsr.txt
+          ${{ steps.py313.outputs.python-path }} -m pip install -q bpy==5.3.1 pillow
+          npm ci --no-audit --no-fund
+          sudo apt-get install -y -qq imagemagick >/dev/null
+          echo "install seconds $(( $(date +%s) - t ))" | tee -a lab/provenance.txt
+      - name: Concept image (production Kestrel, transparent background)
+        run: |
+          node scripts/blender-kit/studio-dump.mjs kestrel production=src/render/models/kestrel.gen.js
+          ${{ steps.py313.outputs.python-path }} scripts/triposr-lab/concept.py build/kit-trial/studio/kestrel-production.json lab/concept.png | tail -1 | tee lab/concept.json
+      - name: TripoSR inference and CPU mesh extraction
+        run: |
+          set -a; . scripts/triposr-lab/pins.env; set +a
+          /usr/bin/time -v ${{ steps.py311.outputs.python-path }} -I scripts/triposr-lab/tsr_run.py --src "$RUNNER_TEMP/tsr-src" --weights ~/tsr-weights \
+            --dino-config ~/tsr-weights/dino-config.json --image lab/concept.png --out lab/tsr --res 128,256 2> lab/time.txt || { cat lab/time.txt; exit 1; }
+          grep -E 'Maximum resident|Elapsed|Exit status' lab/time.txt
+          df -h / | tail -1 | tee -a lab/runner.txt
+          cat lab/tsr/tsr-report.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Raw mesh inspection
+        run: |
+          ${{ steps.py313.outputs.python-path }} scripts/triposr-lab/inspect_raw.py lab/tsr/mesh-256.ply lab/raw | tail -1
+          cd lab && montage concept.png tsr/input-prepared.png raw/raw-color-*.png raw/raw-clay-*.png -tile 5x -geometry 384x288+2+2 -background '#202020' sheet-phase1.jpg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: triposr-lab-${{ github.run_id }}
+          retention-days: 14
+          path: lab/
