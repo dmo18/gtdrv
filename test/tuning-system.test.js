@@ -9,10 +9,9 @@ import { createTuning } from '../src/systems/tuning.js';
 import { createCustom } from '../src/systems/custom.js';
 import { createEvents } from '../src/core/events.js';
 import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
-import { balance, spend } from '../src/core/wallet.js';
+import { balance, spend, buy, priceOf, BUY_OK } from '../src/core/wallet.js';
 import { createVehicle, VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { createVehicleMesh, updateVehicleMesh } from '../src/render/vehiclemesh.js';
-import { kitBoxes } from '../src/render/tunekit.js';
 import { LEVEL_PRICES, SPOILERS, MAX_LEVEL } from '../src/core/tuning.js';
 import { createTuningPanel } from '../src/ui/tuning.js';
 const FUND = 1000000; // points a player has earned (a new wallet holds none since the launch plan)
@@ -49,7 +48,7 @@ test('tuning system: no car, no screen; in a car it opens, pauses and closes aga
   assert.ok(game.paused && game.tuning.isOpen);
   const view = game.tuning.view();
   assert.equal(view.car, VEHICLE_SPECS.sedan.label);
-  assert.deepEqual(view.parts.map((p) => p.id), ['engine', 'brakes', 'tires', 'susp', 'weight', 'turbo', 'spoiler', 'bumper', 'paint', 'finish', 'wheels', 'code']);
+  assert.deepEqual(view.parts.map((p) => p.id), ['engine', 'brakes', 'tires', 'susp', 'weight', 'turbo', 'spoiler', 'bumper', 'paint', 'finish', 'wheels', 'tint', 'decal', 'code']);
   assert.equal(view.detail.kind, 'level');
   assert.equal(view.detail.action.label, 'Stock', 'nothing is fitted yet');
   assert.ok(game.tuning.pauseKey(), 'the pause key closes it');
@@ -152,20 +151,61 @@ test('tuning system: short of points nothing changes; a car with a tune keeps it
   game.tuning.close();
 });
 
-test('tunekit: the kit sits on the body (inside the car length plus a splitter, above the ground)', () => {
-  const v = createVehicle('sedan', 0, 0, 0);
-  const m = createVehicleMesh(v.spec, v.color);
-  const pos = m.userData.body.geometry.attributes.position;
-  let x0 = Infinity, x1 = -Infinity;
-  for (let i = 0; i < pos.count; i++) { x0 = Math.min(x0, pos.getX(i)); x1 = Math.max(x1, pos.getX(i)); }
-  const s = { x0, x1, hw: 0.9, deck: 1, rearLow: 0.25, frontLow: 0.22, sill: 0.25, ax: 1.4, wr: 0.33 };
-  for (let sp = 0; sp < SPOILERS.length; sp++) {
-    for (let bu = 0; bu < 3; bu++) {
-      for (const [b] of kitBoxes(s, sp, bu)) {
-        assert.ok(b[0] < b[1] && b[2] < b[3] && b[4] < b[5]);
-        assert.ok(b[0] >= x0 - 0.1 && b[1] <= x1 + 0.12 && b[2] > 0.1, `box ${b}`);
-      }
-    }
-  }
-  assert.equal(kitBoxes(s, 0, 0).length, 0);
+
+test('tuning system: window tint and stripes are in the screen; a locked finish or wheel is shown, then bought with points', () => {
+  const { game, car, enter } = world();
+  // The wallet as the game has it: a look key bought with points (core/custom.js LOOK_BUY).
+  game.wallet.priceOf = priceOf;
+  game.wallet.buy = (key) => buy(game.progress.wallet, 0, key);
+  const v = car('sedan');
+  enter(v);
+  game.tuning.open('garage');
+  // Free looks the pause menu's Customize page has: the same list, the same save.
+  game.tuning.pick('tint');
+  game.tuning.setDraft(2);
+  assert.equal(game.custom.lookFor('sedan').tint, 2);
+  assert.equal(game.tuning.view().detail.state, 'Fitted: Dark');
+  game.tuning.pick('decal');
+  game.tuning.setDraft(1);
+  assert.equal(game.custom.lookFor('sedan').decal, 1);
+  assert.equal(game.tuning.view().parts.find((p) => p.id === 'decal').value, 'Twin white');
+  // Pearl needs 5 medals; points open it too.
+  game.tuning.pick('finish');
+  let d = game.tuning.view().detail;
+  assert.equal(d.action, null);
+  assert.ok(!d.options[4].locked && / pts$/.test(d.options[4].sub), d.options[4].sub);
+  assert.ok(d.options[6].locked, 'Candy stays a gold medal prize');
+  const before = game.wallet.balance;
+  game.tuning.setDraft(4);
+  d = game.tuning.view().detail;
+  assert.equal(game.custom.lookFor('sedan').finish, 0, 'looked at, not fitted');
+  assert.ok(d.options[4].picked && d.action.enabled && /^Buy /.test(d.action.label));
+  assert.equal(game.wallet.balance, before);
+  // Another part, and the draft is gone.
+  game.tuning.pick('wheels');
+  game.tuning.pick('finish');
+  assert.equal(game.tuning.view().detail.action, null);
+  game.tuning.setDraft(4);
+  const r = game.tuning.fit();
+  assert.ok(r.ok && r.charged === priceOf('look-finish-4'));
+  assert.equal(game.wallet.balance, before - priceOf('look-finish-4'));
+  assert.equal(game.custom.lookFor('sedan').finish, 4);
+  assert.ok(game.custom.open('finish', 4), 'open for every car from now on');
+  d = game.tuning.view().detail;
+  assert.equal(d.options[4].sub, 'Fitted');
+  // Bought once: picking it again costs nothing.
+  game.tuning.setDraft(0);
+  game.tuning.setDraft(4);
+  assert.equal(game.wallet.balance, before - priceOf('look-finish-4'));
+  assert.equal(game.custom.lookFor('sedan').finish, 4);
+  // Short of points: the button says so and nothing is taken.
+  game.progress.wallet.spent = game.progress.wallet.grant - 100;
+  game.tuning.pick('wheels');
+  game.tuning.setDraft(5);
+  d = game.tuning.view().detail;
+  assert.ok(!d.action.enabled && /Not enough points/.test(d.message));
+  assert.ok(!game.tuning.fit().ok);
+  assert.equal(game.custom.lookFor('sedan').wheels, 0);
+  assert.equal(BUY_OK, 'ok');
+  game.tuning.close();
 });

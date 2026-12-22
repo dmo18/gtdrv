@@ -32,6 +32,20 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
 
+## Body kits that fit, Tuning review (thread "Fix car add-on parts and customization", 2026-12-22)
+- Branch `claude/project-thread-ntq909`, built on release PR 317's head (0.58.72 bodies). Not published; goes
+  through the integration owner. D's report (0.58.71): bumpers, fins and spoilers did not connect to the car.
+- Cause: the kit was boxes placed from the body's extremes, which included the contact shadow drawn on the road
+  (same geometry, class SHADOW), and it was fitted once per car class to whichever body level was shown first
+  (the driven car swaps to the full model later). Fix: `src/render/kitfit.js` measures each body geometry (shadow
+  left out) and cuts every part to it; `tunekit.js` refits when the body geometry changes and keeps the kit of
+  cars left parked (`keepKits`). `test/kitfit.test.js` fits all 12 kits to all 33 bodies, driven and traffic level.
+- Tuning review: Window tint and Stripes were only in the pause menu (now in Tuning too); Pearl, Chrome and Gold
+  wheels had a points price and no place to buy them (now a Buy button in Tuning, shown on the car first).
+- Open: Ghostwake has a wing of its own under the kit wing; the video route to those three looks
+  (`wallet.videoUnlock`) still has no button (ads are off). Pictures: project files `kit-fit/`.
+- Touches `src/ui/tuning.js`, `src/systems/tuning.js`, `src/render/tunekit.js` (Tuning thread's files; that work shipped in 0.58.71).
+
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
   `src/systems/cloudsave.js`, `src/ui/cloudsync.js`, `PlayGamesSavesPlugin.java`,

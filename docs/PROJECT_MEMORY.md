@@ -229,6 +229,10 @@ Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compac
 geometry, traffic LOD packs, Android pause, Low look pass, pop-free road
 detail, start time and window glass, car shadows).
 
+- Body kits (2026-12-22): a car's body geometry also holds its road contact shadow (`CLS.SHADOW`) and changes
+  while driven (traffic level, full model). Anything fitted to a body must skip the shadow and refit per
+  geometry: `src/render/kitfit.js` (outline maps, parts cut to the body), `test/kitfit.test.js`.
+
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
