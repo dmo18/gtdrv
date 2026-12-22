@@ -32,6 +32,19 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
 
+## Opening run: the getaway lap (thread "Make opening minutes fast and gripping", 2026-12-22)
+- Branch `claude/project-thread-qq2m2y`. A1 Check-In (the cold open) got a getaway lap after the first
+  jump: star, on down Ocean Drive, right on 6th, up Collins through traffic, right on 11th, Ocean Drive
+  and the ramp again, then the hotel bay (`world/sbslice.js` LAP, LAP_ZONES, `systems/storyslice.js`).
+  New: `traffic.keepOff(fn)` (streets a mission keeps free of traffic), `police.sendUnit(x, z)`, the
+  story objective's `through` (no "You have arrived" at a drive-through gate); the GPS no longer avoids
+  event gates while a story mission runs (it sent the player round the block 30 m after the landing).
+- Tool: `node scripts/opening-film.mjs` (bot drive of the first minutes, pictures and a timeline).
+  Bot: second landing at about 90 to 100 s (was the bay at about 25 s). Sheet: project files `opening-run/`.
+- Independent of the car (PR 320 loans a Kestrel for A1). Not re-measured: the seen bot's A1 time
+  (`docs/seen/play-slice.json` a1Seconds 100.9 is from before the lap; A1 par is 240 s now).
+- Open for D: subjective feel on a phone. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
+
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
   `src/systems/cloudsave.js`, `src/ui/cloudsync.js`, `PlayGamesSavesPlugin.java`,

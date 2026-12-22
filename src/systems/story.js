@@ -196,7 +196,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   let playT = 0, nextShown = false;
   const poses = [];
   for (let i = 0; i < MAX_STAGES; i++) poses.push({ set: false, x: 0, z: 0, heading: 0, kind: 'foot', spec: '', color: -1 });
-  const OBJ = { x: 0, z: 0, label: '', heading: NaN, direct: false };
+  const OBJ = { x: 0, z: 0, label: '', heading: NaN, direct: false, through: false };
   const W = {
     x: 0, z: 0, speed: 0, mode: 'foot', inCraft: false, down: false, busted: false, heat: 0, style: 0,
     cargo: true, damage: 0, tx: 0, tz: 0, tAlive: 0, tGone: false, wrecked: 0, shots: 0, pursuerDist: POLICE_FAR,
@@ -673,6 +673,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       if (!run || run.phase !== 'run') return null;
       const s = def.stages[run.stage];
       OBJ.direct = false; // a content's aim may set it (a goal straight ahead on the player's street)
+      OBJ.through = s.kind === 'goto' && !s.stop; // a gate driven through, not a place to stop at (the GPS does not say "You have arrived")
       if (cont && cont.objective && cont.objective(game, run, s, OBJ)) { OBJ.label = s.text; return OBJ; } // a content's moving target (it fills OBJ.x, OBJ.z)
       if (s.kind === 'goto' || s.kind === 'deliver') { OBJ.x = s.x; OBJ.z = s.z; } else if (s.kind === 'chase' && target) { OBJ.x = target.x; OBJ.z = target.z; } else if (!(cont && typeof cont.aim === 'function' && cont.aim(OBJ))) return null; // a content's own goal (a race's next gate, a car to steal)
       OBJ.label = s.text;

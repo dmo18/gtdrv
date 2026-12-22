@@ -16,7 +16,7 @@
 // the rules run with a fake game in node (test/storyslice.test.js).
 import { resolvePlace } from '../world/storyplaces.js';
 import {
-  ODA, a1Stages, a2Stages, a3Stages, rampPlace, homePlace, RAMP, A1_SKIP_TO,
+  ODA, a1Stages, a2Stages, a3Stages, rampPlace, homePlace, lapPlace, inZones, RAMP, A1_SKIP_KEY, COP_SEND_S,
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
   ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, A3_PAR, BOARD_R, BAY_R,
@@ -46,7 +46,10 @@ export function createStorySlice(game) {
   const resolve = (p) => resolvePlace(city, p);
   const home = on ? homePlace(city) : null;
   const rampAt = on ? rampPlace(city) : null;
-  const S1 = home ? a1Stages(home.bay, home.door) : null;
+  const lap = on && home && rampAt ? lapPlace(city) : null; // the getaway lap (world/sbslice.js)
+  const S1 = home ? a1Stages(home.bay, home.door, lap) : null;
+  const zones = lap ? lap.zones : null;
+  const keepOff = (x, z) => inZones(x, z, zones);
   // Rewards and safehouses (package 7); the safehouses keep their bays free of curb cars.
   const rewards = on ? createRewards(game) : null;
   const houses = on ? createSafehouses(game) : null;
@@ -58,6 +61,7 @@ export function createStorySlice(game) {
   let stageKey = '', stageT = 0, driven = 0, lastX = 0, lastZ = 0, passes0 = 0;
   let jumped = false, starSeen = false, hid = false, mapSeen = false, met = false;
   let hits = 0;
+  let copSent = false; // the lap's first police car is out
   let wanderT = 0; // s the player has been away from every A1 place
   const wanderAt = [null, null, null]; // A1's start, the ramp, the bay (filled per step, no allocation)
   // Step timers in a typed array: a number kept in a closure variable and
@@ -134,6 +138,8 @@ export function createStorySlice(game) {
     if (game.tutorial && game.tutorial.introOn && game.tutorial.skip) game.tutorial.skip();
     const md = game.progress && game.progress.medals;
     if (md) { md.hint_car = 'bronze'; md.hint_first = 'bronze'; }
+    // The lap's one-lane streets stay free of traffic while A1 runs.
+    if (zones && game.traffic && game.traffic.keepOff) game.traffic.keepOff(keepOff);
   }
   function teardownA1() {
     if (rampSpot) {
@@ -146,6 +152,7 @@ export function createStorySlice(game) {
     }
     if (trailer) trailer.visible = false;
     if (truck) { truck.home = null; drop(truck); truck = null; }
+    if (game.traffic && game.traffic.keepOff) game.traffic.keepOff(null);
   }
   const nearBay = (x, z, r) => !!home && (x - home.bay.x) * (x - home.bay.x) + (z - home.bay.z) * (z - home.bay.z) <= r * r;
 
@@ -160,6 +167,15 @@ export function createStorySlice(game) {
     if (k === 'floor') W.holdOk = W.speed >= FLOOR_SPEED;
     else if (k === 'skim') W.holdOk = (game.flow ? (game.flow.passes || 0) - passes0 : 0) >= SKIM_NEED || driven >= SKIM_GIVE_M;
     else if (k === 'ramp') {
+      if (v && v.air && v.air.on && v.air.spot === rampSpot && rampSpot) jumped = true;
+      W.holdOk = (jumped && !(v && v.air && v.air.on)) || rampPassed();
+    } else if (k === 'lap1' || k === 'lap2' || k === 'lap3') {
+      // The star stays one star; a stop by the police only takes it (the lap goes on).
+      if (h) { h.ceiling = 1; if (h.level > 0) starSeen = true; }
+      // The first police car, once the star is up: from a block over (LAP.cop).
+      if (k === 'lap1' && !copSent && h && h.level > 0 && stageT < COP_SEND_S && game.police.sendUnit) copSent = !!game.police.sendUnit(lap.cop.x, lap.cop.z);
+    } else if (k === 'again') {
+      if (h) { h.ceiling = 1; if (h.level > 0) starSeen = true; }
       if (v && v.air && v.air.on && v.air.spot === rampSpot && rampSpot) jumped = true;
       W.holdOk = (jumped && !(v && v.air && v.air.on)) || rampPassed();
     } else if (k === 'star') {
@@ -178,9 +194,23 @@ export function createStorySlice(game) {
     if (index === 0 && !retry) setupA1();
     if (retry) return;
     if (s.key === 'floor') toast(ODA.floor);
-    else if (s.key === 'skim') toast(ODA.skim);
+    else if (s.key === 'skim') {
+      // How to steer, once, as steering starts to matter (it used to share the first second with "Hold GAS"); else Oda's line.
+      if (!(game.menu && game.menu.noteSteering && game.menu.noteSteering())) toast(ODA.skim);
+    }
     else if (s.key === 'ramp') toast(ODA.ramp);
-    else if (s.key === 'star') { starSeen = false; hid = false; raiseHeat(1); toast(ODA.star); } else if (s.key === 'park') { if (!hid && starSeen) toast(ODA.lost); else toast(ODA.park); } else if (s.key === 'map') { mapSeen = false; toast(ODA.map); } else if (s.key === 'door') toast(ODA.door);
+    else if (s.key === 'lap1') {
+      // The star comes as the jump lands, and the streets wake up: the quiet
+      // start is over (the lap's own streets stay clear, setupA1).
+      starSeen = false; hid = false; copSent = false; raiseHeat(1); toast(ODA.star);
+      if (game.quietUntil > 0) game.quietUntil = 0;
+    } else if (s.key === 'lap2') toast(ODA.weave);
+    else if (s.key === 'lap3') toast(ODA.lap);
+    else if (s.key === 'again') toast(ODA.again);
+    else if (s.key === 'star') {
+      // After the lap the star is already up (or already lost: the stage ends at once).
+      if (lap) hid = false; else { starSeen = false; hid = false; raiseHeat(1); toast(ODA.star); }
+    } else if (s.key === 'park') { if (!hid && starSeen) toast(ODA.lost); else toast(ODA.park); } else if (s.key === 'map') { mapSeen = false; toast(ODA.map); } else if (s.key === 'door') toast(ODA.door);
   }
 
   // ---- A2 ----
@@ -336,7 +366,7 @@ export function createStorySlice(game) {
     }, extra);
   }
   const why = {};
-  if (on && S1) why.A1 = story.register('A1', content('A1', S1, { par: A1_PAR, skipAlways: true, skipTo: A1_SKIP_TO, coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
+  if (on && S1) why.A1 = story.register('A1', content('A1', S1, { par: A1_PAR, skipAlways: true, skipTo: S1.findIndex((s) => s.key === A1_SKIP_KEY), coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
   if (on && S2) why.A2 = story.register('A2', content('A2', S2, { par: A2_PAR }));
   if (on && S3) why.A3 = story.register('A3', content('A3', S3, { par: A3_PAR }));
 
@@ -367,7 +397,7 @@ export function createStorySlice(game) {
   function deferA1() {
     wanderT = 0;
     const s = story.stage;
-    if (s && s.key === 'star') clearHeat();
+    if (s && (s.key === 'star' || s.key === 'lap1' || s.key === 'lap2' || s.key === 'lap3' || s.key === 'again')) clearHeat();
     if (story.quit()) toast(ODA.later, 3);
   }
   function endMine() {

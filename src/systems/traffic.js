@@ -1609,6 +1609,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       const dist = Math.hypot(qx - p.x, qz - p.z);
       if (dist < spawnMin() || dist > spawnMax()) continue;
       if (quiet && !quietSpawnOk(p.x, p.z, fx, fz, qx, qz)) continue;
+      if (off && off(qx, qz)) continue;
       let clear = true;
       const vs = game.vehicles;
       for (let i = 0; i < vs.length; i++) {
@@ -1911,6 +1912,22 @@ export function createTraffic(game, { max = 14 } = {}) {
     return n;
   }
 
+  // Streets a mission keeps free of traffic (the cold open's getaway lap,
+  // systems/storyslice.js): `off(x, z)` true means no car is put down there,
+  // and a car that drives in is taken away while the player cannot see it
+  // (never out of the picture's middle: core/viewcheck.js). null: no rule.
+  let off = null, offT = 0;
+  function sweepOff() {
+    for (let i = cars.length - 1; i >= 0; i--) {
+      const v = cars[i];
+      if (v.removed || v.driver === 'player' || v === game.player.vehicle || !off(v.x, v.z)) continue;
+      if (seenNow(v.x, v.z)) continue;
+      game.removeVehicle(v);
+      release(v);
+      cars.splice(i, 1);
+    }
+  }
+
   return {
     name: 'traffic',
     cars,
@@ -1918,6 +1935,7 @@ export function createTraffic(game, { max = 14 } = {}) {
     seedStart,
     stageAhead,
     clearNear,
+    keepOff(fn) { off = typeof fn === 'function' ? fn : null; offT = 0; },
     // The load screen builds the car bodies (game.js 'Placing traffic').
     warm(n) {
       return warmer.buildNow(game, n);
@@ -1934,6 +1952,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       warmer.step(game);
       // Out of the car the quiet first minute is over: the player wants a ride.
       if (onFoot() && game.quietUntil > 0) game.quietUntil = 0;
+      if (off && (offT -= dt) <= 0) { offT = 0.25; sweepOff(); }
       const p = game.player;
       ctx.time = game.time;
       ctx.vehicles = game.vehicles;

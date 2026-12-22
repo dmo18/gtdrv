@@ -105,11 +105,13 @@ function start(game, blend) {
   // A1 done there is no reel: the title camera blends to the car.
   const co = game.coldOpen;
   const storyMap = !!(game.story && game.story.on);
+  // (In the cold open the steering note waits for the second beat, systems/storyslice.js: the first
+  // screen says one thing only, "Hold GAS".)
   // 0.33: the quick start leaves from the title camera's pose (no cut at Play).
   const from = blend && game.titleCam && game.titleCam.active ? game.titleCam.pose : null;
   if (blend && !auto && co && co.ready()) {
     co.prepare();
-    if (game.introReel && game.introReel.begin(() => showUi(true), steerNote, { quick: true, from, onBlend: () => co.begin() })) {
+    if (game.introReel && game.introReel.begin(() => showUi(true), null, { quick: true, from, onBlend: () => co.begin() })) {
       if (game.titleCam) game.titleCam.stop();
     } else {
       if (game.titleCam) game.titleCam.stop();
