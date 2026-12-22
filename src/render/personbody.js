@@ -18,7 +18,11 @@ export const ELBOW_DY = -0.3; // elbow bone below the shoulder joint
 export const LEG_Z = 0.092;
 export const B = { body: 0, torso: 1, head: 2, legL: 3, kneeL: 4, legR: 5, kneeR: 6, armL: 7, elbowL: 8, armR: 9, elbowR: 10 };
 // Half the shoulder width (arm joint from the center line) for a build.
-export const armZ = (build) => 0.188 + build * 0.016;
+/** How much larger than life the head is drawn (about the neck joint). */
+export const HEAD_SCALE = 1.17;
+/** The enlarged head sits this much lower (meters): a shorter neck. */
+export const HEAD_DROP = 0.022;
+export const armZ = (build) => 0.174 + build * 0.014;
 
 // ---- color helpers ---------------------------------------------------------------
 const cache = new Map();
@@ -40,8 +44,9 @@ const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[
 const COLOR_SCALE = 0.5;
 export const PERSON_COLOR_GAIN = 1 / COLOR_SCALE;
 class Build {
-  constructor(far) {
+  constructor(far, crowd = false) {
     this.far = far;
+    this.crowd = crowd; // the far crowd's shared figure: the far body, coarser still (render/crowd.js)
     this.p = [];
     this.n = [];
     this.c = [];
@@ -173,7 +178,7 @@ function angles(S, q = 1.25, cuts = null) {
 function loftY(bd, rings, seg, cz, bones, opt = {}) {
   let list = rings;
   if (bd.far) list = rings.filter((r, k) => r.keep || k % 2 === 0 || k === rings.length - 1);
-  const S = bd.far ? Math.max(opt.minFar || 5, Math.round(seg * 0.5)) : seg;
+  const S = bd.crowd ? Math.max(4, Math.round(seg * 0.4)) : bd.far ? Math.max(opt.minFar || 5, Math.round(seg * 0.5)) : seg;
   const A = angles(S, opt.q ?? 1.25, bd.far ? null : opt.cuts);
   const rows = [], centers = [];
   for (const R of list) {
@@ -201,8 +206,8 @@ function loftY(bd, rings, seg, cz, bones, opt = {}) {
 // p (superellipse power), seg, rows, v0 (start latitude 0..1), deform(pt,
 // nx, ny, nz), col(nx, ny, nz) or color, bone, occ.
 function blob(bd, cx, cy, cz, rx, ry, rz, col, bone, opt = {}) {
-  const S = bd.far ? Math.max(5, Math.round((opt.seg || 8) * 0.5)) : opt.seg || 8;
-  const R = bd.far ? Math.max(3, Math.round((opt.rows || 6) * 0.5)) : opt.rows || 6;
+  const S = bd.crowd ? Math.max(4, Math.round((opt.seg || 8) * 0.4)) : bd.far ? Math.max(5, Math.round((opt.seg || 8) * 0.5)) : opt.seg || 8;
+  const R = bd.crowd ? Math.max(2, Math.round((opt.rows || 6) * 0.4)) : bd.far ? Math.max(3, Math.round((opt.rows || 6) * 0.5)) : opt.rows || 6;
   const p = opt.p || 2;
   const C = { x: cx, y: cy, z: cz };
   const rows = [], centers = [];
@@ -343,6 +348,105 @@ function shell(bd, col, front, side, back, thick, opt = {}) {
 // ears, eyes and brows. Only the hero's near mesh uses it. D approved it on
 // 2026-12-18; HEAD_STYLE.sculpt = false brings back the old head.
 export const HEAD_STYLE = { sculpt: true };
+
+// The packed head is a coarse sculpt: flat planes on the cheeks and brow, and
+// a bake whose shade changes from one vertex to the next. Once, at the first
+// build, it is relaxed into a smooth surface: positions by a Taubin pass
+// (rounds the planes, keeps the volume), the skin's baked shade averaged with
+// its neighbors (eyes, brows and lips keep their own colors and edges), and
+// normals worked out again from the relaxed surface in full precision. No
+// triangle is added. Returns positions in meters, unit normals, linear colors.
+function smoothHead(nv, nt, pos16, nor8, col8, idx) {
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+  for (let i = 0; i < nv * 3; i++) {
+    pos[i] = pos16[i] / 8000;
+    const q = col8[i] / 255;
+    col[i] = q * q;
+  }
+  // Neighbors of every vertex (each edge once per side).
+  const nb = [];
+  for (let v = 0; v < nv; v++) nb.push([]);
+  const link = (a, b) => { if (!nb[a].includes(b)) nb[a].push(b); };
+  for (let t = 0; t < nt * 3; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    link(a, b); link(b, a); link(b, c); link(c, b); link(a, c); link(c, a);
+  }
+  // Features keep their color and most of their place: eye whites, pupils and brows, lips.
+  const feature = new Uint8Array(nv), lum = new Float32Array(nv);
+  for (let v = 0; v < nv; v++) {
+    const r = col[v * 3], g = col[v * 3 + 1], b = col[v * 3 + 2];
+    const l = r * 0.2126 + g * 0.7152 + b * 0.0722;
+    lum[v] = l;
+    const x = pos[v * 3], y = pos[v * 3 + 1];
+    const eyeZone = y > -0.006 && y < 0.05 && x > 0.045;
+    if ((eyeZone && ((l > 0.5 && b > 0.4) || l < 0.06)) || (r > 2.6 * g && y < -0.03 && x > 0.06)) feature[v] = 1;
+  }
+  // Only the skull itself is relaxed (the largest connected piece): eyes, lids, brows and ears keep their shape.
+  const comp = new Int32Array(nv).fill(-1), size = [];
+  for (let v = 0; v < nv; v++) {
+    if (comp[v] >= 0) continue;
+    const id = size.length, stack = [v];
+    comp[v] = id;
+    let n = 0;
+    while (stack.length) {
+      const q = stack.pop();
+      n++;
+      for (const w of nb[q]) if (comp[w] < 0) { comp[w] = id; stack.push(w); }
+    }
+    size.push(n);
+  }
+  const main = size.indexOf(Math.max(...size));
+  for (let v = 0; v < nv; v++) if (comp[v] !== main) feature[v] = 2;
+  // Positions: three Taubin rounds.
+  const tmp = new Float32Array(nv * 3);
+  const relax = (f) => {
+    for (let v = 0; v < nv; v++) {
+      const n = nb[v];
+      let x = 0, y = 0, z = 0;
+      for (let i = 0; i < n.length; i++) { x += pos[n[i] * 3]; y += pos[n[i] * 3 + 1]; z += pos[n[i] * 3 + 2]; }
+      const k = n.length && feature[v] < 2 ? f * (feature[v] ? 0.35 : 1) : 0, d = n.length || 1;
+      tmp[v * 3] = pos[v * 3] + (x / d - pos[v * 3]) * k;
+      tmp[v * 3 + 1] = pos[v * 3 + 1] + (y / d - pos[v * 3 + 1]) * k;
+      tmp[v * 3 + 2] = pos[v * 3 + 2] + (z / d - pos[v * 3 + 2]) * k;
+    }
+    pos.set(tmp);
+  };
+  for (let i = 0; i < 3; i++) { relax(0.5); relax(-0.53); }
+  // The skin's shade: averaged over skin neighbors, four rounds; the color itself is rescaled.
+  const sh = lum.slice(), sh2 = new Float32Array(nv);
+  for (let it = 0; it < 4; it++) {
+    for (let v = 0; v < nv; v++) {
+      if (feature[v]) { sh2[v] = sh[v]; continue; }
+      const n = nb[v];
+      let s = sh[v], c = 1;
+      for (let i = 0; i < n.length; i++) if (!feature[n[i]]) { s += sh[n[i]]; c++; }
+      sh2[v] = s / c;
+    }
+    sh.set(sh2);
+  }
+  for (let v = 0; v < nv; v++) {
+    if (feature[v] || lum[v] < 1e-4) continue;
+    const k = sh[v] / lum[v];
+    col[v * 3] *= k; col[v * 3 + 1] *= k; col[v * 3 + 2] *= k;
+  }
+  // Normals from the relaxed surface, weighted by area.
+  for (let t = 0; t < nt * 3; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const q of [a, b, c]) { nor[q] += nx; nor[q + 1] += ny; nor[q + 2] += nz; }
+  }
+  for (let v = 0; v < nv; v++) {
+    let x = nor[v * 3], y = nor[v * 3 + 1], z = nor[v * 3 + 2];
+    let l = Math.hypot(x, y, z);
+    // (A vertex of no area, or a surface wound the other way: the packed normal.)
+    const px = nor8[v * 3], py = nor8[v * 3 + 1], pz = nor8[v * 3 + 2], pl = Math.hypot(px, py, pz) || 1;
+    if (l < 1e-12 || x * px + y * py + z * pz < 0) { x = px; y = py; z = pz; l = pl; }
+    nor[v * 3] = x / l; nor[v * 3 + 1] = y / l; nor[v * 3 + 2] = z / l;
+  }
+  return { nv, nt, pos, nor, col, idx };
+}
 let heroHeadData = null;
 function decodeHead() {
   if (heroHeadData) return heroHeadData;
@@ -357,7 +461,7 @@ function decodeHead() {
     off += n * Type.BYTES_PER_ELEMENT;
     return a;
   };
-  heroHeadData = { nv, nt, pos: take(Int16Array, nv * 3), nor: take(Int8Array, nv * 3), col: take(Uint8Array, nv * 3), idx: take(Uint16Array, nt * 3) };
+  heroHeadData = smoothHead(nv, nt, take(Int16Array, nv * 3), take(Int8Array, nv * 3), take(Uint8Array, nv * 3), take(Uint16Array, nt * 3));
   return heroHeadData;
 }
 // `re` (people v2): { shape(pt), color(rgb, pt) } reshapes and recolors the
@@ -368,16 +472,14 @@ function heroHead(bd, re = null) {
   const base = bd.count;
   for (let v = 0; v < h.nv; v++) {
     const k = v * 3;
-    RE_PT.x = h.pos[k] / 8000; RE_PT.y = h.pos[k + 1] / 8000; RE_PT.z = h.pos[k + 2] / 8000;
-    for (let c = 0; c < 3; c++) { const q = h.col[k + c] / 255; RE_C[c] = q * q; }
+    RE_PT.x = h.pos[k]; RE_PT.y = h.pos[k + 1]; RE_PT.z = h.pos[k + 2];
+    for (let c = 0; c < 3; c++) RE_C[c] = h.col[k + c];
     if (re) {
       re.color(RE_C, RE_PT);
       re.shape(RE_PT);
     }
     bd.p.push(HEAD.x + RE_PT.x, HEAD.y + RE_PT.y, RE_PT.z);
-    // The packed normals are bytes: normalized again here, so a 16 bit store keeps them unit length.
-    const nx = h.nor[k], ny = h.nor[k + 1], nz = h.nor[k + 2], nl = Math.hypot(nx, ny, nz) || 1;
-    bd.n.push(nx / nl, ny / nl, nz / nl);
+    bd.n.push(h.nor[k], h.nor[k + 1], h.nor[k + 2]);
     bd.c.push(RE_C[0], RE_C[1], RE_C[2]);
     bd.si.push(B.head, 0, 0, 0);
     bd.sw.push(1, 0, 0, 0);
@@ -391,12 +493,31 @@ function heroHead(bd, re = null) {
 // brows and pupils, eye whites. A pedestrian's head keeps the shading and
 // swaps the tones: skin scaled by the look's skin, lips toward it, brows
 // toward the hair, a beard below the mouth.
+// One look's own face: stable numbers from its colors (no random source), so
+// the same look is the same person everywhere and no two looks share a face.
+function faceOf(L, soft) {
+  const h = (n) => hash2(L.skin * 0.00013 + n * 1.7, L.shirt * 0.00007 + L.hair * 0.00003 + (L.build ?? 0.5));
+  const light = ((L.skin >> 16) & 255) > 200;
+  const e = h(7);
+  return {
+    jaw: soft ? 0.84 + 0.08 * h(1) : 0.95 + 0.1 * h(1) - 0.04 * (0.6 - (L.build ?? 0.6)),
+    len: (soft ? 0.95 : 0.99) + 0.07 * h(2), // the lower face, shorter or longer
+    chin: (soft ? -0.003 : 0.001) + (h(3) - 0.5) * 0.007,
+    noseW: (soft ? 0.82 : 0.95) + 0.3 * h(4),
+    noseOut: (soft ? -0.004 : -0.001) + (h(5) - 0.5) * 0.006,
+    cheek: (h(6) - 0.4) * 0.007,
+    eye: (soft ? 1.12 : 1) * (0.94 + 0.14 * h(8)), // eye size
+    iris: light && e > 0.55 ? (e > 0.8 ? 0x4a7a9a : 0x5f7a4a) : e > 0.85 ? 0x6a5a2a : e > 0.4 ? 0x4a2c16 : 0x2a1a10,
+    gold: h(9) > 0.5,
+  };
+}
 const HERO_SKIN_LUM = 0.36; // the baked skin's mean luminance (0xc68e62, squared)
 function pedHead(L, skin, hair, beard, soft) {
   const lum = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
   const brow = mix(mul(hair, 0.8), skin, hair[0] + hair[1] > 0.6 ? 0.3 : 0.08);
-  const lips = mix(skin, lin(0xa84a48), soft ? 0.45 : 0.28);
-  const jaw = soft ? 0.9 : 1 - 0.04 * (0.6 - L.build);
+  const lips = mix(skin, lin(soft ? 0xc0485a : 0xa84a48), soft ? 0.6 : 0.42);
+  const F = faceOf(L, soft);
+  const jaw = F.jaw, iris = lin(F.iris);
   return {
     color(c, pt) {
       const r = c[0], g = c[1], b = c[2];
@@ -408,7 +529,8 @@ function pedHead(L, skin, hair, beard, soft) {
       const eyeZone = pt.y > -0.006 && pt.y < 0.05 && pt.x > 0.045;
       if (white && eyeZone) return;
       if (dark && eyeZone) {
-        if (pt.y > 0.026 && l > 0.004) { c[0] = brow[0]; c[1] = brow[1]; c[2] = brow[2]; }
+        if (pt.y > 0.024 && l > 0.008) { c[0] = brow[0]; c[1] = brow[1]; c[2] = brow[2]; } // (the lash edge under it is darker and stays)
+        else if (l > 0.02) { c[0] = iris[0]; c[1] = iris[1]; c[2] = iris[2]; } // this person's iris
         return;
       }
       const k = Math.min(1.25, l / HERO_SKIN_LUM);
@@ -420,14 +542,27 @@ function pedHead(L, skin, hair, beard, soft) {
       const jaw = pt.y < -0.02 && az > 0.045 && pt.x > -0.02 && pt.x < 0.075;
       const tache = pt.y > -0.052 && pt.y < -0.038 && az < 0.026 && pt.x > 0.07;
       const base = lip ? lips : beard && (chin || jaw || tache) ? beard : skin;
-      c[0] = base[0] * k; c[1] = base[1] * k; c[2] = base[2] * k;
+      // The bake's deep shade (under the nose, the lip crease, the chin) is eased on a
+      // pedestrian: at street distance it read as a beard on every face.
+      const kk = lip ? Math.max(0.86, Math.min(1.1, k)) : base === skin ? Math.max(soft ? 0.88 : 0.84, 1 + (k - 1) * (soft ? 0.4 : 0.5)) : k;
+      c[0] = base[0] * kk; c[1] = base[1] * kk; c[2] = base[2] * kk;
       void b;
     },
     shape(pt) {
       // A narrower jaw and chin on soft builds; a touch wider skull on broad ones.
-      if (pt.y < 0) pt.z *= 1 - (1 - jaw) * Math.min(1, -pt.y / 0.1);
-      else pt.z *= 1 + (L.build - 0.5) * 0.03;
-      if (soft && pt.x > 0.07 && pt.y < 0.01 && pt.y > -0.04 && Math.abs(pt.z) < 0.02) pt.x -= 0.003; // a smaller nose
+      // Nobody shares a face: the jaw, the length of the lower face, the chin, the nose and the cheeks are this look's own.
+      const az = Math.abs(pt.z);
+      if (pt.x > 0.068 && pt.y < 0.014 && pt.y > -0.042 && az < 0.024) {
+        // The nose: its width, and how far its tip stands out.
+        pt.z *= F.noseW;
+        pt.x += F.noseOut * Math.max(0, 1 - az / 0.024) * Math.max(0, Math.min(1, (0.014 - pt.y) / 0.04));
+      }
+      if (pt.y < 0 && pt.y > -0.06 && az > 0.03 && pt.x > 0.02) pt.z += Math.sign(pt.z) * F.cheek * Math.sin((-pt.y / 0.06) * Math.PI);
+      if (pt.y < -0.062 && pt.x > 0.02) pt.x += F.chin * Math.min(1, (-0.062 - pt.y) / 0.03);
+      if (pt.y < 0) {
+        pt.z *= 1 - (1 - jaw) * Math.min(1, -pt.y / 0.1);
+        pt.y *= F.len;
+      } else pt.z *= 1 + (L.build - 0.5) * 0.03;
     },
   };
 }
@@ -449,9 +584,24 @@ const hash2 = (a, b) => {
 // The chest band of the 'band' print: line, stripe, line (heights in meters).
 const BAND = [1.15, 1.168, 1.3, 1.318];
 
+// ---- gear: garments and accessories from another module ------------------------------
+// render/persongear.js registers itself here (no import cycle). `surface(L, far)`
+// may return { torso(c, ca, sa, y), leg(c, ca, sa, y), sleeve, torsoLoose(y),
+// legLoose(y) }: colors (linear [r, g, b]) and extra cloth radius in meters on
+// the body's own surfaces (sa is toward the figure's own outer side on a leg;
+// `sleeve` is a color or fn(ca, sa, y) for the sleeves). `add(bd, L, far, tools)`
+// appends pieces with the builder's helpers. Neither runs for the crowd's shared figure.
+const GEAR_TOOLS = { B, HEAD, lin, mul, mix, loftY, blob, loop, shell, surface, joint, rigid, headFront };
+let GEAR = null;
+export function setPersonGear(gear) {
+  GEAR = gear || null;
+}
+
 // ---- the whole figure -------------------------------------------------------------
-export function buildPerson(L, far = false) {
-  const bd = new Build(far);
+export function buildPerson(L, far = false, crowd = false) {
+  if (crowd) far = true;
+  const gear = !crowd && GEAR && GEAR.surface ? GEAR.surface(L, far) || null : null;
+  const bd = new Build(far, crowd);
   const skin = lin(L.skin), shirt = lin(L.shirt), trousers = lin(L.trousers), shoes = lin(L.shoes), hair = lin(L.hair);
   const inner = lin(L.inner), hat = lin(L.hat), vest = L.vest != null ? lin(L.vest) : null;
   let accent = lin(L.accent ?? 0xffd23f), accent2 = lin(L.accent2 ?? 0xfff6e8);
@@ -485,12 +635,12 @@ export function buildPerson(L, far = false) {
   const sandal = L.shoeStyle === 'sandal';
   const sneaker = tank || shorts || trunks || o === 'tee' || o === 'hoodie' || o === 'long';
   const sole = sandal ? mul(shoes, 0.8) : sneaker ? lin(0xdedad2) : lin(0x1f1c1a);
-  const bw = 0.93 + L.build * 0.15; // shoulder and chest width
+  const bw = 0.86 + L.build * 0.13; // shoulder and chest width
   const hipK = 1.05 - L.build * 0.07; // slimmer builds: relatively wider hips
   const waistK = 0.92 + L.build * 0.1;
   const soft = L.build < 0.35; // a softer, narrower-waisted figure
   const AZ = armZ(L.build);
-  const cloth = jacket ? 0.012 : camp ? 0.011 : o === 'hoodie' ? 0.01 : bareTop ? 0 : 0.004; // garment volume over the body
+  const cloth = jacket ? 0.01 : camp ? 0.007 : o === 'hoodie' ? 0.01 : bareTop ? 0 : 0.004; // garment volume over the body
   const lapel = camp ? mul(shirt, 0.8) : mul(shirt, 0.62);
   const pat = L.pattern;
   // The shirt's color at a point (front angle, side, height): plain, a
@@ -516,28 +666,37 @@ export function buildPerson(L, far = false) {
     const bareAt = (y) => bare || (legHem > 0 && y < legHem);
     const sock = lin(0xf2efe8);
     const C = (y, c) => (bareAt(y) ? ((heroAny || (v2 && shorts && !sandal)) && y < 0.14 ? sock : skin) : c);
+    // The leg itself (skin): a full thigh that meets its pair under the
+    // hips, a narrow knee, the calf's bulge behind, a slim ankle. Cloth
+    // stands off it: close on the thigh, hanging straighter below the knee.
+    const sk = soft ? 0.94 : 1; // a slighter build: slimmer limbs
+    const th = (soft ? 1.04 : 1) * (0.97 + L.build * 0.06) + belly * 0.08; // thigh fullness
+    const loose = (y) => (bareAt(y) ? 0 : gear && gear.legLoose ? gear.legLoose(y) : 0) + (bareAt(y) ? 0 : bikini ? 0.002 : y > 0.6 ? (trunks ? 0.004 : 0.007) : 0.007 + 0.011 * Math.min(1, (0.6 - y) / 0.3));
+    const gearLeg = (y, col) => (gear && gear.leg && !bareAt(y) ? (ca, sa, yy) => gear.leg(typeof col === 'function' ? col(ca, sa, yy) : col, ca, sa * side, yy) : C(y, col));
+    const LR = (y, f, b, w, cx, col, extra) => {
+      const k = y > 0.55 ? th : sk, d = loose(y);
+      return { y, f: f * k + d, b: b * k + d, w: w * k + d, cx, col: gearLeg(y, col), ...extra };
+    };
     const legRings = [
-      { y: 1.0, f: 0.07, b: 0.075, w: 0.07, cx: 0, col: C(1.0, tr), keep: true },
-      { y: 0.93, f: 0.09, b: 0.098, w: 0.09, cx: 0.004, col: C(0.93, tr) },
-      { y: 0.83, f: 0.092, b: 0.09, w: 0.087, cx: 0.008, col: C(0.83, crease) },
-      { y: 0.71, f: 0.082, b: 0.078, w: 0.077, cx: 0.01, col: C(0.71, crease) },
-      { y: 0.59, f: 0.07, b: 0.068, w: 0.068, cx: 0.012, col: C(0.59, shorts ? tr : crease) },
-      { y: 0.49, f: 0.066, b: 0.064, w: 0.064, cx: 0.014, col: C(0.49, crease), occ: 0.97 },
-      { y: 0.4, f: 0.064, b: 0.07, w: 0.064, cx: 0.006, col: C(0.4, crease) },
-      { y: 0.28, f: 0.062, b: 0.066, w: 0.06, cx: 0.002, col: C(0.28, crease) },
-      { y: 0.16, f: 0.062, b: 0.064, w: 0.06, cx: 0, col: C(0.16, crease) },
-      { y: 0.075, f: 0.066, b: 0.066, w: 0.063, cx: 0.002, col: C(0.075, mul(tr, 0.92)), keep: true },
-      { y: 0.074, f: 0.035, b: 0.035, w: 0.032, cx: 0.0, col: mul(C(0.074, tr), 0.3) },
+      // (The top two rings sit inside the hips: narrower than the pelvis over them.)
+      LR(0.965, 0.03, 0.034, 0.03, -0.004, tr, { keep: true }),
+      LR(0.925, 0.07, 0.09, 0.07, -0.002, tr),
+      LR(0.83, 0.096, 0.094, 0.091, 0.008, crease),
+      LR(0.71, 0.086, 0.08, 0.079, 0.011, crease),
+      LR(0.59, 0.072, 0.066, 0.066, 0.013, shorts ? tr : crease),
+      LR(0.49, 0.061, 0.055, 0.057, 0.015, crease, { occ: 0.97 }),
+      LR(0.41, 0.053, 0.066, 0.057, 0.004, crease),
+      LR(0.33, 0.05, 0.068, 0.056, 0, crease),
+      LR(0.24, 0.045, 0.056, 0.047, 0, crease),
+      LR(0.15, 0.038, 0.042, 0.038, 0, crease),
+      { y: 0.075, f: 0.04 + loose(0.075), b: 0.044 + loose(0.075), w: 0.04 + loose(0.075), cx: 0.002, col: C(0.075, mul(tr, 0.92)), keep: true },
+      { y: 0.074, f: 0.03, b: 0.03, w: 0.028, cx: 0.0, col: mul(C(0.074, tr), 0.3) },
     ];
-    // Bare skin is slimmer than cloth over it (slimmer still on a soft build).
-    const slim = soft ? 0.009 : 0.006;
-    for (const R of legRings) {
-      if (R.y > 0.1 && R.y < 0.9 && bareAt(R.y)) { R.f -= slim; R.w -= slim; R.b -= slim * 0.5; }
-    }
+    const slim = 0.003;
     if ((heroAny || (v2 && shorts && !sandal)) && legHem > 0) {
       // A sock band above the sneaker, crisp at its top.
       const k = legRings.findIndex((R) => R.y < 0.16);
-      legRings.splice(k + 1, 0, { y: 0.145, f: 0.056, b: 0.06, w: 0.054, cx: 0.001, col: skin }, { y: 0.14, f: 0.06, b: 0.064, w: 0.058, cx: 0.001, col: sock });
+      legRings.splice(k + 1, 0, { y: 0.145, f: 0.038, b: 0.042, w: 0.038, cx: 0.001, col: skin }, { y: 0.14, f: 0.043, b: 0.047, w: 0.043, cx: 0.001, col: sock });
     }
     if (legHem > 0) {
       // A wide hem, the bare leg slimmer under it.
@@ -545,12 +704,12 @@ export function buildPerson(L, far = false) {
       const a = legRings[k - 1], b = legRings[k];
       const t = (legHem - b.y) / (a.y - b.y);
       const at = (p, q) => q + (p - q) * t;
-      const lip = bikini ? 0.003 : trunks ? 0.012 : heroAny ? 0.016 : 0.008;
+      const lip = bikini ? 0.001 : trunks ? 0.007 : heroAny ? 0.016 : 0.008;
       legRings.splice(k, 0,
         { y: legHem, f: at(a.f, b.f) + lip, b: at(a.b, b.b) + lip, w: at(a.w, b.w) + lip, cx: at(a.cx, b.cx), col: tr, keep: true },
         { y: legHem - 0.003, f: at(a.f, b.f) - slim, b: at(a.b, b.b) - slim, w: at(a.w, b.w) - slim, cx: at(a.cx, b.cx), col: mul(skin, 0.7) });
     }
-    loftY(bd, legRings, 9, z, joint(leg, knee, HIP_Y + KNEE_DY, 0.06), { inner: 0.12, ao: 0.1, grad: (y) => 0.84 + 0.16 * Math.min(1, y / 0.9) });
+    loftY(bd, legRings, 10, z, joint(leg, knee, HIP_Y + KNEE_DY, 0.06), { p: 2.05, inner: 0.12, ao: 0.1, grad: (y) => 0.84 + 0.16 * Math.min(1, y / 0.9) });
     if (heroAny && shorts) {
       // Cargo pocket on the outer thigh, its flap a shade darker.
       blob(bd, 0.012, 0.7, side * (LEG_Z + 0.084), 0.05, 0.062, 0.017, (nx, ny) => (ny > 0.55 ? mul(tr, 0.78) : mul(tr, 0.92)), leg, { seg: 6, rows: 3, p: 3.2 });
@@ -577,7 +736,7 @@ export function buildPerson(L, far = false) {
       [0.172, 0.022, 0.012, 0.022, 0.028],
       [0.18, 0.018, 0.002, 0.018, 0.006],
     ];
-    const S = far ? 6 : 8;
+    const S = bd.crowd ? 5 : far ? 6 : 8;
     const list = far ? st.filter((_, k) => k % 2 === 0) : st;
     const rows = [], centers = [];
     const sz = side * (LEG_Z + 0.008);
@@ -611,7 +770,7 @@ export function buildPerson(L, far = false) {
   // -- torso: pelvis, waist, chest, shoulders --------------------------------------
   // Color by height and angle for each outfit.
   const hemY = police || tucked ? 1.0 : jacket ? 0.875 : camp ? 0.95 : o === 'hoodie' ? 0.945 : 0.965;
-  const torsoCol = (ca, sa, y) => {
+  const torsoBase = (ca, sa, y) => {
     const ang = Math.atan2(Math.abs(sa), ca); // 0 front .. PI back
     if (police) {
       if (y < 1.0) return trousers;
@@ -662,31 +821,41 @@ export function buildPerson(L, far = false) {
     if (tank && y > 1.41 && ang < 0.7) return skin; // a tank's low neckline
     return top(ang, sa, y);
   };
+  const torsoCol = gear && gear.torso ? (ca, sa, y) => gear.torso(torsoBase(ca, sa, y), ca, sa, y) : torsoBase;
   const tb = (y) => (y < 1.0 ? [B.body, 0, 0] : y > 1.1 ? [B.torso, 0, 0] : [B.body, B.torso, (y - 1.0) / 0.1]);
   // A camp shirt hangs straight and boxy: it stands off the hips toward its hem.
-  const outer = (y) => (y >= hemY ? cloth + (camp ? 0.024 * Math.max(0, 1 - (y - hemY) / 0.2) : 0) : 0) + (police && y > 1.07 && y < 1.43 ? 0.012 : 0) + (police && y > 1.0 && y < 1.065 ? 0.014 : 0);
+  const outer = (y) => (gear && gear.torsoLoose ? gear.torsoLoose(y) : 0) + (y >= hemY ? cloth + (camp ? 0.012 * Math.max(0, 1 - (y - hemY) / 0.2) : 0) : 0) + (police && y > 1.07 && y < 1.43 ? 0.012 : 0) + (police && y > 1.0 && y < 1.065 ? 0.014 : 0);
   const chest = soft ? (bikini || sundress ? 0.018 : 0.012) : 0;
   const T = (y, f, b, w, cx = 0, extra = {}) => {
     const d = outer(y);
     return { y, f: f + d, b: b + d, w: w + d, cx, col: torsoCol, ...extra };
   };
+  // The trunk from the side is an S: the seat behind the hips, the small of
+  // the back drawn in, the chest forward and the shoulder blades behind it.
+  // From the front the ribs narrow to a waist over the hips.
+  const waistW = (soft ? 0.122 : 0.131) * waistK;
   const rings = [
-    T(0.8, 0.03, 0.035, 0.05, 0, { keep: true }),
-    T(0.825, 0.07, 0.08, 0.1, 0),
-    T(0.86, 0.085, 0.1, 0.14 * hipK),
-    T(0.93, 0.098, 0.118, 0.165 * hipK),
-    T(0.99, 0.098 + belly * 0.02, 0.112, 0.161 * hipK + belly * 0.008),
-    T(1.045, 0.096 + belly * 0.05, 0.1, 0.15 * waistK + belly * 0.02),
-    T(1.1, 0.095 + belly * 0.062, 0.094, (soft ? 0.13 : 0.142) * waistK + belly * 0.028),
-    T(1.17, 0.103 + belly * 0.045, 0.095, 0.146 * bw + belly * 0.018),
-    T(1.25, 0.115 + chest + belly * 0.016, 0.1, 0.153 * bw + belly * 0.006),
-    T(1.32, 0.12 + chest, 0.105, 0.158 * bw, 0.002),
-    T(1.38, 0.114, 0.108, 0.168 * bw, 0),
-    T(1.43, 0.1, 0.1, 0.184 * bw, -0.004),
-    T(1.465, 0.076, 0.084, 0.148 * bw, -0.008),
-    T(1.495, 0.06, 0.068, 0.11 * bw, -0.01),
-    T(1.515, 0.05, 0.054, 0.064, -0.01, { keep: true }),
-    T(1.52, 0.02, 0.02, 0.02, -0.01, { keep: true }),
+    T(0.8, 0.025, 0.03, 0.04, 0, { keep: true }),
+    T(0.825, 0.06, 0.075, 0.1, -0.004),
+    // Under the hips the trunk draws in between the legs, which carry the outline from
+    // there; a garment that hangs lower (a jacket) keeps its width down to its hem.
+    hemY < 0.9 ? T(0.86, 0.118, 0.118, 0.188 * hipK, -0.004) : T(0.86, 0.07, 0.088, 0.115, -0.006),
+    T(0.89, 0.108, 0.124, 0.186 * hipK, -0.004),
+    T(0.93, 0.104, 0.126, 0.18 * hipK, -0.006),
+    T(0.99, 0.097 + belly * 0.02, 0.116, 0.174 * hipK + belly * 0.008, -0.006),
+    T(1.045, 0.094 + belly * 0.05, 0.096, 0.152 * waistK + belly * 0.02, -0.002),
+    T(1.1, 0.094 + belly * 0.062, 0.084, waistW + belly * 0.028, 0.002),
+    T(1.17, 0.102 + belly * 0.045, 0.088, waistW * 0.5 + 0.073 * bw + belly * 0.018, 0.005),
+    T(1.25, 0.114 + chest + belly * 0.016, 0.1, 0.156 * bw + belly * 0.006, 0.007),
+    T(1.32, 0.122 + chest, 0.112, 0.166 * bw, 0.007),
+    T(1.38, 0.114, 0.118, 0.177 * bw, 0.003),
+    T(1.42, 0.102, 0.106, 0.186 * bw, -0.004),
+    T(1.45, 0.084, 0.094, 0.168 * bw, -0.008),
+    T(1.475, 0.07, 0.082, 0.132 * bw, -0.01),
+    T(1.5, 0.068, 0.076, 0.094 * bw, -0.008),
+    // The neckline: a ring clear of the neck, then straight in under it (a clean circle, no ragged crossing).
+    T(1.513, 0.062, 0.07, 0.072, -0.006, { keep: true }),
+    T(1.514, 0.03, 0.03, 0.03, -0.004, { keep: true }),
   ];
   // Crisp color edges where a garment ends on bare skin (swimwear, a
   // neckline): two close rings at the edge, so the color does not smear
@@ -714,7 +883,7 @@ export function buildPerson(L, far = false) {
       { y: yH, f: at(lo.f, hi.f) + 0.004, b: at(lo.b, hi.b) + 0.004, w: at(lo.w, hi.w) + 0.004, cx: 0, col: torsoCol });
   }
   const cuts = jacket ? [0.3, 0.62] : camp ? [0.26, 0.56] : police ? [1.0, Math.PI - 1.0] : null;
-  loftY(bd, rings, cuts ? 12 : 16, 0, tb, { p: 2.4, q: 1.2, minFar: 8, ao: 0.1, cuts });
+  loftY(bd, rings, cuts ? 12 : 16, 0, tb, { p: 2.2, q: 1.2, minFar: 8, ao: 0.1, cuts });
 
   // -- a sundress skirt: an A-line from the waist to above the knee. Each
   // side follows its own thigh a little, so a stride swings the hem.
@@ -736,9 +905,9 @@ export function buildPerson(L, far = false) {
   // -- neck and collar -------------------------------------------------------------
   const nb = joint(B.head, B.torso, 1.5, 0.03);
   loftY(bd, [
-    { y: 1.6, f: 0.045, b: 0.05, w: 0.048, cx: 0.004, col: skin },
-    { y: 1.53, f: 0.05, b: 0.054, w: 0.052, cx: 0, col: skin },
-    { y: 1.46, f: 0.054, b: 0.058, w: 0.056, cx: -0.006, col: mul(skin, 0.92) },
+    { y: 1.6, f: 0.047, b: 0.054, w: 0.052, cx: 0.004, col: skin },
+    { y: 1.53, f: 0.051, b: 0.059, w: 0.057, cx: 0, col: skin },
+    { y: 1.46, f: 0.056, b: 0.066, w: 0.07, cx: -0.006, col: mul(skin, 0.92) },
   ], 8, 0, nb, { minFar: 5 });
   if (!far && (o === 'dress' || police || jacket || o === 'long' || camp)) {
     loftY(bd, [
@@ -752,9 +921,10 @@ export function buildPerson(L, far = false) {
     // where the tee meets the neck.
     const rib = mul(shirt, 0.84);
     loftY(bd, [
-      { y: 1.528, f: 0.056, b: 0.061, w: 0.06, cx: -0.006, col: rib },
-      { y: 1.512, f: 0.064, b: 0.068, w: 0.068, cx: -0.008, col: rib },
-      { y: 1.496, f: 0.07, b: 0.074, w: 0.076, cx: -0.009, col: rib },
+      { y: 1.529, f: 0.04, b: 0.04, w: 0.04, cx: -0.002, col: mul(rib, 0.7) },
+      { y: 1.528, f: 0.064, b: 0.069, w: 0.068, cx: -0.004, col: rib },
+      { y: 1.512, f: 0.07, b: 0.074, w: 0.075, cx: -0.006, col: rib },
+      { y: 1.496, f: 0.075, b: 0.079, w: 0.082, cx: -0.008, col: rib },
     ], 12, 0, rigid(B.torso), { q: 1, ao: 0.1 });
   }
   if (o === 'hoodie') {
@@ -821,19 +991,31 @@ export function buildPerson(L, far = false) {
     if (nx > 0.55 && ny < -0.05 && ny > -0.45 && Math.abs(nz) > 0.3) return mix(skin, lin(0xc86a5a), 0.08);
     return skin;
   };
-  const sculpt = hero && !glassCol && !beard && (HEAD_STYLE.sculpt || globalThis.__pjSculptHead === true);
+  const sculpt = hero && (HEAD_STYLE.sculpt || globalThis.__pjSculptHead === true);
   // People v2: the Blender head for pedestrians too, in their own skin, with
   // a softer jaw on soft builds, their lips and beard (globalThis.__pjPeopleHead = 'blob' keeps the lofted one).
   const pedSculpt = v2 && globalThis.__pjPeopleHead !== 'blob';
-  if (sculpt) heroHead(bd);
+  if (sculpt) heroHead(bd, pedHead(L, skin, hair, beard, false));
   else if (pedSculpt) heroHead(bd, pedHead(L, skin, hair, beard, soft));
   else blob(bd, H.x, H.y, 0, H.rx, H.ry, H.rz, faceCol, B.head, { seg: v2 ? 18 : 13, rows: v2 ? 12 : 9, deform: headDeform, ao: 0.12 });
   const hs = L.hairStyle;
   shellPad = pedSculpt && hs !== 'cap' && hs !== 'sunhat' && hs !== 'beanie' ? 0.03 : 0;
   const longHair = hs === 'long' || (hs === 'sunhat' && L.hairLong);
-  if (pedSculpt && glassCol) {
-    for (const s of [-1, 1]) blob(bd, headFront(H.y + 0.014, s * 0.032) + 0.006, H.y + 0.013, s * 0.033, 0.007, 0.018, 0.026, glassCol, B.head, { seg: 8, rows: 3, p: 2.6 });
-    blob(bd, headFront(H.y + 0.02, 0) + 0.008, H.y + 0.02, 0, 0.004, 0.004, 0.012, glassCol, B.head, { seg: 4, rows: 2 });
+  if (pedSculpt || sculpt) {
+    const F = faceOf(L, soft);
+    for (const s of [-1, 1]) {
+      const ez = s * 0.032, ey = H.y + 0.0135;
+      const at = headFront(ey, ez);
+      if (glassCol) {
+        // Sunglasses: a thin rounded lens over each eye, lighter toward its lower edge, in a frame.
+        const frame = F.gold ? lin(0xc9a13c) : lin(0x18181c);
+        blob(bd, at + 0.0075, ey + 0.001, s * 0.0335, 0.0035, 0.0185, 0.0265, frame, B.head, { seg: 10, rows: 2, p: 3.2 });
+        blob(bd, at + 0.009, ey + 0.001, s * 0.0335, 0.003, 0.0165, 0.0245, (nx, ny) => mix(glassCol, lin(0x8fb6c8), ny < 0 ? -ny * 0.35 : 0), B.head, { seg: 10, rows: 3, p: 3.2 });
+        // The arm back to the ear.
+        loop(bd, [[at + 0.006, ey + 0.008, s * 0.058], [H.x + 0.03, ey + 0.009, s * 0.079], [H.x - 0.02, ey + 0.006, s * 0.083]], 0.002, frame, B.head, 4);
+      }
+    }
+    if (glassCol) blob(bd, headFront(H.y + 0.021, 0) + 0.0085, H.y + 0.021, 0, 0.0025, 0.003, 0.011, F.gold ? lin(0xc9a13c) : lin(0x18181c), B.head, { seg: 4, rows: 2 });
   }
   if (!sculpt && !pedSculpt && !far) {
     // Nose, brows, eyes (or sunglasses), mouth, ears.
@@ -927,7 +1109,9 @@ export function buildPerson(L, far = false) {
       seg: 14, rows: 3, deform: (pt) => { const r2 = (pt.x * pt.x + pt.z * pt.z) / 0.04; pt.y -= Math.max(0, r2 - 0.45) * 0.03; },
     });
   } else if (hs === 'cap' || hs === 'beanie') {
-    shell(bd, hair, 0.35, 0.05, -0.42, 0.05, { rows: 2 }); // only its edge shows under the hat
+    // Only the hair's edge shows under the hat: at the sides and the nape. Over the brow it stays
+    // up inside the hat (on the sculpted skull it cut through the forehead as a dark mark).
+    shell(bd, hair, sculpt || pedSculpt ? 0.64 : 0.35, 0.05, -0.42, sculpt || pedSculpt ? 0.03 : 0.05, { rows: 2 });
     if (hs === 'cap') {
       const band = police ? lin(0x0c0d10) : mul(hat, 0.85);
       shell(bd, (r) => (r === 0 && police ? band : hat), 0.42, 0.24, 0.18, 0.11, { lift: police ? 0.0 : 0.04, rows: 4 });
@@ -955,16 +1139,19 @@ export function buildPerson(L, far = false) {
     const arm = side < 0 ? B.armL : B.armR, elbow = side < 0 ? B.elbowL : B.elbowR;
     const z = side * AZ;
     const sy = SHOULDER_Y;
-    const sl = tank ? skin : pat === 'band' ? shirt : pat ? (ca, sa, y) => top(Math.atan2(Math.abs(sa), ca) + 0.7, sa * side, y * 1.3) : shirt;
+    const sl = gear && gear.sleeve && !tank ? gear.sleeve : tank ? skin : pat === 'band' ? shirt : pat ? (ca, sa, y) => top(Math.atan2(Math.abs(sa), ca) + 0.7, sa * side, y * 1.3) : shirt;
     const cuff = jacket ? mul(shirt, 0.85) : o === 'hoodie' ? mul(shirt, 0.82) : mul(shirt, 0.92);
     const d = longSleeve ? cloth + 0.006 : 0;
     const vestTop = police ? vest : bareTop || sundress ? skin : shirt;
     const r = (dy, f, b, w, col, cx = 0, extra = {}) => ({ y: sy + dy, f, b, w, cx, col, ...extra });
     const ring = [
-      r(0.046, 0.016, 0.018, 0.018, vestTop, -0.006, { keep: true, dz: -0.014 * side }),
-      r(0.032, 0.04, 0.042, 0.042, vestTop, -0.005, { dz: -0.007 * side }),
-      r(0.0, 0.056 + d, 0.058 + d, 0.058 + d, sl),
-      r(-0.07, 0.054 + d, 0.054 + d, 0.054 + d, sl),
+      // The deltoid: a round cap that starts under the shoulder line (the
+      // chest's own slope from the neck runs over it), fullest a hand below.
+      r(0.034, 0.012, 0.014, 0.012, vestTop, -0.006, { keep: true, dz: -0.03 * side }),
+      r(0.026, 0.032, 0.034, 0.028, vestTop, -0.005, { dz: -0.02 * side }),
+      r(0.008, 0.048 + d, 0.05 + d, 0.044 + d, sl, -0.003, { dz: -0.01 * side }),
+      r(-0.03, 0.056 + d, 0.058 + d, 0.054 + d, sl, 0, { dz: -0.003 * side }),
+      r(-0.085, 0.055 + d, 0.056 + d, 0.055 + d, sl),
     ];
     if (longSleeve) {
       ring.push(
@@ -980,14 +1167,14 @@ export function buildPerson(L, far = false) {
       );
     } else if (camp) {
       // A boxy short sleeve, rolled once: a wide cuff of the shirt's darker underside.
-      ring[2] = r(0.0, 0.064, 0.066, 0.066, sl);
-      ring[3] = r(-0.07, 0.066, 0.066, 0.067, sl);
+      ring[3] = r(-0.03, 0.059, 0.061, 0.058, sl, 0, { dz: -0.002 * side });
+      ring[4] = r(-0.085, 0.059, 0.059, 0.059, sl);
       ring.push(
-        r(-0.118, 0.067, 0.066, 0.068, sl),
-        r(-0.122, 0.071, 0.07, 0.072, accent2),
-        r(-0.132, 0.072, 0.071, 0.073, accent2),
-        r(-0.136, 0.072, 0.071, 0.073, accent),
-        r(-0.165, 0.07, 0.069, 0.071, accent, 0, { keep: true }),
+        r(-0.118, 0.059, 0.058, 0.059, sl),
+        r(-0.122, 0.062, 0.061, 0.062, accent2),
+        r(-0.132, 0.062, 0.061, 0.062, accent2),
+        r(-0.136, 0.062, 0.061, 0.062, accent),
+        r(-0.165, 0.061, 0.06, 0.061, accent, 0, { keep: true }),
         r(-0.169, 0.05, 0.049, 0.05, mul(skin, 0.72)),
         r(-0.2, 0.049, 0.048, 0.049, skin, 0.002),
         r(-0.27, 0.045, 0.046, 0.045, skin, 0.002),
@@ -1002,19 +1189,23 @@ export function buildPerson(L, far = false) {
       // v2: a hemmed sleeve end, a shade darker and a little proud.
       const hem = v2 && !tank;
       if (hem) ring.push(r(-0.128, 0.057, 0.055, 0.057, sl), r(-0.132, 0.06, 0.058, 0.06, mul(shirt, 0.86)));
-      ring.push(
+      // A bare arm runs on from the deltoid; a sleeve ends in a step down to the skin.
+      if (tank) ring.push(r(-0.155, 0.052 - thin, 0.051 - thin, 0.05 - thin, skin, 0.002, { keep: true }));
+      else ring.push(
         r(-0.155, hem ? 0.06 : 0.058, hem ? 0.058 : 0.056, hem ? 0.06 : 0.058, hem ? mul(shirt, 0.86) : sl, 0, { keep: true }),
-        r(-0.158, 0.049 - thin, 0.048 - thin, 0.049 - thin, tank ? skin : mul(skin, 0.75)),
-        r(-0.2, 0.049 - thin, 0.048 - thin, 0.049 - thin, skin, 0.002),
-        r(-0.27, 0.044 - thin, 0.045 - thin, 0.044 - thin, skin, 0.002),
-        r(-0.3, 0.043 - thin, 0.047 - thin, 0.043 - thin, skin, -0.002),
-        r(-0.36, 0.047 - thin, 0.045 - thin, 0.047 - thin, skin, 0.004),
-        r(-0.46, 0.04 - thin, 0.037 - thin, 0.04 - thin, skin, 0.006),
-        r(-0.535, 0.03, 0.028, 0.033, skin, 0.006, { keep: true }),
+        r(-0.158, 0.049 - thin, 0.048 - thin, 0.049 - thin, mul(skin, 0.75)),
+      );
+      ring.push(
+        r(-0.2, 0.05 - thin, 0.048 - thin, 0.047 - thin, skin, 0.003),
+        r(-0.27, 0.043 - thin, 0.044 - thin, 0.042 - thin, skin, 0.002),
+        r(-0.3, 0.04 - thin, 0.045 - thin, 0.041 - thin, skin, -0.002),
+        r(-0.36, 0.046 - thin, 0.043 - thin, 0.046 - thin, skin, 0.004),
+        r(-0.45, 0.038 - thin, 0.035 - thin, 0.04 - thin, skin, 0.006),
+        r(-0.535, 0.027, 0.025, 0.032, skin, 0.006, { keep: true }),
         r(-0.565, 0.028, 0.027, 0.032, skin, 0.008, { keep: true }),
       );
     }
-    loftY(bd, ring, 8, z, joint(arm, elbow, sy + ELBOW_DY, 0.05), { inner: 0.14, ao: 0.12 });
+    loftY(bd, ring, 8, z, joint(arm, elbow, sy + ELBOW_DY, 0.05), { p: 2.0, inner: 0.14, ao: 0.12 });
     // Fist: a rounded box with knuckles forward, a thumb over the front.
     const hy = sy - 0.64;
     if (heroAny || (v2 && !(L.bag === 'hand' && side < 0))) {
@@ -1045,6 +1236,10 @@ export function buildPerson(L, far = false) {
       blob(bd, 0.012, hy, z, 0.044, 0.05, 0.031, skin, elbow, { seg: 8, rows: 4, p: 2.8 });
       if (!far) blob(bd, 0.045, hy + 0.012, z - side * 0.016, 0.014, 0.028, 0.015, mul(skin, 0.97), elbow, { seg: 6, rows: 3 });
     }
+    if (L.phone && side > 0 && !far) {
+      // A phone in the right hand: a dark slab, its screen toward the body.
+      blob(bd, 0.034, hy + 0.004, z - 0.012, 0.0055, 0.04, 0.02, (nx) => (nx < -0.5 ? lin(0x9fd8ff) : lin(0x15161a)), elbow, { seg: 6, rows: 2, p: 3.4 });
+    }
     if (L.bag === 'hand' && side < 0) {
       // A tote carried in the left hand: two handles, a soft box under the fist.
       if (!far) blob(bd, 0.012, hy - 0.06, z - 0.004, 0.012, 0.05, 0.01, mul(bagCol, 0.7), elbow, { seg: 4, rows: 2 });
@@ -1052,5 +1247,17 @@ export function buildPerson(L, far = false) {
     }
   }
 
+  if (!crowd && GEAR && GEAR.add) GEAR.add(bd, L, far, GEAR_TOOLS);
+  // The head a little larger than life (as game figures are read at a distance): everything
+  // on the head bone grows about the neck joint, by its weight on that bone.
+  const py = HIP_Y + NECK_Y;
+  for (let v = 0; v < bd.count; v++) {
+    const w = (bd.si[v * 4] === B.head ? bd.sw[v * 4] : 0) + (bd.si[v * 4 + 1] === B.head ? bd.sw[v * 4 + 1] : 0);
+    if (w <= 0) continue;
+    const k = 1 + (HEAD_SCALE - 1) * w;
+    bd.p[v * 3] *= k;
+    bd.p[v * 3 + 1] = py + (bd.p[v * 3 + 1] - py) * k - HEAD_DROP * w;
+    bd.p[v * 3 + 2] *= k;
+  }
   return bd.geometry();
 }

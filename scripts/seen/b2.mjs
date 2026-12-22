@@ -235,7 +235,8 @@ export async function run(h) {
       const g = window.__rw;
       window.__b2src.moveY = 0;
       g.input.press('camera'); g.__tick(3, 1); g.input.release('camera'); g.__tick(10, 5);
-      const hidden = g.chase.isFirstPerson() && !g.personMesh.visible ? 1 : 0;
+      // Eye level: the body is drawn without its head (render/personmesh.js eyeBody), or not at all.
+      const hidden = g.chase.isFirstPerson() && (!g.personMesh.visible || g.personMesh.userData.person.head.scale.x < 0.01) ? 1 : 0;
       g.input.press('camera'); g.__tick(3, 1); g.input.release('camera'); g.__tick(10, 5);
       return hidden;
     });
@@ -243,7 +244,7 @@ export async function run(h) {
   }
   numbers.firstPersonTested = fp.tested;
   numbers.firstPersonBodyHidden = fp.hidden;
-  if (fp.tested) check(fp.hidden === 1, 'own body visible in first person');
+  if (fp.tested) check(fp.hidden === 1, 'own head in the way in first person');
 
   numbers.pictures = h.pics.length;
   if (h.errors.length) fails.push('page errors: ' + h.errors.slice(0, 2).join(' | '));

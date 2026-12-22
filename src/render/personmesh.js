@@ -68,6 +68,8 @@ export function resolveLook(p = {}) {
     // beard, sandals, long hair under a sun hat.
     pattern: p.pattern || null, accent: p.accent ?? null, accent2: p.accent2 ?? null, tie: p.tie ?? null,
     glasses: p.glasses ?? null, bag: p.bag || null, bagCol: p.bagCol ?? null, beard: p.beard || null,
+    // A phone in the right hand (core/pedanim.js vibeLayer): two looks in five, by their colors, unless the look says.
+    phone: p.phone ?? (!p.hero && ((p.skin ?? 0) ^ (p.shirt ?? 0) ^ (p.hair ?? 0)) % 5 < 2),
     shoeStyle: p.shoeStyle || null, hairLong: !!p.hairLong, zone: p.zone || 'any',
     // The player only (core/shopstock.js PLAYER_BASE): open hands, a fade, and
     // with the street clothes an open overshirt (camp), a chain, shades up.
@@ -187,6 +189,7 @@ export function createPersonMesh(palette = {}) {
   mesh.bind(skeleton);
   far.bind(skeleton);
   root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, look: L, palette, bodies: [mesh, far], az, anim: makeAnim(nextSeed()), cheap: false, amp: 0, gun: null, gunId: '', holster: false, drawT: 0, raise: 0, flash: 0, fade: 0, op: 1, own: null };
+  root.userData.person.anim.phone = !!L.phone;
   return root;
 }
 
@@ -203,6 +206,7 @@ export function dressPerson(mesh, palette) {
   P.skin.geometry = personGeometry(palette, 0);
   P.far.geometry = personGeometry(palette, 1);
   P.look = L;
+  P.anim.phone = !!L.phone;
   P.az = armZ(L.build);
   // Rest pose at the origin, the new scale, then the bind matrices again.
   const x = mesh.position.x, y = mesh.position.y, z = mesh.position.z;
@@ -378,19 +382,30 @@ export function setPersonCheap(mesh, cheap) {
   P.lod.levels[1].distance = cheap ? 0 : PERSON_LOD_M;
 }
 
-// Place and animate. `w` is a walker (see entities/onfoot.js) or a
-// pedestrian; `w.act` (core/pedpose.js) picks the clip when it is set.
-export function updatePersonMesh(mesh, w, alpha = 1) {
+// The player's own body at eye level (the Eye view on foot): the head, its
+// hair and glasses shrink away inside the neck so nothing blocks the view,
+// the body turns with the look and stands EYE_BACK behind the eye (the chest
+// stays clear of the near plane, and the arms, legs and a raised weapon are
+// seen below). Call after updatePersonMesh, every drawn frame; `on` false
+// puts the head back. The pose gets its eye-level layer (core/pedanim.js).
+export const EYE_BACK = 0.1;
+export function eyeBody(mesh, on, yaw) {
   const P = mesh.userData.person;
-  const x = w.px + (w.x - w.px) * alpha;
-  const z = w.pz + (w.z - w.pz) * alpha;
-  const h = w.pheading + angleDiff(w.heading, w.pheading) * alpha;
-  mesh.position.set(x, w.y || 0, z);
-  mesh.rotation.y = -h;
+  if (P.eye !== on) {
+    P.eye = on;
+    P.anim.eye = on;
+    P.head.scale.setScalar(on ? 0.001 : 1);
+  }
+  if (!on) return;
+  mesh.rotation.y = -yaw;
+  mesh.position.x -= Math.cos(yaw) * EYE_BACK;
+  mesh.position.z -= Math.sin(yaw) * EYE_BACK;
+}
 
-  const o = personPose(mesh, w);
-  const lying = w.life && w.life !== 'ok' && w.life !== 'getup';
-  P.amp = P.anim.move;
+// A clip pose `o` (core/pedanim.js) onto a figure's bones: `P` holds the
+// bones by name and `az`, half the shoulder width. The skinned body and the
+// far crowd's rig (render/crowd.js) both use it, so the two move alike.
+export function poseBones(P, o, lying = false) {
   P.legL.rotation.z = o.legL;
   P.legR.rotation.z = o.legR;
   P.kneeL.rotation.z = o.kneeL;
@@ -417,6 +432,22 @@ export function updatePersonMesh(mesh, w, alpha = 1) {
   P.armL.position.x = sx - tz;
   P.armR.position.x = sx + tz;
   P.armL.position.y = P.armR.position.y = sy + (lying ? 0 : o.breath * 0.006);
+}
+
+// Place and animate. `w` is a walker (see entities/onfoot.js) or a
+// pedestrian; `w.act` (core/pedpose.js) picks the clip when it is set.
+export function updatePersonMesh(mesh, w, alpha = 1) {
+  const P = mesh.userData.person;
+  const x = w.px + (w.x - w.px) * alpha;
+  const z = w.pz + (w.z - w.pz) * alpha;
+  const h = w.pheading + angleDiff(w.heading, w.pheading) * alpha;
+  mesh.position.set(x, w.y || 0, z);
+  mesh.rotation.y = -h;
+
+  const o = personPose(mesh, w);
+  const lying = w.life && w.life !== 'ok' && w.life !== 'getup';
+  P.amp = P.anim.move;
+  poseBones(P, o, lying);
   if (w.arms) applyArms(mesh, P, w);
   if (w.life === 'down' || w.life === 'out') {
     // limbs flung out while lying down
