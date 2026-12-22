@@ -53,7 +53,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   their branch `claude/project-thread-xd2nu7` (8e6c3a9, PR 325) is merged into this one. I added three lines to
   their `personmesh.js` (import, `gear` in resolveLook and in the geometry key).
   Round 3 (12 outfits, block letters, shades, hats): D 2026-12-22 "Body ok, head bad". Outfits and body stay; the
-  head is the characters thread's. Their new head (c0c101d) is merged here and the sheet re-rendered on it
+  head is the characters thread's. Their new, smoother head (df34b07) is merged here and the sheet re-rendered on it
   (`/mnt/project-files/character-looks/outfits-on-new-head-front-and-back.png`), awaiting D's verdict on the head.
 - `BODY_SKIN_READY` still false: the head follows `look.skin` now (render checked), flip it when D approves the body.
   Not done: the safehouse door still only cycles owned outfits.
