@@ -388,6 +388,12 @@ export function createPhone(game, uiRoot = null, storage = null) {
     open,
     close,
     back: goBack,
+    /** The pause key: one level up, then closed. True when the panel took the key. */
+    pauseKey() {
+      if (!isOpen(state) || menuOpen()) return false;
+      goBack();
+      return true;
+    },
     /** Opens straight on the saved photos (photo mode's PHOTOS). */
     openPhotos: () => open(true),
     markJob,
