@@ -110,6 +110,13 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   from collision stress tests; do not rely only on ghost drivers.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only
   for an unbuilt tile under the car (PR 262); Stream audit workflow.
+- [fact] Smoke's 80 m/s street check (`scripts/play-lab/graphics.mjs`) counts
+  work, not time, and starts each of its four drives cold (`stream.cold()`,
+  four start tiles, the car standing 0, 20, 30, 60 frames first): the same
+  numbers on every machine. Its old one-in-three failure was a half-built
+  side tile finished before the street ahead; the streamer now sets that
+  tile aside (`parked`, `test/streamroad.test.js`). Passes at 0.01 ms a
+  clock reading, fails from 0.015: little headroom, so a real slowdown shows.
 
 ## 7. Audio
 - [fact] Synthesized sound in `src/audio/`; Audio Lab workflow renders

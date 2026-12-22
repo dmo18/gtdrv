@@ -37,7 +37,7 @@ import { fillCollision, attachLotCollision, LOT_KEEP_SHAPES } from '../world/col
 // The game's lot layer lets go of far lots on a long drive (memory).
 const LOT_KEEP = Object.freeze({ keepShapes: LOT_KEEP_SHAPES });
 import { makeMaterials, COL, addSurfaces, addBlock, drawnGroundY, realLand, realJunctionJob, realEdgeJob, netRoadsJob, orientedQuad, ROAD_PIECE } from './citymesh.js';
-import { groundFn } from '../world/ground.js';
+import { groundFn, groundOf } from '../world/ground.js';
 import { cityPatch, cityFade, patchCityMaterials, CITY_U } from './citypatch.js';
 import { lotGround, lotFringe, lotEdges, lotJob, lotsByTile } from './lotmesh.js';
 import { dressLot, lotDressCache } from '../world/lots.js';
@@ -1271,6 +1271,10 @@ export function buildRealCity(city, collision, opts = {}) {
 
   // ---- The streamer: called every drawn frame with the camera. ----
   let job = null, jobTile = null, jobUrgent = false;
+  // A new tile half built that is set aside while the street under or just
+  // ahead of the car is built first (update): its work is kept and goes on
+  // when the tile is chosen again.
+  let parked = null, parkedTile = null;
   // Tiles to draw again (a street or lot prop broke or stood again; props.js
   // and lotmesh.js leave a broken one out), and the breaks not yet back.
   const stale = new Uint8Array(NT);
@@ -1382,6 +1386,7 @@ export function buildRealCity(city, collision, opts = {}) {
     if (k < 0 || k >= NT) return;
     if (tiles[k].group) stale[k] = URGENT;
     brokenAt.push({ x, z, k });
+    parked = parkedTile = null; // (half built with the prop standing)
     breakTile(x, z, k, beachTileAt(x, z));
     // A lot's features are drawn by the tile of the lot's middle
     // (lotsByTile), which for a big lot (the beach park along Ocean Drive)
@@ -1488,12 +1493,14 @@ export function buildRealCity(city, collision, opts = {}) {
     lastCam.y = camera.position.y;
     lastCam.z = z;
     let changed = false, best = null, bd = Infinity, near = 0, redo = null, urgent = null, owed = null;
+    if (parked && dist(parkedTile, x, z, hy) > LOD.drop) parked = parkedTile = null;
     // Broken props standing again: their tiles are drawn again with them.
     for (let i = brokenAt.length - 1; i >= 0; i--) {
       const p = brokenAt[i];
       if (city.propBroken && city.propBroken(p.x, p.z)) continue;
       if (tiles[p.k].group) stale[p.k] = 1;
       brokenAt.splice(i, 1);
+      parked = parkedTile = null; // (half built without the prop)
     }
     // Fast ground vehicles still need solid scenery. A low flight and
     // a road run can have the same speed, so use the player's mode.
@@ -1630,6 +1637,19 @@ export function buildRealCity(city, collision, opts = {}) {
         if (jobTile.group && !stale[jobTile.k]) stale[jobTile.k] = 1;
         job = jobTile = null;
       }
+      if (job && !jobUrgent && driving && (!tiles[here].group || !tiles[next].group || !tiles[ahead].group) && jobTile.k !== here && jobTile.k !== next && jobTile.k !== ahead) {
+        // The street under or just ahead of the car is not built, and the
+        // tile half built is not one of them (it was started while the car
+        // stood or drove another way): it waits. Until 0.58.72 it was
+        // finished first; a tile not drawn before is some hundreds of ms of
+        // this work at a fast drive's 2 ms a frame, and the street ahead,
+        // begun after it, was still coming in when the car reached it
+        // (smoke's 80 m/s check failed one run in three, by how far along
+        // that tile was; test/streamroad.test.js). A rebuild starts over later.
+        if (jobTile.group) { if (!stale[jobTile.k]) stale[jobTile.k] = 1; }
+        else { parked = job; parkedTile = jobTile; }
+        job = jobTile = null;
+      }
       if (!job && urgent) {
         // A sheared prop's tile first (its broken lamp leaves the street now).
         stale[urgent.k] = 0;
@@ -1649,9 +1669,13 @@ export function buildRealCity(city, collision, opts = {}) {
           best = redo;
           redo = null;
         }
+        // The tile set aside goes on before another one off the car's road is begun (one is kept: a second
+        // set aside would throw its work away), while it is still within building distance.
+        if (parked && best.k !== here && best.k !== next && best.k !== ahead && !best.group && dist(parkedTile, x, z, hy) < buildR) best = parkedTile;
         stale[best.k] = 0;
         jobTile = best;
-        job = tileJob(best, budgetMs !== Infinity);
+        if (best === parkedTile) { job = parked; parked = parkedTile = null; }
+        else job = tileJob(best, budgetMs !== Infinity);
         best = null;
       }
       const s0 = now();
@@ -1733,6 +1757,7 @@ export function buildRealCity(city, collision, opts = {}) {
   // city's lots were replaced, for the stand-in lots of the dev scripts.
   function reset() {
     if (job) { job = null; jobTile = null; }
+    parked = parkedTile = null;
     for (const t of tiles) {
       if (t.group) dropTile(t);
     }
@@ -1741,6 +1766,22 @@ export function buildRealCity(city, collision, opts = {}) {
     lotLayer = attachLotCollision(city, collision, dress, LOT_KEEP);
     applyCacheLimits();
     buildFar();
+  }
+  // A cold streamer, for a test that measures from a defined start (the
+  // smoke's 80 m/s probe): reset(), and with the tiles goes everything a
+  // drawn tile leaves behind that makes the next draw of it cheaper (the
+  // net quads, the dressed lots, the ground's remembered answers; reset()
+  // already swaps the lot layer and its shapes) and the half-done marks of the tiles that were there. What
+  // streamed before, at the machine's own speed, then decides nothing.
+  function cold() {
+    netCache.clear();
+    if (dressCache.clear) dressCache.clear();
+    const G = groundOf(city);
+    if (G && G.forget) G.forget();
+    stale.fill(0);
+    netLate = false;
+    for (const t of tiles) t.netLater = t.netOwed = false;
+    reset();
   }
   // Trees back in the tiles' own meshes (a renderer without multi-draw):
   // every tile is built again.
@@ -1751,6 +1792,7 @@ export function buildRealCity(city, collision, opts = {}) {
     trees = null;
     ud.trees = null;
     if (job) { job = null; jobTile = null; }
+    parked = parkedTile = null;
     for (const t of tiles) if (t.group) dropTile(t);
     flush({ position: lastCam });
   }
@@ -1768,7 +1810,7 @@ export function buildRealCity(city, collision, opts = {}) {
     cacheLimits.keepR = o && o.keepR > 0 ? o.keepR : 0;
     applyCacheLimits();
   }
-  ud.stream = { setWorkClock: (fn) => { workNow = typeof fn === 'function' ? fn : pageWork; }, update, prime, flush, reset, setCacheLimits, cacheLimits: () => cacheLimits, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
+  ud.stream = { setWorkClock: (fn) => { workNow = typeof fn === 'function' ? fn : pageWork; }, update, prime, flush, reset, cold, setCacheLimits, cacheLimits: () => cacheLimits, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
 
   // Start: the tiles round the spawn point. opts.startNear: only those
   // within this distance (m; a negative one: none, the caller builds
