@@ -14,19 +14,19 @@ export const TOKENS = {
   // Soft depth: a raised card and a floating sheet; open and close in 180 / 120 ms (opacity and transform only).
   motion: { open: 180, close: 120 },
   color: {
-    bg: 'rgba(26, 13, 51, 0.95)',
+    // Holo Pop (D 2026-12-22, look in ui/skin.js): deep violet glass, lavender for what is selected, cyan highlights.
+    bg: 'rgba(26, 18, 56, 0.96)',
     raise: 'rgba(255, 255, 255, 0.07)',
     raise2: 'rgba(255, 255, 255, 0.12)',
     raise3: 'rgba(255, 255, 255, 0.18)',
-    line: 'rgba(255, 255, 255, 0.12)',
-    edge: 'rgba(255, 255, 255, 0.16)',
-    text: '#FFF6E8',
-    dim: '#C9B8E0',
-    accent: '#FF8A2B',
-    accentHi: '#FFD23F',
-    accentInk: '#1E0F38',
-    accentSoft: 'rgba(255, 138, 43, 0.18)',
-    // Palmjacked brand colors (brand kit tokens.json): sunset orange to yellow for actions, deep purple glass.
+    line: 'rgba(200, 180, 255, 0.16)',
+    edge: 'rgba(200, 180, 255, 0.3)',
+    text: '#FFFFFF',
+    dim: '#CFC6EA',
+    accent: '#B79BFF',
+    accentHi: '#8FF7F4',
+    accentInk: '#160A30',
+    accentSoft: 'rgba(183, 155, 255, 0.2)',
     // The second accent: brand turquoise for structure (section heads, icons, the selected tab bar, rules).
     teal: '#19C3C0',
     tealSoft: 'rgba(25, 195, 192, 0.16)',
