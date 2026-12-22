@@ -52,6 +52,12 @@ Play Lab evidence came from lab-only branch `play-lab/cage-candidates`
 (deleted after; runs listed on the review page). Taxi checkers at medium and
 far levels: fixed in 0.58.68 (`decalBands` in `src/render/lablod.js`), covers the reworked Blender taxi too.
 
+## Pickup, van and minivan bodies (thread "Rebuild Fieldhand, Cartway and Homestead vehicles", 2026-12-22)
+Branch `claude/project-thread-xcxxc6`, PR 306. Owns `scripts/panel-kit/**` and the
+`fieldhand`, `cartway`, `homestead` models. D approved all three (card, 2026-12-22
+14:26 UTC); promoted on the branch, not live. Integration owner publishes; no version
+bump here. Not measured: phone frame time. Known: far-level fronts slightly ragged on Low.
+
 ## Coral Motors: one car everywhere, new showroom (thread "Coral Motors revamp", 2026-12-21)
 - Branch `claude/project-thread-fiy5ad`, built on the Tuning branch above (merge that first).
   Owns `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js`, `src/render/interiormesh.js`,
@@ -119,7 +125,7 @@ far levels: fixed in 0.58.68 (`decalBands` in `src/render/lablod.js`), covers th
 Index and verdicts: `docs/VEHICLE_REVIEW.md` on PR 215's branch
 (`claude/project-thread-lylb80`). Approved and promoted 2026-12-20: Tern
 Roadster, Merlin RS, Cartway. Held: Brigham, Surfline 24, Wake Dart, Gator
-Copter, Avenel, Marlow, Fieldhand, Ironbark. Rejected for more engineering:
+Copter, Avenel, Marlow, Ironbark. Rejected for more engineering:
 Kestrel, Redtail, Keyrunner, Ember 428, Voltline GT (production is better;
 do not regenerate unchanged).
 

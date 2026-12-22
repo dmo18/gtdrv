@@ -73,6 +73,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [decision] D 2026-12-20: approved Cartway van, Tern Roadster and Merlin RS
   (promoted in PR 254, live from 0.58.56); Brigham declined. D's bar: candidates must be "wow",
   not merely better than production ("just ok, not wow").
+- [decision] D 2026-12-22: approved the panel-kit Fieldhand, Cartway and
+  Homestead (`scripts/panel-kit/`: own shape per category, plain JS;
+  `build.mjs`, `studio.mjs`, `promote.mjs`), replacing the V6 Cartway.
 - [decision] Review sequence: GitHub generates, validates and renders matched
   comparisons; Claude rejects first; Codex reviews the shortlist; D sees only
   clearly better cars in one package. Index `docs/VEHICLE_REVIEW.md`

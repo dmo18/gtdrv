@@ -5,9 +5,6 @@ name: Panel kit lab
 # candidates swapped in. Evidence only: nothing is promoted without D.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-xcxxc6']
-    paths: ['scripts/panel-kit/**', '.github/workflows/panel-kit.yml']
 permissions:
   contents: read
 concurrency:

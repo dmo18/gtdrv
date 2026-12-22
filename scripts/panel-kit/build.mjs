@@ -2,7 +2,7 @@
 //   node scripts/panel-kit/build.mjs fieldhand,cartway,homestead
 // Writes build/blender-kit/<id>.gen.js (where scripts/blender-kit/trial.mjs
 // looks for candidates) and <id>.measure.json (fit-check.mjs). Lab output
-// only: production models change only through a promotion D approves.
+// only: production models change only through promote.mjs, after D approves.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';

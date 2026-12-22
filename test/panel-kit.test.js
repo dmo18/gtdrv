@@ -2,6 +2,8 @@
 // sound models that fit their specs. Passing is never owner approval.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { buildDesign, IDS } from '../scripts/panel-kit/build.mjs';
 import { poly, polyline } from '../scripts/panel-kit/solid.mjs';
 import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
@@ -35,4 +37,13 @@ for (const id of IDS) test(`${id}: fits its spec, normals agree with the winding
     }
     assert.equal(bad, 0);
   }
+});
+
+test('promoted bodies carry D\'s approval image; promotion without one is refused', () => {
+  for (const id of IDS) {
+    const head = readFileSync(`src/render/models/${id}.gen.js`, 'utf8').split('\n', 1)[0];
+    const m = head.match(/panel-kit\/promote\.mjs .*approved: (docs\/approvals\/[^)]+)\)/);
+    assert.ok(m && existsSync(m[1]), head);
+  }
+  assert.throws(() => execFileSync('node', ['scripts/panel-kit/promote.mjs', 'fieldhand', '--approved', 'docs/approvals/missing.jpg'], { stdio: 'pipe' }));
 });
