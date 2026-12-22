@@ -1,7 +1,7 @@
 // First-person car views (docs/PLAN_V3.md 2.8): the measured cabin of a
 // car body, the driver's eye point, the Hood camera point and the cockpit
 // interior kit (dashboard, gauge cluster, steering wheel, A-pillars,
-// rear-view mirror, door tops and panels, headliner, seats), about 1,500
+// rear-view mirror, door tops and panels, headliner, seats), about 1,700
 // triangles in four draws. In the cockpit the car's own exterior is
 // hidden except the hood and fenders (the body triangles ahead of the
 // windshield base); an invisible copy of the body still casts the car's
@@ -538,6 +538,76 @@ class Kit {
     this.vert(d[0], d[1], d[2], nx, ny, nz, hex, shade, r ? r[0] : UVW[0], r ? r[3] : UVW[1]);
     this.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
   }
+  // A smooth surface through `rows` (stations along a path), each a list
+  // of points [x, y, z]; `prof` describes the points across (one entry per
+  // point): { hex, shade, uv, cut }. Vertices are shared and the normals
+  // averaged, so the surface shades as one continuous skin. cut: 'soft'
+  // starts a new color at the same place (no strip to the point before,
+  // the normal carries on); 'hard' also starts a new normal (a crease).
+  loft(rows, prof) {
+    const R = rows.length, P = prof.length, base = this.p.length / 3;
+    const slot = new Array(P);
+    let ns = 0;
+    for (let j = 0; j < P; j++) slot[j] = prof[j].cut === 'soft' ? slot[j - 1] : ns++;
+    const N = new Float64Array(R * ns * 3);
+    const add = (i, j, x, y, z) => { const k = (i * ns + slot[j]) * 3; N[k] += x; N[k + 1] += y; N[k + 2] += z; };
+    const tri = (i0, j0, i1, j1, i2, j2) => {
+      const a = rows[i0][j0], b = rows[i1][j1], c = rows[i2][j2];
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+      add(i0, j0, x, y, z); add(i1, j1, x, y, z); add(i2, j2, x, y, z);
+    };
+    for (let i = 0; i + 1 < R; i++) {
+      for (let j = 0; j + 1 < P; j++) {
+        if (prof[j + 1].cut) continue;
+        tri(i, j, i + 1, j, i + 1, j + 1);
+        tri(i, j, i + 1, j + 1, i, j + 1);
+      }
+    }
+    for (let i = 0; i < R; i++) {
+      for (let j = 0; j < P; j++) {
+        const k = (i * ns + slot[j]) * 3, q = rows[i][j], f = prof[j], r = f.uv || null;
+        let l = Math.hypot(N[k], N[k + 1], N[k + 2]);
+        // A point folded flat (no area around it) borrows the normal of the point before it.
+        if (l < 1e-12) { if (j > 0) { const m = (i * ns + slot[j - 1]) * 3; N[k] = N[m]; N[k + 1] = N[m + 1]; N[k + 2] = N[m + 2]; } else N[k + 1] = 1; l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1; if (l === 1 && !N[k] && !N[k + 1] && !N[k + 2]) N[k + 1] = 1; }
+        this.vert(q[0], q[1], q[2], N[k] / l, N[k + 1] / l, N[k + 2] / l, f.hex, (f.shade || 1) * (q[3] || 1),
+          r ? r[0] + (r[2] - r[0]) * (i / (R - 1)) : UVW[0], r ? r[1] + (r[3] - r[1]) * (j / (P - 1)) : UVW[1]);
+      }
+    }
+    for (let i = 0; i + 1 < R; i++) {
+      for (let j = 0; j + 1 < P; j++) {
+        if (prof[j + 1].cut) continue;
+        const a = base + i * P + j, b = a + P;
+        this.i.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
+  }
+  // A flat disc with a rounded-rectangle outline (a superellipse) around c
+  // on axes u, v, colored `top` at +v and `bot` at -v, and a rim `d` deep
+  // along -w in `rim`.
+  pill(c, u, v, w, su, sv, d, top, bot, rim, seg = 16, shade = 1) {
+    const base = this.p.length / 3;
+    const mixHex = (t) => { const a = new THREE.Color(bot), b = new THREE.Color(top); return a.lerp(b, t).getHex(); };
+    this.vert(c[0], c[1], c[2], w[0], w[1], w[2], mixHex(0.5), shade);
+    const pts = [];
+    for (let i = 0; i <= seg; i++) {
+      const a = (i / seg) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      // A stadium: half circles on the ends of a straight middle.
+      const e = (q) => q;
+      const x = ca * sv / 2 + Math.sign(ca) * (su - sv) / 2, y = sa * sv / 2;
+      const q = [c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y, c[2] + u[2] * x + v[2] * y];
+      pts.push([q, ca, sa]);
+      this.vert(q[0], q[1], q[2], w[0], w[1], w[2], mixHex((e(sa) + 1) / 2), shade);
+    }
+    for (let i = 0; i < seg; i++) this.i.push(base, base + 1 + i, base + 2 + i);
+    const rb = this.p.length / 3;
+    for (const [q, ca, sa] of pts) {
+      const nx = u[0] * ca + v[0] * sa, ny = u[1] * ca + v[1] * sa, nz = u[2] * ca + v[2] * sa;
+      this.vert(q[0], q[1], q[2], nx, ny, nz, rim);
+      this.vert(q[0] - w[0] * d, q[1] - w[1] * d, q[2] - w[2] * d, nx, ny, nz, rim, 0.8);
+    }
+    for (let i = 0; i < seg; i++) { const a = rb + i * 2; this.i.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
   // A box on three axes (unit vectors u, v, w) around a center.
   obox(cx, cy, cz, u, v, w, su, sv, sw, hex, skip = '', uv = null) {
     const P = (a, b, c) => [cx + u[0] * a * su / 2 + v[0] * b * sv / 2 + w[0] * c * sw / 2, cy + u[1] * a * su / 2 + v[1] * b * sv / 2 + w[1] * c * sw / 2, cz + u[2] * a * su / 2 + v[2] * b * sv / 2 + w[2] * c * sw / 2];
@@ -626,10 +696,10 @@ const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Interior colors (original, no brand marks): a two-tone cabin, charcoal
 // upper and warm gray lower.
 const COL = {
-  top: 0x2f3034, upper: 0x37383d, lower: 0x9a9285, lowerDark: 0x7a7468, seam: 0x1c1c1e, stitch: 0xd8d2c4,
-  binnacle: 0x1d1e21, pillar: 0x4a4842, liner: 0xa8a399, door: 0x6f6a62, doorTop: 0x2c2d30, trim: 0x3d3e42,
+  top: 0x2f3034, upper: 0x37383d, lower: 0x77705f, lowerDark: 0x5c574b, accent: 0xa9adb3, seam: 0x1c1c1e, stitch: 0xd8d2c4,
+  binnacle: 0x1d1e21, pillar: 0x6c6860, liner: 0xa8a399, door: 0x6f6a62, doorTop: 0x2c2d30, trim: 0x3d3e42,
   seat: 0x34312e, seatSide: 0x403c37, floor: 0x1e1e1e, console: 0x2b2c30, knob: 0x8d9095, chrome: 0xb9bcc0,
-  mirror: 0xa8b8c6, mirrorFrame: 0x18191b, trimBand: 0x8e9196, bezel: 0x141518, rim: 0x4b4744, spoke: 0x3a3b3f, hub: 0x26272a, mark: 0xc9b48a,
+  mirror: 0xa8b8c6, mirrorSky: 0xc4dcf0, mirrorLow: 0x6f7f8e, mirrorFrame: 0x18191b, trimBand: 0x8e9196, bezel: 0x141518, rim: 0x4b4744, spoke: 0x3a3b3f, hub: 0x26272a, mark: 0xc9b48a,
 };
 
 // Where the parts sit for one cabin and eye (car local). Exported for the
@@ -688,7 +758,7 @@ export function interiorLayout(cab, eye, spec = cab.spec) {
 
 function buildShell(cab, eye, lay) {
   const k = new Kit();
-  const { s, hw, look: lk, dashW } = lay;
+  const { s, hw, look: lk } = lay;
   const ex = eye.x, ey = eye.y, ez = eye.z;
   const gX = lay.gX, gY = lay.gY;
   const floor = cab.floorY;
@@ -697,85 +767,121 @@ function buildShell(cab, eye, lay) {
   const roofY = lay.headerY + 0.045;
   const G = UV.grain;
 
-  // ---- dash: a soft top from the glass to the lip, a rolled lip with a
-  // stitched seam, the lighter lower face down to the knees.
+  // ---- dash: ONE smooth skin from the driver's door top, round the
+  // corner, across the car and down the passenger's door (owner,
+  // 2026-12-22: "smooth and continual ... as a car dashboard should
+  // look"). Across the car it swells into a hood over the gauges and the
+  // center screen, which sit in one dark panel under its brow; a satin
+  // band runs the whole way round under the rolled edge.
   k.begin('dash');
-  const NZ = 14;
-  const row = (z) => {
-    const lx = ex + lay.lipD(z), ly = lay.lipY(z);
-    const midX = (gX + lx) / 2, midY = Math.max(gY, ly) + 0.012; // a gentle crown
-    return [
-      [gX, gY, z], [midX, midY, z], [lx + 0.03, ly + 0.012, z], // top
-      [lx + 0.005, ly + 0.002, z], [lx, ly - 0.02, z], // the rolled lip
-      [lx + 0.002, ly - 0.032, z], // stitched seam below the roll
-      [lx + 0.03, ly - lk.face, z], // lower face
-      [lx + 0.24, Math.max(floor + 0.15, ly - lk.face - 0.3), z], // knee roll to the firewall
-    ];
+  const zo = s.hwBelt + 0.01, zin = hw - 0.03;
+  const Wa = Math.min(zo, cab.hwBase + 0.02);
+  const lipX = (z) => ex + lay.lipD(z);
+  const sc = centerScreen(eye, lay);
+  const cx = lay.clusterX, cy = lay.clusterY, cyTop = cy + lay.clusterH / 2, cyBot = cy - lay.clusterH / 2;
+  const bw = lay.clusterW / 2 + 0.035;
+  // The gauge face leans back to face the eye: its x at a height.
+  const fl = Math.hypot(ex - cx, ey - cy) || 1, cvx = (ey - cy) / fl, cvy = (cx - ex) / fl;
+  const clusterXat = (y) => cx + (cvx * (y - cy)) / cvy;
+  const SH = 0.1, SHR = 0.2; // how far the hood takes to rise at each end, and to fall away toward the passenger (m)
+  const zc0 = ez - bw, zc1 = ez + bw;
+  const zsL = Math.max(0.2, Math.min(zin - 0.06, Math.max(Wa - 0.08, 0.02 - zc0)));
+  const zsR = Math.max(0.2, Math.min(zin - 0.06, Math.max(Wa - 0.08, sc.z1 + 0.04 + SHR)));
+  const wC = (z) => smooth((z - (zc0 - SH)) / SH) * (1 - smooth((z - zc1) / SH));
+  const wS = (z) => smooth((z - (sc.z0 - 0.03 - SH)) / SH) * (1 - smooth((z - (sc.z1 + 0.03)) / SHR));
+  const floorKnee = floor + 0.15;
+  const mix = (a0, a1, t) => a0 + (a1 - a0) * t;
+  // One station: O on the glass line, I on the rolled edge, n the level
+  // direction from the edge into the cabin, f 0 across the car and 1
+  // along a door, z0 where the hood is asked (null: none) and how much
+  // of it is left (it fades round a corner into the door top).
+  const station = (O, I, n, f, z0, fade = 1) => {
+    const pt = (a0, dy) => [I[0] + n[0] * a0, I[1] + dy, I[2] + n[1] * a0];
+    const r = [O, null, pt(-0.05, 0.01), pt(-0.012, 0.006), pt(0, -0.008), pt(-0.006, -0.022), pt(-0.008, -0.03), pt(-0.008, -0.03), pt(-0.008, -0.03), pt(0, -0.04)];
+    const c = z0 === null ? 0 : wC(z0), w = z0 === null ? 0 : wS(z0), sum = c + w;
+    if (sum > 1e-4 && fade > 0) {
+      const h = Math.min(1, sum) * fade, lx = lipX(z0), ly = lay.lipY(z0);
+      const m = (a0, a1) => (c * a0 + w * a1) / sum;
+      const st = Math.max(-0.4, Math.min(1.4, (z0 - sc.z0) / sc.sw));
+      const sxb = sc.p[0][0] + (sc.p[1][0] - sc.p[0][0]) * st + 0.006;
+      const cShelf = Math.max(ly + 0.012, cyBot - 0.02), cTop = cyTop + 0.03, sShelf = sc.y - 0.008, sTop = sc.y + sc.sh + 0.024;
+      const top = m(cTop, sTop), shelf = m(cShelf, sShelf);
+      const wb = m(clusterXat(cShelf) + 0.01, sxb), wt = m(clusterXat(cTop) + 0.01, sxb + (sc.tip * (sTop - sShelf)) / sc.sh);
+      const nose = m(cx - 0.075, lx - 0.02), edge = m(cx - 0.05, lx);
+      const q = [null, null, [nose + 0.05, top + 0.004], [nose + 0.012, top], [nose, top - 0.012], [nose + 0.008, top - 0.024],
+        [wt, top - 0.03], [wb, shelf], [edge, shelf - 0.004], [mix(edge, lx, 0.6), Math.min(shelf, ly) - 0.04]];
+      // The hood keeps facing the driver in a corner (turning it with the
+      // edge folded it over itself); only its height fades there.
+      for (let j = 2; j < 10; j++) { r[j][0] = mix(r[j][0], q[j][0], h); r[j][1] = mix(r[j][1], q[j][1], h); }
+    }
+    r[1] = [(O[0] + r[2][0]) / 2, Math.max(O[1], r[2][1]) * 0.5 + (O[1] + r[2][1]) * 0.25 + 0.01, (O[2] + r[2][2]) / 2];
+    r.splice(5, 0, r[4]); r.splice(7, 0, r[6]); // the accent line under the brow has its own colors
+    // The band, face and knee roll hang under the edge, and under the hood's
+    // chin where that dips lower (a bus dash sweeps a long way).
+    const band = pt(0.004, Math.min(-0.064, r[11][1] - 0.022 - I[1]));
+    const faceY = Math.min(I[1] - mix(lk.face, 0.25, f), band[1] - 0.05);
+    const kneeY = Math.min(faceY - 0.05, Math.max(floorKnee, faceY - 0.3));
+    const fa = mix(-0.03, 0.012, f), ka = mix(-0.24, 0.012, f);
+    r.push(r[11], band, band, [I[0] + n[0] * fa, faceY, I[2] + n[1] * fa], [I[0] + n[0] * ka, mix(kneeY, floor, f), I[2] + n[1] * ka]);
+    return r;
   };
-  let prev = row(-dashW);
-  for (let i = 1; i <= NZ; i++) {
-    const z = -dashW + (2 * dashW * i) / NZ;
-    const cur = row(z);
-    const gu = [G[0] + (G[2] - G[0]) * ((i - 1) / NZ), G[1], G[0] + (G[2] - G[0]) * (i / NZ), G[3]];
-    k.quad(prev[0], cur[0], cur[1], prev[1], COL.top, 1.0, gu);
-    k.quad(prev[1], cur[1], cur[2], prev[2], COL.top, 1.06, gu);
-    k.quad(prev[2], cur[2], cur[3], prev[3], COL.upper, 1.2, gu);
-    k.quad(prev[3], cur[3], cur[4], prev[4], COL.trimBand, 1.1); // satin trim along the lip
-    k.quad(prev[4], cur[4], cur[5], prev[5], 0xffffff, 0.85, UV.stitch);
-    k.quad(prev[5], cur[5], cur[6], prev[6], COL.lower, 1.0, gu);
-    k.quad(prev[6], cur[6], cur[7], prev[7], COL.lowerDark, 0.8, gu);
-    prev = cur;
+  const rows = [];
+  const corner = (sg, zs, deg) => {
+    const a = deg * DEG, ca = Math.cos(a), sa = Math.sin(a), f = smooth(deg / 90);
+    const rzo = zo - zs, rzi = zin - zs, rxo = 0.2, rxi = 0.1;
+    const O = [gX - rxo * (1 - ca), mix(gY, belt, f), sg * (zs + rzo * sa)];
+    const I = [lipX(sg * zs) - rxi * (1 - ca), mix(lay.lipY(sg * zs), belt - 0.006, f), sg * (zs + rzi * sa)];
+    const nl = Math.hypot(rzi * ca, rxi * sa) || 1;
+    return station(O, I, [(-rzi * ca) / nl, (-sg * rxi * sa) / nl], f, I[2], 1 - smooth(deg / 80));
+  };
+  const doorEnd = (sg) => station([rearX, belt, sg * zo], [rearX, belt - 0.006, sg * zin], [0, -sg], 1, null);
+  rows.push(doorEnd(-1));
+  for (const deg of [90, 67.5, 45, 22.5]) rows.push(corner(-1, zsL, deg));
+  {
+    const keys = [zc0 - SH, zc0 - SH / 2, zc0, zc1, zc1 + 0.04, sc.z0 - 0.03, sc.z0, sc.z1, sc.z1 + 0.03, sc.z1 + 0.03 + SHR / 3, sc.z1 + 0.03 + (SHR * 2) / 3, sc.z1 + 0.03 + SHR].filter((z) => z > -zsL + 0.02 && z < zsR - 0.02);
+    const zl = [-zsL, zsR, ...keys];
+    const NU = 11;
+    for (let i = 1; i < NU; i++) {
+      const z = -zsL + ((zsL + zsR) * i) / NU;
+      if (!zl.some((q) => Math.abs(q - z) < 0.03)) zl.push(z);
+    }
+    zl.sort((p, q) => p - q);
+    for (const z of zl) rows.push(station([gX, gY, z], [lipX(z), lay.lipY(z), z], [-1, 0], 0, z));
   }
-  // Dash ends against the doors.
-  for (const sg of [-1, 1]) {
-    const r = row(sg * dashW);
-    k.quad(r[0], r[2], r[6], [gX, r[6][1], r[0][2]], COL.upper, 0.75);
-    k.quad([gX, r[6][1], r[0][2]], r[6], r[7], [gX, r[7][1], r[0][2]], COL.lowerDark, 0.7);
-  }
-  // Vents: one at each end, two over the center screen (slats in the atlas).
+  for (const deg of [22.5, 45, 67.5, 90]) rows.push(corner(1, zsR, deg));
+  rows.push(doorEnd(1));
+  k.loft(rows, [
+    { hex: COL.top, shade: 0.72, uv: G }, { hex: COL.top, shade: 1.0, uv: G }, { hex: COL.top, shade: 1.15, uv: G },
+    { hex: COL.upper, shade: 1.4 }, { hex: COL.upper, shade: 1.1 },
+    { hex: COL.accent, shade: 1.3, cut: 'soft' }, { hex: COL.accent, shade: 1.0 }, { hex: COL.upper, shade: 0.6, cut: 'soft' },
+    { hex: COL.bezel, shade: 0.7 }, { hex: COL.bezel, shade: 1.0 }, { hex: COL.binnacle, shade: 0.9 }, { hex: COL.upper, shade: 0.9 },
+    { hex: COL.trimBand, shade: 1.15, cut: 'soft' }, { hex: COL.trimBand, shade: 0.95 },
+    { hex: COL.lower, shade: 1.0, cut: 'soft', uv: G }, { hex: COL.lower, shade: 0.9, uv: G }, { hex: COL.lowerDark, shade: 0.75, uv: G },
+  ]);
+  // Vents in the lower face: one at each end, two at the center (slats in the atlas).
+  const faceX = (z, drop) => lipX(z) - 0.004 + (0.034 * (drop - 0.064)) / Math.max(0.01, lk.face - 0.064) - 0.003;
   const vent = (z, w, h, drop) => {
-    const lx = ex + lay.lipD(z) + 0.012, ly = lay.lipY(z) - drop;
-    k.quad([lx - 0.004, ly, z - w / 2], [lx - 0.004, ly, z + w / 2], [lx + 0.012, ly - h, z + w / 2], [lx + 0.012, ly - h, z - w / 2], 0xffffff, 0.9, UV.vent);
+    const ly = lay.lipY(z);
+    k.quad([faceX(z, drop), ly - drop, z - w / 2], [faceX(z, drop), ly - drop, z + w / 2], [faceX(z, drop + h), ly - drop - h, z + w / 2], [faceX(z, drop + h), ly - drop - h, z - w / 2], 0xffffff, 0.9, UV.vent);
   };
-  vent(-dashW + 0.1, 0.12, 0.06, 0.045);
-  vent(dashW - 0.1, 0.12, 0.06, 0.045);
-  vent(-0.07, 0.11, 0.05, 0.045);
-  vent(0.07, 0.11, 0.05, 0.045);
+  vent(-zsL + 0.06, 0.12, 0.055, 0.074);
+  vent(zsR - 0.06, 0.12, 0.055, 0.074);
+  vent(-0.07, 0.11, 0.05, 0.074);
+  vent(0.07, 0.11, 0.05, 0.074);
   // Glove box: a seam outline and a latch on the passenger side.
   {
-    const gz0 = Math.max(0.2, dashW * 0.35), gz1 = dashW - 0.12;
-    const lx = ex + lay.lipD((gz0 + gz1) / 2), ly = lay.lipY((gz0 + gz1) / 2);
-    const P = (y, z) => { const f = (ly - y - 0.032) / (lk.face - 0.032); return [lx + 0.002 + 0.028 * f - 0.003, y, z]; };
-    const y0 = ly - 0.07, y1 = ly - lk.face + 0.025;
-    k.quad(P(y0, gz0), P(y0, gz1), P(y0 - 0.006, gz1), P(y0 - 0.006, gz0), COL.seam);
-    k.quad(P(y1 + 0.006, gz0), P(y1 + 0.006, gz1), P(y1, gz1), P(y1, gz0), COL.seam);
-    k.quad(P(y0, gz0), P(y0, gz0 + 0.006), P(y1, gz0 + 0.006), P(y1, gz0), COL.seam);
-    k.quad(P(y0, gz1 - 0.006), P(y0, gz1), P(y1, gz1), P(y1, gz1 - 0.006), COL.seam);
-    const m = P(y0 - 0.03, (gz0 + gz1) / 2);
-    k.box(m[0] - 0.004, m[1], m[2], 0.012, 0.014, 0.07, COL.chrome);
-  }
-  // ---- instrument binnacle: a hood over the cluster in front of the driver.
-  k.begin('binnacle');
-  const cx = lay.clusterX, cyTop = lay.clusterY + lay.clusterH / 2, cyBot = lay.clusterY - lay.clusterH / 2;
-  const bw = lay.clusterW / 2 + 0.035;
-  const bTop = cyTop + 0.03, baseY = Math.max(lay.lipY(ez) + 0.012, cyBot - 0.02);
-  const NB = 8;
-  let pr = null;
-  for (let i = 0; i <= NB; i++) {
-    const a = Math.PI * (i / NB);
-    const z = ez - Math.cos(a) * bw;
-    const h = Math.pow(Math.sin(a), 0.4);
-    const y = baseY + (bTop - baseY) * h;
-    const cur = [[cx - 0.075, y - 0.014 * h, z], [cx - 0.05, y, z], [cx + 0.16, baseY + (bTop - baseY) * h * 0.5, z]];
-    if (pr) {
-      k.quad(pr[0], cur[0], cur[1], pr[1], COL.binnacle, 1.25);
-      k.quad(pr[1], cur[1], cur[2], pr[2], COL.top, 1.05, G);
+    const gz0 = Math.max(0.2, zsR * 0.4), gz1 = zsR - 0.14, zm = (gz0 + gz1) / 2, ly = lay.lipY(zm);
+    const P = (y, z) => [faceX(zm, ly - y), y, z];
+    const y0 = ly - 0.085, y1 = ly - lk.face + 0.02;
+    if (gz1 > gz0 + 0.1 && y0 > y1 + 0.04) {
+      k.quad(P(y0, gz0), P(y0, gz1), P(y0 - 0.005, gz1), P(y0 - 0.005, gz0), COL.seam);
+      k.quad(P(y1 + 0.005, gz0), P(y1 + 0.005, gz1), P(y1, gz1), P(y1, gz0), COL.seam);
+      k.quad(P(y0, gz0), P(y0, gz0 + 0.005), P(y1, gz0 + 0.005), P(y1, gz0), COL.seam);
+      k.quad(P(y0, gz1 - 0.005), P(y0, gz1), P(y1, gz1), P(y1, gz1 - 0.005), COL.seam);
+      const m = P(y0 - 0.03, zm);
+      k.box(m[0] - 0.004, m[1], m[2], 0.012, 0.014, 0.07, COL.chrome);
     }
-    pr = cur;
   }
-  // The well around the dials: back wall and floor.
-  k.quad([cx + 0.012, cyBot - 0.02, ez - bw], [cx + 0.012, cyBot - 0.02, ez + bw], [cx + 0.012, bTop, ez + bw], [cx + 0.012, bTop, ez - bw], COL.seam);
-  k.quad([cx - 0.075, baseY, ez - bw], [cx - 0.075, baseY, ez + bw], [cx + 0.012, cyBot - 0.02, ez + bw], [cx + 0.012, cyBot - 0.02, ez - bw], COL.binnacle, 0.8);
   // Column shroud from the dash face to the wheel.
   k.begin('column');
   const ct = [Math.cos(lay.tilt), -Math.sin(lay.tilt), 0];
@@ -784,16 +890,6 @@ function buildShell(cab, eye, lay) {
   k.bar(hubBack, colEnd, [0, 1, 0], 0.085, 0.075, COL.seam, 0.11);
   // ---- center stack: panel, screen frame, climate knobs, console.
   k.begin('stack');
-  // The floating screen's bezel (a thin slab a hair behind the glass) and its foot.
-  {
-    const sc = centerScreen(eye, lay), b = 0.012;
-    const u = norm([sc.p[1][0] - sc.p[0][0], 0, sc.p[1][2] - sc.p[0][2]]);
-    const v = norm([sc.tip, sc.sh, 0]);
-    const w = cross(u, v);
-    const c = [(sc.p[0][0] + sc.p[2][0]) / 2 - w[0] * 0.008, (sc.p[0][1] + sc.p[2][1]) / 2 - w[1] * 0.008, (sc.p[0][2] + sc.p[2][2]) / 2 - w[2] * 0.008];
-    k.obox(c[0], c[1], c[2], u, v, w, sc.sw + 2 * b, Math.hypot(sc.tip, sc.sh) + 2 * b, 0.014, COL.bezel);
-    k.box(sc.x + 0.03, sc.y + 0.005, sc.z, 0.05, 0.03, 0.06, COL.bezel);
-  }
   const sx = ex + lay.lipD(0), sy = lay.lipY(0);
   k.box(sx + 0.03, sy - 0.2, 0, 0.06, 0.3, 0.3, COL.trim, 'u');
   for (const kz of [-0.075, 0, 0.075]) k.obox(sx - 0.005, sy - 0.31, kz, X, Y, Z, 0.03, 0.03, 0.04, kz === 0 ? COL.trim : COL.knob, 'u');
@@ -802,16 +898,10 @@ function buildShell(cab, eye, lay) {
   k.box(ex + 0.22, consoleTop + 0.07, 0, 0.06, 0.14, 0.04, COL.trim);
   k.box(ex + 0.22, consoleTop + 0.15, 0, 0.07, 0.04, 0.05, COL.chrome);
   k.quad([gX + 0.05, floor, -hw], [gX + 0.05, floor, hw], [rearX, floor, hw], [rearX, floor, -hw], COL.floor);
-  // ---- doors: the door top (belt), the inner panel with an armrest, both
-  // sides from the dash to the cabin rear.
+  // ---- doors: armrest, handle and pocket on each panel (the door top and
+  // panel are part of the dash skin).
   k.begin('doors');
   for (const sg of [-1, 1]) {
-    const zo = sg * (s.hwBelt + 0.01), zi = sg * hw, zp = sg * (hw - 0.04);
-    const x0 = gX + 0.02, x1 = rearX;
-    k.quad([x0, belt, zo], [x1, belt, zo], [x1, belt, zi], [x0, belt, zi], COL.doorTop, 1.1, G);
-    k.quad([x0, belt, zi], [x1, belt, zi], [x1, belt - 0.05, zp], [x0, belt - 0.05, zp], COL.upper, 1.0, G);
-    k.quad([x0, belt - 0.05, zp], [x1, belt - 0.05, zp], [x1, belt - 0.07, zp], [x0, belt - 0.07, zp], 0xffffff, 0.8, UV.stitch);
-    k.quad([x0, belt - 0.07, zp], [x1, belt - 0.07, zp], [x1, floor, zp], [x0, floor, zp], COL.door, 0.9, G);
     k.box(ex - 0.05, belt - 0.22, sg * (hw - 0.08), 0.5, 0.05, 0.08, COL.trim);
     k.box(ex + 0.25, belt - 0.12, sg * (hw - 0.05), 0.12, 0.03, 0.012, COL.chrome);
     k.box(ex + 0.38, floor + 0.2, sg * (hw - 0.045), 0.2, 0.16, 0.012, COL.seam);
@@ -820,9 +910,24 @@ function buildShell(cab, eye, lay) {
   k.begin('pillars');
   const hx = lay.headerX, hy = lay.headerY;
   for (const sg of [-1, 1]) {
-    const p0 = [gX - 0.02, gY + 0.005, sg * (cab.hwBase - 0.015)];
+    const p0 = [gX - 0.02, gY - 0.01, sg * (cab.hwBase - 0.015)];
     const p1 = [hx, hy + 0.01, sg * (cab.hwHead - 0.02)];
-    k.bar(p0, p1, norm([ex - (p0[0] + p1[0]) / 2, ey - (p0[1] + p1[1]) / 2, ez - (p0[2] + p1[2]) / 2]), 0.05, 0.035, COL.pillar, 0.034);
+    // A rounded trim: half an ellipse toward the eye, flared at the foot.
+    const t = norm([p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]]);
+    const side = [ex - (p0[0] + p1[0]) / 2, ey - (p0[1] + p1[1]) / 2, ez - (p0[2] + p1[2]) / 2];
+    const kd = side[0] * t[0] + side[1] * t[1] + side[2] * t[2];
+    const a = norm([side[0] - t[0] * kd, side[1] - t[1] * kd, side[2] - t[2] * kd]), b = cross(t, a);
+    const prows = [];
+    for (const [u, w] of [[0, 0.07], [0.1, 0.052], [0.55, 0.042], [1, 0.034]]) {
+      const c = [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, p0[2] + (p1[2] - p0[2]) * u];
+      const r = [];
+      for (let j = 0; j <= 4; j++) {
+        const ph = (j / 4) * Math.PI, cb = (Math.cos(ph) * w) / 2, sa = Math.sin(ph) * 0.02 - 0.012;
+        r.push([c[0] + b[0] * cb + a[0] * sa, c[1] + b[1] * cb + a[1] * sa, c[2] + b[2] * cb + a[2] * sa]);
+      }
+      prows.push(r);
+    }
+    k.loft(prows, [{ hex: COL.pillar, shade: 0.8 }, { hex: COL.pillar, shade: 1 }, { hex: COL.pillar, shade: 1.08 }, { hex: COL.pillar, shade: 1 }, { hex: COL.pillar, shade: 0.8 }]);
   }
   k.begin('header');
   const hwR = Math.max(cab.hwHead, s.hwTop) + 0.01;
@@ -846,11 +951,14 @@ function buildShell(cab, eye, lay) {
   // Hung low enough to show in the 100 degree cockpit frame (its top at
   // most 24 degrees up; a bus header is out of the frame).
   const my = Math.min(hy - 0.075 + (mx - hx - 0.1) * 0.25, ey + (mx - ex) * Math.tan(24 * DEG) - 0.021 * ms);
-  k.bar([hx + 0.02, hy + 0.005, 0], [mx + 0.01, my + 0.02, 0], [0, 0, 1], 0.02, 0.018, COL.mirrorFrame);
   const yaw = Math.atan2(-ez, mx - ex) * 0.5;
-  const u = [Math.sin(yaw), 0, Math.cos(yaw)], w = [Math.cos(yaw), 0, -Math.sin(yaw)];
-  k.obox(mx, my, 0, u, Y, w, 0.13 * ms, 0.042 * ms, 0.025, COL.mirrorFrame);
-  k.obox(mx - 0.013 * w[0], my, -0.013 * w[2], u, Y, w, 0.116 * ms, 0.03 * ms, 0.002, COL.mirror, 'uUvVW');
+  const u = [-Math.sin(yaw), 0, Math.cos(yaw)], w = [-Math.cos(yaw), 0, -Math.sin(yaw)]; // w: toward the driver
+  // A short stalk from the glass to the back of the housing.
+  k.bar([hx + 0.03, hy + 0.012, 0], [mx + 0.012, my + 0.012, 0], [0, 0, 1], 0.016, 0.014, COL.mirrorFrame);
+  // Housing with rounded corners, the glass a hair proud of it: sky at
+  // the top fading down, as a mirror shows the rear window.
+  k.pill([mx, my, 0], u, Y, w, 0.15 * ms, 0.05 * ms, 0.028, COL.mirrorFrame, COL.mirrorFrame, COL.mirrorFrame, 12);
+  k.pill([mx + w[0] * 0.002, my, w[2] * 0.002], u, Y, w, 0.134 * ms, 0.036 * ms, 0.002, COL.mirrorSky, COL.mirrorLow, COL.mirrorFrame, 12, 4);
   // ---- seats: the driver's cushion, the passenger's seat, a rear bench.
   k.begin('seats');
   const seat = (sx0, sz, sw, own) => {
@@ -880,7 +988,7 @@ function buildWheel(lay) {
   const k = new Kit();
   const R = lay.wheelR, r = lay.rimR, four = lay.look.spokes === 4;
   k.begin('rim');
-  k.torus(R, r, 40, 8, COL.rim, { half: 0.09, hex: COL.mark }, UV.grain);
+  k.torus(R, r, 36, 6, COL.rim, { half: 0.09, hex: COL.mark }, UV.grain);
   k.begin('spokes');
   // Four spokes on big wheels in a low pair and a near level pair: the
   // upper half stays open so the gauges show through it (spokes at 45
@@ -1052,22 +1160,18 @@ function materials() {
   return mats;
 }
 
-// The floating center screen's corners (bottom left, bottom right, top
-// right, top left as the driver sees them), car local: on the dash top
-// at the center line, turned toward the eye, tipped back.
+// The center screen's corners (bottom left, bottom right, top right, top
+// left as the driver sees them), car local: in the dark panel under the
+// dash hood, beside the gauges, leaning back and turned a little toward
+// the driver.
 export function centerScreen(eye, lay) {
-  const sw = lay.look === LOOKS.big ? 0.2 : 0.22, sh = sw * 0.6;
-  // Just clear of the binnacle's passenger side, so the hood over the dials
-  // does not hide its near edge.
-  const z = Math.max(0, eye.z + lay.clusterW / 2 + 0.035 + sw / 2 + 0.04);
-  const x = eye.x + lay.lipD(z) + 0.05, y = lay.lipY(z) + 0.015;
-  const yaw = Math.atan2(z - eye.z, x - eye.x); // face the driver
-  const zx = Math.sin(yaw), zz = Math.cos(yaw), tip = 0.035;
-  const p = [
-    [x - zx * sw / 2, y, z - zz * sw / 2], [x + zx * sw / 2, y, z + zz * sw / 2],
-    [x + zx * sw / 2 + tip, y + sh, z + zz * sw / 2], [x - zx * sw / 2 + tip, y + sh, z - zz * sw / 2],
-  ];
-  return { p, x, y, z, sw, sh, yaw, tip };
+  const sw = lay.look === LOOKS.big ? 0.22 : 0.25, sh = sw * 0.62;
+  const z = Math.max(0.02, eye.z + lay.clusterW / 2 + 0.035 + 0.08 + sw / 2);
+  const z0 = z - sw / 2, z1 = z + sw / 2;
+  const y = lay.lipY(z) + 0.02, tip = 0.2 * sh;
+  const x0 = eye.x + lay.lipD(z) + 0.078, x1 = x0 - 0.036;
+  const p = [[x0, y, z0], [x1, y, z1], [x1 + tip, y + sh, z1], [x0 + tip, y + sh, z0]];
+  return { p, x: (x0 + x1) / 2, y, z, z0, z1, sw, sh, tip };
 }
 
 // The glowing parts in one mesh, car local: the cluster face, the center

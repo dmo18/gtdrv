@@ -103,6 +103,45 @@ test('interior kit: 1,200 to 1,800 triangles, at most four draws, the parts in f
   }
 });
 
+// Owner, 2026-12-22: the dash must look "smooth and continual", as a real one
+// does. The dash, both door tops and the hood over the gauges and the
+// screen are one skin with shared vertices and averaged normals.
+test('dash skin: one smooth surface from the driver door, across the car, to the passenger door', () => {
+  for (const id of ['sedan', 'midsize', 'suv', 'sports', 'van', 'pickup', 'convertible', 'truck', 'schoolbus']) {
+    const spec = VEHICLE_SPECS[id];
+    const { cab } = cabinOf(spec);
+    const eye = eyePoint(spec, cab);
+    const it = buildInterior(spec, cab, eye);
+    const [a, b] = it.parts.dash[0];
+    const ix = it.shell.geometry.index.array, pos = it.shell.geometry.attributes.position, nor = it.shell.geometry.attributes.normal;
+    const uses = new Map();
+    let zMin = Infinity, zMax = -Infinity, xMin = Infinity, skin = 0, worst = 1;
+    const fn = new THREE.Vector3(), p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), p2 = new THREE.Vector3(), vn = new THREE.Vector3();
+    for (let t = a; t < b; t++) {
+      const v = [ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]];
+      for (const i of v) { uses.set(i, (uses.get(i) || 0) + 1); zMin = Math.min(zMin, pos.getZ(i)); zMax = Math.max(zMax, pos.getZ(i)); xMin = Math.min(xMin, pos.getX(i)); }
+    }
+    // The skin: triangles whose corners are all shared with other triangles.
+    for (let t = a; t < b; t++) {
+      const v = [ix[t * 3], ix[t * 3 + 1], ix[t * 3 + 2]];
+      if (v.some((i) => uses.get(i) < 3)) continue;
+      skin++;
+      p0.fromBufferAttribute(pos, v[0]); p1.fromBufferAttribute(pos, v[1]); p2.fromBufferAttribute(pos, v[2]);
+      fn.subVectors(p1, p0).cross(p2.sub(p0));
+      if (fn.length() < 1e-3) continue; // slivers where the hood folds out of the edge
+      fn.normalize();
+      // A vertex normal never faces away from its own triangle (no inside-out patch).
+      for (const i of v) worst = Math.min(worst, vn.fromBufferAttribute(nor, i).dot(fn));
+    }
+    const s = cab.at(eye.x);
+    assert.ok(skin >= 500, `${id}: ${skin} skin triangles`);
+    assert.ok(worst > -0.5, `${id}: a vertex normal against its face (${worst.toFixed(2)})`);
+    assert.ok(zMin < -(s.hwBelt - 0.02) && zMax > s.hwBelt - 0.02, `${id}: the skin reaches both doors (${zMin.toFixed(2)} to ${zMax.toFixed(2)})`);
+    assert.ok(xMin < eye.x, `${id}: the door tops run back past the driver`);
+    for (let i = 0; i < nor.count; i++) assert.ok(Math.abs(vn.fromBufferAttribute(nor, i).length() - 1) < 1e-3, `${id}: unit normals`);
+  }
+});
+
 test('the steering wheel turns with the input, up to 90 degrees; the needles follow speed and rpm', () => {
   const spec = VEHICLE_SPECS.sedan;
   const { cab } = cabinOf(spec);
