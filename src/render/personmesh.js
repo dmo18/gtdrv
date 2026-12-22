@@ -69,6 +69,8 @@ export function resolveLook(p = {}) {
     // beard, sandals, long hair under a sun hat.
     pattern: p.pattern || null, accent: p.accent ?? null, accent2: p.accent2 ?? null, tie: p.tie ?? null,
     glasses: p.glasses ?? null, bag: p.bag || null, bagCol: p.bagCol ?? null, beard: p.beard || null,
+    // A phone in the right hand (core/pedanim.js vibeLayer): two looks in five, by their colors, unless the look says.
+    phone: p.phone ?? (!p.hero && ((p.skin ?? 0) ^ (p.shirt ?? 0) ^ (p.hair ?? 0)) % 5 < 2),
     shoeStyle: p.shoeStyle || null, hairLong: !!p.hairLong, zone: p.zone || 'any',
     // The player only (core/shopstock.js PLAYER_BASE): open hands, a fade, and
     // with the street clothes an open overshirt (camp), a chain, shades up.
@@ -190,6 +192,7 @@ export function createPersonMesh(palette = {}) {
   mesh.bind(skeleton);
   far.bind(skeleton);
   root.userData.person = { body, torso, head, legL, legR, armL, armR, kneeL, kneeR, elbowL, elbowR, skin: mesh, far, lod, look: L, palette, bodies: [mesh, far], az, anim: makeAnim(nextSeed()), cheap: false, amp: 0, gun: null, gunId: '', holster: false, drawT: 0, raise: 0, flash: 0, fade: 0, op: 1, own: null };
+  root.userData.person.anim.phone = !!L.phone;
   return root;
 }
 
@@ -206,6 +209,7 @@ export function dressPerson(mesh, palette) {
   P.skin.geometry = personGeometry(palette, 0);
   P.far.geometry = personGeometry(palette, 1);
   P.look = L;
+  P.anim.phone = !!L.phone;
   P.az = armZ(L.build);
   // Rest pose at the origin, the new scale, then the bind matrices again.
   const x = mesh.position.x, y = mesh.position.y, z = mesh.position.z;

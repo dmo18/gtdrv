@@ -350,6 +350,8 @@ export function makeAnim(seed = 0) {
     social: false, chat0: 0, chatE: -1, chatRem: 0, chatRole: 0, chatMate: false,
     // The player's own body seen from its eyes (render/personmesh.js eyeBody): eyeLayer.
     eye: false,
+    // Street life (vibeLayer): a phone in the hand (the look's), set by render/personmesh.js.
+    phone: false,
   };
 }
 
@@ -603,11 +605,97 @@ export function poseOf(S, out) {
     }
     blendPose(out, out, TMP, S.move);
   }
+  if (peopleV2()) vibeLayer(S, out);
   if (S.sit > 0.01) blendPose(out, out, sitClip(S.t, S.seed, TMP), S.sit);
   if (S.getin > 0.01) blendPose(out, out, getinClip(S.t, S.seed, TMP), S.getin);
   return out;
 }
 const RUN = makePose();
+
+// ---- street life: phones, selfies, a dance at the curb -----------------------------
+// Pure pose layers over the clips, chosen by the person's seed and the
+// phone in their hand: no rule of the sidewalk changes.
+const mixKey = (o, key, v, k) => { o[key] += (v - o[key]) * k; };
+
+/** Scrolling: the phone held up in front of the chest, the head down to it. */
+export function scrollLayer(o, k, t, seed) {
+  const thumb = Math.sin(t * 5.1 + seed * TAU) > 0.6 ? 0.03 : 0;
+  mixKey(o, 'armR', 0.42, k);
+  mixKey(o, 'elbowR', 1.6 + thumb, k);
+  mixKey(o, 'reachR', 0.5, k);
+  mixKey(o, 'head', -0.34, k);
+  mixKey(o, 'headYaw', 0.05, k);
+  return o;
+}
+
+/** A selfie: the phone at arm's length and high, the head tipped, the other hand up by the shoulder. */
+export function selfieLayer(o, k, t, seed) {
+  const sway = Math.sin(t * 1.3 + seed * TAU);
+  mixKey(o, 'armR', 1.25 + sway * 0.05, k);
+  mixKey(o, 'elbowR', 0.35, k);
+  mixKey(o, 'reachR', 0.18, k);
+  mixKey(o, 'armL', 0.35, k);
+  mixKey(o, 'elbowL', 2.2, k);
+  mixKey(o, 'armOut', 0.2, k);
+  mixKey(o, 'head', 0.1, k);
+  mixKey(o, 'roll', 0.07 + sway * 0.03, k);
+  mixKey(o, 'headYaw', 0.12, k);
+  mixKey(o, 'lean', -0.05, k);
+  return o;
+}
+
+/** A short dance on the spot: a bounce on the beat, hips and shoulders against each other, arms pumping in turn. */
+export function danceLayer(o, k, t, seed) {
+  const b = t * 6.4 + seed * TAU; // two beats a second
+  const beat = Math.abs(Math.sin(b * 0.5)), side = Math.sin(b * 0.25);
+  const move = Math.sin(t * 0.37 + seed * 9) > 0 ? 1 : 0; // two moves, swapped every few seconds
+  mixKey(o, 'bob', -0.035 * beat, k);
+  mixKey(o, 'kneeL', -0.12 - 0.3 * beat * (side > 0 ? 1 : 0.5), k);
+  mixKey(o, 'kneeR', -0.12 - 0.3 * beat * (side > 0 ? 0.5 : 1), k);
+  mixKey(o, 'legL', 0.1 * beat, k);
+  mixKey(o, 'legR', 0.1 * beat, k);
+  mixKey(o, 'hipYaw', side * 0.3, k);
+  mixKey(o, 'twist', -side * 0.25, k);
+  mixKey(o, 'roll', side * 0.07, k);
+  mixKey(o, 'shift', side * 0.03, k);
+  if (move) {
+    // Arms pumping in turn, elbows bent.
+    mixKey(o, 'armL', 0.5 + 0.45 * Math.sin(b * 0.5), k);
+    mixKey(o, 'armR', 0.5 - 0.45 * Math.sin(b * 0.5), k);
+    mixKey(o, 'elbowL', 1.5, k);
+    mixKey(o, 'elbowR', 1.5, k);
+    mixKey(o, 'armOut', 0.22, k);
+  } else {
+    // Both hands up, waving side to side.
+    mixKey(o, 'armL', 2.3 + side * 0.25, k);
+    mixKey(o, 'armR', 2.3 - side * 0.25, k);
+    mixKey(o, 'elbowL', 0.5 + 0.3 * beat, k);
+    mixKey(o, 'elbowR', 0.5 + 0.3 * beat, k);
+    mixKey(o, 'armOut', 0.3 + side * 0.1, k);
+  }
+  mixKey(o, 'head', 0.06 * beat, k);
+  return o;
+}
+
+/** What a seed does while waiting, without a phone: one person in three dances. */
+export const dancer = (seed) => (seed * 7.31) % 1 < 0.34;
+
+export function vibeLayer(S, o) {
+  if (S.hero || S.sit > 0.3 || S.getin > 0.01) return o;
+  const calm = 1 - S.run;
+  if (S.phone) {
+    // Walking with the phone up; at the curb a selfie every dozen seconds.
+    const cyc = (S.t + S.seed * 12) % 12;
+    const selfie = S.wait * (1 - S.move) * sstep(0, 0.6, cyc - 6) * (1 - sstep(0, 0.6, cyc - 10.5));
+    const scroll = Math.max(S.move * calm * (S.seed > 0.35 ? 1 : 0), S.wait) * (1 - selfie) * (1 - S.chat);
+    if (scroll > 0.01) scrollLayer(o, scroll, S.t, S.seed);
+    if (selfie > 0.01) selfieLayer(o, selfie, S.t, S.seed);
+  } else if (dancer(S.seed)) {
+    const k = S.wait * (1 - S.move);
+    if (k > 0.01) danceLayer(o, k, S.t, S.seed);
+  }
+  return o;
+}
 
 function heroPoseOf(S, out) {
   heroIdleClip(S.t, S.seed, out);

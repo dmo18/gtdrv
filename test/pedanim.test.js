@@ -401,3 +401,39 @@ test('eye level: the hero\'s own body loses its head, turns with the look and it
   assert.equal(P.anim.eye, false);
   assert.ok(Math.abs(m.position.z - 5) < 1e-9);
 });
+
+test('street life: scrolling, a selfie and a dance are finite pose layers; only phone people scroll, the hero never', async () => {
+  const { makeAnim, stepAnim, poseOf, makePose, vibeLayer, scrollLayer, selfieLayer, danceLayer, dancer, POSE_KEYS } = await import('../src/core/pedanim.js');
+  const o = makePose();
+  for (const layer of [scrollLayer, selfieLayer, danceLayer]) {
+    for (let t = 0; t < 12; t += 0.37) {
+      for (const k of POSE_KEYS) o[k] = 0;
+      layer(o, 1, t, 0.3);
+      for (const k of POSE_KEYS) assert.ok(Number.isFinite(o[k]) && Math.abs(o[k]) < 3, `${layer.name} ${k} ${o[k]}`);
+      assert.ok(o.kneeL <= 0 && o.kneeR <= 0, 'knees never bend forward');
+    }
+  }
+  // Waiting at the curb with a phone: the head goes down to it and the right hand comes up.
+  const settle = (S, w) => { for (let i = 0; i < 240; i++) stepAnim(S, w, 1 / 60); return poseOf(S, makePose()); };
+  const wait = { moving: false, speed: 0, stride: 0, act: 'wait' };
+  const plain = makeAnim(0.9);
+  assert.equal(dancer(0.9), false);
+  const base = settle(plain, wait);
+  const phone = makeAnim(0.9);
+  phone.phone = true;
+  phone.t = 0;
+  const scroll = settle(phone, wait);
+  assert.ok(scroll.elbowR > base.elbowR + 0.8 && scroll.head < base.head - 0.15, 'scrolling: hand up, head down');
+  // Without a phone one seed in three dances while waiting.
+  let seed = 0.01;
+  while (!dancer(seed)) seed += 0.01;
+  const d = settle(makeAnim(seed), wait);
+  assert.ok(d.elbowL > 0.4 && d.elbowR > 0.4, 'a dancer\'s arms are up');
+  // The hero and a walker without a phone are untouched.
+  const hero = makePose();
+  const H = makeAnim(seed);
+  H.hero = true; H.wait = 1; H.phone = true;
+  for (const k of POSE_KEYS) hero[k] = 0;
+  vibeLayer(H, hero);
+  for (const k of POSE_KEYS) assert.equal(hero[k], 0);
+});
