@@ -7,7 +7,7 @@ import { isRewardCarKey, rewardProgress, rewardLock } from './rewardcars.js';
 
 export const OWNED = 'owned', FREE_ITEM = 'free', AFFORDABLE = 'affordable', SHORT = 'short', LOCKED = 'locked';
 
-const KINDS = { car: 'car', weapon: 'weapon', outfit: 'outfit', look: 'look' };
+const KINDS = { car: 'car', weapon: 'weapon', outfit: 'outfit', look: 'look', hair: 'hair' };
 export const kindOf = (key) => {
   const k = typeof key === 'string' ? key.slice(0, key.indexOf('-')) : '';
   return Object.prototype.hasOwnProperty.call(KINDS, k) ? KINDS[k] : '';

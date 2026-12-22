@@ -106,6 +106,22 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `test/regions.test.js` (buildings of the whole box and Downtown, South Beach's three).
 - Open: a truck at full throttle in a concave building corner ends 0.55 m in (collision-sweep, 4 runs
   at 4394.7,634.1). Visual regression may flag scenes whose buildings moved: needs a baseline proposal.
+## Character looks (thread "Add character skins and looks", 2026-12-22 20:30 UTC)
+- Branch `claude/project-thread-rappy4`. New: `src/core/charlook.js`, `src/core/wardrobe.js`, `src/ui/wardrobe.js`,
+  `test/charlook.test.js`. Touched: `wallet.js` (prices, `VIDEO_KEYS`, `wallet.body`), `shopstock.js` (8 outfits,
+  `outfitLook(id, body)`), `interiors.js` (clothing shop opens the wardrobe screen), `game.js` (dress callback
+  uses `dressPerson`, seat driver wears the same look). No version bump; integration owner publishes.
+- D rejected the first outfits (2026-12-22 21:16 UTC: not real, not American, "have a little fun ... tick tock
+  generation"). PR 326 is a DRAFT and held; do not release it until D approves the look. Round 2: nine streetwear
+  outfits drawn by the new `src/render/persongear.js` (mine) through the characters thread's `setPersonGear` hook;
+  their branch `claude/project-thread-xd2nu7` (8e6c3a9, PR 325) is merged into this one. I added three lines to
+  their `personmesh.js` (import, `gear` in resolveLook and in the geometry key).
+  Round 3 (12 outfits, block letters, shades, hats): D 2026-12-22 "Body ok, head bad"; D then approved the newly
+  sculpted head (381293f, answer "A" in the characters thread, 22:56 UTC). That head is merged here, `BODY_SKIN_READY`
+  is true (8 skin tones, checked on the head in a render and in the built game). D approved all 12 outfits (card, 23:05 UTC). PR 326 is ready for the integration
+  owner. Its `compare` check fails only on `on-foot` (the redesigned player body, intended): needs a baseline proposal.
+  Not done: the safehouse door still only cycles owned outfits.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
 
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).

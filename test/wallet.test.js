@@ -1,4 +1,5 @@
 import { lookOfKey } from '../src/core/custom.js';
+import { PAID_HAIR_KEYS, defaultBody } from '../src/core/charlook.js';
 import test from 'node:test';
 import { OUTFITS } from '../src/core/shopstock.js';
 import assert from 'node:assert/strict';
@@ -99,6 +100,7 @@ test('wallet: every weapon and every sold car has a price by the rule', () => {
     if (k.startsWith('car-')) assert.ok(SPECS[k.slice(4)], k + ' is not a car spec');
     else if (k.startsWith('outfit-')) assert.ok(OUTFITS.some((o) => o.id === k.slice(7)), k + ' is not an outfit');
     else if (k.startsWith('look-')) assert.ok(lookOfKey(k), k + ' is not a buyable look');
+    else if (k.startsWith('hair-')) assert.ok(PAID_HAIR_KEYS.includes(k), k + ' is not a dyed hair color');
     else assert.ok(WEAPON_IDS.includes(k.slice(7)), k + ' is not a weapon');
   }
   const values = all.map((k) => PRICES[k]);
@@ -229,7 +231,7 @@ test('wallet system: HUD balance, locks, purchase, points from score events', ()
 });
 
 test('wallet: the weapon in hand is saved only while it is owned', () => {
-  assert.deepEqual(sanitizeWallet({ owned: ['weapon-smg'], hand: 'smg', gun: 'smg' }), { grant: START_POINTS, spent: 0, owned: ['weapon-smg'], hand: 'smg', gun: 'smg', outfit: '', refunded: [] });
+  assert.deepEqual(sanitizeWallet({ owned: ['weapon-smg'], hand: 'smg', gun: 'smg' }), { grant: START_POINTS, spent: 0, owned: ['weapon-smg'], hand: 'smg', gun: 'smg', outfit: '', refunded: [], body: defaultBody() });
   const w = sanitizeWallet({ owned: ['weapon-smg'], hand: 'scatter', gun: 'pistol' });
   assert.equal(w.hand, '');
   assert.equal(w.gun, '');

@@ -1,4 +1,5 @@
 import { LAB_FLEET } from '../entities/labfleet.js';
+import { defaultBody, sanitizeBody } from './charlook.js';
 // Points as currency (docs/DESIGN_SB.md 2.8 and D3, owner decision of
 // 2026-12-01 in docs/PLAN_SB.md). The lifetime score (systems/score.js)
 // never drops, so records and medals keep working; the wallet stores what
@@ -80,6 +81,25 @@ export const PRICES = {
   'outfit-track': minutes(8),
   'outfit-linen': minutes(10),
   'outfit-gala': minutes(15),
+  // Streetwear looks (owner request 2026-12-22): points, or optional videos (VIDEO_KEYS).
+  'outfit-area305': minutes(10),
+  'outfit-tiedye': minutes(10),
+  'outfit-flames': minutes(10),
+  'outfit-usa': minutes(10),
+  'outfit-bighoodie': minutes(12),
+  'outfit-miami': minutes(12),
+  'outfit-hoops': minutes(12),
+  'outfit-gameday': minutes(15),
+  'outfit-tracksuit': minutes(15),
+  'outfit-gator': minutes(20),
+  'outfit-rodeo': minutes(20),
+  'outfit-varsity': minutes(24),
+  // Dyed hair colors (core/charlook.js; every natural color, haircut, build and skin tone is free).
+  'hair-teal': minutes(5),
+  'hair-coral': minutes(5),
+  'hair-sunset': minutes(5),
+  'hair-violet': minutes(5),
+  'hair-platinum': minutes(5),
 };
 // Priced but not in the showroom's list (core/shopstock.js CAR_IDS): the v5
 // models the showroom does not sell yet (the 0.58 showroom sells seven).
@@ -98,6 +118,11 @@ export const VIDEO_KEYS = [
   // the player works back to it with points or optional videos).
   'car-sports',
   'look-finish-4', 'look-finish-5', 'look-wheels-5',
+  // The player's looks (owner request 2026-12-22: character skins, "more videos"): every outfit the
+  // clothing shop sells and the dyed hair colors. Story outfits stay story rewards.
+  'outfit-beach', 'outfit-deco', 'outfit-night', 'outfit-track', 'outfit-linen', 'outfit-gala',
+  'outfit-area305', 'outfit-tiedye', 'outfit-flames', 'outfit-usa', 'outfit-bighoodie', 'outfit-miami', 'outfit-hoops', 'outfit-gameday', 'outfit-tracksuit', 'outfit-gator', 'outfit-rodeo', 'outfit-varsity',
+  'hair-teal', 'hair-coral', 'hair-sunset', 'hair-violet', 'hair-platinum',
 ];
 export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, Math.max(1, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12))]));
 // What a job pays (D5). Fixed numbers since 0.58 (they were 3 and 6 minutes
@@ -150,7 +175,8 @@ export function defaultWallet() {
   // hand, gun: the weapon in the hand on foot and the drive-by gun ('' = not chosen yet).
   // outfit: the clothes worn ('' = the ones the game starts with).
   // refunded: the REFUNDS ids already settled for this wallet (each is paid at most once).
-  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '', refunded: [] };
+  // body: the player's own hair, build and skin (core/charlook.js); free choices, kept with the wallet.
+  return { grant: START_POINTS, spent: 0, owned: [], hand: '', gun: '', outfit: '', refunded: [], body: defaultBody() };
 }
 
 /**
@@ -186,6 +212,8 @@ export function sanitizeWallet(raw, total = 0) {
   else if (Array.isArray(raw.refunded)) for (const r of REFUNDS) if (raw.refunded.includes(r.id)) w.refunded.push(r.id);
   // The outfit worn is kept only while it is owned.
   if (typeof raw.outfit === 'string' && raw.outfit.length < 30 && w.owned.includes(outfitKey(raw.outfit))) w.outfit = raw.outfit;
+  // The body: known options only, a dyed hair color only while it is owned (a save from before has none: the starting body).
+  w.body = sanitizeBody(raw.body, w.owned);
   return w;
 }
 

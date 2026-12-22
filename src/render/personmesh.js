@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
 import { makePose, makeAnim, stepAnim, poseOf } from '../core/pedanim.js';
 import { generateLooks } from './personlooks.js';
+import './persongear.js'; // registers the streetwear pieces with the body builder (setPersonGear)
 import { buildPerson, PERSON_COLOR_GAIN, HIP_Y, SHOULDER_Y, NECK_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
 
 // Clothing color sets for the player and pedestrians. `outfit`: tee, tank
@@ -74,6 +75,8 @@ export function resolveLook(p = {}) {
     // The player only (core/shopstock.js PLAYER_BASE): open hands, a fade, and
     // with the street clothes an open overshirt (camp), a chain, shades up.
     hero: !!p.hero, camp: !!p.camp, chain: p.chain ?? null, shades: p.shades ?? null,
+    // A streetwear set drawn by render/persongear.js (the player's outfits, core/shopstock.js).
+    gear: typeof p.gear === 'string' ? p.gear : null,
   };
   if (p.outfit === 'police' || (!p.outfit && look.shirt === POLICE_SHIRT)) {
     look.outfit = 'police';
@@ -98,7 +101,7 @@ export const PERSON_LOD_M = 40; // past this the coarse body is drawn
 const GEO = new Map();
 function lookKey(L) {
   return [L.shirt, L.trousers, L.skin, L.hair, L.outfit, L.hairStyle, L.build, L.inner, L.hat, L.vest, L.shoes, L.legs, L.belly,
-    L.pattern, L.accent, L.accent2, L.tie, L.glasses, L.bag, L.bagCol, L.beard, L.shoeStyle, L.hairLong, L.hero, L.camp, L.chain, L.shades].join(':');
+    L.pattern, L.accent, L.accent2, L.tie, L.glasses, L.bag, L.bagCol, L.beard, L.shoeStyle, L.hairLong, L.hero, L.camp, L.chain, L.shades, L.gear].join(':');
 }
 // Shared body geometry for a look; lod 0 near (about 2k triangles), 1 far.
 export function personGeometry(look, lod = 0) {
