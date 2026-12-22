@@ -186,7 +186,8 @@ may reuse the same screenshots, or leave those slots empty.
 All eight show South Beach, the only launch region, and only things a player
 can do there today. Two sets of the same moments: `store/screenshot-N.png` is
 the game alone, `store/captioned/screenshot-N.png` has a brand caption bar on
-top (brand kit: Outfit ExtraBold, yellow on deep purple). Upload one set.
+top (brand kit: Outfit ExtraBold, yellow on deep purple). The captioned
+set is the default for the listing (D can still switch to the plain set).
 
 | # | Scene id | Caption | Cars up close |
 | --- | --- | --- | --- |
