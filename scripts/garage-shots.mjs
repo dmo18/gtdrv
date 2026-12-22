@@ -2,7 +2,7 @@
 // normal driving camera 12 m out, Low and Normal, day and night, with the
 // draw calls and triangles. For before / after comparisons of the garage
 // look: run once per build with a different --tag.
-// Usage: node scripts/garage-shots.mjs [--size=844x390] [--out=DIR] [--tag=after] [--no-build] [--garage=0]
+// Usage: node scripts/garage-shots.mjs [--size=844x390] [--out=DIR] [--tag=after] [--no-build] [--garage=0] [--cars=a,b,c,d]
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,8 @@ try {
 const opt = (k) => (process.argv.find((a) => a.startsWith('--' + k + '=')) || '').split('=')[1];
 const [CW, CH] = (opt('size') || '844x390').split('x').map(Number);
 const GI = +(opt('garage') || 0);
+// the four stored cars (specs), e.g. --cars=suv,crossover,sedan,midsize for lab candidates
+const CARS = (opt('cars') || 'sports,suv,muscle,compact').split(',').slice(0, 4);
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const out = opt('out') || join(root, 'dist', 'garage-shots');
 const tag = opt('tag') || 'shot';
@@ -41,14 +43,14 @@ try {
     await page.waitForTimeout(4000);
     await page.evaluate(() => window.__rw.renderer.domElement.setAttribute('data-main', '1'));
     await page.addStyleTag({ content: '* { visibility: hidden !important; } canvas[data-main] { visibility: visible !important; }' });
-    const info = await page.evaluate(({ q, hour, gi }) => {
+    const info = await page.evaluate(({ q, hour, gi, cars }) => {
       const g = window.__rw;
       g.quality = q;
       g.daynight.setHour(hour);
       const G = g.explore.state.garages;
       G.cars.length = 0;
       const PAINT = [0x19c3c0, 0xff5e5b, 0xffd23f, 0x2b1550];
-      ['sports', 'suv', 'muscle', 'compact'].forEach((spec, i) => G.cars.push({ spec, color: PAINT[i] }));
+      cars.forEach((spec, i) => G.cars.push({ spec, color: PAINT[i] }));
       const gar = g.garages.list.filter((q) => !q.locked)[gi] || g.garages.list[gi];
       const ux = Math.cos(gar.heading), uz = Math.sin(gar.heading);
       const v = g.player.vehicle;
@@ -59,7 +61,7 @@ try {
       for (const o of g.vehicles.slice()) if (o !== v && o.kind === 'car' && Math.hypot(o.x - v.x, o.z - v.z) < 40) g.removeVehicle(o);
       g.snapCam();
       return { garage: gar.id || gi, x: v.x, z: v.z };
-    }, { ...s, gi: GI });
+    }, { ...s, gi: GI, cars: CARS });
     // The door rolls up on game time (slow under software GL): wait for it.
     await page.waitForFunction((gi) => {
       const g = window.__rw, gar = g.garages.list.filter((q) => !q.locked)[gi] || g.garages.list[gi];
@@ -71,7 +73,7 @@ try {
       return { calls: r.calls, tris: r.triangles, shown: window.__rw.garages.storedShown() };
     });
     const file = join(out, `${s.name}-${CW}x${CH}-${tag}.jpg`);
-    await page.screenshot({ path: file, type: 'jpeg', quality: 80 });
+    await page.screenshot({ path: file, type: 'jpeg', quality: 80, timeout: 90000 }); // software GL on CI runners can take over 30 s
     report.push({ shot: s.name, tag, ...info, ...st, file });
     console.log(s.name, JSON.stringify({ ...info, ...st }));
     await page.close();

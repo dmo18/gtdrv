@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 00:26 UTC, release record 0.58.65 by the integration owner,
+**Last updated:** 2026-12-22 01:50 UTC, cage lab (Sandpiper and Brigham promoted on PR 256, thread "Rebuild every vehicle with Blender kit"); before: 2026-12-22 00:26 UTC, release record 0.58.65 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -31,6 +31,27 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/core/tunecam.js`, `src/render/tunekit.js`. The Coral Motors thread builds on it and owns
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: held for later.
+
+## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
+Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).
+Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow
+`tallgrass-lab.yml`: one job per car (card.jpg on `review/<car>-lab`) plus a
+`candidates` job (all six in one throwaway tree: fit, Coral Motors, garage) on
+`review/candidates-lab`. Review page: `docs/vehicle-review/README.md`.
+Codex second review: Tallgrass, Sandpiper, Brigham approve visually; Shoreline,
+Cab, Avenel approve with fixes (fixes applied after, need Codex's look). Rejected
+six stay production.
+D approved Tallgrass, Sandpiper and Brigham (card, 2026-12-22 00:48 UTC).
+Sandpiper and Brigham are promoted on this branch (src/render/models, headers
+cite `docs/approvals/<car>-cage-c36a867.jpg`); all unit tests, lint and smoke
+pass. Tallgrass is approved but held: at 1.72 m the spec height also drives
+handling (`tallK`: 0.81 to 1.0 turn grip), chase camera and cockpit dash, so
+D was asked whether to keep the SUV feel. Its 1.72 m spec stays in
+`scripts/blender-kit/spec-patches.json` until then. Integration owner merges
+and publishes PR 256; no version bump from this thread.
+Play Lab evidence came from lab-only branch `play-lab/cage-candidates`
+(deleted after; runs listed on the review page). Taxi checkers at medium and
+far levels: shared reduction in `src/render/lablod.js` (LOD owner).
 
 ## Coral Motors: one car everywhere, new showroom (thread "Coral Motors revamp", 2026-12-21)
 - Branch `claude/project-thread-fiy5ad`, built on the Tuning branch above (merge that first).

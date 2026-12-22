@@ -81,6 +81,14 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   category from another. Comparisons record branch and generator commit.
 - [fact] Blender Lab: `blender-lab.yml`, `scripts/blender-lab/` (Blender only in
   GitHub Actions; keep lablod.js for reduction). Detail in ENGINEERING_NOTES.
+- [fact] Cage generator (Blender, `scripts/blender-kit/cage.py`, designs in
+  `cage_designs.json`, lab `tallgrass-lab.yml`): one SUV section template per
+  car; good for SUV, crossover, sedan, midsize, convertible, taxi, not for
+  categories that need their own construction. Lamp housings stop where the
+  nose turns away (`_clip`). D approved its Tallgrass, Sandpiper, Brigham
+  (2026-12-22); spec height also drives handling (`tallK`), camera and dash.
+- [fact] Emulator Play Lab cannot measure frame rate (software GPU, 250 ms
+  frames for every build): use it for correctness, phones for performance.
 - Preserve identity, dimensions, paint and silhouette at every distance.
 - Past defects (several fixed; verify before reopening): peeling skins,
   see-through bodies, floating lamps, visible internals, wrong model or color,

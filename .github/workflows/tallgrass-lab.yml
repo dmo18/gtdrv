@@ -1,0 +1,234 @@
+name: Tallgrass lab
+# Super-SUV body lab (Codex review of 2026-12-20): builds the cage body,
+# renders surface inspection (clay, glossy black, silver, orange under light
+# stripes), the shading stages A-D, the real game (production vs candidate,
+# Normal day/night and Low), measures triangles and dimensions, and diffs
+# every image against the previous run with ImageMagick. Evidence only:
+# nothing is promoted without D's approval (CLAUDE.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-5nund4']
+    paths: ['scripts/blender-kit/cage.py', 'scripts/blender-kit/cage_diag.py', 'scripts/blender-kit/cage_designs.json', '.github/workflows/tallgrass-lab.yml']
+permissions:
+  contents: write
+concurrency:
+  group: cage-lab-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CHECKPOINT_B: 4eadfda48355b721b5d904b03edfabb887cade1c   # review/tallgrass-lab commit for candidate B (1e8eb1b6)
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # one job per cage design: Tallgrass (default frame) and the designs in
+    # scripts/blender-kit/cage_designs.json; each publishes to its own branch
+    strategy:
+      fail-fast: false
+      matrix:
+        # Codex review 2026-12-21: only the five approve-with-fixes designs and
+        # the taxi stay in the lab; Kestrel, Redtail, Marlow, Fieldhand,
+        # Cartway and Homestead were rejected for their category (their
+        # designs stay in cage_designs.json, production keeps those cars)
+        include:
+          - { design: tallgrass, spec: suv, env: '' }
+          - { design: sandpiper, spec: crossover, env: sandpiper }
+          - { design: brigham, spec: sedan, env: brigham }
+          - { design: avenel, spec: midsize, env: avenel }
+          - { design: shoreline, spec: convertible, env: shoreline }
+          - { design: cab, spec: taxi, env: cab }
+    env:
+      CAGE_DESIGN: ${{ matrix.env }}
+      M: ${{ matrix.design }}
+      S: ${{ matrix.spec }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.1
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install bpy==5.3.1 pillow
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq imagemagick >/dev/null
+      - name: Build candidate and measure
+        run: |
+          python scripts/blender-kit/cage.py --out build/blender-kit/$M.json
+          node scripts/blender-kit/pack.mjs $M
+          mkdir -p lab/candidate && cp build/blender-kit/$M.measure.json lab/measure.json && cp build/blender-kit/$M.gen.js lab/candidate/
+      - name: Surface inspection and shading stages
+        run: |
+          python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint clay
+          python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint silver
+          python scripts/blender-kit/cage_diag.py lab/surface --stages D --paint orange
+          python scripts/blender-kit/cage_diag.py lab/stages --stages A,B,C,D --paint black
+          # full assembly close-ups: lamps, intake, tail bar, cowl junction (Codex review P0)
+          DIAG_VIEWS=fclose,rclose,junction python scripts/blender-kit/cage_diag.py lab/close --stages E --paint silver
+          DIAG_VIEWS=fclose,rclose,junction python scripts/blender-kit/cage_diag.py lab/close --stages E --paint orange
+      - name: Game renders (production vs candidate)
+        run: |
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
+          mkdir -p lab/game/normal && cp build/kit-trial/shots/kit/*.jpg lab/game/normal/ && mkdir -p lab/game/production && cp build/kit-trial/shots/production/*.jpg lab/game/production/
+          cp build/kit-trial/shots.json lab/shots-normal.json
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium,far,side2,sideclose,sidemedium,sidefar
+          mkdir -p lab/game/low && for f in build/kit-trial/shots/kit/*.jpg; do cp "$f" lab/game/low/; done
+          for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
+          cp build/kit-trial/shots.json lab/shots-low.json
+          node scripts/blender-kit/perf-table.mjs $M lab/shots-normal.json lab/shots-low.json > lab/perf.md
+          cat lab/perf.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Contact sheets and image diffs (ImageMagick)
+        run: |
+          cd lab
+          montage surface/*.png -tile 4x -geometry 400x225+2+2 -background '#202020' sheet-surface.jpg
+          montage stages/*.png -tile 4x -geometry 400x225+2+2 -background '#202020' sheet-stages.jpg
+          montage game/production/*_13.jpg game/normal/*_13.jpg -tile 4x -geometry 480x216+2+2 -background '#202020' sheet-game-day.jpg
+          montage close/*.png -tile 3x -geometry 533x300+2+2 -background '#202020' sheet-close.jpg
+          git -C .. fetch -q --depth 1 origin review/$M-lab && git -C .. worktree add -q "$RUNNER_TEMP/prev" FETCH_HEAD || mkdir -p "$RUNNER_TEMP/prev"
+          # Candidate B checkpoint (lab commit for 1e8eb1b6): a comparison baseline,
+          # never an approval. Matched sheet rows: production | checkpoint B | revised.
+          [ "$M" = tallgrass ] && git -C .. fetch -q --depth 1 origin "$CHECKPOINT_B" && git -C .. worktree add -q "$RUNNER_TEMP/ckb" "$CHECKPOINT_B" || mkdir -p "$RUNNER_TEMP/ckb"
+          m="$RUNNER_TEMP/matched"; mkdir -p "$m"; rows=()
+          add() { [ -f "$2" ] && cp "$2" "$m/$1.jpg" || convert -size 560x252 xc:'#202020' "$m/$1.jpg"; rows+=("$m/$1.jpg"); }
+          for v in f3q_13 side_13 r3q_13 front_13 f3q_22 r3q_22; do
+            add "$v production" "game/production/${S}_$v.jpg"
+            add "$v checkpoint B" "$RUNNER_TEMP/ckb/game/normal/${S}_$v.jpg"
+            add "$v revised B" "game/normal/${S}_$v.jpg"
+          done
+          for v in close_13 medium_13 far_13; do
+            add "Low $v production" "game/low/production-${S}_$v.jpg"
+            add "Low $v checkpoint B" "$RUNNER_TEMP/ckb/game/low/${S}_$v.jpg"
+            add "Low $v revised B" "game/low/${S}_$v.jpg"
+          done
+          montage -label '%t' "${rows[@]}" -tile 3x -geometry 560x252+3+3 -pointsize 14 -fill '#dddddd' -background '#202020' sheet-matched.jpg
+          # the review card: production beside the candidate, day, night, chase and each Low level
+          sub=$(python3 -c "import json;m=json.load(open('measure.json'));print(f\"{m['length']:.2f} x {m['width']:.2f} x {m['height']:.2f} m  |  {m['trianglesNearAssembled']:,} tris near  |  run $GITHUB_RUN_ID\")")
+          python ../scripts/blender-kit/card.py . "$S" "${M^}  |  $S" "$sub" card.jpg
+          echo '{' > diff.json; first=1
+          for f in surface/*.png stages/*.png; do
+            p="$RUNNER_TEMP/prev/$f"; [ -f "$p" ] || continue
+            n=$(compare -metric AE -fuzz 4% "$f" "$p" null: 2>&1 || true)
+            [ $first = 1 ] || echo ',' >> diff.json; first=0
+            printf '"%s": %s' "$f" "${n%% *}" >> diff.json
+          done
+          for v in f3q_13 side_13 r3q_13 front_13; do
+            f="game/normal/${S}_$v.jpg"; p="$RUNNER_TEMP/ckb/$f"; [ -f "$p" ] || continue
+            n=$(compare -metric AE -fuzz 4% "$f" "$p" null: 2>&1 || true)
+            [ $first = 1 ] || echo ',' >> diff.json; first=0
+            printf '"vs-checkpoint-B/%s": %s' "$f" "${n%% *}" >> diff.json
+          done
+          echo '}' >> diff.json
+          git -C .. worktree remove --force "$RUNNER_TEMP/ckb" 2>/dev/null || true
+          cat measure.json diff.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.design }}-lab-${{ github.run_id }}
+          retention-days: 14
+          path: lab/
+      - name: Publish to review/<design>-lab
+        run: |
+          git worktree remove --force "$RUNNER_TEMP/prev" 2>/dev/null || true
+          git fetch -q origin review/$M-lab && git worktree add -q pub FETCH_HEAD || { git worktree add -q --detach pub && (cd pub && git checkout -q --orphan tmp && git rm -rqf .); }
+          rsync -a --delete --exclude .git lab/ pub/
+          printf '# Tallgrass lab\n\nRun %s/%s/actions/runs/%s at %s\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > pub/README.md
+          cd pub
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet && { echo 'unchanged'; exit 0; }
+          git commit -q -m "$M lab for ${GITHUB_SHA::7}"
+          git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review/$M-lab
+
+  # All candidates in one throwaway game tree (never committed): fit against
+  # the spec (collision box, seat, camera), Coral Motors with the delivered
+  # car's spec and paint checked, and the garage, before and after. Evidence
+  # for D's per-car decision, never a promotion.
+  candidates:
+    needs: lab
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Setup
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y -qq imagemagick >/dev/null
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-lab-${{ github.run_id }}'
+          path: labs
+      - name: Garage with production cars
+        if: always()   # each check reports on its own; a failure still fails the job
+        run: |
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=production --cars=suv,crossover,sedan,midsize
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=production-2 --cars=convertible,taxi,suv,sedan --no-build
+      - name: Coral Motors with production cars (matched baseline for the browsing memory check)
+        if: always()
+        run: |
+          set -o pipefail
+          ok=0
+          node scripts/showroom-shots.mjs --sizes 915x412,640x360 --only suv,crossover,sedan,midsize,convertible 2>&1 | tee out-showroom-production.log || ok=$?
+          mkdir -p out && mv out-showroom-production.log out/showroom-production.log && cp build/showroom/report.json out/showroom-production.json
+          exit $ok
+      - name: Candidates into the throwaway tree, fit check
+        if: always()   # each check reports on its own; a failure still fails the job
+        run: |
+          mkdir -p out
+          : > out/fit.md; fit=0
+          node scripts/blender-kit/spec-patches.mjs .   # spec changes that ship with the models (suv 1.72 m)
+          for p in tallgrass:suv sandpiper:crossover brigham:sedan avenel:midsize shoreline:convertible cab:taxi; do
+            d=${p%%:*}; s=${p##*:}
+            cp "labs/$d-lab-$GITHUB_RUN_ID/candidate/$d.gen.js" "src/render/models/$d.gen.js"
+            node scripts/blender-kit/fit-check.mjs "$s" "labs/$d-lab-$GITHUB_RUN_ID/measure.json" "$d" >> out/fit.md || fit=1
+          done
+          cat out/fit.md >> "$GITHUB_STEP_SUMMARY"
+          echo "fit=$fit" >> "$GITHUB_ENV"
+      - name: Coral Motors with the candidates (spec and paint of the delivered car)
+        if: always()   # each check reports on its own; a failure still fails the job
+        run: |
+          set -o pipefail
+          ok=0
+          node scripts/showroom-shots.mjs --sizes 915x412,640x360 --only suv,crossover,sedan,midsize,convertible 2>&1 | tee out/showroom.log || ok=$?
+          mkdir -p out/showroom && cp build/showroom/*.jpg build/showroom/report.json out/showroom/
+          exit $ok
+      - name: Garage with the candidates
+        if: always()
+        run: |
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=candidates --cars=suv,crossover,sedan,midsize --no-build
+          node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=candidates-2 --cars=convertible,taxi,suv,sedan --no-build
+          cd out && montage -label '%f' garage/*.jpg -tile 2x -geometry 640x288+3+3 -pointsize 13 -fill '#dddddd' -background '#202020' sheet-garage.jpg
+          [ -d showroom ] && montage -label '%f' showroom/*.jpg -tile 3x -geometry 520x234+3+3 -pointsize 13 -fill '#dddddd' -background '#202020' sheet-showroom.jpg || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: candidates-${{ github.run_id }}
+          retention-days: 14
+          path: out/
+      - name: Publish to review/candidates-lab
+        if: always()
+        run: |
+          git fetch -q origin review/candidates-lab && git worktree add -q pub FETCH_HEAD || { git worktree add -q --detach pub && (cd pub && git checkout -q --orphan tmp && git rm -rqf .); }
+          rsync -a --delete --exclude .git out/ pub/
+          printf '# Cage candidates in one game tree\n\nRun %s/%s/actions/runs/%s at %s\n\nfit.md, sheet-showroom.jpg, sheet-garage.jpg, showroom/report.json\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_SHA" > pub/README.md
+          cd pub
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet && { echo 'unchanged'; exit 0; }
+          git commit -q -m "candidates lab for ${GITHUB_SHA::7}"
+          git push "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/review/candidates-lab
+      - name: Fail on a fit outside tolerance (not an exception)
+        if: always()
+        run: test "${fit:-0}" = 0

@@ -233,10 +233,12 @@ export function makeCar(P) {
   if (g1 - g0 > 0.08) {
     const gm = P.grille.chrome ? { cls: C.CHROME, color: CHROME } : { cls: C.TRIM, color: CLAD };
     B.patch({ s: [fs(gz, 4), 3], y: [g0, g1], band, off: 0.004, ...gm, nu: 10, nv: 4 });
-    B.patch({ s: [fs(gz - 0.02, 4), 3], y: [g0 + 0.015, g1 - 0.015], band, off: 0.007, cls: C.TRIM, color: BLACK, nu: 10, nv: 4 });
+    // frame: width of the surround (default 0.015 m); barH: half-height of each bar
+    const fr = P.grille.frame ?? 0.015, bh = P.grille.barH ?? 0.005;
+    B.patch({ s: [fs(gz - fr - 0.005, 4), 3], y: [g0 + fr, g1 - fr], band, off: 0.007, cls: C.TRIM, color: BLACK, nu: 10, nv: 4 });
     for (let i = 0; i < P.grille.bars; i++) {
-      const yc = lerp(g0 + 0.015, g1 - 0.015, (i + 1) / (P.grille.bars + 1));
-      B.patch({ s: [fs(gz - 0.025, 4), 3], y: [yc - 0.005, yc + 0.005], band, off: 0.01, ...gm, nu: 10, nv: 1 });
+      const yc = lerp(g0 + fr, g1 - fr, (i + 1) / (P.grille.bars + 1));
+      B.patch({ s: [fs(gz - fr - 0.01, 4), 3], y: [yc - bh, yc + bh], band, off: 0.01, ...gm, nu: 10, nv: 1 });
     }
   }
   B.patch({ s: [fs(W * 0.39, 3), 3], y: [yff + 0.04, yff + 0.072], band: [0, 6], off: 0.004, cls: C.TRIM, color: UNDER, nu: 6, nv: 1 });

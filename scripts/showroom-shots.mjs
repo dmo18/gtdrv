@@ -11,7 +11,7 @@
 // clipped text on tiles and the detail line, repeated browsing with resource
 // counts (geometries and textures back to where they were), and the fuel
 // gauge at four levels on the street (a stand-in game.fuel with the economy's
-// view() shape). Usage: node scripts/showroom-shots.mjs [--sizes 915x412,640x360] [--quick]
+// view() shape). Usage: node scripts/showroom-shots.mjs [--sizes 915x412,640x360] [--quick] [--only id,id]
 import { createRequire } from 'node:module';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { buildGame, serve } from './build.mjs';
@@ -25,6 +25,8 @@ try {
 const ai = process.argv.indexOf('--sizes');
 const sizes = (ai > 0 ? process.argv[ai + 1] : '568x320,640x360,844x390,915x412').split(',').map((s) => s.split('x').map(Number));
 const out = 'build/showroom';
+const oi = process.argv.indexOf('--only'); // only these cars up close (lab candidates), e.g. --only suv,sedan
+const only = oi > 0 ? process.argv[oi + 1].split(',') : null;
 const quick = process.argv.includes('--quick'); // every fourth car up close (the checks per car are the same)
 mkdirSync(out, { recursive: true });
 await buildGame();
@@ -109,6 +111,7 @@ try {
     let prevSum = -1;
     for (let i = 0; i < ids.length; i++) {
       const id = ids[i], paint = i % 12, finish = i % 4;
+      if (only && !only.includes(id)) continue;
       if (quick && i % 4 && !['sunchaser', 'tidewinder', 'nightheron', 'keyrunner', 'ember-428'].includes(id)) continue;
       await page.evaluate(([car, p, f]) => { const it = window.__rw.interiors; it.back(); it.pick(car); it.pickPaint(p); it.pickFinish(f); }, [id, paint, finish]);
       await page.waitForTimeout(900);

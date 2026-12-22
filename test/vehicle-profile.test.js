@@ -44,8 +44,11 @@ test('a fitted recipe uses the production chassis, cabin and ratios', async () =
 
 test('fitted hoods drop to production height; dims-only fits keep the design body', async () => {
   const seed = Buffer.alloc(32, 7);
-  const sedan = recipe('luxury-sedan', 'refresh-sedan', 0, seed, 'Brigham', 1, {...await measureProduction('sedan'), specId: 'sedan'});
-  assert.ok(sedan.noseDrop > .1 && sedan.noseDrop <= .2);
+  const prod = await measureProduction('sedan');
+  const sedan = recipe('luxury-sedan', 'refresh-sedan', 0, seed, 'Brigham', 1, {...prod, specId: 'sedan'});
+  // The generator's hood (0.11 m over its belt) comes down to the production hood.
+  assert.ok(sedan.noseDrop > 0 && sedan.noseDrop <= .2);
+  assert.ok(Math.abs(sedan.belt + .11 - sedan.noseDrop - prod.hood) < .002, `hood ${prod.hood}, belt ${sedan.belt}, drop ${sedan.noseDrop}`);
   const fit = {...await measureProduction('tidewinder'), specId: 'tidewinder', dimsOnly: true};
   const t = recipe('suv', 'refresh-tidewinder', 0, seed, 'Tidewinder', 1, fit);
   const plain = recipe('suv', 'refresh-tidewinder', 0, seed, 'Tidewinder', 1);
