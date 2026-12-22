@@ -52,6 +52,9 @@ renders under `game/`.
   minivan, muscle car and van lost their category; they need category-specific
   construction (the V6 engine in `scripts/vehicle-lab-v6/` already has bed,
   box and category gates).
+- Fieldhand, Cartway and Homestead were rebuilt with the panel kit
+  (`scripts/panel-kit/`, one shape per category, no Blender). D approved all
+  three on 2026-12-22 (`docs/approvals/pickup-van-minivan-panel-ded4a2d.jpg`).
 
 ## Response to the second review (2026-12-21 evening)
 
@@ -109,6 +112,25 @@ tyre radius of it (the cage's wheel-well liner, hidden by the tyre; the side
 views show both wheels centred), and the hood-drop test checks the hood comes
 down to the measured production height instead of a fixed drop.
 
+## Sedan base (2026-12-22, D chose "New sedan base body")
+
+D rejected the reworked Shoreline, Avenel and taxi as "British, odd edges".
+Causes found with `cage_diag.py` stages A to E:
+- Crumpled nose corners came from stage B (`build_body`): the plan sweep
+  used y/HW unclamped, so the haunch flare pushed a lump into each corner,
+  and the face rake ran in a narrow z band that folded it. `smoothEnds`
+  clamps the sweep and rakes the whole face height; `sweep` sets its size.
+- A dimple behind each headlamp: the front haunch fell away ahead of the
+  wheel. `fenderRun` carries the fender on to the corner.
+- The soft old shape is the shared SUV template. Sedan base options:
+  `shoulderCrease`, `beltCrease` (crisp full-length lines), a level `belt`,
+  `dome` 0, `tumble` (less rounded cabin), longer hood via `ws`, lower
+  `noseLift`/`tailLift`, plus `noseTaper`/`tailTaper`, `creaseFade`,
+  `capCrease`. A `wide` face gives a broad grille with thin corner lamps.
+All options are per design in `cage_designs.json`; designs without them build
+exactly as before. Local experiments: `CAGE_FRAME='{...}'` merges frame
+overrides (`cage_diag.py <out> --stages E`).
+
 ## Still open
 
 - Tallgrass: approved, held. D chose 1.72 m (2026-12-21), but the spec
@@ -119,3 +141,16 @@ down to the measured production height instead of a fixed drop.
   The 1.72 m spec stays in `scripts/blender-kit/spec-patches.json` until then.
 - Real-phone frame rate, load time and memory: emulator results only so far.
 - Taxi checkers at medium and far levels (shared reduction, LOD owner).
+
+## Curve cars (2026-12-22, after D rejected the sedan base as "very angular and British. Unfinished.")
+
+Shoreline, Avenel and the taxi left the cage. Each is now its own drawing
+for the trimmed-surface builder of the Kestrel thread (`coupe.py`):
+`scripts/blender-kit/design_{avenel,cab,shoreline}.py`, built with
+`CAR=<name> python scripts/blender-kit/curvecar.py --out build/blender-kit/<name>.json`,
+then `pack.mjs`, `fit-check.mjs` and `trial.mjs` as before. `coupe.py` gained
+two guarded additions here: `mats` (a car's own materials) and `open` (open
+top: windshield band only, cabin tub, no roof; `well` sets the wheel-well
+depth). Marlow builds byte-identical with and without them. Fit passes for
+all three (taxi height is the listed roof-sign exception). Candidates only:
+nothing is promoted until D approves each look.

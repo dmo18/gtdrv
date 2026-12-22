@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 11:30 UTC, release record 0.58.70 by the integration owner,
+**Last updated:** 2026-12-22 17:25 UTC, release record 0.58.71 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-22 11:30 UTC) | **0.58.70**, Android code 236, merge `0c3f79b` (release PR 302): Coral Motors heading stays whole at 568x320 (Tune button puts the car name on a second line below 680 px); UI sweep run 51027762319 green at all six sizes. Every check green (the merge run's unit tests passed on one re-run: rewards.test.js "A3 finish ... does not allocate" saw heap +2.08 MB on the runner, 5/5 local passes, not touched by this diff). Previous: 0.58.69 Coral Motors memory check waits for models and shared underglow plane, 0.58.68 taxi check band. Open: smoke 80 m/s stream check fails at random on slow runners (CPU-bound, not a player defect on target phones); D asked whether to count work instead of the clock |
+| Live (verified on the site 2026-12-22 17:22 UTC) | **0.58.71**, Android code 237, merge `c75f300c` (release PR 309): look codes (304), South Beach gameplay fixes (312), cloud saves off until configured (308), rewarded videos in the test build only and off by default (305) with Codex's release guard 3a99660 (Ads Lab run 51089197025 green: test ads cannot be packaged for release, default release bundle clean), store screenshots (307), smoke 80 m/s check counts work not the clock, `hud-drive` baselines updated (PR 315, D approved 15:23 UTC). Known red on the live code, not from this release: South Beach content `jobs (delivery)` (61 shader programs, budget 60; fix PR 316 in 0.58.72), `jobs (getaway)` (Busted at 70.2 s; gameplay fixes thread traces it), `opening (844x390)` (34 s on runners, 13 to 14 s locally; untraced). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -61,6 +61,12 @@ and publishes PR 256; no version bump from this thread.
 Play Lab evidence came from lab-only branch `play-lab/cage-candidates`
 (deleted after; runs listed on the review page). Taxi checkers at medium and
 far levels: fixed in 0.58.68 (`decalBands` in `src/render/lablod.js`), covers the reworked Blender taxi too.
+
+## Pickup, van and minivan bodies (thread "Rebuild Fieldhand, Cartway and Homestead vehicles", 2026-12-22)
+Branch `claude/project-thread-xcxxc6`, PR 306. Owns `scripts/panel-kit/**` and the
+`fieldhand`, `cartway`, `homestead` models. D approved all three (card, 2026-12-22
+14:26 UTC); promoted on the branch, not live. Integration owner publishes; no version
+bump here. Not measured: phone frame time. Known: far-level fronts slightly ragged on Low.
 
 ## Coral Motors: one car everywhere, new showroom (thread "Coral Motors revamp", 2026-12-21)
 - Branch `claude/project-thread-fiy5ad`, built on the Tuning branch above (merge that first).
@@ -126,10 +132,17 @@ far levels: fixed in 0.58.68 (`decalBands` in `src/render/lablod.js`), covers th
 | Codex | independent review of shortlisted candidates and the directive's engine questions | on request |
 
 ## Vehicle candidates
+Coupe generator (PR 310, branch `claude/project-thread-t84a3a`, thread
+"Rebuild Kestrel, Redtail and Marlow cars"): D approved Kestrel and Redtail on
+2026-12-22 14:33 UTC ("Others approved"); both promoted on that branch
+(headers cite `docs/approvals/<car>-coupe-08e0123.jpg`). Marlow: first drawing
+rejected ("ugly"), redrawn as a fastback, approved on the card 15:21 UTC and
+promoted (`docs/approvals/marlow-coupe-6ea95a5.jpg`). Visual baselines for
+sports, muscle and compact need a proposal at release.
 Index and verdicts: `docs/VEHICLE_REVIEW.md` on PR 215's branch
 (`claude/project-thread-lylb80`). Approved and promoted 2026-12-20: Tern
 Roadster, Merlin RS, Cartway. Held: Brigham, Surfline 24, Wake Dart, Gator
-Copter, Avenel, Marlow, Fieldhand, Ironbark. Rejected for more engineering:
+Copter, Avenel, Marlow, Ironbark. Rejected for more engineering:
 Kestrel, Redtail, Keyrunner, Ember 428, Voltline GT (production is better;
 do not regenerate unchanged).
 
@@ -182,3 +195,14 @@ do not regenerate unchanged).
    Ocean Drive start, then cut shared materials and duplicate programs.
 4. Repo size: `docs/preview` (about 415 MB) out of the routine checkout,
    proposal to D before any deletion.
+
+## Curve cars: Avenel, taxi, Shoreline (thread claude/project-thread-5nund4, 2026-12-22 15:40 UTC)
+- D called the three redrawn bodies good (2026-12-22 15:23 UTC, "These are good."); interiors moved to
+  claude/project-thread-g5yd0g (owns `src/render/carinterior.js`).
+- Promoted on this branch: `src/render/models/{avenel,cab,shoreline}.gen.js` from
+  `scripts/blender-kit/design_<car>.py` via `curvecar.py` (builder `coupe.py`, shared with PR 310).
+  Approval sheets `docs/approvals/{avenel,cab,shoreline}-curve-650fed2.jpg`.
+- This thread owns `design_{avenel,cab,shoreline}.py`, `curvecar.py`, `cage.py`, `cage_designs.json`.
+  `coupe.py` edits go through the Kestrel thread (claude/project-thread-t84a3a).
+- Visual regression will differ for these three (intended): needs a baseline proposal.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
