@@ -411,10 +411,14 @@ function driveSummary() {
 // Pure: the garbage collections between the trace marks `label`-0 and `label`-1.
 // events: trace events (MinorGC, MajorGC with args.usedHeapSizeBefore / After, and the marks).
 export function gcStats(events, label) {
-  const mark = (k) => { const e = events.find((x) => x.name === 'rwpc-' + label + '-' + k); return e ? e.ts : null; };
-  const a = mark(0), b = mark(1);
-  if (a === null || b === null) return null;
-  const gcs = events.filter((e) => (e.name === 'MinorGC' || e.name === 'MajorGC') && e.ph === 'X' && e.ts >= a && e.ts <= b).sort((x, y) => x.ts - y.ts);
+  const m0 = events.find((x) => x.name === 'rwpc-' + label + '-0'), m1 = events.find((x) => x.name === 'rwpc-' + label + '-1');
+  if (!m0 || !m1) return null;
+  const a = m0.ts, b = m1.ts;
+  // Only the thread that made the marks (the page's main thread): a worker's
+  // collections (the car body worker still busy in play) are another heap,
+  // and mixed in they made the bytes allocated jump between the two.
+  const own = (e) => m0.tid === undefined || e.tid === undefined || (e.tid === m0.tid && e.pid === m0.pid);
+  const gcs = events.filter((e) => (e.name === 'MinorGC' || e.name === 'MajorGC') && e.ph === 'X' && e.ts >= a && e.ts <= b && own(e)).sort((x, y) => x.ts - y.ts);
   let minor = 0, major = 0, pause = 0, worst = 0, alloc = 0, last = null;
   const majors = [];
   for (const e of gcs) {
