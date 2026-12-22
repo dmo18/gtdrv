@@ -39,6 +39,10 @@ android {
     }
     sourceSets {
         main.java.srcDirs += "src/ads${adsMode}/java"
+        if (adsMode == 'test') {
+            debug.manifest.srcFile 'src/adstest/AndroidManifest.xml'
+            release.manifest.srcFile 'src/adstest/AndroidManifest.xml'
+        }
     }
     signingConfigs {
         release {

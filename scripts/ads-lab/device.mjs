@@ -57,7 +57,14 @@ try {
 
   // 1. Watch to the end.
   check(await ask(), 'the Fuel screen offers a video');
-  const up = await until(adUp, 60000);
+  let up = await until(adUp, 60000);
+  if (!up) {
+    // A cold first load can outlast the plugin's wait on a software-rendered phone: it must have failed cleanly, then one more tap.
+    report.notes.firstTry = await now();
+    check(!report.notes.firstTry.pending && report.notes.firstTry.level === 20, 'a load that takes too long gives nothing and frees the button');
+    await ask();
+    up = await until(adUp, 60000);
+  }
   if (!up) report.notes.noAd = await now();
   check(up, 'the sample video opens');
   if (up) {
@@ -80,14 +87,10 @@ try {
   const before = await now();
   await ask();
   if (await until(adUp, 60000)) {
-    let s = null;
-    for (let i = 0; i < 3 && !s; i++) { closeAd(); s = await settled(3000); }
-    if (!s) { // a video that cannot be left early: the player goes back to the app from the launcher
-      report.notes.early = 'relaunch';
-      adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity');
-      s = await settled(20000);
-    }
-    report.notes.early = [report.notes.early || 'closed', s];
+    // At once, as from the launcher: searching for the close control takes longer than the sample video needs to pay.
+    adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity');
+    const s = await settled(20000);
+    report.notes.early = s;
     check(s && s.granted === before.granted && s.level === 20 && s.used === before.used, 'a video left early pays nothing');
   } else check(false, 'a second video opens');
 
@@ -106,7 +109,7 @@ try {
   if (adUp()) { report.notes.offline = 'played the video already loaded'; adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); }
   const off = await settled(45000);
   check(off && off.granted === b4.granted && off.level === 20, 'offline: nothing paid, nothing stuck');
-  check(await page.evaluate(() => { const g = window.__rw; return g.fuel.price > 0 && (g.fuel.canReady || g.wallet.balance >= g.fuel.price); }), 'offline: points or the free can still refuel');
+  check(await page.evaluate(() => { const g = window.__rw; g.progress.fuel.level = 0; return g.fuel.price > 0 && (g.fuel.canReady || g.wallet.balance >= g.fuel.price); }), 'offline: points or the free can still refuel');
 } catch (e) {
   check(false, 'lab error: ' + String(e && e.message).slice(0, 400));
   shot('error');

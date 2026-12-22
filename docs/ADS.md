@@ -21,7 +21,7 @@ shown. Rules and limits: `src/core/rewarded.js`, `docs/ECONOMY.md`.
 | Device check on GitHub | `.github/workflows/ads-lab.yml`, `scripts/ads-lab/` |
 
 - Nothing is asked of Google until the player taps a video button. Then:
-  consent where the law requires it, load (up to 20 s), play.
+  consent where the law requires it, load (a few seconds; given up after 30), play.
 - Going back to driving while a video loads gives it up: no form or video can
   open over play (`tick()`, called from the fuel system's step).
 - Only the SDK's earned-reward callback pays, once. Closed early, failed, offline

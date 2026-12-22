@@ -43,7 +43,7 @@ public class RewardedAdsPlugin extends Plugin {
     private static final String UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
     private static final String TAG = "RewardedAds";
     private static final long CONSENT_MS = 15_000;
-    private static final long LOAD_MS = 20_000;
+    private static final long LOAD_MS = 30_000; // the first load of a session is the slow one; the player can leave any time
     private static final long FRESH_MS = 55L * 60 * 1000; // a loaded ad expires after an hour
     private static final long LOST_MS = 3_000;
 
