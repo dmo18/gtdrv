@@ -351,7 +351,7 @@ test('fleet: the sixteen classes and the work pickup, each with a spec, an inven
   const V = VEHICLE_SPECS;
   const m = V.midsize, u = V.suv, p = V.crewcab;
   assert.ok(m.length >= 4.8 && m.wheelBase >= 2.8 && m.width >= 1.84);
-  assert.ok(u.length >= 5.2 && u.height >= 1.85 && u.width >= 2.0);
+  assert.ok(u.length >= 5.2 && u.height >= 1.7 && u.width >= 2.0); // D 2026-12-22: the Tallgrass sits at 1.72 m
   assert.ok(p.length >= 5.8 && p.wheelBase >= 3.6 && p.height >= 1.9);
   // (The compact, the sedan, the taxi, the police car and the box truck keep
   // the footprint the chassis tests of other systems were tuned on.)
@@ -641,7 +641,7 @@ test('fleet: the driver sits on the left; the eye point in the spec is in the ca
   // Sedan eye low, the sports car lowest, the SUV and pickup high, trucks
   // and buses higher.
   const E = (id) => VEHICLE_SPECS[id].eye.y;
-  assert.ok(E('midsize') < 1.3 && E('suv') > 1.5 && E('crewcab') > 1.5 && E('sports') < E('midsize'));
+  assert.ok(E('midsize') < 1.3 && E('suv') > 1.4 && E('crewcab') > 1.5 && E('sports') < E('midsize'));
   assert.ok(E('truck') > 2 && E('semi') > 2.2 && E('schoolbus') > 1.8 && E('citybus') > 1.8);
 });
 

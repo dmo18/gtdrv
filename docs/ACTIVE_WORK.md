@@ -44,10 +44,9 @@ six stay production.
 D approved Tallgrass, Sandpiper and Brigham (card, 2026-12-22 00:48 UTC).
 Sandpiper and Brigham are promoted on this branch (src/render/models, headers
 cite `docs/approvals/<car>-cage-c36a867.jpg`); all unit tests, lint and smoke
-pass. Tallgrass is approved but held: at 1.72 m the spec height also drives
-handling (`tallK`: 0.81 to 1.0 turn grip), chase camera and cockpit dash, so
-D was asked whether to keep the SUV feel. Its 1.72 m spec stays in
-`scripts/blender-kit/spec-patches.json` until then. Integration owner merges
+pass. Sandpiper and Brigham live in 0.58.66 (PR 256). Tallgrass: D chose the sportier
+feel at 1.72 m (2026-12-22 02:28 UTC); promoted in a follow-up PR (car grip,
+lower chase camera; Causeway XL keeps 1.92 m in `specialty.js`). Integration owner merges
 and publishes PR 256; no version bump from this thread.
 Play Lab evidence came from lab-only branch `play-lab/cage-candidates`
 (deleted after; runs listed on the review page). Taxi checkers at medium and

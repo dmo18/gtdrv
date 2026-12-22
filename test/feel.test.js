@@ -257,9 +257,11 @@ test('chase camera: 60 mph is seen from further back, lower and wider than 20 mp
     const b = steady(chase, cam, 60, dt, 8);
     assert.ok(Math.abs(b.gap - a.gap) < 0.02 && Math.abs(b.sense.dist - a.sense.dist) < 0.02 && Math.abs(b.fov - a.fov) < 0.05, `frames of ${dt.toFixed(4)} s: gap ${b.gap.toFixed(3)} against ${a.gap.toFixed(3)}`);
   }
-  // A tall body keeps the camera up (it would look into the tailgate): an SUV nearly all of it, a truck all.
+  // A tall body keeps the camera up (it would look into the tailgate): a crew cab nearly all of it, a truck all.
+  // (The Tallgrass, 1.72 m since D's 2026-12-22 choice, now takes about half the drop.)
   const yOf = (id) => steady(chase, cam, 60, 1 / 60, 8, createVehicle(id, 0, 0, 0)).y;
-  assert.ok(Math.abs(yOf('sports') - rows[60].y) < 0.02 && yOf('suv') > rows[60].y + 0.4 && Math.abs(yOf('truck') - rows[0].y) < 0.02);
+  assert.ok(Math.abs(yOf('sports') - rows[60].y) < 0.02 && yOf('crewcab') > rows[60].y + 0.4 && Math.abs(yOf('truck') - rows[0].y) < 0.02);
+  assert.ok(yOf('suv') > rows[60].y + 0.1 && yOf('suv') < yOf('crewcab'), 'the Tallgrass camera sits between a car and a crew cab');
   // First person and the walker get none of it.
   chase.setMode('foot');
   assert.equal(steady(chase, cam, 10, 1 / 60, 3).sense.pull, 0);

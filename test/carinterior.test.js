@@ -324,7 +324,8 @@ test('per class: low cowl in cars, a taller dash in SUVs and pickups, a flat whe
   assert.equal(lookOf(VEHICLE_SPECS.sedan), LOOKS.low);
   assert.equal(lookOf(VEHICLE_SPECS.schoolbus), LOOKS.big);
   const eyeOf = (id) => { const { cab } = cabinOf(VEHICLE_SPECS[id]); return eyePoint(VEHICLE_SPECS[id], cab); };
-  assert.ok(eyeOf('suv').y > eyeOf('sedan').y + 0.2 && eyeOf('pickup').y > eyeOf('sedan').y + 0.2, 'SUV and pickup sit higher');
+  // The Tallgrass sits lower since D's 2026-12-22 choice (1.72 m), still clearly above a sedan.
+  assert.ok(eyeOf('suv').y > eyeOf('sedan').y + 0.15 && eyeOf('pickup').y > eyeOf('sedan').y + 0.2, 'SUV and pickup sit higher');
 });
 
 test('gauge atlas: two round dials with ticks and numbers (mph and rpm), a stitched seam, the screen', () => {

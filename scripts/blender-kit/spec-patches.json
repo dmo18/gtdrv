@@ -1,4 +1,3 @@
 {
-  "_doc": "Spec changes that ship only together with a promoted cage model (the integration owner applies them in the promotion commit, never before). The lab applies them to its throwaway candidate tree. suv: D chose 2026-12-21 to keep the Tallgrass at 1.72 m (Codex advice), so height drives the collision cylinder, seat and markers, and the driver's eye sits 0.28 m under the roof as before.",
-  "suv": { "height": 1.72, "eye": { "x": -0.15, "y": 1.44, "z": -0.4 } }
+  "_doc": "Spec changes that ship only together with a promoted cage model, in the promotion commit, never before. The lab applies them to its throwaway candidate tree. Empty: the suv height 1.72 m and eye y 1.44 shipped with the Tallgrass promotion (D 2026-12-22, sportier feel chosen)."
 }
