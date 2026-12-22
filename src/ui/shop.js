@@ -1,4 +1,5 @@
 import { ensureUiTokens, backButton } from './tokens.js';
+import { LOADING } from '../systems/adctx.js';
 // The buy panel of a walk-in place (docs/DESIGN_SB.md D2): the car showroom
 // and the clothing shop. It only draws what core/shopstock.js panelView
 // says and reports taps; the weapons keep the wallet's own Shop panel
@@ -351,7 +352,7 @@ export function createShopPanel(uiRoot, handlers) {
         b.dataset.finish = String(i);
         finishEls.push(b);
       });
-      vidBtn = button('rw-store-vid', finishes, '', () => { if (handlers.onVideo) { vidBtn.disabled = true; handlers.onVideo(); } });
+      vidBtn = button('rw-store-vid', finishes, '', () => { if (handlers.onVideo) { vidBtn.disabled = true; vidBtn.textContent = LOADING; handlers.onVideo(); } });
       vidBtn.dataset.role = 'store-video';
     }
   }

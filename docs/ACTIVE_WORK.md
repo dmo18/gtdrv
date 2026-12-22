@@ -32,6 +32,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: held for later.
 
+## Rewarded videos (thread "Add optional rewarded video ads", 2026-12-22)
+- Branch `claude/project-thread-5jns8w`. Owns `src/core/rewarded.js`, `src/core/nativeads.js`,
+  `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
+  Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
+
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).
 Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow

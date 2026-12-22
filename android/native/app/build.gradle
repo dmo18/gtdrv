@@ -14,6 +14,11 @@ if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
 def sign = { String envName, String propName ->
     System.getenv(envName) ?: signingProps.getProperty(propName)
 }
+// Optional rewarded videos (docs/ADS.md). Off unless asked for: the default app
+// has no ad library and no ad permissions. "test" is Google's sample ads.
+// There is no live mode: that needs the owner's approval and a reviewed change.
+def adsMode = findProperty('palmjackedAds') ?: 'off'
+if (!(adsMode in ['off', 'test'])) throw new GradleException("palmjackedAds must be 'off' or 'test', not '${adsMode}'")
 def storePath = sign('PALMJACKED_KEYSTORE_FILE', 'storeFile')
 
 android {
@@ -31,6 +36,9 @@ android {
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    sourceSets {
+        main.java.srcDirs += "src/ads${adsMode}/java"
     }
     signingConfigs {
         release {
@@ -63,6 +71,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    if (adsMode == 'test') {
+        implementation 'com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0'
+        implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    }
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

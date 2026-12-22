@@ -13,6 +13,11 @@ export function adsOf(game) {
   return p.ads;
 }
 export const today = (game) => (typeof game.adDay === 'function' ? game.adDay() : dayKey(new Date()));
+/** May a video be offered at all: a provider is ready and this is not the testing profile. */
+export const videosOn = (game) => !game.testMode && !!game.ads && typeof game.ads.available === 'function' && game.ads.available();
+/** Why a placement must wait ('' = it can play now), from its { left, waitS }. */
+export const videoWait = (v) => (!(v.left > 0) ? 'none left today' : v.waitS > 0 ? 'ready in ' + Math.ceil(v.waitS / 60) + ' min' : '');
+export const LOADING = 'Loading video...';
 export function adOpts(game, claim = '') {
   return { ads: adsOf(game), day: today(game), claim };
 }

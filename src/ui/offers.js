@@ -12,7 +12,7 @@ import { WEAPONS } from '../core/weapons.js';
 import { GUN_IDS } from '../core/ammo.js';
 import { weaponKey } from '../core/wallet.js';
 import { AD_REWARDED, AD_CANCELED, AD_OFF, AD_BUSY, AD_LIMIT, AD_CLAIMED } from '../core/rewarded.js';
-import { adsOf } from '../systems/adctx.js';
+import { adsOf, videosOn, videoWait, LOADING } from '../systems/adctx.js';
 import { DOUBLE_MAX } from '../systems/wallet.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
@@ -30,8 +30,6 @@ export function videoText(r, done) {
   if (r === AD_CLAIMED) return 'That bonus was already taken.';
   return 'No video right now. Points always work.';
 }
-
-const videosOn = (game) => !game.testMode && !!game.ads && typeof game.ads.available === 'function' && game.ads.available();
 
 /**
  * Tracks the last paid job as game.bonus ({ claim, points, name } or null) and
@@ -117,9 +115,10 @@ export function registerOfferScreens(game) {
     if (allPrice <= 0) fill.disabled = true;
     body.appendChild(fill);
     if (allPrice > 0 && all.video.offered) {
-      const left = all.video.left > 0 && !(all.video.waitS > 0);
-      const vid = button(left ? 'Watch a video: fill every gun free' : 'Video refill: ' + (all.video.left > 0 ? 'ready in ' + Math.ceil(all.video.waitS / 60) + ' min' : 'none left today'), 'rw-menu-btn', () => {
+      const wait = videoWait(all.video);
+      const vid = button(wait ? 'Video refill: ' + wait : 'Watch a video: fill every gun free', 'rw-menu-btn', () => {
         vid.disabled = true;
+        msg.textContent = LOADING;
         ammo.refillWithVideo().then((r) => {
           vid.disabled = false;
           msg.textContent = videoText(r, 'Every gun filled. Thanks for watching.');
@@ -127,7 +126,7 @@ export function registerOfferScreens(game) {
         });
       });
       vid.dataset.role = 'ammo-video';
-      if (!left) vid.disabled = true;
+      if (wait) vid.disabled = true;
       body.appendChild(vid);
     }
     body.appendChild(msg);
@@ -151,6 +150,7 @@ export function registerOfferScreens(game) {
     body.appendChild(h('p', 'rw-menu-dim', 'Optional: one video adds the same again to your points. Records and medals stay as you earned them.'));
     const vid = button('Watch a video: +' + fmt(b.points) + ' pts', 'rw-menu-btn rw-menu-primary', () => {
       vid.disabled = true;
+      msg.textContent = LOADING;
       game.wallet.doubleReward(b.claim, b.points).then((r) => {
         vid.disabled = false;
         msg.textContent = videoText(r, 'Doubled. Thanks for watching.');

@@ -1199,6 +1199,7 @@ export function createMenu(root, game, economy) {
     const box = h('div');
     fillAbout(document, box, {
       version: version || 'dev',
+      ads: game.ads,
       // Hold the autosave so the page-hide save cannot write the old game back.
       onReset: () => { if (game.session && game.session.hold) game.session.hold(true); fullResetAndReload(); },
       // The testing profile's Unlimited money option takes effect at once (never outside the profile).

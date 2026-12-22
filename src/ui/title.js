@@ -17,6 +17,7 @@
 // the pause menu shows the same content on its About screen.
 import { fillMapPicker, switchMap } from './mappicker.js';
 import { ensureUiTokens } from './tokens.js';
+import { nativeAds } from '../core/nativeads.js';
 import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
 import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
@@ -40,7 +41,11 @@ export function fillAbout(doc, parent, opts = {}) {
   const ver = add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
   add('div', 'rw-about-h', 'Credits');
   add('p', 'rw-about-p', 'Palmjacked is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
-  add('p', 'rw-about-p', 'Palmjacked is free and plays offline. This version shows no ads and sells nothing for real money: cars, weapons and outfits cost points you earn by playing.', 'about-offline');
+  // An app built with test ads (docs/ADS.md) says so; every other build has no ads at all.
+  const ads = opts.ads && opts.ads.present ? opts.ads : null;
+  add('p', 'rw-about-p', ads
+    ? 'Palmjacked is free and plays offline. This test version can show an optional video for a reward, only when you ask for one, and sells nothing for real money: everything can be earned by playing.'
+    : 'Palmjacked is free and plays offline. This version shows no ads and sells nothing for real money: cars, weapons and outfits cost points you earn by playing.', 'about-offline');
   add('div', 'rw-about-h', 'Map');
   add('p', 'rw-about-p', MAP_CREDIT, 'about-map');
   add('p', 'rw-about-p rw-about-dim', 'The map is built from OpenStreetMap data, used under the Open Database License (ODbL).');
@@ -48,7 +53,14 @@ export function fillAbout(doc, parent, opts = {}) {
   add('div', 'rw-about-h', 'Names');
   add('p', 'rw-about-p', 'Streets and neighborhoods carry their real names from the map. Landmark, hotel and business names are invented. Palmjacked is not affiliated with any place shown.', 'about-names');
   add('div', 'rw-about-h', 'Privacy');
-  add('p', 'rw-about-p', 'Palmjacked makes no network requests while you play. Your progress and settings are saved on this phone only.', 'about-privacy');
+  add('p', 'rw-about-p', ads
+    ? 'Your progress and settings are saved on this phone only. If you ask for a video, Google\'s ad service is contacted and receives data such as your IP address and device identifiers. Never ask for one and it is never contacted.'
+    : 'Palmjacked makes no network requests while you play. Your progress and settings are saved on this phone only.', 'about-privacy');
+  if (ads && ads.privacyNeeded) {
+    const b = add('button', 'rw-about-link', 'Ad privacy choices', 'about-ad-privacy');
+    b.type = 'button';
+    b.onclick = () => { ads.privacyOptions(); };
+  }
   const a = add('a', 'rw-about-link', 'Privacy page', 'about-privacy-link');
   a.href = PRIVACY_PAGE;
   a.target = '_blank';
@@ -256,7 +268,7 @@ export function createTitle(doc) {
     top.append(t, close);
     const body = doc.createElement('div');
     body.className = 'rw-aboutbody';
-    fillAbout(doc, body, { version: verEl ? verEl.textContent : '' });
+    fillAbout(doc, body, { version: verEl ? verEl.textContent : '', ads: nativeAds() });
     box.append(top, body);
     aboutBox.appendChild(box);
     boot.appendChild(aboutBox);

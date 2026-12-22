@@ -28,6 +28,7 @@
 // points to the car.
 // Each place has a pin on both maps (the bag icon in the shop's sign color);
 // route(id) sets the map's destination to its door.
+import { videosOn } from './adctx.js';
 import { createCollisionWorld } from '../world/collision.js';
 import { planPlaces, walkReach } from '../world/sbplaces.js';
 import {
@@ -388,7 +389,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
   function paintPanel() {
     if (!panel || !panelOpen || !inside) return;
     // The economy's own offer for each car when it has one (core/offers.js via game.wallet.offer).
-    const offer = game.wallet && typeof game.wallet.offer === 'function' ? game.wallet.offer : null;
+    const all = game.wallet && typeof game.wallet.offer === 'function' ? game.wallet.offer : null;
+    // No video button where no video can play (a browser, the default app, offline, the testing profile).
+    const offer = all && !videosOn(game) ? (key) => { const o = all(key); o.videos = null; return o; } : all;
     const t = tuneTarget();
     panel.show(panelView(inside.id, wal(), total(), sel, wornPaint(sel), wornFinish(sel), offer, advState()), inside.id === 'clothing' ? SWATCHES : null, { tune: t ? VEHICLE_SPECS[t.specId].label : '' });
   }
