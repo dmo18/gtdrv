@@ -785,6 +785,134 @@ function clearOfBody(lamp, body, cap) {
   return lamp;
 }
 
+// Check bands and other rows of small dark squares along the flanks (the
+// taxi: 30 squares a side, about 12 cm each) collapsed to a few stray
+// triangles at the Low and distant levels, so the band vanished (D
+// 2026-12-22, taxi). Each cluster of small flat trim or livery squares
+// facing sideways is drawn there as one band: the rectangle around the
+// cluster in its plane, in its average shade. When the squares fill the
+// band (black and white checks) it keeps their color; when they are dark
+// squares on the paint, it is the paint darkened by their share. Two
+// triangles per band, reserved from the body.
+const DECAL_AREA = 0.015, DECAL_MIN = 6, DECAL_GAP = 0.06, DECAL_ASPECT = 4;
+function decalBands(body) {
+  const P = body.position, I = body.index, K = body.cls, C = body.color;
+  if (!K) return [];
+  // Small flat islands of dark trim or livery (each square its own island;
+  // corners welded to 1 mm).
+  const isDecal = (k) => k === 1 || k === 2;
+  const nv = P.length / 3, root = new Int32Array(nv);
+  for (let i = 0; i < nv; i++) root[i] = i;
+  const find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) root[Math.max(a, b)] = Math.min(a, b); };
+  const weld = new Map();
+  for (let t = 0; t < I.length; t += 3) {
+    if (!isDecal(K[I[t]])) continue;
+    for (let j = 0; j < 3; j++) {
+      const k = I[t + j], key = Math.round(P[k * 3] * 1000) + ',' + Math.round(P[k * 3 + 1] * 1000) + ',' + Math.round(P[k * 3 + 2] * 1000);
+      if (weld.has(key)) join(k, weld.get(key)); else weld.set(key, k);
+    }
+    join(I[t], I[t + 1]); join(I[t], I[t + 2]);
+  }
+  const isl = new Map();
+  for (let t = 0; t < I.length; t += 3) {
+    if (!isDecal(K[I[t]])) continue;
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2];
+    const vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, ar = Math.hypot(nx, ny, nz) / 2;
+    const r = find(I[t]);
+    let s = isl.get(r);
+    if (!s) isl.set(r, (s = { r, area: 0, n: [0, 0, 0], col: [0, 0, 0], verts: new Set(), lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] }));
+    s.area += ar; s.n[0] += nx / 2; s.n[1] += ny / 2; s.n[2] += nz / 2;
+    for (const k of [I[t], I[t + 1], I[t + 2]]) {
+      s.verts.add(k);
+      for (let j = 0; j < 3; j++) { s.col[j] += (C[k * 3 + j] * ar) / 3; s.lo[j] = Math.min(s.lo[j], P[k * 3 + j]); s.hi[j] = Math.max(s.hi[j], P[k * 3 + j]); }
+    }
+  }
+  const sq = [...isl.values()].filter((s) => s.area > 1e-6 && s.area < DECAL_AREA && Math.hypot(...s.n) > 0.9 * s.area).sort((a, b) => a.r - b.r);
+  for (const s of sq) { const l = Math.hypot(...s.n); s.u = s.n.map((x) => x / l); }
+  // Clusters: same facing, gaps under DECAL_GAP.
+  const grp = sq.map((_, i) => i);
+  const gf = (i) => { while (grp[i] !== i) i = grp[i] = grp[grp[i]]; return i; };
+  for (let i = 0; i < sq.length; i++) for (let j = i + 1; j < sq.length; j++) {
+    const A = sq[i], B2 = sq[j];
+    if (A.u[0] * B2.u[0] + A.u[1] * B2.u[1] + A.u[2] * B2.u[2] < 0.9) continue;
+    let gap = 0;
+    for (let k = 0; k < 3; k++) gap = Math.max(gap, A.lo[k] - B2.hi[k], B2.lo[k] - A.hi[k]);
+    if (gap < DECAL_GAP) { const x = gf(i), y = gf(j); if (x !== y) grp[Math.max(x, y)] = Math.min(x, y); }
+  }
+  const clusters = new Map();
+  sq.forEach((s, i) => { const g = gf(i); if (!clusters.has(g)) clusters.set(g, []); clusters.get(g).push(s); });
+  const bands = [];
+  for (const list of clusters.values()) {
+    if (list.length < DECAL_MIN) continue;
+    const nSum = [0, 0, 0], col = [0, 0, 0], lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    let area = 0;
+    const verts = [];
+    for (const s of list) {
+      area += s.area;
+      for (let j = 0; j < 3; j++) { nSum[j] += s.n[j]; col[j] += s.col[j]; lo[j] = Math.min(lo[j], s.lo[j]); hi[j] = Math.max(hi[j], s.hi[j]); }
+      for (const k of s.verts) verts.push(k);
+    }
+    const nl = Math.hypot(...nSum), n = nSum.map((v) => v / nl);
+    // On the flanks only: rows of slats in a grille or a vent read as
+    // openings, not as paint, and stay with the collapse.
+    if (Math.abs(n[2]) < 0.8) continue;
+    const ax = Math.abs(n[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0];
+    const u = [n[1] * ax[2] - n[2] * ax[1], n[2] * ax[0] - n[0] * ax[2], n[0] * ax[1] - n[1] * ax[0]];
+    const ul = Math.hypot(...u); u[0] /= ul; u[1] /= ul; u[2] /= ul;
+    const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+    const pts = verts.sort((a, b) => a - b).map((k) => ({ k, a: P[k * 3] * u[0] + P[k * 3 + 1] * u[1] + P[k * 3 + 2] * u[2], b: P[k * 3] * v[0] + P[k * 3 + 1] * v[1] + P[k * 3 + 2] * v[2] }));
+    const sa = pts.reduce((q, p) => [Math.min(q[0], p.a), Math.max(q[1], p.a), Math.min(q[2], p.b), Math.max(q[3], p.b)], [Infinity, -Infinity, Infinity, -Infinity]);
+    const w = sa[1] - sa[0], h = sa[3] - sa[2];
+    // A band is long and thin; a grille or a vent grid is left to the collapse.
+    if (!(Math.min(w, h) > 0) || Math.max(w, h) < DECAL_ASPECT * Math.min(w, h)) continue;
+    const fill = Math.min(1, area / (w * h));
+    const want = [[sa[0], sa[2]], [sa[1], sa[2]], [sa[1], sa[3]], [sa[0], sa[3]]];
+    const corners = want.map(([wa, wb]) => {
+      let best = pts[0], bd = Infinity;
+      for (const p of pts) { const d = (p.a - wa) ** 2 + (p.b - wb) ** 2; if (d < bd) { bd = d; best = p; } }
+      const depth = P[best.k * 3] * n[0] + P[best.k * 3 + 1] * n[1] + P[best.k * 3 + 2] * n[2];
+      return [0, 1, 2].map((j) => wa * u[j] + wb * v[j] + depth * n[j]);
+    });
+    const avg = col.map((x) => x / area);
+    // Squares that fill the band keep their own shade (class LIVERY); sparse
+    // dark squares darken the paint instead (class PAINT multiplies by it).
+    const luma = 0.2126 * avg[0] + 0.7152 * avg[1] + 0.0722 * avg[2];
+    const shade = fill > 0.85 ? avg : Array(3).fill(1 - fill + fill * luma);
+    bands.push({ lo, hi, n, corners, color: shade, cls: fill > 0.85 ? 1 : 0 });
+  }
+  return bands;
+}
+
+// A level's body with each band's stray livery triangles removed and the
+// band drawn over it (lifted 4 mm, moved clear of the body, kept inside the
+// level's box).
+function bandLevel(B, bands) {
+  if (!bands.length) return B;
+  const P = B.position, I = B.index, K = B.cls, keep = [];
+  const inBand = (t) => {
+    if (K[I[t]] !== 1 && K[I[t]] !== 2) return false;
+    const c = [0, 1, 2].map((j) => (P[I[t] * 3 + j] + P[I[t + 1] * 3 + j] + P[I[t + 2] * 3 + j]) / 3);
+    return bands.some((b) => c.every((x, j) => x >= b.lo[j] - 0.01 && x <= b.hi[j] + 0.01));
+  };
+  for (let t = 0; t < I.length; t += 3) if (!inBand(t)) keep.push(I[t], I[t + 1], I[t + 2]);
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i++) { lo[i % 3] = Math.min(lo[i % 3], P[i]); hi[i % 3] = Math.max(hi[i % 3], P[i]); }
+  const pos = [], nor = [], col = [], cls = [], idx = [];
+  for (const b of bands) {
+    const position = Float32Array.from(b.corners.flat()), normal = Float32Array.from(b.corners.flatMap(() => b.n));
+    clearOfBody(lift({ position, normal }, 0.004), { position: P, index: Uint32Array.from(keep) }, 0.08);
+    for (let i = 0; i < position.length; i++) position[i] = Math.min(hi[i % 3], Math.max(lo[i % 3], position[i]));
+    const base = pos.length / 3;
+    for (let h = 0; h < 4; h++) { pos.push(position[h * 3], position[h * 3 + 1], position[h * 3 + 2]); nor.push(...b.n); col.push(...b.color); cls.push(b.cls); }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+  return merged([{ ...B, index: Uint32Array.from(keep) },
+    { position: Float32Array.from(pos), normal: Float32Array.from(nor), color: Float32Array.from(col), cls: Float32Array.from(cls), index: Uint32Array.from(idx) }]);
+}
+
 export function reduceFleet({ body, glass, lamps, wheel, at }) {
   const lampN = LEVELS.map((t) => Math.round(t * LAMP_SHARE)), wheelN = LEVELS.map((t) => Math.floor((t * WHEEL_SHARE) / at.length));
   // One collapse per part for all its levels (each level continues the last,
@@ -792,7 +920,11 @@ export function reduceFleet({ body, glass, lamps, wheel, at }) {
   // and the wheel down from full detail twice, most of a model's time.
   const W = wheelN.map((t) => roundWheel(wheel, t));
   // The body takes what the lamps and the round wheels leave of each level.
-  const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - (W[i].index.length / 3) * at.length)]);
+  // Bands of livery squares take two triangles each at Low and distant.
+  const gb = gather([body]);
+  const bands = decalBands({ position: gb.pos, index: gb.idx, cls: gb.cls, color: gb.col }), bandN = [0, 2 * bands.length, 2 * bands.length];
+  const [near, ...B] = collapseLevels([body, glass], [LAB_NEAR_TRIS, ...LEVELS.map((t, i) => t - lampN[i] - bandN[i] - (W[i].index.length / 3) * at.length)]);
+  for (const i of [1, 2]) B[i] = bandLevel(B[i], bands);
   // The medium level keeps a collapse of the lamps (182 triangles hold their
   // shape); the Low and distant levels draw their outlines.
   const Lp = collapseLevels([lamps], lampN), islands = lampIslands(lamps);
