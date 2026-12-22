@@ -49,7 +49,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Local audit on 0.58.71 (wall, solid, parked, building corners, 78 m/s Low stream drive): clean.
   Fixed: Tag Alley had a yard wall down its length and drive-through dumpster and crates.
 - Fixed (second commit, same PR 324): buildings on drawn asphalt or a sidewalk. `miami.js` `trimPaved`
-  (after the nominal-strip trims in `placeBox`) pulls a box off `ground.js` baseAt 1 and 2; `nearPaved`
+  (after the nominal-strip trims in `placeBox`) pulls a box off `ground.js` baseAt 1 and 2 (its own ground, never the city's: reusing it made street tiles dearer while driving and failed smoke's 80 m/s row); `nearPaved`
   picks the few boxes to ask (drawn curb by `junctions.js` eoff, or a junction nearby). South Beach 6 on
   road and 34 on sidewalk to 0 and 2; 8,932 boxes kept. Re-pinned `test/regions.test.js` (whole box,
   Downtown, South, South Beach; nodes and edges unchanged). Build budget limits untouched.

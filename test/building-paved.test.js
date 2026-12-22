@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
-import { createGround, groundOf } from '../src/world/ground.js';
+import { groundOf } from '../src/world/ground.js';
 
 const city = regionCity('south-beach');
 
@@ -31,18 +31,4 @@ test('South Beach: no building box stands on a carriageway; sidewalks are clear 
   assert.ok(walk.length <= 2, `on a sidewalk: ${walk.join('; ')}`);
   for (const q of walk) assert.ok(+q.split(': ')[1].split(' ')[0] <= 12, q);
   assert.equal(city.buildings.length, 8932, 'the trim drops no building');
-});
-
-test('the ground made for the trim is the city\'s own ground, point for point', () => {
-  const A = groundOf(city), B = createGround(city);
-  assert.notEqual(A, B);
-  const b = city.bounds;
-  let n = 0;
-  for (let x = b.x0 + 1.3; x < b.x1; x += 9.7) {
-    for (let z = b.z0 + 0.9; z < b.z1; z += 8.3) {
-      n++;
-      if (A.baseAt(x, z) !== B.baseAt(x, z) || A.groundAt(x, z) !== B.groundAt(x, z) || A.surfaceAt(x, z) !== B.surfaceAt(x, z)) assert.fail(`ground differs at ${x.toFixed(1)}, ${z.toFixed(1)}`);
-    }
-  }
-  assert.ok(n > 100000);
 });

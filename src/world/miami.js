@@ -24,7 +24,7 @@ import { placeRamps } from './stunts.js';
 import { settleStreetPropsLater } from './streetscape.js';
 import { applyStreetKit } from './sbkit.js';
 import { lazyField } from './lazy.js';
-import { createGround, adoptGround } from './ground.js';
+import { createGround } from './ground.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_SEED } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
 
@@ -3885,7 +3885,8 @@ export function createMiamiCity(data, opts = {}) {
   // ground first, until no point of its outline PAVED_IN m in from the wall
   // is on a carriageway or a sidewalk (ground.js baseAt 1, 2). False when
   // the box gets under 3 m. The ground is made from the streets alone, at
-  // the first box asked about, and only the boxes nearPaved names are
+  // the first box asked about (the build's own: the city makes its ground
+  // when it is whole, as before), and only the boxes nearPaved names are
   // (a ground cell costs more than the test: every street-side box asked
   // doubled this stage of the build). What nearPaved leaves is a box up to
   // 0.4 m onto a 2.2 m sidewalk on a plain block side.
@@ -5518,8 +5519,6 @@ export function createMiamiCity(data, opts = {}) {
       spotDrops.push(r.x, r.z, r.r + 6, 0);
     }
   }
-  // The ground trimPaved made is the city's (the same streets: equal at every point, test/building-paved.test.js).
-  if (pavedG) adoptGround(city, pavedG);
   lap('places.ramps');
   if (S.secrets) {
     const sec = placeSecrets(city, S.secrets);
