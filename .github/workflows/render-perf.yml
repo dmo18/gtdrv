@@ -22,7 +22,6 @@ on:
       - 'src/render/carbody.js'
       - 'src/render/effects.js'
       - 'src/render/castblob.js'
-      - 'src/world/netpack.js'
       - 'src/systems/mapui.js'
 permissions:
   contents: read

@@ -36,7 +36,6 @@ import { createTreeBatch, TREE_STRIDE } from './treebatch.js';
 import { fillCollision, attachLotCollision, LOT_KEEP_SHAPES } from '../world/collision.js';
 // The game's lot layer lets go of far lots on a long drive (memory).
 const LOT_KEEP = Object.freeze({ keepShapes: LOT_KEEP_SHAPES });
-import { decodeNet, netGrid } from '../world/netpack.js';
 import { makeMaterials, COL, addSurfaces, addBlock, drawnGroundY, realLand, realJunctionJob, realEdgeJob, netRoadsJob, orientedQuad, ROAD_PIECE } from './citymesh.js';
 import { groundFn } from '../world/ground.js';
 import { cityPatch, cityFade, patchCityMaterials, CITY_U } from './citypatch.js';
@@ -723,15 +722,6 @@ export function buildRealCity(city, collision, opts = {}) {
   const bx0 = city.bounds.x0, bz0 = city.bounds.z0;
   const NX = Math.ceil((city.bounds.x1 - bx0) / TILE), NZ = Math.ceil((city.bounds.z1 - bz0) / TILE);
   const NT = NX * NZ;
-  // The net's bytes from the build (world/maps.js), read against this grid.
-  if (city.netBytes && !city.netPack) {
-    try {
-      city.netPack = decodeNet(city.netBytes, netGrid(city.bounds, TILE, NET_BOX));
-    } catch {
-      city.netPack = null; // flooded while driving instead
-    }
-    city.netBytes = null;
-  }
   const tileOf = (x, z) => {
     const i = Math.max(0, Math.min(NX - 1, Math.floor((x - bx0) / TILE)));
     const j = Math.max(0, Math.min(NZ - 1, Math.floor((z - bz0) / TILE)));
@@ -1073,7 +1063,7 @@ export function buildRealCity(city, collision, opts = {}) {
     if (city.roadGeo) {
       nets: for (let z = t.z0; z < t.z1; z += NET_BOX) {
         for (let x = t.x0; x < t.x1; x += NET_BOX) {
-          if (sliced && netLate && !city.netPack && !netCache.has(x + ',' + z + ',' + Math.min(t.x1, x + NET_BOX) + ',' + Math.min(t.z1, z + NET_BOX) + ',2')) { t.netLater = true; break nets; }
+          if (sliced && netLate && !netCache.has(x + ',' + z + ',' + Math.min(t.x1, x + NET_BOX) + ',' + Math.min(t.z1, z + NET_BOX) + ',2')) { t.netLater = true; break nets; }
           // The flat and the raised net in slices of their own; the quads
           // are kept (netCache), so a tile drawn again does not flood again.
           for (let kind = 1; kind <= 2; kind++) {

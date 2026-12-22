@@ -1707,11 +1707,8 @@ export function* netRoadsJob(city, B, x0, z0, x1, z1, kinds = 3, cache = null, o
   for (let kind = 1; kind <= 2; kind++) {
     if (!(kinds & kind)) continue;
     let Q = NETQ;
-    // The net made at build time (world/netpack.js), where the map has one.
-    const made = city.netPack ? city.netPack.ask(x0, z0, x1, z1, kind) : null;
-    const key = cache && !made ? x0 + ',' + z0 + ',' + x1 + ',' + z1 + ',' + kind : '';
-    if (made) Q = made.quads;
-    else if (cache && cache.has(key)) Q = cache.get(key);
+    const key = cache ? x0 + ',' + z0 + ',' + x1 + ',' + z1 + ',' + kind : '';
+    if (cache && cache.has(key)) Q = cache.get(key);
     else if (over && G.netQuadsJob) {
       // (Its own list: another box may use NETQ between the slices.)
       Q = [];
@@ -1728,7 +1725,7 @@ export function* netRoadsJob(city, B, x0, z0, x1, z1, kinds = 3, cache = null, o
       if (over && kind === 2 && over()) yield 'net';
       const xa = Q[k], za = Q[k + 1], xb = Q[k + 2], zb = Q[k + 3], mx = (xa + xb) / 2, mz = (za + zb) / 2;
       if (kind === 1) B.asphalt.at(mx, mz).flat(xa, za, xb, zb, NET_Y, COL.junction);
-      else if (made ? made.lawn[k >> 2] : over ? yield* betweenMediansJob(G, xa, za, xb, zb, over) : betweenMedians(G, xa, za, xb, zb)) B.grass.at(mx, mz).flat(xa, za, xb, zb, CURB_H - 0.004, COL.lawn);
+      else if (over ? yield* betweenMediansJob(G, xa, za, xb, zb, over) : betweenMedians(G, xa, za, xb, zb)) B.grass.at(mx, mz).flat(xa, za, xb, zb, CURB_H - 0.004, COL.lawn);
       else B.sidewalk.at(mx, mz).flat(xa, za, xb, zb, CURB_H - 0.004, COL.sidewalk);
       n++;
     }
@@ -1739,7 +1736,7 @@ export function* netRoadsJob(city, B, x0, z0, x1, z1, kinds = 3, cache = null, o
 // (0.13.3) A raised net quad with a median band beside it (the gap
 // between the two bands of a divided road, a jagged pale seam down a
 // planted median before): drawn as lawn. Probes 0.6 m out of each side.
-export function betweenMedians(G, xa, za, xb, zb) {
+function betweenMedians(G, xa, za, xb, zb) {
   const mx = (xa + xb) / 2, mz = (za + zb) / 2, hx = (xb - xa) / 2 + 0.6, hz = (zb - za) / 2 + 0.6;
   return G.surfaceAt(mx - hx, mz) === 3 || G.surfaceAt(mx + hx, mz) === 3 || G.surfaceAt(mx, mz - hz) === 3 || G.surfaceAt(mx, mz + hz) === 3;
 }
