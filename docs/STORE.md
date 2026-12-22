@@ -254,7 +254,8 @@ can get the app removed.
 
 ## Ads
 
-Contains ads: **No.** The app has no advertising SDK and no ad code.
+Contains ads: **No.** The release app has no advertising SDK (a separate test
+build does, never uploaded). What changes when ads go live: `docs/ADS.md`.
 
 ## App access
 

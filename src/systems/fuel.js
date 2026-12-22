@@ -10,13 +10,13 @@
 // menu exists.
 import { defaultFuel, burn, isEmpty, percent, crossedLow, refillPrice, fillUp, canReady, useCan, FUEL_MAX, EMERGENCY_FILL, LOW_AT } from '../core/fuel.js';
 import { createNoAds, createRewardLedger, watchForReward, stepAds, AD_REWARDED, AD_CANCELED, AD_OFF, AD_BUSY, AD_LIMIT } from '../core/rewarded.js';
-import { adOpts, adLeft } from './adctx.js';
+import { adOpts, adLeft, videosOn, videoWait, LOADING } from './adctx.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 
 export function createFuel(game) {
   const ledger = game.adLedger || (game.adLedger = createRewardLedger()); // one video at a time, shared
-  if (!game.ads) game.ads = createNoAds(); // the shipped game: no ad network (core/rewarded.js)
+  if (!game.ads) game.ads = createNoAds(); // no provider given: no videos (core/rewarded.js)
   const reserve = () => {
     const p = game.progress;
     if (!p) return null;
@@ -91,7 +91,7 @@ export function createFuel(game) {
     get empty() { return isEmpty(reserve()); },
     get price() { const f = reserve(); return f ? refillPrice(f) : 0; },
     get canReady() { const f = reserve(); return !!f && canReady(f, canPay(f)); },
-    videoOffered: () => !game.testMode && !!game.ads && game.ads.available(),
+    videoOffered: () => videosOn(game),
     refillWithPoints,
     refillWithVideo,
     emergencyCan,
@@ -99,6 +99,7 @@ export function createFuel(game) {
       const f = reserve();
       if (!f) return;
       if (game.progress.ads) stepAds(game.progress.ads, dt); // the video cooldowns (core/rewarded.js), every placement
+      if (game.ads && game.ads.tick) game.ads.tick(); // the game runs: a video still loading must not open over it
       const pc = percent(f);
       if (pc !== lastPct) { lastPct = pc; if (game.events) game.events.emit('fuel', pc); }
       const p = game.player;
@@ -148,8 +149,10 @@ export function registerFuelScreen(game) {
     if (price <= 0) pts.disabled = true;
     body.appendChild(pts);
     if (price > 0 && fuel.videoOffered()) {
-      const vid = button('Watch a video: free fill up', 'rw-menu-btn', () => {
+      const wait = videoWait(fuel.view().video);
+      const vid = button(wait ? 'Video refill: ' + wait : 'Watch a video: free fill up', 'rw-menu-btn', () => {
         vid.disabled = true;
+        msg.textContent = LOADING;
         fuel.refillWithVideo().then((r) => {
           vid.disabled = false;
           msg.textContent = r === AD_REWARDED ? 'Filled up. Thanks for watching.' : r === AD_CANCELED ? 'Video closed early: no refill, nothing charged.' : r === AD_BUSY ? '' : r === AD_OFF ? 'Videos are off right now. Points always work.' : r === AD_LIMIT ? 'No more video refills for now. Points always work.' : 'No video right now. Points always work.';
@@ -157,6 +160,7 @@ export function registerFuelScreen(game) {
         });
       });
       vid.dataset.role = 'fuel-video';
+      if (wait) vid.disabled = true;
       body.appendChild(vid);
     }
     if (fuel.canReady) {

@@ -1,0 +1,72 @@
+# Optional rewarded videos
+
+What exists, how to test it, and what must happen before a real ad is ever
+shown. Rules and limits: `src/core/rewarded.js`, `docs/ECONOMY.md`.
+
+## Status
+- The game rules (limits, cooldowns, one-time claims, atomic grant) and the
+  offers (fuel, ammo, doubled job points, car and look unlocks) are in the game.
+- The Android connection exists in a **test build only**, with Google's
+  sample video. The website, the default app and the release bundle carry no ad
+  library, ad permission or ad id, and never show a video button.
+- There is **no live mode**. Gradle refuses any value but `off` and `test`.
+
+## How it works
+| Part | File |
+|---|---|
+| Rules, ledger, fake provider for tests | `src/core/rewarded.js` |
+| Provider over the app's plugin | `src/core/nativeads.js` |
+| Plugin (consent, load, show) | `android/native/app/src/adstest/` |
+| Default build, no plugin | `android/native/app/src/adsoff/` |
+| Device check on GitHub | `.github/workflows/ads-lab.yml`, `scripts/ads-lab/` |
+
+- Nothing is asked of Google until the player taps a video button. Then:
+  consent where the law requires it, load (a few seconds; given up after 30), play.
+- Going back to driving while a video loads gives it up: no form or video can
+  open over play (`tick()`, called from the fuel system's step).
+- Only the SDK's earned-reward callback pays, once. Closed early, failed, offline
+  or no consent: nothing given, nothing charged, nothing counted.
+- Grants, counts and claims are written to `progress.ads` in one step, so one save
+  holds all of them. The testing profile never sees or counts a video.
+- Defaults chosen for players from 13: ads rated for teens at most, personalized ads
+  off, location off, SDK crash reports off.
+- SDK: Google Mobile Ads Next-Gen 1.7.0 (the older `play-services-ads` is in
+  maintenance mode) and User Messaging Platform 4.0.0.
+
+## Make the test app
+In `android/`: `npm run sync`, then in `android/native`:
+`./gradlew assembleDebug -PpalmjackedAds=test`. Every video says "Test Ad".
+Never upload this build to a store.
+
+## Before going live (all need D's explicit approval)
+1. D: an AdMob account, the app registered there, one rewarded ad unit per
+   placement, and a consent message under Privacy and messaging (without one,
+   players in Europe and the UK are never shown a video).
+2. D decides: personalized ads or not, and the treatment of players aged 13 to 17.
+   Recommended: keep personalized ads off for everyone.
+3. A reviewed change adds a `live` source folder with the real ids, passed in at
+   build time. Test phones are registered first: tapping live ads can close
+   the account.
+4. Publish `app-ads.txt` on the developer website named in the store listing.
+5. In the same release, change every place that says "no ads":
+   `public/privacy.html`, `docs/STORE.md` (listing, Ads: Yes, Data safety, Advertising ID: Yes,
+   content rating answers) and the About text (its ads wording is in `src/ui/title.js`).
+6. Recheck Google's current Data safety guidance for both SDKs, then run Ads Lab
+   and one check on a real phone.
+
+### Draft for the privacy policy (not published; have it checked before use)
+> Palmjacked offers optional videos. If you choose to watch one, the ad is served by
+> Google AdMob. Google then receives data from your device, such as its IP
+> address, device identifiers including the advertising ID, how you interact with the ad,
+> and diagnostic information, and uses it to deliver and measure ads and prevent fraud. If you never choose a video, the ad
+> service is not contacted. Where the law requires it we ask for your choice
+> first, and you can change it under About, Ad privacy choices.
+
+### Draft Data safety answers (verify against Google's page on the day)
+| Data type | Collected | Shared | Purpose |
+|---|---|---|---|
+| Approximate location (from the IP address) | Yes | Yes | Advertising, analytics, fraud prevention |
+| App interactions | Yes | Yes | Advertising, analytics, fraud prevention |
+| Diagnostics | Yes | Yes | Advertising, analytics, fraud prevention |
+| Device or other IDs | Yes | Yes | Advertising, analytics, fraud prevention |
+Encrypted in transit: yes. Optional: yes, only when the player asks for a video.

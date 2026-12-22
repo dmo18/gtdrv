@@ -136,7 +136,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   banners, loot boxes, excess currencies, or ads during driving, combat or
   missions. Grant only on a confirmed earned-reward callback, with duplicate
   protection, cooldowns, caps and an offline alternative; fake providers in
-  tests (`src/core/rewarded.js`; no real AdMob bridge yet). Fuel and ammo
+  tests (`src/core/rewarded.js`). Android bridge: test build only, Google's
+  sample video, no live mode (`docs/ADS.md`, Ads Lab workflow). Fuel and ammo
   refill with points or a video; essential play works offline without ads.
 - [decision] In-app purchases deferred; PR #1 (Play Billing) parked.
 - [fact] Google Play Games cloud saves: built, tested only with a pretend
