@@ -2553,6 +2553,9 @@ export function lotDressCache(city, dress = dressLot) {
       max = n > 0 ? Math.floor(n) : DRESS_CACHE_MAX;
       while (map.size > max) { map.delete(map.keys().next().value); stats.evicted++; }
     },
+    // Every dressed lot forgotten: the next get dresses it again, to the
+    // same features (a test's defined cold start, realcity.js stream.cold).
+    clear() { map.clear(); },
     // True when lot's features are made (get would not dress it now).
     has(lot) {
       return city.lots === lots && city.garages === garages && map.has(lot.id);

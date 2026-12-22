@@ -1112,7 +1112,20 @@ export function createGround(city) {
     }
     return 0;
   }
-  return { groundAt, baseGroundAt, surfaceAt, surfaceTry, surfaceAtJob, baseAt, roadAt, netQuads, netQuadsJob, fillOf: geo ? fillOf : () => NOFILL_ALL, gapOf: geo ? gapOf : () => NOFILL_ALL, gapAt: geo ? gapAt : () => 0, stats: () => ({ cells: cellE.filter(Boolean).length, W, H }) };
+  // Everything kept from earlier asks forgotten (the net and base lattice
+  // tables, the fill and gap samples, the count to the sliced net's next stop): the answers stay the same, the next
+  // asks cost what first asks cost. For a test that measures from a defined
+  // cold start (render/realcity.js stream.cold). The cell lists stay: an
+  // index, made outside any counted slice.
+  function forget() {
+    netCache.v.fill(-1);
+    netCache1.v.fill(-1);
+    blV.fill(-1);
+    fillCache.fill(null);
+    gapCache.fill(null);
+    probes = 0; // (the sliced net's count to its next stop)
+  }
+  return { forget, groundAt, baseGroundAt, surfaceAt, surfaceTry, surfaceAtJob, baseAt, roadAt, netQuads, netQuadsJob, fillOf: geo ? fillOf : () => NOFILL_ALL, gapOf: geo ? gapOf : () => NOFILL_ALL, gapAt: geo ? gapAt : () => 0, stats: () => ({ cells: cellE.filter(Boolean).length, W, H }) };
 }
 
 // The ground of a city, made once and kept (city.groundAt when the city
