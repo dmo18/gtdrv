@@ -31,9 +31,8 @@ jobs:
         # Cartway and Homestead were rejected for their category (their
         # designs stay in cage_designs.json, production keeps those cars)
         include:
-          - { design: tallgrass, spec: suv, env: '' }
-          - { design: sandpiper, spec: crossover, env: sandpiper }
-          - { design: brigham, spec: sedan, env: brigham }
+          # Tallgrass, Sandpiper and Brigham are live (0.58.66/67) and their
+          # designs are frozen; only the three in rework render now
           - { design: avenel, spec: midsize, env: avenel }
           - { design: shoreline, spec: convertible, env: shoreline }
           - { design: cab, spec: taxi, env: cab }
@@ -188,7 +187,7 @@ jobs:
           mkdir -p out
           : > out/fit.md; fit=0
           node scripts/blender-kit/spec-patches.mjs .   # spec changes that ship with the models (suv 1.72 m)
-          for p in tallgrass:suv sandpiper:crossover brigham:sedan avenel:midsize shoreline:convertible cab:taxi; do
+          for p in avenel:midsize shoreline:convertible cab:taxi; do   # the three in rework (the others are live)
             d=${p%%:*}; s=${p##*:}
             cp "labs/$d-lab-$GITHUB_RUN_ID/candidate/$d.gen.js" "src/render/models/$d.gen.js"
             node scripts/blender-kit/fit-check.mjs "$s" "labs/$d-lab-$GITHUB_RUN_ID/measure.json" "$d" >> out/fit.md || fit=1

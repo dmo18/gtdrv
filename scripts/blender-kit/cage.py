@@ -42,6 +42,8 @@ if os.environ.get('CAGE_DESIGN'):
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cage_designs.json')) as fh:
         DESIGN = json.load(fh)[os.environ['CAGE_DESIGN']]
 T = DESIGN.get('frame', {})          # Tallgrass-frame shape overrides
+if os.environ.get('CAGE_FRAME'):     # experiments: extra frame overrides as JSON
+    T = {**T, **json.loads(os.environ['CAGE_FRAME'])}
 F = DESIGN.get('final', {})          # the real car: box, axles, wheels
 KX = F.get('length', LEN) / LEN
 KY = F.get('width', WID) / WID
@@ -60,6 +62,10 @@ def sm(a, b, t):
 
 
 def haunch(x):
+    if T.get('fenderRun') and x > AX:
+        # the front fender runs on to the nose corner instead of falling away
+        # ahead of the wheel (that left a dimple behind each headlamp)
+        return 1.0 - T['fenderRun'] * sm(AX, 2.66, x)
     return max(math.exp(-((x - a) / float(os.environ.get('HAUNCH_W', '0.8'))) ** int(os.environ.get('HAUNCH_P', '4'))) for a in (AX, -AX))
 
 
@@ -85,7 +91,7 @@ def _kind(x):
 
 def _station(x):
     zf = 0.26 + T.get('noseLift', 0.15) * sm(2.3, 2.66, x) ** 1.5 + T.get('tailLift', 0.17) * sm(-2.3, -2.64, x) ** 1.5
-    k = 1.0 - 0.035 * sm(2.5, 2.66, x) - 0.05 * sm(-2.5, -2.64, x)
+    k = 1.0 - T.get('noseTaper', 0.035) * sm(T.get('noseTaperFrom', 2.5), 2.66, x) - T.get('tailTaper', 0.05) * sm(T.get('tailTaperFrom', -2.5), -2.64, x)
     return (x, zf, k, _kind(x))
 
 
@@ -133,7 +139,10 @@ def profile(x, zf, k, kind):
     hw = HW * k
     zb = belt_z(x)
     zs = zb - 0.17          # shoulder crease (top of the haunch)
-    p = [(0.0, zf), ((hw - 0.2) * k, zf), (hw - 0.05, zf + 0.12), (hw - 0.005 + fl * 0.7, 0.6), (hw + fl, zs), (hw - 0.03, zb)]
+    # the waist point keeps clear of the lifted chin and tail (a fixed 0.6 met
+    # the floor corner there and pinched the nose and tail corners)
+    zw = max(0.6, (zf + 0.12 + zs) / 2) if T.get('waistFollow') else 0.6
+    p = [(0.0, zf), ((hw - 0.2) * k, zf), (hw - 0.05, zf + 0.12), (hw - 0.005 + fl * 0.7, zw), (hw + fl, zs), (hw - 0.03, zb)]
     if kind == 'hood':
         zh = hood_z(x)
         u = _hood_u(x)
@@ -159,7 +168,7 @@ def profile(x, zf, k, kind):
         if kind == 'bl':
             t = (x - BL_B) / (BL_T - BL_B)
             zr = belt_z(BL_B) + 0.06 + (roof_z(BL_T) - belt_z(BL_B) - 0.06) * max(0.0, t)
-        inset = 0.06 + 0.06 * sm(zb, ROOF, zr)       # tumblehome
+        inset = (0.06 + 0.06 * sm(zb, ROOF, zr)) * T.get('tumble', 1.0)       # tumblehome
         p += [(hw - 0.07, zb + 0.03), (hw - inset - 0.03, zr - 0.05), (hw - inset - 0.12, zr), (0.0, zr + 0.02)]
     return p
 
@@ -188,8 +197,9 @@ def build_cage():
         ring = left + right[-2:0:-1]
         zc = sum(v.co.z for v in ring) / len(ring)
         x = ring[0].co.x
+        bulge = T.get('capBulge', 0.0) * (1 if x > 0 else T.get('tailBulgeK', 1.0))
         for t in (0.55, 0.22):
-            inner = [bm.verts.new((x, v.co.y * t,
+            inner = [bm.verts.new((x + math.copysign(bulge * (1 - t * t), x), v.co.y * t,
                                    zc + (v.co.z - zc) * t)) for v in ring]
             n = len(ring)
             for a in range(n):
@@ -201,7 +211,7 @@ def build_cage():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     # creases: rocker (2), shoulder (4), belt (5), glass base (6), roof edge (7)
     cl = bm.edges.layers.float.get('crease_edge') or bm.edges.layers.float.new('crease_edge')
-    CR = {2: 0.9, 4: float(os.environ.get('SH_CR', '0.6')), 5: float(os.environ.get('BELT_CR', '0.7')), 6: 1.0, 7: 0.85}
+    CR = {2: 0.9, 4: float(os.environ.get('SH_CR', T.get('shoulderCrease', 0.6))), 5: float(os.environ.get('BELT_CR', T.get('beltCrease', 0.7))), 6: 1.0, 7: 0.85}
     if T.get('lowerCrease'):            # a lower body-side character line
         CR[3] = T['lowerCrease']
     # crease edges that run along the car at one profile index
@@ -218,7 +228,12 @@ def build_cage():
         if a in vid and b in vid and vid[a] == vid[b] and vid[a] in CR and abs(a.co.x - b.co.x) > 1e-4:
             if vid[a] >= 6 and (vkind[a] in soft or vkind[b] in soft):
                 continue
-            e[cl] = CR[vid[a]]
+            fade = 1.0
+            if T.get('creaseFade') and vid[a] in (3, 4, 5):
+                f0 = T['creaseFade']           # x from which the side creases ease out to the caps
+                xm = max(abs(a.co.x), abs(b.co.x))
+                fade = 1.0 - sm(f0, 2.66, xm)
+            e[cl] = CR[vid[a]] * fade
     # cross creases at the windshield base and the cowl: without them the
     # subdivision spreads the glass-to-hood corner into a broad concave fillet
     # over the rear third of the hood, which bends every reflection into an S
@@ -235,7 +250,7 @@ def build_cage():
         ring = set(rows[idx][0] + rows[idx][1])
         for e in bm.edges:
             if e.verts[0] in ring and e.verts[1] in ring:
-                e[cl] = 1.0
+                e[cl] = T.get('capCrease', 1.0)
     # materials per cage face
     mat_of = {}
     for (f, i, j) in faces:
@@ -538,6 +553,12 @@ def details(body):
         pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.07, zn + 0.01, lya, lyb, 0.018, 12, 6)
         pocket(body, 'grille_pk', 'gloss_black', 1, zn - 0.2, zn + 0.0, L(-0.4, -0.44), L(0.4, 0.44), 0.05, 25, 6, False)
         pocket(body, 'intake_pk', 'gloss_black', 1, 0.47, 0.58, L(-0.5, -0.46), L(0.5, 0.46), 0.05, 25, 4, False)
+    elif face == 'wide':
+        # modern American sedan: a broad grille almost the width of the nose,
+        # thin lamps tucked into its top corners, the mouth merged into it
+        lya, lyb = C(0.54), C(0.8)
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.075, zn + 0.008, lya, lyb, 0.016, 12, 4)
+        pocket(body, 'grille_pk', 'gloss_black', 1, 0.5, zn - 0.02, L(-0.54, -0.5), L(0.54, 0.5), 0.05, 31, 8, False)
     elif face == 'lightbar':
         # midsize: one connected light bar across the nose that thickens into
         # the lamp units at the ends, a wide low mouth (no upright grille)
@@ -605,6 +626,13 @@ def details(body):
             zb = zn - 0.17 + 0.045 * k
             out.append(panel('slat', 'chrome' if k == 3 else 'alu_dark', bvh, 1, zb, zb + 0.008, C(-0.39), C(0.39), 0.03, 23, 1, False))
         out.append(panel('ibar', 'alu_dark', bvh, 1, 0.515, 0.525, C(-0.46), C(0.46), 0.03, 23, 1, False))
+    elif face == 'wide':
+        glow.append(panel('drl', 'head', bvh, 1, zn - 0.006, zn + 0.0, C(0.57), C(0.79), 0.003, 12, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.064, zn - 0.012, C(0.59), C(0.785), 0.004, 6, 2))
+        nb = 6
+        for k in range(nb):                 # fine horizontal bars, chrome frame top and bottom
+            zb = 0.515 + (zn - 0.06 - 0.515) * k / (nb - 1)
+            out.append(panel('slat', 'chrome' if k in (0, nb - 1) else 'alu_dark', bvh, 1, zb, zb + 0.01, C(-0.5), C(0.5), 0.03, 25, 1, False))
     elif face == 'lightbar':
         glow.append(panel('drl', 'head', bvh, 1, zn - 0.009, zn - 0.001, lambda t: 0.012, lambda t: 0.79, 0.003, 30, 1))
         glow.append(panel('lamp', 'head', bvh, 1, zn - 0.046, zn - 0.022, C(0.58), C(0.78), 0.004, 6, 1))
@@ -832,6 +860,9 @@ def side_glass_pillars(body):
     return out
 
 
+SMOOTH_ENDS = bool(T.get('smoothEnds'))
+
+
 def build_body(upto='C', keep_hi=False):
     """The painted shell, stage by stage (diagnostics stop early):
     A subdivided cage, B scaled, swept and raked, C wheel arches cut."""
@@ -853,10 +884,21 @@ def build_body(upto='C', keep_hi=False):
         # plan sweep at the corners and a raked face, front and rear
         for v in ob.data.vertices:
             x, y, z = v.co
+            # smoothEnds: the plan sweep stops growing past the body side (the
+            # haunch flare stood out of it and pushed a lump into each corner)
+            # and the face rakes over its whole height, not in a narrow band
+            # that folded the corner
+            yy = min(1.0, abs(y) / HW) if SMOOTH_ENDS else y / HW
             if x > 1.8:
-                v.co.x -= 0.16 * sm(2.0, 2.7, x) * (y / HW) ** 2 + float(os.environ.get('RAKE', '0.15')) * sm(0.6, 0.86, z) * sm(2.2, 2.7, x)
+                band = sm(0.3, 1.0, z) if SMOOTH_ENDS else sm(0.6, 0.86, z)
+                v.co.x -= T.get('sweep', 0.16) * sm(2.0, 2.7, x) * yy ** 2 + float(os.environ.get('RAKE', T.get('rake', 0.15))) * band * sm(2.2, 2.7, x)
+                # chinTuck: pull the lower nose back instead, an upright face
+                # with its top edge leading (no rounded chin pushed forward)
+                v.co.x -= T.get('chinTuck', 0.0) * (1 - sm(0.3, 0.75, z)) * sm(2.1, 2.7, x)
             if x < -1.9:
-                v.co.x += 0.22 * sm(-1.9, -2.7, x) * (y / HW) ** 2 + 0.12 * sm(0.7, 1.2, z) * sm(-2.2, -2.7, x)
+                band = sm(0.4, 1.25, z) if SMOOTH_ENDS else sm(0.7, 1.2, z)
+                v.co.x += 0.22 * sm(-1.9, -2.7, x) * yy ** 2 + 0.12 * band * sm(-2.2, -2.7, x)
+                v.co.x += T.get('tailTuck', 0.0) * (1 - sm(0.35, 0.8, z)) * sm(-2.1, -2.7, x)
         if sx2 is None:
             xs = [v.co.x for v in ob.data.vertices]
             sx2 = LEN / (max(xs) - min(xs))

@@ -1,0 +1,124 @@
+name: Coupe lab
+# Trimmed-surface bodies (scripts/blender-kit/coupe.py): Kestrel, Redtail and
+# Marlow. One job per car builds the model and renders it in the real game
+# beside production (Normal day and night, chase, Low at each forced detail
+# level); a last job puts all three in one throwaway tree for size fit, the
+# unit tests, Coral Motors and the garage. Evidence only: nothing is promoted
+# without D's approval (CLAUDE.md).
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-t84a3a']
+    paths: ['scripts/blender-kit/coupe.py', 'scripts/blender-kit/coupe_designs.py', '.github/workflows/coupe-lab.yml']
+permissions:
+  contents: write
+concurrency:
+  group: coupe-lab-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  car:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { car: kestrel, spec: sports, title: 'Kestrel  |  mid-engine sports car' }
+          - { car: redtail, spec: muscle, title: 'Redtail  |  muscle coupe' }
+          - { car: marlow, spec: compact, title: 'Marlow  |  compact sport sedan' }
+    env:
+      CAR: ${{ matrix.car }}
+      S: ${{ matrix.spec }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-bpy-5.3.1-scipy
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          python -m pip install bpy==5.3.1 pillow numpy scipy
+          npx playwright install --with-deps chromium
+      - name: Build and measure
+        run: |
+          mkdir -p lab/candidate
+          python scripts/blender-kit/coupe.py --out build/blender-kit/$CAR.json
+          node scripts/blender-kit/pack.mjs $CAR
+          cp build/blender-kit/$CAR.measure.json lab/measure.json
+          cp build/blender-kit/$CAR.gen.js lab/candidate/
+          VIEWS=f3q,r3q,side,front,nose,hip SAMPLES=24 python scripts/blender-kit/coupe.py --studio lab/studio.png
+      - name: Game renders
+        run: |
+          node scripts/blender-kit/trial.mjs $S=$CAR --no-v6 --hours 13,22 --views f3q,side,r3q,front --color 0xd9803a
+          mkdir -p lab/game && cp -r build/kit-trial/shots/kit lab/game/normal && cp -r build/kit-trial/shots/production lab/game/production
+          cp build/kit-trial/shots.json lab/shots-normal.json
+          node scripts/blender-kit/trial.mjs $S=$CAR --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium,far
+          cp -r build/kit-trial/shots/kit lab/game/low
+          for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
+          cp build/kit-trial/shots.json lab/shots-low.json
+          node scripts/blender-kit/perf-table.mjs $CAR lab/shots-normal.json lab/shots-low.json > lab/perf.md
+          cat lab/perf.md lab/measure.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Card
+        run: |
+          sub=$(python -c "import json;m=json.load(open('lab/measure.json'));print(f\"{m['length']:.2f} x {m['bodyWidth']:.2f} x {m['height']:.2f} m  |  {m['trianglesNearAssembled']:,} tris near  |  run $GITHUB_RUN_ID\")")
+          python scripts/blender-kit/card.py lab "$S" "${{ matrix.title }}" "$sub" lab/card.jpg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.car }}-coupe-${{ github.run_id }}
+          retention-days: 14
+          path: lab/
+  together:
+    needs: car
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Setup
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '*-coupe-${{ github.run_id }}'
+          path: labs
+      - name: Candidates into the throwaway tree, size fit
+        run: |
+          mkdir -p out; fit=0
+          for p in kestrel:sports redtail:muscle marlow:compact; do
+            d=${p%%:*}; s=${p##*:}
+            cp "labs/$d-coupe-$GITHUB_RUN_ID/candidate/$d.gen.js" src/render/models/
+            node scripts/blender-kit/fit-check.mjs $s "labs/$d-coupe-$GITHUB_RUN_ID/measure.json" $d >> out/fit.md || fit=1
+          done
+          cat out/fit.md >> "$GITHUB_STEP_SUMMARY"
+          exit $fit
+      - name: Unit tests with the candidates
+        if: always()
+        run: npm run test:ci
+      - name: Smoke test with the candidates
+        if: always()
+        run: npm run smoke
+      - name: Coral Motors
+        if: always()
+        run: |
+          set -o pipefail
+          ok=0
+          node scripts/showroom-shots.mjs --sizes 915x412,640x360 --only sports,muscle,compact 2>&1 | tee out/showroom.log || ok=$?
+          mkdir -p out/showroom && cp build/showroom/*.jpg build/showroom/report.json out/showroom/
+          exit $ok
+      - name: Garage
+        if: always()
+        run: node scripts/garage-shots.mjs --size=915x412 --out=out/garage --tag=candidates --cars=sports,muscle,compact
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: together-coupe-${{ github.run_id }}
+          retention-days: 14
+          path: out/
