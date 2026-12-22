@@ -65,6 +65,21 @@ const shots = {
     camera.lookAt(0, 0.95, 0);
   },
   lineupFar() { shots.lineup(true); },
+  // The body's build, large: one look (?body=<index>) standing from the
+  // front, three-quarter and behind, at a walk and a run from the side, and
+  // from behind at three-quarter. `far` shows the coarse body the same way.
+  body(far = false) {
+    clear();
+    const look = PERSON_PALETTES[+(qs.get('body') || 21)];
+    [0, 0.75, Math.PI, Math.PI / 2, Math.PI / 2, 0.75 - Math.PI].forEach((t, c) => {
+      const m = add(look, 0, (c - 2.5) * 0.95, t, null, c === 3 ? 1.4 : c === 4 ? 5 : 0, c === 3 ? 100 : 97);
+      if (far) m.userData.person.lod.levels[0].distance = 1e9;
+    });
+    camera.fov = 16.5;
+    camera.position.set(7.4, 1.25, 0);
+    camera.lookAt(0, 0.94, 0);
+  },
+  bodyFar() { shots.body(true); },
   heads() {
     clear();
     const all = [PLAYER_BASE, ...PICK.slice(0, 3).map((i) => PERSON_PALETTES[i])];
@@ -134,6 +149,7 @@ const shots = {
 window.shotNames = Object.keys(shots);
 window.shot = (name) => {
   shots[name]();
+  if (name.startsWith('body')) camera.updateProjectionMatrix(); // the other shots keep the 30 degree lens they were approved with
   renderer.render(scene, camera);
   return true;
 };

@@ -398,19 +398,10 @@ export function eyeBody(mesh, on, yaw) {
   mesh.position.z -= Math.sin(yaw) * EYE_BACK;
 }
 
-// Place and animate. `w` is a walker (see entities/onfoot.js) or a
-// pedestrian; `w.act` (core/pedpose.js) picks the clip when it is set.
-export function updatePersonMesh(mesh, w, alpha = 1) {
-  const P = mesh.userData.person;
-  const x = w.px + (w.x - w.px) * alpha;
-  const z = w.pz + (w.z - w.pz) * alpha;
-  const h = w.pheading + angleDiff(w.heading, w.pheading) * alpha;
-  mesh.position.set(x, w.y || 0, z);
-  mesh.rotation.y = -h;
-
-  const o = personPose(mesh, w);
-  const lying = w.life && w.life !== 'ok' && w.life !== 'getup';
-  P.amp = P.anim.move;
+// A clip pose `o` (core/pedanim.js) onto a figure's bones: `P` holds the
+// bones by name and `az`, half the shoulder width. The skinned body and the
+// far crowd's rig (render/crowd.js) both use it, so the two move alike.
+export function poseBones(P, o, lying = false) {
   P.legL.rotation.z = o.legL;
   P.legR.rotation.z = o.legR;
   P.kneeL.rotation.z = o.kneeL;
@@ -437,6 +428,22 @@ export function updatePersonMesh(mesh, w, alpha = 1) {
   P.armL.position.x = sx - tz;
   P.armR.position.x = sx + tz;
   P.armL.position.y = P.armR.position.y = sy + (lying ? 0 : o.breath * 0.006);
+}
+
+// Place and animate. `w` is a walker (see entities/onfoot.js) or a
+// pedestrian; `w.act` (core/pedpose.js) picks the clip when it is set.
+export function updatePersonMesh(mesh, w, alpha = 1) {
+  const P = mesh.userData.person;
+  const x = w.px + (w.x - w.px) * alpha;
+  const z = w.pz + (w.z - w.pz) * alpha;
+  const h = w.pheading + angleDiff(w.heading, w.pheading) * alpha;
+  mesh.position.set(x, w.y || 0, z);
+  mesh.rotation.y = -h;
+
+  const o = personPose(mesh, w);
+  const lying = w.life && w.life !== 'ok' && w.life !== 'getup';
+  P.amp = P.anim.move;
+  poseBones(P, o, lying);
   if (w.arms) applyArms(mesh, P, w);
   if (w.life === 'down' || w.life === 'out') {
     // limbs flung out while lying down
