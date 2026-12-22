@@ -390,7 +390,8 @@ test('full wheel held 1 s (Arcade / Standard): strong at every speed, still plan
   arcade(() => {
     for (const id of FIVE) {
       const spec = V.VEHICLE_SPECS[id], k = V.tallK(spec);
-      if (id === 'sedan' || id === 'sports') assert.equal(k, 1, `${id} is a low car`);
+      // D 2026-12-22: the 1.72 m Tallgrass drives sportier, with a car's full grip.
+      if (id === 'sedan' || id === 'sports' || id === 'suv') assert.equal(k, 1, `${id} is a low car`);
       else assert.ok(k >= PLAYER_TURN.tallK[0] && k <= PLAYER_TURN.tallK[1], `${id}: tall body scale ${k.toFixed(3)}`);
       for (const mph of [...PLAYER_TURN.speeds, 60, 90, 120]) {
         const r = fullWheel(V, id, mph);
