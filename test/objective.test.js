@@ -134,3 +134,20 @@ test('the road arrows follow the turn pill: guiding for a chosen goal, not for a
   for (let i = 0; i < 30; i++) o.fixedUpdate(1 / 60);
   assert.equal(o.guiding, true);
 });
+
+test('a map pin reached by boat, plane or helicopter arrives once and clears; a mission goal is the mission\'s to end', () => {
+  for (const mode of ['boat', 'plane', 'heli']) {
+    const toasts = [];
+    const game = { player: { x: 0, z: 0, mode, vehicle: { heading: 0, speed: 5 } }, camHeading: 0, paused: false, waypoint: { x: 400, z: 0 }, hud: { toast: (t) => toasts.push(t) } };
+    const o = createObjective(game);
+    for (let i = 0; i < 30; i++) o.fixedUpdate(1 / 60);
+    assert.ok(game.waypoint, mode + ': still on the way');
+    game.player.x = 380;
+    for (let i = 0; i < 30; i++) o.fixedUpdate(1 / 60);
+    assert.equal(game.waypoint, null, mode);
+    assert.deepEqual(toasts, ['You have arrived'], mode);
+    game.missions = { objective: { x: 380, z: 0, label: 'Deliver' } };
+    for (let i = 0; i < 30; i++) o.fixedUpdate(1 / 60);
+    assert.equal(toasts.length, 1, mode);
+  }
+});

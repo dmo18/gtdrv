@@ -241,6 +241,7 @@ export function createSession(game, storage) {
         }
         v.color = starterPaint(c.spec, c.color);
         v.health = Math.max(1, c.health * spec.health);
+        v.bought = c.bought === true;
         v.wrecked = false;
         v.asleep = false;
         if (air && !moved) {
@@ -306,6 +307,7 @@ export function createSession(game, storage) {
     p.heading = car.heading;
     p.wanted = 0;
     if (game.police && game.police.heat) resetHeat(game.police.heat, 3);
+    if (game.map && game.map.clearWaypoint) game.map.clearWaypoint(); // the last game's destination
     game.progress.session = null;
     saveProgress(storage, game.progress);
     quietAt(car.x, car.z);
@@ -531,6 +533,7 @@ export function createSession(game, storage) {
       },
     })
     : null;
+  if (prompt) game.travelPrompt = prompt;
   function padCheck() {
     const p = game.player;
     const pads = city.travelPads;

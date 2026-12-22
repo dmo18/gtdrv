@@ -50,6 +50,12 @@ export function createTravelPrompt(doc, { onYes, onStay }) {
       el.append(p, row);
       doc.body.appendChild(el);
     },
+    // The same as a tap on Stay (Android Back).
+    stay() {
+      if (!el) return;
+      this.hide();
+      if (onStay) onStay();
+    },
     hide() {
       if (el) el.remove();
       el = null;

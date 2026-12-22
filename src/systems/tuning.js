@@ -11,7 +11,7 @@ import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
   partsOf, kitOf, fit, statView, kitView,
 } from '../core/tuning.js';
-import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName, lookFinish } from '../core/custom.js';
 import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { applyKit, keepKit } from '../render/tunekit.js';
@@ -137,12 +137,13 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   }
 
   /** What the screen shows now (also read by tests). */
+  const ownPaint = () => (carV && Number.isFinite(carV.color) ? carV.color : -1); // the paint code the car itself carries
   function view() {
     const base = VEHICLE_SPECS[specId];
     const t = tuneFor(specId);
     const bal = balance();
     const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, finish: 0, wheels: 0 };
-    const fin = look.finish | 0;
+    const fin = lookFinish(look, ownPaint());
     // Each part: its icon, and its state in words (the tile shows the level pips or the choice).
     const parts = partList(base).map((id) => {
       const icon = UPGRADES[id].icon;
@@ -234,7 +235,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     } else if (game.custom) {
       // Paint and wheels are free looks: on at once (game.custom keeps them).
       if (sel === 'paint') game.custom.set(specId, 'paint', (i | 0) - 1);
-      else if (sel === 'finish') game.custom.set(specId, 'finish', i | 0);
+      else if (sel === 'finish') game.custom.setFinish(specId, i | 0, ownPaint());
       else game.custom.set(specId, 'wheels', i | 0);
       if (!(game.player && game.player.vehicle)) previewMesh();
     }

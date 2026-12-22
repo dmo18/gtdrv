@@ -26,7 +26,7 @@
 // run (test/sidejobs.test.js drives it with a fake game). Only the South
 // Beach map has side jobs and trophies.
 import {
-  SIDE_IDS, SIDE_NAMES, SIDE_NEEDS, SIDE_BUTTON, SIDE_SEED, OFFER_SPEED, FARE_MIN_M, FARE_MAX_M, HIT_MIN,
+  shiftPay, SIDE_IDS, SIDE_NAMES, SIDE_NEEDS, SIDE_BUTTON, SIDE_SEED, OFFER_SPEED, FARE_MIN_M, FARE_MAX_M, HIT_MIN,
   SHIFT_AHEAD_MIN, SHIFT_AHEAD_MAX, SHIFT_LIMIT, MOST_WANTED,
   createFareRun, startStreak, nextFare, createFareFacts, stepFare,
   createShiftRun, startShift, nextCar, createShiftFacts, stepShift, shiftPace, shiftEscorts, shiftSpec,
@@ -297,7 +297,7 @@ export function createSideJobs(game, opts = {}) {
     SF.inPatrol = isPatrol(playerCar());
     const r = stepShift(shift, SF, dt);
     if (r === 'stopped') {
-      const pts = shift.total - (stats.cars.length ? stats.cars[stats.cars.length - 1].sum : 0);
+      const pts = shiftPay(shift.n - 1);
       pay(pts, 'Getaway stopped');
       stats.cars.push({ n: shift.n, pts, sum: shift.total, t: +shift.t.toFixed(1), rams, wrecked: SF.wrecked });
       toast(STOPPED_LINE + pts, 2.5, 'score');

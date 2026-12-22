@@ -6,6 +6,7 @@ import { PAINT_COLORS, GARAGE_CARS_MAX, GARAGE_DEFS } from '../world/garages.js'
 import { ADVENTURE_DEFS } from '../world/adventures.js';
 import { regionsAt, GARAGE_MARGIN } from '../world/regions.js';
 import { specOf } from '../core/garage.js';
+import { codeRgb } from '../core/custom.js';
 import { nextStep, stepsDone } from '../core/explore.js';
 import { mapName, adventureRegion } from '../core/travel.js';
 
@@ -56,7 +57,7 @@ const CSS = `
 }
 `;
 
-const hex = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+const hex = (c) => '#' + codeRgb(c >>> 0).toString(16).padStart(6, '0');
 const labelOf = (spec) => { const s = specOf(spec); return s ? s.label : spec; };
 
 function injectStyle() {

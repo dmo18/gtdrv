@@ -116,6 +116,8 @@ export function paintCode(rgb, finish = 0, decal = 0) {
 }
 export const codeRgb = (code) => code % CODE_FINISH;
 export const codeFinish = (code) => Math.floor(code / CODE_FINISH) % 16;
+/** The finish a car shows: its look's, else (its own paint, no finish picked) the one its paint code came with. */
+export const lookFinish = (look, base) => look.finish || (look.paint < 0 && base >= 0 ? codeFinish(base) : 0);
 export const codeDecal = (code) => Math.floor(code / CODE_DECAL) % 8;
 
 // The story's two paint codes (DESIGN_PLAY.md 3.3): the Varga Special (Pip's

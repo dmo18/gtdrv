@@ -389,6 +389,16 @@ export function createChaseCamera(camera) {
         const c = collision.canopyAt(target.x + bx * d, target.z + bz * d, ty, CANOPY_PAD);
         if (c && (!low || c < low)) low = c;
       }
+      // On foot a canopy between the camera and the walker hides them whole
+      // (the first mission ends at a hotel door behind a cafe umbrella): the
+      // sight line is looked along too, and the camera goes under the shade.
+      if (modeKey === 'foot' && !low) {
+        const eye = baseY + mode.lookHeight;
+        for (let d = CANOPY_LOOK; d < curDist; d += CANOPY_LOOK) {
+          const c = collision.canopyAt(target.x + bx * d, target.z + bz * d, eye + (ty - eye) * (d / curDist), CANOPY_PAD);
+          if (c && (!low || c < low)) low = c;
+        }
+      }
       if (low && ty > low - CANOPY_PAD) ty = Math.max(baseY + mode.lookHeight, low - CANOPY_PAD);
     }
     if (snap || !haveLast) {
