@@ -6,12 +6,12 @@
  "wheelRadius": 0.345,
  "bodyLength": 4.9,
  "bodyWidth": 1.86,
- "mirrorWidth": 1.731,
+ "mirrorWidth": 1.732,
  "triangles": {
-  "body": 17732,
+  "body": 18478,
   "glass": 1984,
   "lamps": 222,
   "wheel": 2171
  },
- "trianglesNearAssembled": 28622
+ "trianglesNearAssembled": 29368
 }
