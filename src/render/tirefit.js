@@ -11,11 +11,12 @@
 // Linear shades (the rubber class of vehiclemats.js floors them at 0.014): the sidewall, its raised
 // lettering, the rim protector, the shoulder, the tread's blocks (two, turn about) and its grooves.
 const g = (v) => [v, v, v * 1.06];
+const fin = Number.isFinite;
 const WALL = g(0.021), LETTER = g(0.06), GUARD = g(0.034), EDGE = g(0.027);
 const BLOCK = [g(0.04), g(0.026)], GROOVE = g(0.008);
 export const TIRE_MIN_TRIS = 60; // a lighter tire (the mid distance wheel) is left as it is
 
-/** The tire of a wheel: { tris (its triangle count), keep (index list without it), ri, ro, z0, z1 }, or null. */
+/** The tire of a wheel: { tris (its triangle count), keep (index list without it), ri, ro, z0, z1, bz (the least z of the outer bead) }, or null. */
 export function findTire(w, rubber) {
   const p = w.pos, c = w.cls, ix = w.idx;
   let ro = 0;
@@ -55,7 +56,26 @@ export function findTire(w, rubber) {
   }
   if (tris < TIRE_MIN_TRIS || ro - ri < 0.02 || z1 - z0 < 0.04) return null;
   ri = Math.min(rim, ro - 0.02);
-  return { tris, keep, ri, ro, z0, z1 };
+  // The rim's edge, as what is left shows it: how far out its face stands, its color and its class.
+  // A rim is a polygon (16 to 20 sides drawn, 30 to 48 modeled, an uneven ring once reduced) inside a
+  // round tire, and the eye reads the wheel by that edge: retire() lays a round lip over it.
+  let edge = 0, lip = -Infinity;
+  for (let t = 0; t < keep.length; t++) { const r = rad(keep[t]); if (r > edge && r <= ro) edge = r; }
+  const sum = [0, 0, 0], votes = new Map();
+  let n = 0;
+  for (let t = 0; t < keep.length; t++) {
+    const i = keep[t];
+    if (rad(i) < edge - 0.012) continue;
+    if (p[i * 3 + 2] > lip) lip = p[i * 3 + 2];
+    if (dark(i)) continue;
+    sum[0] += k[i * 3]; sum[1] += k[i * 3 + 1]; sum[2] += k[i * 3 + 2]; n++;
+    votes.set(c[i], (votes.get(c[i]) || 0) + 1);
+  }
+  let lipCls = -1;
+  for (const [cl, v] of votes) if (lipCls < 0 || v > votes.get(lipCls)) lipCls = cl;
+  const rimLip = n && edge > ro * 0.4 && fin(lip) ? { r: Math.min(edge, ri), z: Math.min(lip + 0.003, z1), col: [sum[0] / n, sum[1] / n, sum[2] / n], cls: lipCls } : null;
+  const bz = rimLip ? rimLip.z : -Infinity;
+  return { tris, keep, ri, ro, z0, z1, bz, lip: rimLip };
 }
 
 /**
@@ -75,38 +95,55 @@ export function tireSection(rows) {
   const back = rows >= 4 ? 0.76 : 0.94;
   const out = rows >= 4 ? outer.slice() : [[0, 1, 'wall']];
   for (const [z, band] of tread) out.push([1, z, band]);
-  out.push([1, -back, 'wall'], [0, -0.86, '']);
+  // (Two rows: the wall that shows and the tread; the wall under the car is left open, as the reduced wheels had it.)
+  if (rows === 2) out.push([1, -back, '']);
+  else out.push([1, -back, 'wall'], [0, -0.86, '']);
   return out;
 }
 
-/** Segments and rows for a triangle budget: round first, then detail. */
-export function tireCut(budget) {
-  // (Rows here are strips of quads: two triangles a segment each.)
-  for (const [seg, rows] of [[32, 10], [28, 10], [24, 10], [28, 7], [24, 7], [20, 7], [20, 5], [20, 4], [18, 4], [16, 4], [16, 3], [14, 3], [12, 3], [10, 3]]) {
-    if (2 * seg * rows > budget) continue;
-    // Spend what is left on roundness, so a wheel keeps the detail it was given.
-    let n = seg;
-    while (n < 40 && 2 * (n + 2) * rows <= budget) n += 2;
-    return { seg: n, rows };
+/** The fewest sides a tire is made with: under this its outline reads as a polygon on a phone held close. */
+export const TIRE_MIN_SIDES = 32;
+
+/**
+ * Segments and rows for a triangle budget: round first, then detail (the
+ * owner, 0.58.72: "still hexagons, not circles"). Forty sides or more when
+ * the budget has them, never fewer than TIRE_MIN_SIDES: the lightest tire
+ * (two rows, 128 triangles) is made even where the one it replaces was
+ * lighter, down to TIRE_MIN_TRIS. `more` strips of the same sides come out of
+ * the budget too (the rim's lip).
+ */
+export function tireCut(budget, more = 0) {
+  if (budget < TIRE_MIN_TRIS) return null;
+  // (Rows here are strips of quads: two triangles a segment each.) Forty sides or more if that
+  // spends nearly all of the budget; else the most triangles (a wheel keeps the detail it was given).
+  for (const [least, share] of [[40, 0.88], [TIRE_MIN_SIDES, 0]]) {
+    let best = null, most = 0;
+    for (const rows of [10, 7, 5, 4, 3, 2]) {
+      const seg = Math.min(56, Math.floor(budget / (2 * (rows + more)) / 2) * 2), n = 2 * seg * (rows + more);
+      if (seg >= least && n > most) { most = n; best = { seg, rows }; }
+    }
+    if (best && most >= budget * share) return best;
   }
-  return null;
+  return { seg: TIRE_MIN_SIDES, rows: 2 };
 }
 
 /**
  * The wheel with a made tire in place of its own: w is { pos, nor, col,
  * cls, idx } (flat arrays); returns new arrays of the same kind (and `uv`
  * zeros when w has one), or null when the wheel has no tire to replace.
- * Never more triangles than before.
+ * No more triangles than before, but for a tire lighter than the roundest plain one (tireCut).
  */
 export function retire(w, rubber) {
   const t = findTire(w, rubber);
   if (!t) return null;
-  const cut = tireCut(t.tris);
+  // (The rim's lip is one more strip, out of the same budget.)
+  const cut = tireCut(t.tris, t.lip ? 1 : 0);
   if (!cut) return null;
   const { seg } = cut, sec = tireSection(cut.rows);
   const pos = Array.from(w.pos), nor = Array.from(w.nor), col = Array.from(w.col), cls = Array.from(w.cls), idx = t.keep;
   const zc = (t.z0 + t.z1) / 2, h = (t.z1 - t.z0) / 2, sw = t.ro - t.ri;
   const P = sec.map(([r, z]) => [t.ri + sw * r, zc + h * z]);
+  if (t.bz > P[0][1]) P[0][1] = t.bz;
   // A smooth normal at each point of the section (in the r, z plane), away from the tire's core.
   const N = P.map((q, i) => {
     let nr = 0, nz = 0;
@@ -143,6 +180,20 @@ export function retire(w, rubber) {
       }
       if (flip) idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
       else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+  if (t.lip) {
+    // The rim's lip: a round band from just inside the rim's edge out to the bead, proud of the rim's face.
+    const r0 = t.lip.r * 0.93, r1 = P[0][0], z = t.lip.z, zb = P[0][1];
+    for (let i = 0; i < seg; i++) {
+      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2, base = pos.length / 3;
+      for (const [a, r, y] of [[a0, r0, z], [a1, r0, z], [a1, r1, zb], [a0, r1, zb]]) {
+        pos.push(r * Math.cos(a), r * Math.sin(a), y);
+        nor.push(0, 0, 1);
+        col.push(t.lip.col[0], t.lip.col[1], t.lip.col[2]);
+        cls.push(t.lip.cls);
+      }
+      idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
     }
   }
   const out = { pos, nor, col, cls, idx, tris: idx.length / 3, was: w.idx.length / 3, seg, rows: cut.rows };

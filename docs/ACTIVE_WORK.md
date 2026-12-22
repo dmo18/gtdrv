@@ -47,6 +47,10 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   wheel's plain tire band for a made one (tread, grooves, sidewall, same size, never more triangles) through
   `withTire` in `carentry.js` (drawn, authored and lab near wheels); rubber floor in `vehiclemats.js` 0.035 to 0.014
   so tires draw black. This changes every car's wheels: visual baselines need a proposal by the integration owner.
+- Round 3 after D's "Still hexagons, not circles": the made tire is round first (`tireCut`: 32 sides at least,
+  40 to 56 where the budget has them; the lightest is 128 triangles even where the old tire was 96) and lays a
+  round lip over the rim's polygon edge. Drawn wheels +24 to 32 triangles, lab near wheels +96; the Low frame
+  measured in game stayed at 117.7k of 120k. CI budget and visual checks must confirm.
 - Open: Ghostwake has a wing of its own under the kit wing; the video route to those three looks
   (`wallet.videoUnlock`) still has no button (ads are off). Pictures: project files `kit-fit/`.
 - Touches `src/ui/tuning.js`, `src/systems/tuning.js`, `src/render/tunekit.js` (Tuning thread's files; that work shipped in 0.58.71).
