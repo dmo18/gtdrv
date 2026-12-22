@@ -444,6 +444,7 @@ export function createStoryFinale(game) {
   function content(id, stages, start) {
     return {
       stages, start, // the par is the table row's (world/sbstory.js)
+      ride: (s) => (s.key === 'board' ? (id === 'A4' ? a4Car : a5Car) : s.key === 'take' ? van : s.key === 'heli' ? heli : null),
       snapshot(g, W, run, s) {
         stageKey = s.key;
         tick++;

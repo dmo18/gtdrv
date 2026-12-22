@@ -2,7 +2,7 @@
 // vehicle class goes on whatever car of that class they get into. Free, no
 // currency. The rules are core/custom.js; the materials render/vehiclemats.js
 // (only touched when a mesh exists, so the logic runs in node tests).
-import { defaultLook, sanitizeLook, isDefaultLook, unlocked, lookOfKey, LOOK_KEYS, LOOK_SIZE, MAX_LOOKS } from '../core/custom.js';
+import { defaultLook, sanitizeLook, isDefaultLook, unlocked, lookOfKey, LOOK_KEYS, LOOK_SIZE, MAX_LOOKS, PAINT_LIST, codeRgb, codeFinish } from '../core/custom.js';
 import { loopOf, medalCounts } from '../core/records.js';
 import { kindOfSpec } from '../core/garage.js';
 import { applyLook, keepLook } from '../render/vehiclemats.js';
@@ -44,6 +44,16 @@ export function createCustom(game) {
     if (game.events) game.events.emit('progress');
     return true;
   }
+  // The finish of a class whose car is painted `base`. Gloss with the car's own
+  // paint is the default look, which shows the finish the car came with: its
+  // paint is named in the look too, so the pick holds.
+  function setFinish(specId, i, base) {
+    if (i === 0 && lookFor(specId).paint < 0 && base >= 0 && codeFinish(base) > 0) {
+      const p = PAINT_LIST.findIndex((c, k) => c[1] === codeRgb(base) && open('paint', k));
+      if (p >= 0) set(specId, 'paint', p);
+    }
+    return set(specId, 'finish', i);
+  }
   if (game.events) {
     game.events.on('enter', (v) => apply(v));
     game.events.on('progressReset', () => { const v = game.player && game.player.vehicle; if (v) apply(v); });
@@ -52,6 +62,7 @@ export function createCustom(game) {
     name: 'custom',
     lookFor,
     set,
+    setFinish,
     open,
     // A bought look key (core/custom.js LOOK_BUY) that medals already open: the shop shows it as owned.
     opensKey(k) { const o = lookOfKey(k); return !!o && open(o[0], o[1]); },

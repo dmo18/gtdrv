@@ -42,7 +42,7 @@ import { defaultWallet, carKey, outfitKey, owns } from '../core/wallet.js';
 import { garageAdd, garageRemove, craftRecord } from '../core/garage.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { howToUse, showColor } from '../core/carcard.js';
-import { isDefaultLook, paintCode, paintRgb, codeRgb } from '../core/custom.js';
+import { isDefaultLook, paintCode, paintRgb, codeRgb, lookFinish } from '../core/custom.js';
 import { kitOf, tunable, tunedSpec } from '../core/tuning.js';
 import { applyLook } from '../render/vehiclemats.js';
 import { applyKit } from '../render/tunekit.js';
@@ -220,14 +220,13 @@ export function createInteriors(game, uiRoot, opts = {}) {
     }
     return false;
   }
-  // The garage record of a car model the player owns: the one delivered this
-  // session, or (after a reload) the same model standing at this curb.
-  const deliveredRec = {};
+  // The garage record of the car delivered here: driving it away and leaving it
+  // makes a new record, so the car itself carries the mark (core/garage.js
+  // `bought`, saved). Without one (an older save) the same model at this curb.
   function ownedRecord(pl, specId) {
     const list = game.garage;
     if (!list) return null;
-    const e = deliveredRec[specId];
-    if (e && list.includes(e)) return e;
+    for (const g of list) if (g.spec === specId && (g.bought || (g.vehicle && g.vehicle.bought))) return g;
     for (const g of list) if (g.spec === specId && Math.hypot(g.x - pl.car.x, g.z - pl.car.z) < 35) return g;
     return null;
   }
@@ -254,6 +253,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     const v = createVehicle(specId, P.x, P.z, pl.car.heading, null);
     v.color = color;
     v.shopFresh = true;
+    v.bought = true;
     v.shopX = P.x;
     v.shopZ = P.z;
     game.addVehicle(v);
@@ -263,7 +263,6 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (e && e.spec === specId) {
         e.vehicle = v;
         v.garageEntry = e;
-        deliveredRec[specId] = e;
       }
     }
     lastCar = v;
@@ -360,14 +359,14 @@ export function createInteriors(game, uiRoot, opts = {}) {
   }
   function wornFinish(id) {
     if (!mine(id) || !game.custom) return finish;
-    const f = game.custom.lookFor(id).finish;
+    const f = lookFinish(game.custom.lookFor(id), ownColor(id));
     return Math.max(0, CAR_FINISHES.findIndex((c) => c[1] === f));
   }
   // The code a car delivered to the door is painted in, look and all (it wears the look before anyone gets in).
   function deliverColor(id, picked) {
     if (!mine(id) || !game.custom) return picked;
     const look = game.custom.lookFor(id), own = ownColor(id);
-    return isDefaultLook(look) ? own : paintCode(look.paint >= 0 ? paintRgb(look.paint) : codeRgb(own), look.finish, look.decal);
+    return isDefaultLook(look) ? own : paintCode(look.paint >= 0 ? paintRgb(look.paint) : codeRgb(own), lookFinish(look, own), look.decal);
   }
   /** Put the picked car (or the house's best one) on the turntable, exactly as the panel shows it. */
   function showCar() {
@@ -426,8 +425,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
       });
     },
     onFinish(i) {
-      if (mine(sel) && game.custom) game.custom.set(sel, 'finish', CAR_FINISHES[finishIndex(i)][1]);
-      else finish = finishIndex(i);
+      if (mine(sel) && game.custom) {
+        game.custom.setFinish(sel, CAR_FINISHES[finishIndex(i)][1], ownColor(sel));
+      } else finish = finishIndex(i);
       showPaint();
     },
     onAction() {

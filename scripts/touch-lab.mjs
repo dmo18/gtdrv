@@ -301,6 +301,14 @@ const board = (kind) => {
   if (kind === 'foot') return true;
   let best = null, bd = 1e12;
   for (const o of g.vehicles) { if (o.kind !== kind || o.wrecked || o.removed || o.driver) continue; const d = Math.hypot(o.x - p.x, o.z - p.z); if (d < bd) { bd = d; best = o; } }
+  if (!best) {
+    // A berth far off holds no craft until the player is near (systems/fleet.js): go there and let it fill.
+    const s = g.fleet.spots.filter((q) => q.kind === kind).sort((q, r) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(r.x - p.x, r.z - p.z))[0];
+    if (!s) return false;
+    p.x = s.x; p.z = s.z;
+    for (let i = 0; i < 120 && !s.craft; i++) g.fleet.fixedUpdate(1 / 60);
+    best = s.craft;
+  }
   if (!best) return false;
   const w = p.walker; w.x = w.px = best.x; w.z = w.pz = best.z;
   g.enterVehicle(best); g.snapCam();

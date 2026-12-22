@@ -201,6 +201,12 @@ export function createGarages(game) {
     return { ok: true, vehicle: car, stored: r.stored, left: r.left };
   }
 
+  // The model's saved look (Tuning, Customize) puts its own paint back on at
+  // every ENTER: a repaint takes that paint out, the rest of the look stays.
+  function dropPaintLook(specId) {
+    if (game.custom && game.custom.lookFor(specId).paint >= 0) game.custom.set(specId, 'paint', -1);
+  }
+
   // Repaint a stored car (index) or the one driven in ('arrived'). The
   // live car changes color at once.
   function repaint(target, color) {
@@ -216,11 +222,14 @@ export function createGarages(game) {
         game.scene.add(v.mesh);
         v.meshDirty = true;
       }
+      dropPaintLook(v.spec.id);
+      if (game.custom && v.mesh) game.custom.apply(v); // the new body wears the rest of the look
       if (current) events.emit('garageUsed', { id: current.id, action: 'repaint' });
       return { ok: true };
     }
     const r = repaintRule(ex(), target, color);
     if (r.ok) {
+      dropPaintLook(ex().garages.cars[target].spec);
       if (current) events.emit('garageUsed', { id: current.id, action: 'repaint' });
       game.explore.changed();
     }

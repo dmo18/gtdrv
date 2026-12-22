@@ -20,6 +20,7 @@ import { createPhoneState, isOpen, openPhone, closePhone, openGallery, openViewe
 import { CONTACTS, MISSION_BY_ID } from '../world/sbstory.js';
 import { createGallery } from '../core/photo.js';
 import { formatDistance } from '../core/units.js';
+import { storyHolds } from '../core/storyhost.js';
 import { storeRows } from '../core/uikit.js';
 import { ensureUiTokens, uiIcon } from '../ui/tokens.js';
 
@@ -200,6 +201,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
       close();
       return true;
     }
+    if (storyHolds(game)) { jobMsg = 'Finish or quit the mission first'; dirty = true; paint(); return false; }
     const busy = game.jobs && game.jobs.active;
     const ok = !busy && !!(game.activities && game.activities.start(id));
     if (!ok) return markJob(id) && false; // wrong craft, on foot or busy: show the way instead

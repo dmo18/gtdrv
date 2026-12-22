@@ -418,6 +418,7 @@ export function createStoryChainC(game) {
   function content(id, stages, start, par) {
     return {
       stages, start, par,
+      ride: (s) => (s.host === 'board' ? kipCar : null),
       snapshot(g, W, run, s) {
         stageKey = s.key;
         snaps[id](W, run, s);
