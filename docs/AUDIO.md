@@ -590,8 +590,11 @@ What it found on 0.58.71, and the fixes:
   engine played only the overrun (fuel cut) layer. The player's engine
   now holds a light load at idle (`IDLE_LOAD` 0.3, fading out by 0.12 of
   rpm above idle, so a coast at speed is still a fuel cut): engine bus
-  +2 dB whole, +3 dB in the phone band. Still 17 dB under full throttle
-  there: the idle loops have almost nothing over 300 Hz (see below).
+  +2 dB whole, +3 dB in the phone band. The firing idle loop of road
+  engines also has a soft valve-train tick with each firing (620 and
+  1250 Hz, `engines.js IDLE_TICK`): V6 idle power at 300 Hz to 3 kHz 4 %
+  to 9 %, one more dB in the phone band. Still 15 dB under full throttle
+  there; more tick risks crackle and needs an ear (see below).
 - **On foot the street was 20 dB under a drive.** The ambience beds step
   up 2.9 dB on foot (`FOOT_WORLD` 1.4).
 
@@ -601,9 +604,9 @@ this route ends in a wall before the squeal can be judged.
 
 ## Still weak, honestly
 
-- Engine idle loops (rpm point 0) hold 97 % of their power under 300 Hz:
-  a phone plays little of an idling car. Needs mechanical detail (valve
-  train, fan, injector tick) in the idle point, checked by ear.
+- Engine idle loops (rpm point 0) still hold about 90 % of their power
+  under 300 Hz: a phone plays little of an idling car. The tick
+  (`IDLE_TICK`) and the idle load (`IDLE_LOAD`) are the knobs, by ear.
 
 - Not heard. The phone bass helper and the overdrive could sound fizzy
   or harsh in ways the numbers do not show; the master bass helper

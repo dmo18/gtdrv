@@ -38,7 +38,8 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   and measures each moment as a phone speaker plays it (docs/AUDIO.md, "Recorded drive").
 - In the PR: crashes heard over the engine (0.6 to 7 dB in the phone band), prop clatter, firing idle,
   ambience up on foot. Not heard by anyone yet: D's ear on a phone is the real check.
-- Next: idle loops need content over 300 Hz; music phone-band level; tire squeal in a clean slide.
+- Coordinator chose to publish once checks pass (D can retune after hearing it); PR 323 goes to the integration owner.
+- Next: idle level by ear (`IDLE_TICK`, `IDLE_LOAD`); music phone-band level; tire squeal in a clean slide.
   PR 231 (radio headroom) is still open and unowned.
 
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
