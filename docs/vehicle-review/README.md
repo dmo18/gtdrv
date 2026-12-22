@@ -138,3 +138,16 @@ overrides (`cage_diag.py <out> --stages E`).
   The 1.72 m spec stays in `scripts/blender-kit/spec-patches.json` until then.
 - Real-phone frame rate, load time and memory: emulator results only so far.
 - Taxi checkers at medium and far levels (shared reduction, LOD owner).
+
+## Curve cars (2026-12-22, after D rejected the sedan base as "very angular and British. Unfinished.")
+
+Shoreline, Avenel and the taxi left the cage. Each is now its own drawing
+for the trimmed-surface builder of the Kestrel thread (`coupe.py`):
+`scripts/blender-kit/design_{avenel,cab,shoreline}.py`, built with
+`CAR=<name> python scripts/blender-kit/curvecar.py --out build/blender-kit/<name>.json`,
+then `pack.mjs`, `fit-check.mjs` and `trial.mjs` as before. `coupe.py` gained
+two guarded additions here: `mats` (a car's own materials) and `open` (open
+top: windshield band only, cabin tub, no roof; `well` sets the wheel-well
+depth). Marlow builds byte-identical with and without them. Fit passes for
+all three (taxi height is the listed roof-sign exception). Candidates only:
+nothing is promoted until D approves each look.
