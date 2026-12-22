@@ -90,7 +90,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Trimmed-surface generator (`scripts/blender-kit/coupe.py`, one dict
   per car in `coupe_designs.py`, lab `coupe-lab.yml`): each car from its own
   plan, section and roof curves; lamps and windows cut as outlines, no
-  booleans. D approved its Kestrel and Redtail (2026-12-22); Marlow sent back.
+  booleans. D approved its Kestrel, Redtail and (second drawing, a rounder
+  fastback; the flat-nosed three-box was "ugly") Marlow, 2026-12-22. Keep bodies
+  widest at the shoulder line or the fender shadow goes blocky in the game.
 - [fact] Emulator Play Lab cannot measure frame rate (software GPU, 250 ms
   frames for every build): use it for correctness, phones for performance.
 - Preserve identity, dimensions, paint and silhouette at every distance.
