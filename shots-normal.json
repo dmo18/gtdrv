@@ -213,12 +213,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29844,
+   "tris": 30144,
    "draws": 5,
    "size": [
-    4.96,
-    1.359,
-    1.873
+    4.945,
+    1.349,
+    1.875
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -236,12 +236,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29844,
+   "tris": 30144,
    "draws": 5,
    "size": [
-    4.96,
-    1.359,
-    1.873
+    4.945,
+    1.349,
+    1.875
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -259,12 +259,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29844,
+   "tris": 30144,
    "draws": 5,
    "size": [
-    4.96,
-    1.359,
-    1.873
+    4.945,
+    1.349,
+    1.875
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -282,11 +282,11 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7971,
+   "tris": 8016,
    "draws": 5,
    "size": [
-    4.96,
-    1.359,
+    4.944,
+    1.349,
     1.873
    ],
    "materials": [
@@ -305,11 +305,11 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7971,
+   "tris": 8016,
    "draws": 5,
    "size": [
-    4.96,
-    1.359,
+    4.944,
+    1.349,
     1.873
    ],
    "materials": [
@@ -328,11 +328,11 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7971,
+   "tris": 8016,
    "draws": 5,
    "size": [
-    4.96,
-    1.359,
+    4.944,
+    1.349,
     1.873
    ],
    "materials": [
@@ -351,11 +351,11 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 13363,
+   "tris": 13408,
    "draws": 6,
    "size": [
-    4.96,
-    1.359,
+    4.944,
+    1.349,
     1.873
    ],
    "materials": [
@@ -374,11 +374,11 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16439,
+   "tris": 16489,
    "draws": 10,
    "size": [
-    4.96,
-    1.359,
+    4.944,
+    1.349,
     1.873
    ],
    "materials": [
