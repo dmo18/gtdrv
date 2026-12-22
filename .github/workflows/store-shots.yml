@@ -1,0 +1,49 @@
+name: Store screenshots
+# The Google Play screenshots from the real game, South Beach only
+# (scripts/store-shots.mjs, docs/STORE.md). Run by hand after cars or streets
+# change; the pictures are an artifact to look at and commit. Nothing is
+# uploaded to Google Play.
+on:
+  workflow_dispatch:
+    inputs:
+      cars:
+        description: Retake only the pictures with these cars (spec ids, comma separated)
+        default: ''
+        type: string
+      only:
+        description: Retake only these scenes (ids or numbers, comma separated)
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CARS: ${{ inputs.cars }}
+      ONLY: ${{ inputs.only }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Take the screenshots
+        run: node scripts/store-shots.mjs --jobs 1 ${CARS:+--cars "$CARS"} ${ONLY:+--only "$ONLY"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: store-screenshots
+          path: |
+            store/screenshot-*.png
+            store/screenshots.json
+            store/captioned/
+          retention-days: 30

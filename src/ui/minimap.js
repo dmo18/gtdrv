@@ -752,6 +752,13 @@ const MAP_CSS = `
   position: absolute; right: calc(var(--rw-map-sr) + 74px); bottom: calc(var(--rw-map-sb) + 80px);
   display: grid; grid-template-columns: auto auto; gap: 4px 16px; padding: 10px 14px; pointer-events: none;
 }
+/* phones in landscape: at the foot of the map, clear of the GPS line and the hint at the top */
+@media (max-height: 430px) {
+  .rw-map-legend { gap: 2px 12px; bottom: calc(var(--rw-map-sb) + 8px); }
+}
+@media (min-width: 620px) and (max-height: 430px) {
+  .rw-map-legend { grid-template-columns: auto auto auto; }
+}
 .rw-map-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-weight: 600; }
 .rw-map-legend canvas { width: 20px; height: 20px; }
 .rw-map-toast {

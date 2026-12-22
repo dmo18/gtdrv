@@ -1,10 +1,9 @@
 // Optional rewarded videos (docs/SOUTH_BEACH_LAUNCH.md 5). Nothing here
-// talks to an ad network: a provider is injected. The game ships with
-// createNoAds() (never available), so every offer falls back to its points
-// price and essential play works offline. createFakeAds() is the scripted
-// provider for tests and the Play Lab; a real AdMob bridge (Android, with
-// consent and test units) must implement the same two calls and is
-// outside this repository's runtime until the owner supplies its config.
+// talks to an ad network: a provider is injected. Without one (createNoAds)
+// every offer falls back to its points price and essential play works
+// offline. createFakeAds() is the scripted provider for tests and the Play
+// Lab; core/nativeads.js is the Android app's, in a test-ads build only
+// (docs/ADS.md): live ads need the owner's approval.
 //
 // Rules: a video is only ever offered from a menu the player opened (never
 // while driving, in combat or in a mission), a reward is granted once per

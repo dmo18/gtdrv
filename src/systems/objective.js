@@ -26,6 +26,9 @@ export function objectiveAngle(px, pz, camHeading, tx, tz) {
 }
 
 const ROAD_MODES = { car: true, tank: true, foot: true };
+// Off the road there is no route to finish: within this far (m, flat) of the map pin a craft has
+// arrived. A boat stops at the water's edge; an aircraft passing over the pin counts.
+export const CRAFT_ARRIVE_M = { boat: 45, plane: 90, heli: 60 };
 const GOAL_MOVE_M = 25; // a goal that moves farther than this gets a new route
 export const NEW_GOAL_M = 150; // a mission goal that jumps farther than this is a new step (it takes the GPS back from a map pin)
 const PREP_M = 152; // 500 ft: the first chime before a turn
@@ -275,7 +278,7 @@ export function createObjective(game) {
       game.waypoint = null;
       if (game.map && game.map.clearWaypoint) game.map.clearWaypoint();
     }
-    tracker.clear();
+    if (tracker) tracker.clear();
     routed.on = false;
     routed.src = 'arrived';
   }
@@ -321,6 +324,7 @@ export function createObjective(game) {
       pickGoal();
       syncRoute(false);
       const p = game.player;
+      if (p && goal.on && goal.src === 'waypoint' && Math.hypot(goal.x - p.x, goal.z - p.z) <= (CRAFT_ARRIVE_M[p.mode] || 0)) { onArrive(); return; }
       if (!tracker || !p || !routed.on) return;
       tracker.update(p.x, p.z, headingOf(p), speedOf(p), dt);
       if (tracker.arrived) { onArrive(); uturnT = 0; return; }

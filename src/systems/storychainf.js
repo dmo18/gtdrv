@@ -125,6 +125,8 @@ export function createStoryChainF(game) {
     craft.home = null;
     craft.paintBomb = 0;
     craft.spotOn = false; craft.spotAim = false;
+    // A wreck makes room for the next one on the same pad.
+    if (craft.wrecked && !craft.removed && game.player.vehicle !== craft && game.removeVehicle) game.removeVehicle(craft);
     craft = null;
   }
   // The player's helicopter now (the mission craft, or the one the host's retry put them in).
@@ -544,6 +546,7 @@ export function createStoryChainF(game) {
   function content(id, stages, par) {
     return {
       stages, par, start: START,
+      ride: (s) => (s.host === 'board' ? craft : null),
       snapshot(g, W, run, s) {
         if (run.ss === 1 || s.key !== stageKey) { stageKey = s.key; }
         tick++;

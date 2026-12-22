@@ -808,6 +808,7 @@ export function createParkedCars(game) {
         c.parked = true;
         c.asleep = true;
         c.garageEntry = e;
+        if (e.bought) c.bought = true;
         e.vehicle = c;
         game.addVehicle(c);
       }

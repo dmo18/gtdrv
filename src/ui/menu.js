@@ -17,7 +17,7 @@ import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
 import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES, wantedText } from '../core/records.js';
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
-import { PAINTS, STORY_PAINTS, BRAND_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText, lookFinish } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
 import { DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
@@ -1097,6 +1097,8 @@ export function createMenu(root, game, economy) {
         body.appendChild(row);
       }
       if (canChooseMap(currentMap())) body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
+      // Only in the Android app with cloud saves built in (systems/cloudsave.js).
+      if (game.cloud && game.cloud.available) body.appendChild(goRow('Cloud save', game.cloud.on ? 'On' : 'Off', 'cloud', 'cloud'));
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));
@@ -1199,6 +1201,7 @@ export function createMenu(root, game, economy) {
     const box = h('div');
     fillAbout(document, box, {
       version: version || 'dev',
+      ads: game.ads,
       // Hold the autosave so the page-hide save cannot write the old game back.
       onReset: () => { if (game.session && game.session.hold) game.session.hold(true); fullResetAndReload(); },
       // The testing profile's Unlimited money option takes effect at once (never outside the profile).
@@ -1414,12 +1417,12 @@ export function createMenu(root, game, economy) {
         const b = h('button', swatch && k > 0 ? 'rw-lp-sw' : '', swatch && k > 0 ? '' : (open ? name : name + ' (' + lockText(key, i) + ')'));
         b.type = 'button';
         b.setAttribute('role', 'radio');
-        b.setAttribute('aria-checked', String(look[key] === i));
+        b.setAttribute('aria-checked', String((key === 'finish' ? lookFinish(look, v.color) : look[key]) === i));
         b.setAttribute('aria-label', name + (open ? '' : ', locked: ' + lockText(key, i)));
         b.dataset.opt = String(i);
         if (swatch && k > 0) b.style.backgroundColor = '#' + o[1].toString(16).padStart(6, '0');
         if (!open) b.disabled = true;
-        b.addEventListener('click', () => { C.set(id, key, i); render(); });
+        b.addEventListener('click', () => { if (key === 'finish') C.setFinish(id, i, v.color); else C.set(id, key, i); render(); });
         row.appendChild(b);
       });
       body.appendChild(row);

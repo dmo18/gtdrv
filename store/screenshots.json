@@ -1,0 +1,73 @@
+{
+  "police-chase": {
+    "file": "screenshot-1.png",
+    "caption": "Outrun the police",
+    "cars": [
+      "vesper",
+      "police"
+    ],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  },
+  "helicopter": {
+    "file": "screenshot-2.png",
+    "caption": "Fly over South Beach",
+    "cars": [
+      "heli"
+    ],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  },
+  "stunt-jump": {
+    "file": "screenshot-3.png",
+    "caption": "Hit the stunt ramps",
+    "cars": [
+      "solstice"
+    ],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  },
+  "ocean-drive": {
+    "file": "screenshot-4.png",
+    "caption": "Cruise Ocean Drive",
+    "cars": [
+      "baywood-grand"
+    ],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  },
+  "speedboat": {
+    "file": "screenshot-5.png",
+    "caption": "Take a boat out to sea",
+    "cars": [
+      "speedboat"
+    ],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  },
+  "coral-motors": {
+    "file": "screenshot-6.png",
+    "caption": "Pick your next ride",
+    "cars": [
+      "crossover"
+    ],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  },
+  "tuning": {
+    "file": "screenshot-7.png",
+    "caption": "Tune it your way",
+    "cars": [
+      "baywood-grand"
+    ],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  },
+  "beach-on-foot": {
+    "file": "screenshot-8.png",
+    "caption": "Step out and explore",
+    "cars": [],
+    "version": "0.58.70",
+    "commit": "b6468e2"
+  }
+}

@@ -6,6 +6,7 @@
 import { buildCourses } from '../world/courses.js';
 import { createMarkers } from '../render/markers.js';
 import { racePoints } from './score.js';
+import { storyHolds } from '../core/storyhost.js';
 
 export const STILL_SPEED = 2; // m/s: slower than this in a start zone offers the race
 export const OFFER_HIDE_SPEED = 6; // m/s: faster than this withdraws the offer
@@ -117,7 +118,7 @@ export function createActivities(game, uiRoot = null) {
   }
 
   function start(id) {
-    if (run || (game.jobs && game.jobs.active)) return false; // one at a time: a South Beach job is running (systems/jobs.js)
+    if (run || (game.jobs && game.jobs.active) || storyHolds(game)) return false; // one at a time: a South Beach job is running (systems/jobs.js)
     const course = courses.find((c) => c.id === id);
     const v = game.player.vehicle;
     if (!course || !v || game.player.mode === 'foot' || !course.kinds.includes(v.kind)) return false;

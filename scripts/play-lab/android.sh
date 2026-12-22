@@ -90,7 +90,9 @@ adb shell settings put global hide_error_dialogs 1
 # Disable network in the guest before the app is installed and started: every run is offline.
 # svc alone is not always enough (Android 15 large kept a route to 8.8.8.8 in
 # run 50052238104): airplane mode too, then confirm the guest cannot reach out.
+# (LAB_NETWORK=on keeps it: only the Ads Lab, which plays Google's sample video.)
 for attempt in 1 2 3; do
+  [[ "${LAB_NETWORK:-off}" == on ]] && break
   adb shell svc wifi disable || true
   adb shell svc data disable || true
   adb shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || adb shell settings put global airplane_mode_on 1 || true
@@ -106,4 +108,4 @@ adb install app-debug.apk
 adb shell am start -W -n "$package/.MainActivity"
 timeout 40 bash -c 'until adb shell cat /proc/net/unix | grep -Fq webview_devtools_remote_; do sleep 1; done'
 adb shell dumpsys webviewupdate >play-lab-results/webview.txt
-node scripts/play-lab/android.mjs
+node "${LAB_SCRIPT:-scripts/play-lab/android.mjs}"

@@ -400,10 +400,18 @@ test('the A3 finish still puts the sports car in the bay; the rewards step does 
   // Warm the step up (the optimizer's code and feedback are heap too), then
   // collect, so the measure sees only what the step itself keeps.
   for (let i = 0; i < 60000; i++) f.slice.fixedUpdate(DT);
-  if (global.gc) global.gc();
-  const before = process.memoryUsage().heapUsed;
-  for (let i = 0; i < 200000; i++) f.slice.fixedUpdate(DT);
-  const grew = process.memoryUsage().heapUsed - before;
+  // Up to three measures of the same 200,000 steps, the smallest counts: a
+  // step that allocates grows the heap in every one, while a one-time event
+  // (optimized code from a background compile installed mid-measure, on a
+  // busy CI runner: +2.08 MB once, 2026-12-22, 5 of 5 local runs about
+  // 0.13 MB) shows in one. The limit is the same.
+  let grew = Infinity;
+  for (let k = 0; k < 3 && !(grew < 1.5e6); k++) {
+    if (global.gc) global.gc();
+    const before = process.memoryUsage().heapUsed;
+    for (let i = 0; i < 200000; i++) f.slice.fixedUpdate(DT);
+    grew = Math.min(grew, process.memoryUsage().heapUsed - before);
+  }
   assert.ok(grew < 1.5e6, 'heap grew ' + grew);
   assert.equal(g.vehicles.filter((v) => v.bay && !v.removed).length, 4);
 });

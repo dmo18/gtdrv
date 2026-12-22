@@ -354,6 +354,7 @@ export function createStoryPinks(game) {
       if (!muscle || muscle.removed || muscle.wrecked) {
         const g = C1.grid;
         clearNear(g.x, g.z, 10);
+        if (muscle) { release(muscle); drop(muscle); } // the wreck makes room
         muscle = addCar('muscle', g.x, g.z, g.heading, VARGA);
       }
       toast(PIP.muscle);
@@ -447,6 +448,7 @@ export function createStoryPinks(game) {
         if (s.kind === 'wait' && id === 'B1') W.beat = !!muscle && v === muscle;
         if (s.kind === 'race') stepRace(W, run, s);
       },
+      ride: (s) => (id === 'B1' && s.kind === 'wait' ? muscle : null),
       enter(g, run, index, retry) {
         mine = id;
         try {

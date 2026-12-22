@@ -10,6 +10,7 @@ import { buildJobs } from '../world/sbjobs.js';
 import { createMarkers } from '../render/markers.js';
 import { createJobProps } from '../render/jobprops.js';
 import { createVehicle } from '../entities/vehicle.js';
+import { storyHolds } from '../core/storyhost.js';
 import { createWalker } from '../entities/onfoot.js';
 import { resetHeat } from './police.js';
 import {
@@ -290,6 +291,7 @@ export function createJobs(game, uiRoot = null) {
   };
   const busyWith = () => {
     if (run) return def.name;
+    if (storyHolds(game)) return 'the mission';
     const a = game.activities && game.activities.active;
     return a ? (a.course && a.course.name) || 'the race' : '';
   };
@@ -556,7 +558,7 @@ export function createJobs(game, uiRoot = null) {
     const v = p.vehicle && p.mode !== 'foot' ? p.vehicle : null;
     const speed = v ? Math.abs(v.speed || 0) : 0;
     const act = game.activities;
-    const held = !!(game.story && game.story.active) && !(game.coldOpen && game.coldOpen.running); // a story mission holds the jobs shut; the cold open offers them (START steps it aside)
+    const held = storyHolds(game); // a story mission holds the jobs shut; the cold open offers them (START steps it aside)
     if (here < 0 || here === blocked || speed > OFFER_SPEED * 3 || (act && (act.active || act.offer)) || held) offered = -1;
     else if (speed < OFFER_SPEED) offered = here;
   }

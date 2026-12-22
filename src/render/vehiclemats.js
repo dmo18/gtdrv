@@ -10,7 +10,7 @@ import { finish as outlawFinish } from './outlawFinish.js';
 // Undamaged cars of one color share one material; a car gets its own
 // clone only once it is damaged (released again when it is removed).
 import * as THREE from 'three';
-import { FINISHES, WHEELS, TINTS, DECALS, paintRgb, paintCode, codeRgb, codeFinish, codeDecal } from '../core/custom.js';
+import { FINISHES, WHEELS, TINTS, DECALS, paintRgb, paintCode, codeRgb, codeFinish, codeDecal, lookFinish } from '../core/custom.js';
 
 // Surface classes stored in the `aCls` vertex attribute.
 export const CLS = { PAINT: 0, LIVERY: 1, TRIM: 2, CHROME: 3, GLASS: 4, RUBBER: 5, ALLOY: 6, PLATE: 7, GLOW: 8, SHADOW: 9, CABIN: 10 };
@@ -1011,7 +1011,7 @@ export function applyLook(mesh, look, base) {
   if (!ud || !ud.body || !ud.wheelLevels) return false;
   const rgb = paintRgb(look.paint) >= 0 ? paintRgb(look.paint) : codeRgb(base);
   const factory = look.paint < 0 && rgb === ud.spec?.colors[0] ? ud.spec.factoryFinish : 0;
-  const code = paintCode(rgb, look.finish || factory, look.decal);
+  const code = paintCode(rgb, lookFinish(look, base) || factory, look.decal);
   if (code !== ud.color) {
     ud.color = code;
     if (ud.ownPaint) {

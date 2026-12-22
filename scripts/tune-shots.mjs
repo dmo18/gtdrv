@@ -38,7 +38,7 @@ try {
       return !!g.player.vehicle;
     });
     check(inCar, `${w}x${h}: in a car`);
-    for (const [part, draft] of [['engine', 3], ['spoiler', 3], ['paint', null], ['bumper', 2], ['susp', 5], ['wheels', null]]) {
+    for (const [part, draft] of [['engine', 3], ['spoiler', 3], ['paint', null], ['bumper', 2], ['susp', 5], ['wheels', null], ['code', null]]) {
       const r = await page.evaluate(([part, draft]) => {
         const g = window.__rw;
         if (!g.tuning.isOpen) g.tuning.open('garage');
@@ -47,7 +47,7 @@ try {
         const el = document.querySelector('.rw-tune');
         const out = { open: !!el && getComputedStyle(el).display !== 'none', panes: [], small: [], off: [] };
         for (const p of el.querySelectorAll('.rw-tune-pane')) out.panes.push({ sh: p.scrollHeight, ch: p.clientHeight });
-        for (const b of el.querySelectorAll('button')) {
+        for (const b of el.querySelectorAll('button, input')) {
           // A list that a finger can scroll: its buttons count where they stop when scrolled to.
           const list = b.closest('.rw-tune-grid, .rw-tune-opts, .rw-tune-sw');
           if (list && getComputedStyle(list).overflowY === 'auto') b.scrollIntoView({ block: 'nearest' });
@@ -71,6 +71,38 @@ try {
       await page.waitForTimeout(250);
       await page.screenshot({ path: `shots/tune-${w}x${h}-${part}.png` });
     }
+    // Look codes with real taps and keys: type a code made on another car (a wing not bought, chrome not earned), load the rest.
+    const made = await page.evaluate(async () => {
+      const g = window.__rw, id = g.tuning.view().specId;
+      g.progress.loop.looks[id] = { paint: 9, finish: 5, wheels: 3, tint: 2, decal: 1 };
+      g.progress.loop.tunes[id] = { lv: {}, top: {}, spoiler: 2, bumper: 0, kitOwn: 4 };
+      g.tuning.pick('code');
+      const code = g.tuning.view().detail.code;
+      delete g.progress.loop.looks[id];
+      delete g.progress.loop.tunes[id];
+      g.tuning.pick('engine');
+      g.tuning.pick('code');
+      return code;
+    });
+    await page.tap('[data-role="tune-code-in"]');
+    await page.keyboard.type(made.toLowerCase());
+    await page.waitForTimeout(400);
+    const typed = await page.evaluate(() => {
+      const g = window.__rw, d = g.tuning.view().detail, m = document.querySelector('.rw-tune-code .rw-tune-msg');
+      return { open: g.tuning.isOpen, on: d.action.enabled, msg: m.textContent, focus: document.activeElement.dataset.role, saved: g.custom.lookFor(g.tuning.view().specId).paint, seen: m.clientHeight, of: m.scrollHeight };
+    });
+    check(typed.open && typed.on && typed.focus === 'tune-code-in' && typed.saved === -1 && /Chrome/.test(typed.msg) && /Wing/.test(typed.msg) && typed.seen >= 20, `${w}x${h} code: typed, previewed, not saved (${JSON.stringify(typed)})`);
+    await page.screenshot({ path: `shots/tune-${w}x${h}-code-typed.png` });
+    // The phone's keyboard may take most of the height: the box being typed in stays on what is left.
+    await page.setViewportSize({ width: w, height: 150 });
+    const kb = await page.evaluate(() => { const q = document.querySelector('[data-role="tune-code-in"]').getBoundingClientRect(); return { top: Math.round(q.top), bottom: Math.round(q.bottom), focus: document.activeElement.dataset.role }; });
+    check(kb.top >= 0 && kb.bottom <= 150 && kb.focus === 'tune-code-in', `${w}x${h} code: the box stays above the keyboard (${JSON.stringify(kb)})`);
+    await page.setViewportSize({ width: w, height: h });
+    await page.tap('[data-role="tune-action"]');
+    const loaded = await page.evaluate(() => { const g = window.__rw, id = g.tuning.view().specId; return { look: g.custom.lookFor(id), wing: g.tuning.tuneFor(id).spoiler, msg: document.querySelector('.rw-tune-code .rw-tune-msg').textContent }; });
+    check(loaded.look.paint === 9 && loaded.look.wheels === 3 && loaded.look.finish === 0 && loaded.wing === 0, `${w}x${h} code: loads what is open, not the chrome or the wing (${JSON.stringify(loaded)})`);
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: `shots/tune-${w}x${h}-code-loaded.png` });
     await page.evaluate(() => window.__rw.tuning.close());
     if (w === 915) {
       // The showroom counter: on foot inside Coral Motors, the store panel's Tune button opens the screen for the car driven here.
