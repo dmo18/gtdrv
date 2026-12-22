@@ -78,6 +78,19 @@ Added:
   - Videos are blocked in the testing profile and while wanted.
 - Doubled rewards pay spendable points only. The lifetime score, records and medals stay what play earned.
 
+## Loaned cars (2026-12-22)
+
+Rules in `src/core/loaner.js`, the running game in `src/systems/loaner.js`.
+- Opening: a new game drives Check-In in the Kestrel (`LOANER_SPEC`, the dearest car on sale) on loan. The clock
+  holds while the mission runs and a crash ends nothing. With a result the car goes back where it parked; stepped
+  aside, it has 60 s more, then loses power until pulled over. The player's own starter is brought to them. Lent once.
+- Test drives: any car on sale and not owned, 120 s. The first of each model is free; after that one optional video
+  (placement `test-drive`, 6 a day) or points (3% of the car's price, at least 300: 900 for the Kestrel). A video
+  that is closed or cannot play charges nothing and the button then offers the points price.
+- A loaned car is never saved, never in the garage list and never one of the three achievement cars.
+- The Kestrel joined `VIDEO_KEYS` (10 videos at 5 a day, or 30,000 points), so the car the opening shows can be
+  worked back to both ways.
+
 ## Interface for presentation (stable)
 
 - `game.wallet.offer(key, out?)` returns `{ key, kind, price, state: owned|free|affordable|short|locked, short, lock,

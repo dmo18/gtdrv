@@ -29,6 +29,7 @@
 import { defaultFuel, sanitizeFuel } from './fuel.js';
 import { defaultAmmo, sanitizeAmmo, AMMO_IDS, AMMO_MAX } from './ammo.js';
 import { defaultAds, sanitizeAds } from './rewarded.js';
+import { defaultTestDrives, sanitizeTestDrives } from './loaner.js';
 import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage.js';
 import { defaultWallet, sanitizeWallet, VIDEO_KEYS } from './wallet.js';
 import { STATION_IDS, LEGACY_STATIONS, sanitizeStation } from './radio.js';
@@ -81,6 +82,8 @@ export function defaultProgress() {
     // Added without a new version: a save without them loads the starting reserve and no videos.
     ammo: defaultAmmo(),
     ads: defaultAds(),
+    // Showroom test drives (core/loaner.js): the models whose free one is used. Added without a new version.
+    testdrive: defaultTestDrives(),
     medals: {},
     bestTimes: {},
     stats: { distance: 0, flights: 0, races: 0 },
@@ -256,6 +259,7 @@ export function sanitizeProgress(raw) {
     else for (const id of AMMO_IDS) if (p.wallet.owned.includes('weapon-' + id)) p.ammo[id] = AMMO_MAX[id];
     if (own(raw, 'fuel')) p.fuel = sanitizeFuel(raw.fuel);
     if (own(raw, 'ads')) p.ads = sanitizeAds(raw.ads, VIDEO_KEYS);
+    if (own(raw, 'testdrive')) p.testdrive = sanitizeTestDrives(raw.testdrive);
     if (own(raw, 'session')) p.session = sanitizeSession(raw.session);
     if (own(raw, 'mapSessions')) p.mapSessions = sanitizeMapSessions(raw.mapSessions);
     if (own(raw, 'secrets')) p.secrets = sanitizeSecrets(raw.secrets);

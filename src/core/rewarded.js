@@ -26,6 +26,8 @@ export const LIMITS = {
   'double-reward': { perDay: 5, cooldown: 0 },
   repair: { perDay: 6, cooldown: 120 },
   nitro: { perDay: 6, cooldown: 120 },
+  // A showroom test drive (core/loaner.js): the first of each model is free, points always work too.
+  'test-drive': { perDay: 6, cooldown: 0 },
 };
 export const PLACEMENTS = Object.keys(LIMITS);
 export const MAX_CLAIMS = 32; // one-time reward ids remembered (the newest)

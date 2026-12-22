@@ -122,6 +122,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   locked previews and progress.
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
+- [decision] Best car first (D 2026-12-22): a new game drives Check-In in a
+  loaned Kestrel, handed back where the mission ends (lent once); the showroom
+  lends any car on sale for a 2 minute test drive: first per model free, then
+  one optional video or points. Never the three achievement cars, never a
+  crash penalty, nothing owned is taken (`src/core/loaner.js`).
 - [decision] Testing profile: five taps on the About/version line
   (`src/ui/title.js`, `src/core/testmode.js`) give a separate save with
   unlimited points and fuel, plus an Unlimited money option (on by default,

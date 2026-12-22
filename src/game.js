@@ -60,6 +60,7 @@ import { createPhone } from './systems/phone.js'; // SB:D4
 import { createJobs } from './systems/jobs.js'; // SB:D5
 import { createStorySystem } from './systems/story.js';
 import { createStorySlice } from './systems/storyslice.js';
+import { createLoaner } from './systems/loaner.js';
 import { createStoryChainC } from './systems/storychainc.js';
 import { createStoryPinks } from './systems/storypinks.js';
 import { createStoryChainE } from './systems/storychaine.js';
@@ -758,6 +759,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
   game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
   game.addSystem(createStorySlice(game)); // A1 to A3, the cold open and Room 6 (package 4), laid over game.story
+  game.addSystem(createLoaner(game)); // game.loaner: the opening's loaned car and showroom test drives (core/loaner.js), after the story it reads
   game.addSystem(createStoryChainC(game)); // Chain C, Saturday Smash (package 9), laid over game.story
   game.addSystem(createStoryPinks(game)); // Chain B, Pink Slips (package 8): races with rivals, Hot Wire, laid over game.story
   game.addSystem(createStoryChainE(game)); // Chain E, Low Tide (package 12): crates, the wave ramp, crew boats and the ferry, laid over game.story

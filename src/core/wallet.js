@@ -94,6 +94,9 @@ export const UNLISTED = Object.keys(PRICES).filter((k) => k.startsWith('car-') &
 // day (core/rewarded.js LIMITS.unlock). The points price always works too.
 export const VIDEO_KEYS = [
   'car-causeway-xl', 'car-ember-428', 'car-voltline-gt', 'car-keyrunner',
+  // The Kestrel: the car a new game opens in on loan (core/loaner.js, owner decision 2026-12-22:
+  // the player works back to it with points or optional videos).
+  'car-sports',
   'look-finish-4', 'look-finish-5', 'look-wheels-5',
 ];
 export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, Math.max(1, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12))]));

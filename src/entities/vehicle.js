@@ -1125,7 +1125,8 @@ export function stepVehicle(v, controls, dt, world) {
   }
   if (v.wrecked) throttle = 0;
   // An empty shared reserve (systems/fuel.js): the car crawls, no boost.
-  if (v.fuelLimp) {
+  // A loaned car whose time is up (systems/loaner.js) limps the same way until it is pulled over.
+  if (v.fuelLimp || v.loanLimp) {
     throttle = Math.abs(v.speed || 0) < LIMP_SPEED ? Math.min(throttle, 0.4) : 0;
     wantBoost = false;
   }

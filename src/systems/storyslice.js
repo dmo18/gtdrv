@@ -416,6 +416,9 @@ export function createStorySlice(game) {
      * borrowed 1950s-style convertible). Nothing is swapped; kept as a hook.
      */
     prepare() {
+      // Since 2026-12-22 (owner decision) the cold open is driven in a car on loan from Coral
+      // Motors, their best, handed back where A1 ends (systems/loaner.js): the hook is used again.
+      if (on && game.loaner) game.loaner.opening();
       if (prepared || !on) return;
       prepared = true;
     },

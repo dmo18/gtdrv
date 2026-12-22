@@ -29,6 +29,8 @@
 // Each place has a pin on both maps (the bag icon in the shop's sign color);
 // route(id) sets the map's destination to its door.
 import { videosOn } from './adctx.js';
+import { testButton } from '../core/loaner.js';
+import { TEST_OK, TEST_POOR } from './loaner.js';
 import { createCollisionWorld } from '../world/collision.js';
 import { planPlaces, walkReach } from '../world/sbplaces.js';
 import {
@@ -106,6 +108,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
   let inside = null, layout = null, world = null, mesh = null, floorY = 0;
   let prompt = null, doorNear = null, atCounter = false;
   let panel = null, panelOpen = false, pausedHere = false, sel = '', paint = 0, finish = 0;
+  let testPoints = '', testBusy = false; // the car whose test drive was asked for with points (a video did not play); one request at a time
   let dressed = '', lastCar = null, visits = 0, purchases = 0, savedMask = 0, layerT = 0, hud = null;
   let thumbs = null, picsDone = null, bigKey = '', bigYaw = PIC_YAW, bigT = 0, lastHowTo = null, picsDrawn = 0;
   const L = { u: 0, v: 0 }, P = { x: 0, z: 0 }, C = { u: 0, v: 0, y: 0 };
@@ -392,7 +395,10 @@ export function createInteriors(game, uiRoot, opts = {}) {
     // No video button where no video can play (a browser, the default app, offline, the testing profile).
     const offer = all && !videosOn(game) ? (key) => { const o = all(key); o.videos = null; return o; } : all;
     const t = tuneTarget();
-    panel.show(panelView(inside.id, wal(), total(), sel, wornPaint(sel), wornFinish(sel), offer, advState()), inside.id === 'clothing' ? SWATCHES : null, { tune: t ? VEHICLE_SPECS[t.specId].label : '' });
+    const view = panelView(inside.id, wal(), total(), sel, wornPaint(sel), wornFinish(sel), offer, advState());
+    // A test drive of the car up close (systems/loaner.js): free the first time, then one optional video or points.
+    if (view.card && inside.id === 'showroom' && game.loaner) view.card.test = testButton(game.loaner.offer(sel, testPoints === sel), view.card.name);
+    panel.show(view, inside.id === 'clothing' ? SWATCHES : null, { tune: t ? VEHICLE_SPECS[t.specId].label : '' });
   }
   function showPaint() {
     showCar();
@@ -402,6 +408,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     onPick(id) {
       if (!inside) return;
       sel = id;
+      testPoints = '';
       showCar();
       if (inside.id === 'clothing') dress(id); // tried on; kept only when bought
       paintPanel();
@@ -425,6 +432,31 @@ export function createInteriors(game, uiRoot, opts = {}) {
         else if (r === 'limit') toast('That is all the videos for today. Points always work', 3);
         else if (r !== 'busy' && r !== 'owned') toast('No video right now. Points always work', 2.5);
         paintPanel();
+      });
+    },
+    // A test drive of the car up close: paid the way the button says (free, one optional video, points), then the
+    // car stands at the door with the player in it. Asked for by a tap in the showroom only; a video that is
+    // closed early or cannot play charges nothing, and the button then offers the points price.
+    onTest() {
+      const pl = inside, id = sel;
+      if (!pl || pl.id !== 'showroom' || !id || !game.loaner || testBusy) return;
+      if (!carSpot(pl, P)) { toast('No room outside right now, try again in a moment', 3); paintPanel(); return; }
+      const color = carColor(paint, finish);
+      testBusy = true;
+      game.loaner.pay(id, testPoints === id).then((r) => {
+        testBusy = false;
+        if (r !== TEST_OK) {
+          if (r === TEST_POOR) toast('Not enough points for a test drive yet', 2.5);
+          else if (r === 'canceled') { testPoints = id; toast('Video closed early: nothing counted', 2.5); } else if (r === 'limit' || r === 'failed' || r === 'off') { testPoints = id; toast('No video right now. Points work too', 2.5); }
+          paintPanel();
+          return;
+        }
+        testPoints = '';
+        if (inside === pl) { closePanel(); leave(true); }
+        // Paid but no car can stand there (or the player is elsewhere by now): the drive is kept for the next tap.
+        const v = carSpot(pl, P) ? game.loaner.begin(id, color, P.x, P.z, pl.car.heading) : null;
+        if (v && game.snapCam) game.snapCam();
+        else if (!v) toast('No room outside: your test drive is kept for the next try', 3.5);
       });
     },
     onFinish(i) {
