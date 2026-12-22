@@ -220,3 +220,30 @@ export function measure(d, sr, loop = false) {
     attack: loop ? 0 : attackTime(d, sr),
   };
 }
+
+// What a phone speaker keeps: a small driver plays little under 200 to
+// 300 Hz, so this is a 4th-order Butterworth high-pass at 250 Hz. A
+// measurement aid, not a model of one phone.
+export function phoneBand(d, sr, fc = 250) {
+  const out = new Float32Array(d.length);
+  const w = (2 * Math.PI * fc) / sr;
+  const cs = Math.cos(w);
+  let src = d;
+  for (const q of [0.5412, 1.3066]) { // Butterworth pair
+    const al = Math.sin(w) / (2 * q);
+    const a0 = 1 + al;
+    const b0 = (1 + cs) / 2 / a0, b1 = -(1 + cs) / a0, a1 = (-2 * cs) / a0, a2 = (1 - al) / a0;
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < src.length; i++) {
+      const x = src[i];
+      const y = b0 * x + b1 * x1 + b0 * x2 - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      out[i] = y;
+    }
+    src = out;
+  }
+  return out;
+}
+
+export const rmsDb = (d) => db(rmsOf(d));
+export const peakDb = (d) => db(peakOf(d));

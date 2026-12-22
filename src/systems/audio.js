@@ -37,6 +37,20 @@ const UPDATE_EVERY = 1 / 30; // seconds between parameter pushes
 // follows the gearbox rpm and the throttle (per second), and the time
 // constant of the pitch and level ramps on the audio thread (seconds).
 export const RPM_FOLLOW = 40, LOAD_FOLLOW = 24, ENGINE_TC = 0.022;
+// An idling engine fires lightly; with no load at all it played only the
+// overrun (fuel cut) layer, 11 dB under the firing one and with nothing
+// over 300 Hz: on a phone speaker the car at the start line was silent
+// (drive recording, scripts/audio-drive.mjs). The floor fades out by
+// IDLE_BAND of rpm above idle, so a coast at speed is still a fuel cut.
+export const IDLE_LOAD = 0.3, IDLE_BAND = 0.12;
+// A hit to the player's own car dips its engine for a moment so the crash
+// is heard over it: up to HIT_DIP of the level, back with HIT_DIP_TAU (s).
+export const HIT_DIP = 0.6, HIT_DIP_TAU = 0.2;
+// World ambience on foot against in a vehicle (x1.4 is +2.9 dB).
+export const FOOT_WORLD = 1.4;
+export function hitDip(strength) {
+  return HIT_DIP * clamp(0.35 + strength / 18, 0, 1);
+}
 // The output buffer: 'balanced' by default (a smaller one crackled on
 // Android when a frame ran long). ?audio=interactive asks for the smallest
 // the device allows, so the owner can compare the two on a phone.
@@ -355,7 +369,8 @@ export function createAudio(game) {
 
   // Simulated revs: from v.rpm/v.gear when the craft has them, else a
   // gearbox model from speed and throttle.
-  function simRpm(st, c, ch, dt) {
+  // idleLoad: the load an idling engine holds (the player's car: IDLE_LOAD)
+  function simRpm(st, c, ch, dt, idleLoad = 0) {
     const e = ENGINES[ch];
     const idle = e.idle / e.red;
     const th = clamp(fin(c.throttle), 0, 1);
@@ -401,7 +416,7 @@ export function createAudio(game) {
     }
     if (!Number.isFinite(st.rpm)) st.rpm = idle;
     st.rpm += (clamp(target, 0, 1.08) - st.rpm) * Math.min(1, rate * dt);
-    let lt = th > 0.04 ? 0.35 + 0.65 * th : 0;
+    let lt = th > 0.04 ? 0.35 + 0.65 * th : idleLoad * clamp(1 - (st.rpm - idle) / IDLE_BAND, 0, 1);
     // rev limiter: the ignition cuts in and out about 14 times a second
     if (c.kind === 'car' && st.rpm > 0.97 && th > 0.5) {
       st.limT += dt;
@@ -555,7 +570,7 @@ export function createAudio(game) {
         s.load += (rv.load - s.load) * Math.min(1, LOAD_FOLLOW * dt);
         if (!rv.held && pv.prevLoad > 0.45 && s.load <= 0.45) s.liftT = s.t;
         s.t += dt;
-      } else rpm = simRpm(pv.sim, c, r.ch, dt);
+      } else rpm = simRpm(pv.sim, c, r.ch, dt, IDLE_LOAD);
       let level = 0;
       if (now >= pv.startT) {
         if (!pv.started) {
@@ -569,7 +584,8 @@ export function createAudio(game) {
       // 0.58: a slow drift (about +-0.5 % pitch, +-0.4 dB) so the 0.64 s
       // loop never repeats exactly (src/audio/wander.js)
       const wd = pv.wander.step(dt);
-      setEngine(r, pv.sim.rpm, pv.sim.load, level * (1 + 0.045 * wd), pitchFor(c) * (1 + 0.005 * wd), now);
+      const dip = dipV > 0.01 ? dipV * Math.exp(-(now - dipT) / HIT_DIP_TAU) : 0;
+      setEngine(r, pv.sim.rpm, pv.sim.load, level * (1 + 0.045 * wd) * (1 - dip), pitchFor(c) * (1 + 0.005 * wd), now);
       const e = ENGINES[r.ch];
       // turbo: boost builds with load and revs; the valve dumps it on lift
       if (r.turboG) {
@@ -1043,7 +1059,10 @@ export function createAudio(game) {
     set(amb.rain.f.frequency, inCar ? 1800 : 8000, now, 0.3);
     // duck the ambience a little at speed
     // and further under a playing car radio (levels.js RADIO_MIX)
-    set(duck.gain, (1 - 0.35 * clamp(speed / 40, 0, 1)) * rmix.ambience, now, 0.5);
+    // and up on foot: out of the car the street, surf and birds are the
+    // scene (FOOT_WORLD; standing on Ocean Drive the world sat 20 dB under
+    // a drive on the same volume setting)
+    set(duck.gain, (1 - 0.35 * clamp(speed / 40, 0, 1)) * rmix.ambience * (c ? 1 : FOOT_WORLD), now, 0.5);
 
     // reverb sends follow the street's enclosure
     const enc = clamp(place.enclosure, 0, 1) * (1 - alt);
@@ -1076,22 +1095,29 @@ export function createAudio(game) {
   let lastCrash = -1;
   let scrapeT = -9;
   let scrapeLevel = 0;
-  function crashAt(x, z, strength) {
+  let dipV = 0; // the engine dip of the last hit to the player's car (hitDip)
+  let dipT = -9;
+  function crashAt(x, z, strength, own = false) {
     if (!ready) return;
     const now = ctx.currentTime;
     if (now - lastCrash < 0.1 || strength < 1.5) return;
     spatial(x, z, HEARING);
     const s = clamp(strength / 18, 0.08, 1);
-    const vg = sp.gain * (0.4 + 0.6 * s);
+    // (0.4 + 0.6 s before: a hard hit sat 13 dB under the engine)
+    const vg = sp.gain * (0.55 + 0.6 * s);
     if (vg <= 0.01) return;
     lastCrash = now;
+    if (own) {
+      dipV = hitDip(strength);
+      dipT = now;
+    }
     voices.play(bus.effects, vg, sp.pan, (v, t) => {
-      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 0.9, 0.85 + 0.3 * rng.next());
-      if (strength > 3.5) {
+      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 1, 0.85 + 0.3 * rng.next());
+      if (strength > 2.5) {
         // metal: the crunch through a few resonances picked per hit
         const bands = [];
         for (let k = 0; k < 3; k++) bands.push([400 + rng.next() * 3400, 3 + rng.next() * 6, 1.4]);
-        v.add(`crunch${Math.floor(rng.next() * 2)}`, t + 0.004, 0.25 + 0.55 * s, 0.85 + 0.3 * rng.next(), bands);
+        v.add(`crunch${Math.floor(rng.next() * 2)}`, t + 0.004, 0.35 + 0.6 * s, 0.85 + 0.3 * rng.next(), bands);
       }
       if (strength > 11) v.add(`glass${Math.floor(rng.next() * 2)}`, t + 0.01, 0.5 * s, 0.9 + 0.2 * rng.next());
     });
@@ -1108,7 +1134,7 @@ export function createAudio(game) {
       scrapeLevel = clamp(0.15 + st / 10, 0.15, 0.55);
     }
     const q = posOf(c);
-    crashAt(q.x, q.z, st);
+    crashAt(q.x, q.z, st, own);
   }
   // A light prop knocked over by a car (a fence, a bench, a sign: they
   // give way at any speed, world/propsolid.js): a soft bump, at walking
@@ -1120,18 +1146,29 @@ export function createAudio(game) {
     if (now - lastProp < 0.08) return;
     spatial(fin(e.x), fin(e.z), HEARING);
     const s = clamp(fin(e.speed) / 15, 0.15, 1);
-    const vg = sp.gain * (0.3 + 0.4 * s);
+    const vg = sp.gain * (0.4 + 0.45 * s);
     if (vg <= 0.01) return;
     lastProp = now;
     voices.play(bus.effects, vg, sp.pan, (v, t) => {
-      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 0.7, 1.05 + 0.3 * rng.next());
+      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 0.8, 1.05 + 0.3 * rng.next());
+      // the thing itself giving way: a short, higher clatter (the bump
+      // alone was lost under the engine on a phone speaker)
+      v.add(`crunch${Math.floor(rng.next() * 2)}`, t + 0.006, 0.14 + 0.3 * s, 1.25 + 0.3 * rng.next());
     });
+    if (sp.d < 8 && game.player.mode !== 'foot') {
+      const d = 0.5 * hitDip(fin(e.speed) * 0.4);
+      if (d > dipV * Math.exp(-(now - dipT) / HIT_DIP_TAU)) {
+        dipV = d;
+        dipT = now;
+      }
+    }
   }
   function onCrash(a, b, strength) {
     if (!ready) return;
     const ca = posOf(a);
     const cb = posOf(b);
-    crashAt((fin(ca.x) + fin(cb.x)) / 2, (fin(ca.z) + fin(cb.z)) / 2, fin(strength));
+    const pc = game.player.mode !== 'foot' ? game.player.vehicle : null;
+    crashAt((fin(ca.x) + fin(cb.x)) / 2, (fin(ca.z) + fin(cb.z)) / 2, fin(strength), !!pc && (a === pc || b === pc));
   }
   // BOOST (game event { craft, on, vehicle }): a whoosh and the turbo spooling
   // up on the way in, the blow-off valve dumping on the way out.

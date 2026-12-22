@@ -564,7 +564,46 @@ summary and uploads `audio-lab` (report.md, JSON, logs, WAV samples).
 - The bank is 12.49 MB against the 12.5 MB limit: any new buffer needs a
   saving elsewhere first.
 
+## Recorded drive (0.58.71, scripts/audio-drive.mjs)
+
+The other checks drive the sound system with a made-up game. This one
+plays the real game from the South Beach start with keyboard input (idle,
+launch, coast, brake, a handbrake turn, driving into things, getting out,
+walking), records the last node before the speakers and every bus, and
+measures each moment twice: whole, and through a phone-speaker curve
+(`analyze.js phoneBand`, a 4th-order high-pass at 250 Hz). The final draw
+is switched off so the game runs at 60 frames a second in software GL.
+Writes `drive.md`, `drive.json` and `drive.wav`; runs in the Audio lab.
+What it found on 0.58.71, and the fixes:
+
+- **Crashes were lost under the engine.** In the phone band a hard hit
+  (strength 4 or more) stood 0.6 dB over the engine bus; the thud held
+  85 % of its power under 100 Hz. The thud now has a falling body note
+  (150 to 290 Hz), a higher knock and noise at 320 and 850 Hz (42 % under
+  100 Hz, 14 % at 300 Hz to 1 kHz), crash voices are 2 to 3 dB up, the
+  metal crunch starts at strength 2.5 (was 3.5), and a hit to the
+  player's own car dips its engine for a moment (`hitDip`: up to 60 % of
+  the level, back in 0.2 s). After: 7 to 8 dB over the engine.
+- **Props gave way silently**: a fence, bench or sign played the same
+  thud alone. A short, higher clatter is layered on it.
+- **The idling car was nearly silent on a phone.** With no throttle the
+  engine played only the overrun (fuel cut) layer. The player's engine
+  now holds a light load at idle (`IDLE_LOAD` 0.3, fading out by 0.12 of
+  rpm above idle, so a coast at speed is still a fuel cut): engine bus
+  +2 dB whole, +3 dB in the phone band. Still 17 dB under full throttle
+  there: the idle loops have almost nothing over 300 Hz (see below).
+- **On foot the street was 20 dB under a drive.** The ambience beds step
+  up 2.9 dB on foot (`FOOT_WORLD` 1.4).
+
+Not fixed, seen in the same recording: music in the phone band sits 10 dB
+under its whole level (bass and kick carry it); the handbrake slide in
+this route ends in a wall before the squeal can be judged.
+
 ## Still weak, honestly
+
+- Engine idle loops (rpm point 0) hold 97 % of their power under 300 Hz:
+  a phone plays little of an idling car. Needs mechanical detail (valve
+  train, fan, injector tick) in the idle point, checked by ear.
 
 - Not heard. The phone bass helper and the overdrive could sound fizzy
   or harsh in ways the numbers do not show; the master bass helper
