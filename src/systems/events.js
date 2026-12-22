@@ -407,7 +407,9 @@ export function createStreetEvents(game, opts = {}) {
     const beamGeo = new THREE.BoxGeometry(0.3, 0.55, 1).translate(0, GATE_H - 0.28, 0);
     const curtainGeo = new THREE.PlaneGeometry(1, GATE_H - 0.6).rotateY(Math.PI / 2).translate(0, (GATE_H - 0.6) / 2, 0);
     const solid = new THREE.MeshBasicMaterial({ fog: true });
-    const veil = new THREE.MeshBasicMaterial({ transparent: true, opacity: CURTAIN_OPACITY, depthWrite: false, side: THREE.DoubleSide, fog: true });
+    // The curtain is one flat sheet that writes no depth: one pass draws the same picture as
+    // three.js's back-then-front pair, with one shader program instead of two.
+    const veil = new THREE.MeshBasicMaterial({ transparent: true, opacity: CURTAIN_OPACITY, depthWrite: false, side: THREE.DoubleSide, fog: true, forceSinglePass: true });
     const posts = new THREE.InstancedMesh(postGeo, solid, n * 2);
     const beams = new THREE.InstancedMesh(beamGeo, solid, n);
     const veils = new THREE.InstancedMesh(curtainGeo, veil, n);
