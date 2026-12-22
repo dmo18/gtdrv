@@ -36,7 +36,9 @@ shown. Rules and limits: `src/core/rewarded.js`, `docs/ECONOMY.md`.
 ## Make the test app
 In `android/`: `npm run sync`, then in `android/native`:
 `./gradlew assembleDebug -PpalmjackedAds=test`. Every video says "Test Ad".
-Never upload this build to a store.
+Test mode disables the release variant. Omit `-PpalmjackedAds=test` to build
+the ad-free release bundle with `./gradlew bundleRelease`. Never upload the
+test APK to a store.
 
 ## Before going live (all need D's explicit approval)
 1. D: an AdMob account, the app registered there, one rewarded ad unit per
