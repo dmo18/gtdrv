@@ -73,7 +73,15 @@ const CSS = `
 .rw-store-dfoot { flex: none; display: flex; gap: var(--ui-s2); margin-top: auto; }
 .rw-store-dfoot .rw-store-buy { flex: 2 1 0; }
 .rw-store-dfoot .rw-store-tune { flex: 1 1 0; min-width: 0; }
-.rw-store-head .rw-store-tune { max-width: 40%; }
+.rw-store-head .rw-store-tune { max-width: 40%; gap: 0.3em; }
+/* The title keeps its whole name; on a narrow head the Tune button gives way instead: the car's name on a
+   second, smaller line (568x320 with a five-figure balance cut 'Coral Motors' to 'Coral Mo...'). */
+.rw-store-head .rw-ui-title { flex: 0 1 auto; min-width: max-content; }
+.rw-store-head .rw-store-bal { margin-left: auto; }
+@media (max-width: 679px) {
+  .rw-store-head .rw-store-tune { flex-direction: column; justify-content: center; gap: 0; line-height: 1.05; }
+  .rw-store-head .rw-store-tune .rw-store-tune-car { display: block; font-size: 14px; font-weight: 600; opacity: 0.85; }
+}
 /* status of each car (owned, can buy, short of points, locked) on its tile and up close */
 .rw-store-item.rw-st-afford small { color: #ffc49e; }
 .rw-store-item.rw-st-short small { color: var(--ui-dim); }
@@ -401,7 +409,9 @@ export function createShopPanel(uiRoot, handlers) {
     show(view, swatches, extra) {
       const tune = (extra && extra.tune) || '';
       tuneBtn.style.display = tune ? '' : 'none';
-      tuneBtn.textContent = view.card ? 'Tune' : 'Tune ' + tune;
+      tuneBtn.textContent = 'Tune';
+      // 'Tune Baywood Grand' on one line; on a narrow head the name goes under 'Tune' (CSS above).
+      if (!view.card) mk('span', 'rw-store-tune-car', tuneBtn, tune);
       tuneBtn.setAttribute('aria-label', 'Tune the ' + tune);
       // Built again when the shop or its list changes: a story outfit won
       // since the last visit hangs on the rail as a new line (the burn-in:
