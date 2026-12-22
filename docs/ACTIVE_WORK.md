@@ -30,7 +30,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,
   `src/core/tunecam.js`, `src/render/tunekit.js`. The Coral Motors thread builds on it and owns
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
-- Shareable build codes: held for later.
+- Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
 
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
