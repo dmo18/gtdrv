@@ -5,6 +5,10 @@ apply plugin: 'com.android.application'
 def versionProps = new Properties()
 file('../version.properties').withInputStream { versionProps.load(it) }
 
+// Cloud saves: empty until the owner sets it (docs/CLOUD_SAVES.md).
+def playGames = new Properties()
+file('../playgames.properties').withInputStream { playGames.load(it) }
+
 // Signing: environment variables first (used by CI), then the gitignored
 // file android/native/keystore.properties. With neither, release builds are
 // left unsigned and Play Console or you can sign them later.
@@ -25,6 +29,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode Integer.parseInt(System.getenv('PALMJACKED_VERSION_CODE') ?: versionProps.getProperty('VERSION_CODE'))
         versionName System.getenv('PALMJACKED_VERSION_NAME') ?: versionProps.getProperty('VERSION_NAME')
+        resValue 'string', 'game_services_project_id', System.getenv('PALMJACKED_PLAY_GAMES_ID') ?: playGames.getProperty('PROJECT_ID', '').trim()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -41,6 +46,9 @@ android {
                 keyPassword sign('PALMJACKED_KEY_PASSWORD', 'keyPassword')
             }
         }
+    }
+    buildFeatures {
+        resValues = true
     }
     buildTypes {
         release {
@@ -63,6 +71,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation "com.google.android.gms:play-services-games-v2:$playGamesVersion"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"

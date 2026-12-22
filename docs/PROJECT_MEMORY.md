@@ -139,8 +139,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   tests (`src/core/rewarded.js`; no real AdMob bridge yet). Fuel and ammo
   refill with points or a video; essential play works offline without ads.
 - [decision] In-app purchases deferred; PR #1 (Play Billing) parked.
-- [proposed] Google Play Games cloud saves: full snapshots, never field-by-
-  field balance merges; progression separate from entitlements. Not built.
+- [fact] Google Play Games cloud saves: built, tested only with a pretend
+  service, switched off until D supplies the Play Games project id. Whole
+  snapshots, lineage decides, the player picks on a real conflict; entitlements
+  never included. Rules and switch-on steps: `docs/CLOUD_SAVES.md`.
 - [decision] No production ads, billing or credentials without D's say-so.
 
 ## 10. Mobile controls and HUD

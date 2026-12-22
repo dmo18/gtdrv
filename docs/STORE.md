@@ -21,6 +21,8 @@ Technical facts used below:
 - Before upload, recheck "NO ADS, NO PURCHASES" below against the rewarded
   video plan (owner monetization rule, Dec 2026): it must change in the same
   release that turns rewarded ads on, together with the Data Safety form.
+- Cloud saves are built but off. The release that turns them on must change the
+  Data safety answers and the privacy page (docs/CLOUD_SAVES.md, Turning it on).
 
 ## Listing text
 

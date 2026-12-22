@@ -1,0 +1,47 @@
+# Compiles the Android app and runs its unit tests when the native project
+# changes. No signing, no secrets, nothing uploaded to Google Play.
+name: Android build check
+on:
+  pull_request:
+    paths: ['android/**', '.github/workflows/android-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4.7.1
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm ci
+        working-directory: android
+      - name: Install Android platform and build tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm run sync
+        working-directory: android
+      - name: Compile and test
+        working-directory: android/native
+        run: ./gradlew testDebugUnitTest assembleDebug processReleaseMainManifest --no-daemon
+      - name: The app still asks for no internet permission and Play Games does not start by itself
+        working-directory: android/native
+        run: |
+          m=$(find app/build/intermediates/merged_manifest/release -name AndroidManifest.xml | head -1)
+          test -n "$m"
+          ! grep -n "android.permission.INTERNET" "$m"
+          ! grep -n "PlayGamesInitProvider" "$m"
