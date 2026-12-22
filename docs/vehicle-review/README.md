@@ -109,6 +109,25 @@ tyre radius of it (the cage's wheel-well liner, hidden by the tyre; the side
 views show both wheels centred), and the hood-drop test checks the hood comes
 down to the measured production height instead of a fixed drop.
 
+## Sedan base (2026-12-22, D chose "New sedan base body")
+
+D rejected the reworked Shoreline, Avenel and taxi as "British, odd edges".
+Causes found with `cage_diag.py` stages A to E:
+- Crumpled nose corners came from stage B (`build_body`): the plan sweep
+  used y/HW unclamped, so the haunch flare pushed a lump into each corner,
+  and the face rake ran in a narrow z band that folded it. `smoothEnds`
+  clamps the sweep and rakes the whole face height; `sweep` sets its size.
+- A dimple behind each headlamp: the front haunch fell away ahead of the
+  wheel. `fenderRun` carries the fender on to the corner.
+- The soft old shape is the shared SUV template. Sedan base options:
+  `shoulderCrease`, `beltCrease` (crisp full-length lines), a level `belt`,
+  `dome` 0, `tumble` (less rounded cabin), longer hood via `ws`, lower
+  `noseLift`/`tailLift`, plus `noseTaper`/`tailTaper`, `creaseFade`,
+  `capCrease`. A `wide` face gives a broad grille with thin corner lamps.
+All options are per design in `cage_designs.json`; designs without them build
+exactly as before. Local experiments: `CAGE_FRAME='{...}'` merges frame
+overrides (`cage_diag.py <out> --stages E`).
+
 ## Still open
 
 - Tallgrass: approved, held. D chose 1.72 m (2026-12-21), but the spec
