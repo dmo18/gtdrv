@@ -395,12 +395,31 @@ function heroHead(bd, re = null) {
 // swaps the tones: skin scaled by the look's skin, lips toward it, brows
 // toward the hair, a beard below the mouth.
 const HERO_SKIN = 0xc68e62; // the tone baked into the Blender head
+// One look's own face: stable numbers from its colors (no random source), so
+// the same look is the same person everywhere and no two looks share a face.
+function faceOf(L, soft) {
+  const h = (n) => hash2(L.skin * 0.00013 + n * 1.7, L.shirt * 0.00007 + L.hair * 0.00003 + (L.build ?? 0.5));
+  const light = ((L.skin >> 16) & 255) > 200;
+  const e = h(7);
+  return {
+    jaw: soft ? 0.84 + 0.08 * h(1) : 0.95 + 0.1 * h(1) - 0.04 * (0.6 - (L.build ?? 0.6)),
+    len: (soft ? 0.95 : 0.99) + 0.07 * h(2), // the lower face, shorter or longer
+    chin: (soft ? -0.003 : 0.001) + (h(3) - 0.5) * 0.007,
+    noseW: (soft ? 0.82 : 0.95) + 0.3 * h(4),
+    noseOut: (soft ? -0.004 : -0.001) + (h(5) - 0.5) * 0.006,
+    cheek: (h(6) - 0.4) * 0.007,
+    eye: (soft ? 1.12 : 1) * (0.94 + 0.14 * h(8)), // eye size
+    iris: light && e > 0.55 ? (e > 0.8 ? 0x4a7a9a : 0x5f7a4a) : e > 0.85 ? 0x6a5a2a : e > 0.4 ? 0x4a2c16 : 0x2a1a10,
+    gold: h(9) > 0.5,
+  };
+}
 const HERO_SKIN_LUM = 0.36; // the baked skin's mean luminance (0xc68e62, squared)
 function pedHead(L, skin, hair, beard, soft) {
   const lum = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
   const brow = mix(mul(hair, 0.8), skin, hair[0] + hair[1] > 0.6 ? 0.3 : 0.08);
-  const lips = mix(skin, lin(0xa84a48), soft ? 0.45 : 0.28);
-  const jaw = soft ? 0.9 : 1 - 0.04 * (0.6 - (L.build ?? 0.6));
+  const lips = mix(skin, lin(soft ? 0xc0485a : 0xa84a48), soft ? 0.6 : 0.3);
+  const F = faceOf(L, soft);
+  const jaw = F.jaw;
   return {
     color(c, pt) {
       const r = c[0], g = c[1], b = c[2];
@@ -424,14 +443,27 @@ function pedHead(L, skin, hair, beard, soft) {
       const jaw = pt.y < -0.02 && az > 0.045 && pt.x > -0.02 && pt.x < 0.075;
       const tache = pt.y > -0.052 && pt.y < -0.038 && az < 0.026 && pt.x > 0.07;
       const base = lip ? lips : beard && (chin || jaw || tache) ? beard : skin;
-      c[0] = base[0] * k; c[1] = base[1] * k; c[2] = base[2] * k;
+      // The bake's deep shade (under the nose, the lip crease, the chin) is eased on a
+      // pedestrian: at street distance it read as a beard on every face.
+      const kk = lip ? Math.max(0.86, Math.min(1.1, k)) : base === skin ? Math.max(soft ? 0.8 : 0.72, 1 + (k - 1) * (soft ? 0.5 : 0.65)) : k;
+      c[0] = base[0] * kk; c[1] = base[1] * kk; c[2] = base[2] * kk;
       void b;
     },
     shape(pt) {
       // A narrower jaw and chin on soft builds; a touch wider skull on broad ones.
-      if (pt.y < 0) pt.z *= 1 - (1 - jaw) * Math.min(1, -pt.y / 0.1);
-      else pt.z *= 1 + (L.build - 0.5) * 0.03;
-      if (soft && pt.x > 0.07 && pt.y < 0.01 && pt.y > -0.04 && Math.abs(pt.z) < 0.02) pt.x -= 0.003; // a smaller nose
+      // Nobody shares a face: the jaw, the length of the lower face, the chin, the nose and the cheeks are this look's own.
+      const az = Math.abs(pt.z);
+      if (pt.x > 0.068 && pt.y < 0.014 && pt.y > -0.042 && az < 0.024) {
+        // The nose: its width, and how far its tip stands out.
+        pt.z *= F.noseW;
+        pt.x += F.noseOut * Math.max(0, 1 - az / 0.024) * Math.max(0, Math.min(1, (0.014 - pt.y) / 0.04));
+      }
+      if (pt.y < 0 && pt.y > -0.06 && az > 0.03 && pt.x > 0.02) pt.z += Math.sign(pt.z) * F.cheek * Math.sin((-pt.y / 0.06) * Math.PI);
+      if (pt.y < -0.062 && pt.x > 0.02) pt.x += F.chin * Math.min(1, (-0.062 - pt.y) / 0.03);
+      if (pt.y < 0) {
+        pt.z *= 1 - (1 - jaw) * Math.min(1, -pt.y / 0.1);
+        pt.y *= F.len;
+      } else pt.z *= 1 + (L.build - 0.5) * 0.03;
     },
   };
 }
@@ -721,9 +753,10 @@ export function buildPerson(L, far = false, crowd = false) {
     T(1.42, 0.102, 0.106, 0.186 * bw, -0.004),
     T(1.45, 0.084, 0.094, 0.168 * bw, -0.008),
     T(1.475, 0.07, 0.082, 0.132 * bw, -0.01),
-    T(1.5, 0.06, 0.07, 0.094 * bw, -0.01),
-    T(1.515, 0.052, 0.058, 0.066, -0.01, { keep: true }),
-    T(1.52, 0.02, 0.02, 0.02, -0.01, { keep: true }),
+    T(1.5, 0.068, 0.076, 0.094 * bw, -0.008),
+    // The neckline: a ring clear of the neck, then straight in under it (a clean circle, no ragged crossing).
+    T(1.513, 0.062, 0.07, 0.072, -0.006, { keep: true }),
+    T(1.514, 0.03, 0.03, 0.03, -0.004, { keep: true }),
   ];
   // Crisp color edges where a garment ends on bare skin (swimwear, a
   // neckline): two close rings at the edge, so the color does not smear
@@ -789,9 +822,10 @@ export function buildPerson(L, far = false, crowd = false) {
     // where the tee meets the neck.
     const rib = mul(shirt, 0.84);
     loftY(bd, [
-      { y: 1.528, f: 0.056, b: 0.061, w: 0.06, cx: -0.006, col: rib },
-      { y: 1.512, f: 0.064, b: 0.068, w: 0.068, cx: -0.008, col: rib },
-      { y: 1.496, f: 0.07, b: 0.074, w: 0.076, cx: -0.009, col: rib },
+      { y: 1.529, f: 0.04, b: 0.04, w: 0.04, cx: -0.002, col: mul(rib, 0.7) },
+      { y: 1.528, f: 0.064, b: 0.069, w: 0.068, cx: -0.004, col: rib },
+      { y: 1.512, f: 0.07, b: 0.074, w: 0.075, cx: -0.006, col: rib },
+      { y: 1.496, f: 0.075, b: 0.079, w: 0.082, cx: -0.008, col: rib },
     ], 12, 0, rigid(B.torso), { q: 1, ao: 0.1 });
   }
   if (o === 'hoodie') {
@@ -868,9 +902,29 @@ export function buildPerson(L, far = false, crowd = false) {
   const hs = L.hairStyle;
   shellPad = pedSculpt && hs !== 'cap' && hs !== 'sunhat' && hs !== 'beanie' ? 0.03 : 0;
   const longHair = hs === 'long' || (hs === 'sunhat' && L.hairLong);
-  if (pedSculpt && glassCol) {
-    for (const s of [-1, 1]) blob(bd, headFront(H.y + 0.014, s * 0.032) + 0.006, H.y + 0.013, s * 0.033, 0.007, 0.018, 0.026, glassCol, B.head, { seg: 8, rows: 3, p: 2.6 });
-    blob(bd, headFront(H.y + 0.02, 0) + 0.008, H.y + 0.02, 0, 0.004, 0.004, 0.012, glassCol, B.head, { seg: 4, rows: 2 });
+  if (pedSculpt) {
+    const F = faceOf(L, soft);
+    for (const s of [-1, 1]) {
+      const ez = s * 0.032, ey = H.y + 0.0135;
+      const at = headFront(ey, ez);
+      if (glassCol) {
+        // Sunglasses: a thin rounded lens over each eye, lighter toward its lower edge, in a frame.
+        const frame = F.gold ? lin(0xc9a13c) : lin(0x18181c);
+        blob(bd, at + 0.0075, ey + 0.001, s * 0.0335, 0.0035, 0.0185, 0.0265, frame, B.head, { seg: 10, rows: 2, p: 3.2 });
+        blob(bd, at + 0.009, ey + 0.001, s * 0.0335, 0.003, 0.0165, 0.0245, (nx, ny) => mix(glassCol, lin(0x8fb6c8), ny < 0 ? -ny * 0.35 : 0), B.head, { seg: 10, rows: 3, p: 3.2 });
+        // The arm back to the ear.
+        loop(bd, [[at + 0.006, ey + 0.008, s * 0.058], [H.x + 0.03, ey + 0.009, s * 0.079], [H.x - 0.02, ey + 0.006, s * 0.083]], 0.002, frame, B.head, 4);
+      } else {
+        // Eyes that read at a glance: a clear white, this person's iris with a pupil,
+        // a lash line (heavier on a soft build).
+        const k = F.eye;
+        blob(bd, at - 0.0035, ey, ez, 0.006, 0.0068 * k, 0.0125 * k, lin(0xe8e2d8), B.head, { seg: 6, rows: 3, deform: (pt) => { pt.y += pt.z * s * 0.1; } });
+        blob(bd, at + 0.0012, ey - 0.0004, ez * 0.97, 0.0032, 0.0062 * k, 0.0062 * k, lin(F.iris), B.head, { seg: 8, rows: 3 });
+        blob(bd, at + 0.0036, ey - 0.0004, ez * 0.97, 0.0014, 0.003 * k, 0.003 * k, lin(0x0a0807), B.head, { seg: 6, rows: 2 });
+        blob(bd, at - 0.001, ey + 0.0066 * k, ez, 0.0062, soft ? 0.0024 : 0.0015, 0.0142 * k, mix(lin(0x120c0a), skin, soft ? 0.1 : 0.35), B.head, { seg: 6, rows: 2, deform: (pt) => { const u = pt.z / (0.0142 * k); pt.y += pt.z * s * 0.1 - u * u * 0.0028 + (soft && u * s > 0.6 ? 0.0016 : 0); } });
+      }
+    }
+    if (glassCol) blob(bd, headFront(H.y + 0.021, 0) + 0.0085, H.y + 0.021, 0, 0.0025, 0.003, 0.011, F.gold ? lin(0xc9a13c) : lin(0x18181c), B.head, { seg: 4, rows: 2 });
   }
   if (!sculpt && !pedSculpt && !far) {
     // Nose, brows, eyes (or sunglasses), mouth, ears.
@@ -964,7 +1018,9 @@ export function buildPerson(L, far = false, crowd = false) {
       seg: 14, rows: 3, deform: (pt) => { const r2 = (pt.x * pt.x + pt.z * pt.z) / 0.04; pt.y -= Math.max(0, r2 - 0.45) * 0.03; },
     });
   } else if (hs === 'cap' || hs === 'beanie') {
-    shell(bd, hair, 0.35, 0.05, -0.42, 0.05, { rows: 2 }); // only its edge shows under the hat
+    // Only the hair's edge shows under the hat: at the sides and the nape. Over the brow it stays
+    // up inside the hat (on the sculpted skull it cut through the forehead as a dark mark).
+    shell(bd, hair, sculpt || pedSculpt ? 0.64 : 0.35, 0.05, -0.42, sculpt || pedSculpt ? 0.03 : 0.05, { rows: 2 });
     if (hs === 'cap') {
       const band = police ? lin(0x0c0d10) : mul(hat, 0.85);
       shell(bd, (r) => (r === 0 && police ? band : hat), 0.42, 0.24, 0.18, 0.11, { lift: police ? 0.0 : 0.04, rows: 4 });
@@ -1088,6 +1144,10 @@ export function buildPerson(L, far = false, crowd = false) {
     } else {
       blob(bd, 0.012, hy, z, 0.044, 0.05, 0.031, skin, elbow, { seg: 8, rows: 4, p: 2.8 });
       if (!far) blob(bd, 0.045, hy + 0.012, z - side * 0.016, 0.014, 0.028, 0.015, mul(skin, 0.97), elbow, { seg: 6, rows: 3 });
+    }
+    if (L.phone && side > 0 && !far) {
+      // A phone in the right hand: a dark slab, its screen toward the body.
+      blob(bd, 0.034, hy + 0.004, z - 0.012, 0.0055, 0.04, 0.02, (nx) => (nx < -0.5 ? lin(0x9fd8ff) : lin(0x15161a)), elbow, { seg: 6, rows: 2, p: 3.4 });
     }
     if (L.bag === 'hand' && side < 0) {
       // A tote carried in the left hand: two handles, a soft box under the fist.

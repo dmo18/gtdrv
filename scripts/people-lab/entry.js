@@ -2,7 +2,7 @@
 // pedestrian looks and the player under a studio sky, near and far bodies,
 // face close-ups and the social clips. window.shot(name) draws one shot.
 import * as THREE from 'three';
-import { createPersonMesh, updatePersonMesh, PERSON_PALETTES, personGeometry } from '../../src/render/personmesh.js';
+import { createPersonMesh, updatePersonMesh, PERSON_PALETTES, personGeometry, resolveLook } from '../../src/render/personmesh.js';
 import { PLAYER_BASE } from '../../src/core/shopstock.js';
 import { greetingOf, turnGesture, GREET_S, TURN_S } from '../../src/core/pedanim.js';
 
@@ -80,6 +80,31 @@ const shots = {
     camera.lookAt(0, 0.94, 0);
   },
   bodyFar() { shots.body(true); },
+  // Portraits: five pedestrians' heads close up (?body=<first look>), for the faces.
+  bodyHeads() {
+    clear();
+    const first = Number(new URLSearchParams(location.search).get('body') || 0);
+    const hat = new URLSearchParams(location.search).get('hat'); // ?hat=cap|beanie: the player in that hat first
+    for (let i = 0; i < 5; i++) add(hat && i < 2 ? { ...PLAYER_BASE, hairStyle: i ? 'beanie' : hat, shirt: 0xff5e5b, outfit: 'hoodie' } : PERSON_PALETTES[(first + i) % PERSON_PALETTES.length], 0, (i - 2) * 0.25, 0.35 + (i - 2) * 0.12, null, 0);
+    camera.fov = 14;
+    camera.position.set(1.9, 1.66, 0);
+    camera.lookAt(0, 1.6, 0);
+  },
+  // Street life: scrolling on the walk, scrolling, a selfie and two dances at the curb (?body=<first look>).
+  bodyVibes() {
+    clear();
+    const first = Number(new URLSearchParams(location.search).get('body') || 0);
+    const pick = (phone, k) => { let n = 0; for (let i = 0; i < 200; i++) { const p = PERSON_PALETTES[(first + i) % PERSON_PALETTES.length]; if (!!resolveLook(p).phone === phone && n++ === k) return p; } return PERSON_PALETTES[0]; };
+    const put = (p, z, act, speed, seed, t) => { const m = add(p, 0, z, 0.5, act, speed, 0); const P = m.userData.person; P.anim.seed = seed; P.anim.t = t; const w = walker(0, z, 0.5, act, speed); w.moving = speed > 0; for (let i = 0; i < 90; i++) { w.stride = (i * 0.07) % 6.283; updatePersonMesh(m, w, 1); } };
+    put(pick(true, 0), -1.6, 'walk', 1.4, 0.6, 3);
+    put(pick(true, 1), -0.8, 'wait', 0, 0.2, 1);
+    put(pick(true, 2), 0, 'wait', 0, 0.0, 6.5);
+    put(pick(false, 0), 0.8, 'wait', 0, 0.01, 0.3);
+    put(pick(false, 1), 1.6, 'wait', 0, 0.02, 4.4);
+    camera.fov = 19;
+    camera.position.set(6.2, 1.3, 0);
+    camera.lookAt(0, 0.98, 0);
+  },
   heads() {
     clear();
     const all = [PLAYER_BASE, ...PICK.slice(0, 3).map((i) => PERSON_PALETTES[i])];
