@@ -150,12 +150,12 @@ function chosenMap() {
   return pickMap(location.search, storedMap(), devMapAccess(location, flag, typeof __PREVIEW__ !== 'undefined' && __PREVIEW__));
 }
 
-async function loadCity() {
+async function loadCity(gate) {
   migrateStoredMap();
   const id = chosenMap();
   if (id === 'island') return null;
   try {
-    return await loadMapCity(id);
+    return await loadMapCity(id, gate);
   } catch (err) {
     // A device that cannot build the real map still gets the game: the island.
     console.error('Miami map failed, using the classic island', err);
@@ -295,7 +295,10 @@ async function startUp() {
   startFleetStreaming(VEHICLE_SPECS.sedan);
   const baseTextures = chosenMap() !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
-  const city = await loadCity();
+  // The city is one long task, and the texture worker's first canvas needs
+  // the main thread for a moment (render/texworker.js): that comes first,
+  // so the two run side by side. Never more than a short wait.
+  const city = await loadCity(baseTextures && Promise.race([baseTextures.ready, new Promise((r) => setTimeout(r, 1500))]));
   const mapId = (city && city.mapId) || 'island';
   // A page that starts on Low paints its cars without the clear coat (one
   // shader program less, and a cheaper pixel) and makes the far crowd from

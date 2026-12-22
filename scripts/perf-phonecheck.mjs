@@ -24,6 +24,8 @@
 //   --alloc    a sampled heap profile of the drive: the top allocating functions
 //   --alloc-raw file  with --alloc: also write the raw sampled profile (open it in DevTools)
 //   --root     another source tree to build and measure (an older version in a scratch copy)
+//   --saved    the quality is the player's saved setting, read at boot (a Low phone never compiles
+//              the Normal look first); without it the page boots at its own tier and is switched
 //   --no-heat  do not hold the wanted level at five stars (the plain drive)
 import { createRequire } from 'node:module';
 import { writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
@@ -522,6 +524,7 @@ async function main() {
     const browser = await chromium.launch({ args: LAUNCH_ARGS });
     try {
       const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+      if (has('--saved')) await page.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } })), quality);
       page.on('pageerror', (e) => errors.push(String(e)));
       page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
       page.on('response', (r) => { if (r.status() >= 400) errors.push('HTTP ' + r.status() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '')); });

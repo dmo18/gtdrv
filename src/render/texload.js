@@ -39,7 +39,8 @@ function unpack(v, bitmaps) {
 /**
  * Starts painting the base textures of `seed` in a worker. Returns null
  * where it cannot run, else { seed, promise, finish(names) }: `promise`
- * settles when the worker is done (never rejects); finish returns the
+ * settles when the worker is done (never rejects); `ready` once it can
+ * paint without the main thread (keep that free until then); finish returns the
  * whole texture set, or null when the worker failed (paint on the main
  * thread then).
  */
@@ -51,11 +52,13 @@ export function startBaseTextures(seed, cap = 0) {
   } catch {
     return null;
   }
-  let result = null;
+  let result = null, setReady;
+  const ready = new Promise((resolve) => { setReady = resolve; });
   const promise = new Promise((resolve) => {
     let based = false;
     const stop = () => {
       clearTimeout(timer);
+      setReady();
       worker.terminate();
     };
     const done = (r) => {
@@ -68,6 +71,7 @@ export function startBaseTextures(seed, cap = 0) {
     // Two answers: the base set, then the craft detail pixels.
     worker.onmessage = (ev) => {
       const d = ev.data;
+      if (d && d.ready) return setReady();
       if (d && 'detail' in d) {
         if (d.detail) setDetailPixels(d.detail);
         done(null);
@@ -83,6 +87,7 @@ export function startBaseTextures(seed, cap = 0) {
   });
   return {
     seed,
+    ready,
     promise,
     finish(names) {
       if (!result) return null;

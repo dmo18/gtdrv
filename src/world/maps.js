@@ -4,6 +4,7 @@
 // node tests.
 /* global __PROD__ */
 import { DISTRICTS } from './citygen.js';
+import { loadNetPack } from './netpack.js';
 import { REGION_IDS, regionFor, loadRegionData, WHOLE_BOX, DEFAULT_REGION, isLaunchMap } from './regions.js';
 
 // The island's name for its coast (the economy's 'shore' flag).
@@ -64,12 +65,15 @@ export function pickMap(search = '', stored = null, dev = false) {
 // from elsewhere): null for the island (createGame generates it), a
 // region's city for a region id, the whole box for 'miami' (not in the
 // production bundle). Throws for an id that is not a map.
-export async function loadMapCity(id) {
+// `gate`: a promise to wait for before the long build starts (main.js).
+export async function loadMapCity(id, gate = null) {
   if (id === 'island') return null;
   const region = regionFor(id);
   if (region) {
-    const [{ createMiamiCity }, data] = await Promise.all([import('./miami.js'), loadRegionData(id)]);
-    return lockTravel(id, createMiamiCity(data, { region }));
+    const [{ createMiamiCity }, data, net] = await Promise.all([import('./miami.js'), loadRegionData(id), loadNetPack(id), gate]);
+    const city = lockTravel(id, createMiamiCity(data, { region }));
+    city.netBytes = net; // read by render/realcity.js
+    return city;
   }
   // The whole box is for tests, benches and a development build only: the
   // production bundle (define __PROD__) never imports its data file.

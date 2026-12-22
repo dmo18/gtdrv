@@ -2,10 +2,10 @@
 // paintBase) on OffscreenCanvas while the main thread builds the city, and
 // sends them back as ImageBitmaps (render/texload.js turns them into
 // textures again). About a sixth of a phone's load was this painting.
-// Message in: { seed, cap }. Out: { ok, shape, bitmaps, rngState, fine, coarse }
+// Message in: { seed, cap }. Out: { ready } (its canvases are ready), { ok, shape, bitmaps, rngState, fine, coarse }
 // or { ok: false, error }, then { detail } (the shared craft detail
 // pixels, render/hullkit.js) or { detail: null }.
-import { paintBase, setTextureCap } from './textures.js';
+import { paintBase, readyCanvases, setTextureCap } from './textures.js';
 import { detailPixels } from './craftmath.js';
 
 // A texture becomes { __tex: index, ...its settings }; everything else in
@@ -37,6 +37,10 @@ self.onmessage = async (ev) => {
   try {
     const { seed, cap } = ev.data;
     setTextureCap(cap || 0);
+    // Before the main thread starts the city in one long task: the painting
+    // then runs beside the city instead of after it (textures.js).
+    readyCanvases();
+    self.postMessage({ ready: true });
     const b = paintBase(seed);
     const bitmaps = [], jobs = [];
     const shape = await pack(b.textures, bitmaps, jobs);

@@ -133,22 +133,32 @@ function makeIcon(type, mat) {
 // three.js updates the world matrix of hidden objects too, every frame.
 // The roots skip their hidden children instead: a skipped child is marked
 // so its subtree is updated in full the first frame it shows again.
-// (render/graphics.js gives the whole scene the same rule.)
+// (render/graphics.js gives the whole scene the same rule.) The rule holds
+// all the way down: three quarters of the scene's nodes are hidden parts
+// inside shown things (a car's other distance levels, its lamps by day). A
+// part with an updateMatrixWorld of its own (a skinned body, a camera)
+// keeps it, and a direct call on any object still updates all of it.
+const plainUpdate = THREE.Object3D.prototype.updateMatrixWorld;
 export function updateShownOnly(force) {
-  if (this.matrixAutoUpdate) this.updateMatrix();
-  if (this.matrixWorldNeedsUpdate || force) {
-    if (this.matrixWorldAutoUpdate === true) {
-      if (this.parent === null) this.matrixWorld.copy(this.matrix);
-      else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld, this.matrix);
+  walkShown(this, force);
+}
+function walkShown(o, force) {
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force) {
+    if (o.matrixWorldAutoUpdate === true) {
+      if (o.parent === null) o.matrixWorld.copy(o.matrix);
+      else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
     }
-    this.matrixWorldNeedsUpdate = false;
+    o.matrixWorldNeedsUpdate = false;
     force = true;
   }
-  const ch = this.children;
+  const ch = o.children;
   for (let i = 0; i < ch.length; i++) {
     const c = ch[i];
-    if (c.visible) c.updateMatrixWorld(force);
-    else if (force) c.matrixWorldNeedsUpdate = true;
+    if (!c.visible) {
+      if (force) c.matrixWorldNeedsUpdate = true;
+    } else if (c.updateMatrixWorld === plainUpdate) walkShown(c, force);
+    else c.updateMatrixWorld(force);
   }
 }
 

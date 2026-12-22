@@ -491,3 +491,33 @@ What changed (Low only unless said):
   contact shadows, props quarters), plus a call per parked car. Making the plain solids one mesh
   per tile on Low cut 6 calls but added 6k triangles (the quarters behind the camera); a tile
   frustum cull found nothing three.js's own per-mesh test did not already leave out.
+
+## Weak phones: startup and the Low drive (after 0.58.70)
+
+Measured in this container (headless Chromium, 4x CPU slowdown, not a phone), Low tier read
+from the saved setting, South Beach, 0.58.70 and this change side by side:
+
+    node scripts/perf-phonecheck.mjs --saved --quality 0.75 --map south-beach --passes 2 --seconds 40 --settle 5
+
+(`--saved` boots on Low. Without it the page boots on its own tier and is switched, which
+compiles about 30 shader programs a real Low phone never makes: read no program count there.)
+
+| measure (4x) | 0.58.70 | this change |
+|---|---|---|
+| drive: median, p99 frame, ms | 16.7, 29.1 | 14.2, 26.5 |
+| drive: draw, mean, ms | 12.4 | 10.0 |
+| drive: frames over (28 ms excess) | 3 | 0 |
+| drive: allocated a frame | 409 KB | 388 KB |
+| start to title, mean of 3 (range), s | 13.9 (13.3 to 14.7) | 12.4 (11.3 to 13.2) |
+
+- The narrow-gap street net is worked out by the build (`scripts/bakenet.mjs`,
+  `world/netpack.js`, 47 KB for South Beach) from the tree being built. The flood was up to
+  65 ms a 60 m box on a desktop, the longest piece of a street tile. Other maps still flood.
+- The texture worker painted after the city, not beside it: in Chrome the first read of each
+  new canvas in a worker waits for the page's main thread. It now makes and reads its canvases
+  first (`textures.js readyCanvases`), and the city waits for that (at most 1.5 s).
+- Hidden parts at any depth are left out of the scene's matrix update (`markers.js
+  updateShownOnly`); before, only hidden children of the scene itself were.
+
+Tried and left out: starting the shader warm-up after the first title picture (it moves over
+a second of compile work behind the title, past the Glitch Lab's 150 ms task limit).

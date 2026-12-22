@@ -45,7 +45,9 @@ async function writeServiceWorker(dist) {
   const chunks = (await readdir(dist)).filter((f) => /^chunk-[\w-]+\.js$/.test(f)).sort();
   // The baked car levels (lod/) are kept offline too.
   const lods = (await readdir(join(dist, 'lod')).catch(() => [])).filter((f) => f.endsWith('.js')).sort().map((f) => 'lod/' + f);
-  const all = ['index.html', 'game.js', 'texworker.js', 'fleetworker.js', 'carworker.js', ...chunks, ...lods, ...files];
+  // And the launch map's street net (net/).
+  const nets = (await readdir(join(dist, 'net')).catch(() => [])).filter((f) => f.endsWith('.js')).sort().map((f) => 'net/' + f);
+  const all = ['index.html', 'game.js', 'texworker.js', 'fleetworker.js', 'carworker.js', ...chunks, ...lods, ...nets, ...files];
   const entries = [];
   for (const f of all) entries.push([f, await read(join(dist, f))]);
   const list = ['./', ...all];
@@ -119,7 +121,9 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
   // (scripts/bakelods.mjs, render/lodpack.js). Its own process: it stands in
   // for the model worker with a global.
   await rm(join(dist, 'lod'), { recursive: true, force: true });
-  await run(process.execPath, [join(root, 'scripts/bakelods.mjs'), dist], { cwd: root });
+  await rm(join(dist, 'net'), { recursive: true, force: true });
+  // And the launch map's street net (scripts/bakenet.mjs), beside it.
+  await Promise.all(['bakelods.mjs', 'bakenet.mjs'].map((f) => run(process.execPath, [join(root, 'scripts', f), dist], { cwd: root })));
   await writeServiceWorker(dist);
 }
 
