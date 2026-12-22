@@ -132,7 +132,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Player looks (2026-12-22, D: "change/skin ur character (more videos/ads)"): `core/charlook.js`
   (hair, build, skin as `wallet.body`; free), `core/wardrobe.js` + `ui/wardrobe.js` (the Seagrape Threads
   screen). Every sold outfit and dyed hair color is in `VIDEO_KEYS`; story outfits never. Skin tone is
-  hidden (`BODY_SKIN_READY`) until the hero head in `personbody.js` follows `look.skin`.
+  on (`BODY_SKIN_READY`, 8 tones; the hero head follows `look.skin`). Streetwear outfits are drawn by
+  `render/persongear.js` through `setPersonGear` (prints, hats, shades; near body only, far budget 900).
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
 - [decision] Testing profile: five taps on the About/version line
