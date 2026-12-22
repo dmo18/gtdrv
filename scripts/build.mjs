@@ -45,7 +45,7 @@ async function writeServiceWorker(dist) {
   const chunks = (await readdir(dist)).filter((f) => /^chunk-[\w-]+\.js$/.test(f)).sort();
   // The baked car levels (lod/) are kept offline too.
   const lods = (await readdir(join(dist, 'lod')).catch(() => [])).filter((f) => f.endsWith('.js')).sort().map((f) => 'lod/' + f);
-  const all = ['index.html', 'game.js', 'texworker.js', 'fleetworker.js', ...chunks, ...lods, ...files];
+  const all = ['index.html', 'game.js', 'texworker.js', 'fleetworker.js', 'carworker.js', ...chunks, ...lods, ...files];
   const entries = [];
   for (const f of all) entries.push([f, await read(join(dist, f))]);
   const list = ['./', ...all];
@@ -100,6 +100,7 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
     entryPoints: {
       texworker: join(root, 'src/render/texworker.js'),
       fleetworker: join(root, 'src/render/fleetworker.js'),
+      carworker: join(root, 'src/render/carworker.js'),
     },
     bundle: true,
     format: 'esm',

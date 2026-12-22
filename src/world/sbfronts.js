@@ -501,7 +501,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       if (ribbon) {
         const lit = hash(R.winSeed + f, 77) < R.lit;
         for (const [e0, e1] of R.fin ? [[a00 + 0.4, finA0 - 0.3], [finA1 + 0.3, w - a00 - 0.4]] : [[a00 + 0.4, w - a00 - 0.4]]) {
-          face(lit ? W : B, e0, e1, y0, y1, 0.04, lit ? WARM[(f + R.winSeed) & 3] : GLASS_DARK);
+          face(W, e0, e1, y0, y1, 0.04, lit ? WARM[(f + R.winSeed) & 3] : GLASS_DARK);
         }
       }
       for (let k = 0; k < R.bays && !ribbon; k++) {
@@ -510,7 +510,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
         const porthole = R.portholes && f === R.floors - 1 && (k === 0 || k === R.bays - 1);
         const lit = hash(R.winSeed + f, k) < R.lit;
         const color = lit ? WARM[(f * 7 + k * 3 + R.winSeed) & 3] : GLASS_DARK;
-        const b = lit ? W : B;
+        const b = W; // (2026-12-20) dark ones too: glass by day (frontmesh.js glassWindows)
         if (porthole) {
           // A porthole: an eight-sided window in a trim ring.
           const ca = (a0 + a1) / 2, cy = (y0 + y1) / 2, r = Math.min((a1 - a0) / 2, (y1 - y0) / 2) * 0.82, n = detail === 0 ? 6 : 8;

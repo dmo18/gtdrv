@@ -12,6 +12,7 @@ import { LAB_FLEET } from '../entities/labfleet.js';
 import * as THREE from 'three';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { garageRemove } from '../core/garage.js';
+import { starterPaint } from '../core/wallet.js';
 import { seenClear } from '../core/viewcheck.js';
 import { carOnSpot } from '../core/spawnclear.js';
 import { createPointIndex, beginSpawnStep, takeSpawn, belowLiveCap, SPAWNER } from '../core/spatial.js';
@@ -802,7 +803,7 @@ export function createParkedCars(game) {
           continue;
         }
         const c = createVehicle(e.spec, e.x, e.z, e.heading, game.rng);
-        c.color = e.color;
+        c.color = starterPaint(e.spec, e.color);
         c.health = Math.max(1, e.health * c.spec.health);
         c.parked = true;
         c.asleep = true;

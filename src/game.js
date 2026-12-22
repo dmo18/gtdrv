@@ -72,7 +72,7 @@ import { createServiceCalls } from './systems/servicecalls.js';
 import { createChaseReport } from './systems/chasereport.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createFuelGauge } from './ui/fuelgauge.js'; // v0.58: the compact fuel gauge (reads game.fuel.view())
-import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
+import { createInteriorMesh, loadRoomModel } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
 import { createShopPanel, createShopHud } from './ui/shop.js'; // SB:D2
 import { createCarThumbs } from './render/carthumbs.js'; // the showroom's car pictures
@@ -97,7 +97,7 @@ import { createMenu } from './ui/menu.js';
 import { createBoat, stepBoat, collideBoats } from './entities/boat.js';
 import { createBoatMesh, updateBoatMesh } from './render/boatmesh.js';
 import { createWater, createWakeTrail, setFoamLight } from './render/water.js';
-import { stepAircraft, collideAircraft, collideGrounded } from './entities/aircraft.js';
+import { createAircraft, stepAircraft, collideAircraft, collideGrounded } from './entities/aircraft.js';
 import { createAircraftMesh, updateAircraftMesh } from './render/aircraftmesh.js';
 import { createWalker, stepWalker, findEnterable, exitPosition } from './entities/onfoot.js';
 // Tank (task 32): tracked craft, its mesh and the armor system.
@@ -592,6 +592,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       v.home = { craft: v };
       return game.addVehicle(v);
     },
+    // An aircraft at x, z, y m up (scripts/perf-views.mjs: a helicopter over the rooftops).
+    spawnAircraft(specId, x, z, heading = 0, y = 0) {
+      const v = createAircraft(specId, x, z, heading, rng);
+      v.y = v.py = y;
+      v.onGround = y <= 0;
+      v.home = { craft: v };
+      return game.addVehicle(v);
+    },
     // A parked car with somebody at the wheel (team: 'civ' | 'police' | 'crew').
     spawnOccupied(specId, x, z, heading = 0, team = 'civ') {
       const v = game.debug.spawnCar(specId, x, z, heading);
@@ -759,6 +767,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,
+    loadRoom: loadRoomModel,
     createPanel: createShopPanel,
     createHud: createShopHud, // the clean shop HUD while inside
     createThumbs: () => createCarThumbs(renderer, scene, game.lights), // the showroom's car pictures (no new shader program)

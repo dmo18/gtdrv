@@ -20,6 +20,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | public/brand/ | Wordmark | scripts/brand | Palmjacked team | Original | 2026-12-09 |
 | scripts/brand/ | Brand kit sources | this repo | Palmjacked team | Original | 2026-12-09 |
 | public/fonts/ | Outfit font (woff2) and its license text | https://github.com/Outfitio/Outfit-Fonts | The Outfit Project Authors | OFL | 2026-12-09 |
+| assets/cc0/ | CC0 PBR textures and sky EXRs (Blender Lab only; per-asset list in assets/cc0/manifest.json) | https://ambientcg.com | ambientCG (Lennart Demes) | CC0 | 2026-12-20 |
 | public/manifest.webmanifest | Web app manifest | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/privacy.html | Privacy page | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/sw.js | Offline worker | this repo | Palmjacked team | Original | 2026-12-08 |
@@ -30,6 +31,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/pocket-coupe.gen.js | Pocket Coupe mesh | scripts/asset-lab/vehicles/pocket-coupe.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/causeway-xl.gen.js | Causeway XL mesh | scripts/asset-lab/vehicles/causeway-xl.json | Palmjacked team | Original | 2026-12-14 |
+| src/render/rooms/showroom.gen.js | Coral Motors showroom: mesh and baked light | scripts/blender-room/showroom.py | Palmjacked team | Original | 2026-12-21 |
 | src/render/models/hero-head.gen.js | Hero head mesh | scripts/blender/hero_head.py | Palmjacked team | Original | 2026-12-18 |
 | src/render/models/tradewind.gen.js | Tradewind mesh | scripts/asset-lab/vehicles/tradewind.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/baywood-grand.gen.js | Baywood Grand mesh | scripts/asset-lab/vehicles/baywood-grand.json | Palmjacked team | Original | 2026-12-14 |
@@ -63,6 +65,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/render/models/plainsman.gen.js | Plainsman semi tractor mesh | scripts/blender/plainsman.py | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/cab.gen.js | Brigham Cab taxi mesh | scripts/blender/brigham.py (CAB=1) | Palmjacked team | Original | 2026-12-10 |
 | src/render/models/patrol.gen.js | Brigham Patrol police car mesh | scripts/blender/brigham.py (PATROL=1) | Palmjacked team | Original | 2026-12-10 |
+| src/render/models/craft-sportbike-merlin.gen.js | Merlin RS sport bike mesh | scripts/craft-lab-v6/designs/sportbike-merlin.mjs | Palmjacked team | Original | 2026-12-20 |
+| src/render/models/craft-streetbike-tern.gen.js | Tern Roadster street bike mesh | scripts/craft-lab-v6/designs/streetbike-tern.mjs | Palmjacked team | Original | 2026-12-20 |
 
 Code libraries bundled into the game: three.js 0.187.0 (MIT). Sounds are
 synthesized at runtime (src/audio), so there are no sound files.

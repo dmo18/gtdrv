@@ -7,6 +7,7 @@ import { SIDEWALK } from '../world/citygen.js';
 import { SHOP_NAMES } from './textures.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
 import { softStrip } from './lotmesh.js';
+import { LOW_ONLY } from './meshbuilder.js';
 
 export function shade(hex, f) {
   const r = Math.min(255, ((hex >> 16) & 255) * f) | 0;
@@ -103,9 +104,16 @@ function flatRoof(C, b, x0, z0, x1, z1, y, capColor, rng, opts = {}) {
   const drop = 0.7, pw = 0.35;
   const pickRoof = rng.pick(ROOF_FLAT);
   const roofCol = opts.roofCol || pickRoof;
-  P.flat(x0 + pw, z0 + pw, x1 - pw, z1 - pw, y - drop, roofCol, 0.9);
-  P.innerWalls(x0 + pw, z0 + pw, x1 - pw, z1 - pw, y - drop, y, capColor, 0.55, 0.85);
-  P.ring(x0 - e, z0 - e, x1 + e, z1 + e, pw + e, y, capColor);
+  // Low draws a bare roof at the parapet's top in place of the sunk roof,
+  // its inner walls and the parapet cap (18 triangles to 2; seen from the
+  // street, neither shows): not where something stands on the sunk roof
+  // on every tier (a pool, a mast) or on the parapet (coping, railing).
+  const bare = !opts.pool && !opts.mast && !opts.tile && !opts.rail;
+  const PS = bare ? PN : P;
+  if (bare) C.plain.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, LOW_ONLY).flat(x0, z0, x1, z1, y, roofCol, 0.9);
+  PS.flat(x0 + pw, z0 + pw, x1 - pw, z1 - pw, y - drop, roofCol, 0.9);
+  PS.innerWalls(x0 + pw, z0 + pw, x1 - pw, z1 - pw, y - drop, y, capColor, 0.55, 0.85);
+  PS.ring(x0 - e, z0 - e, x1 + e, z1 + e, pw + e, y, capColor);
   if (e > 0) PN.walls(x0 - e, z0 - e, x1 + e, z1 + e, y - 0.6, y, capColor, 1, 1, 0.8, 1);
   if (opts.tile) tileCoping(C, b, x0 - e, z0 - e, x1 + e, z1 + e, y, opts.tile);
   if (opts.rail) railing(C, b, x0 + 0.1, z0 + 0.1, x1 - 0.1, z1 - 0.1, y, 1.0);
@@ -1639,6 +1647,8 @@ export function addBuilding(C, b) {
   // (A part on a lower part's roof has no frame: its podium's shadow
   // stands for it, and Low has no triangles to spare for more.)
   if (b.foot) return;
-  if (b.style !== 'container') C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52, h);
-  else C.ao.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55, h);
+  // Frames that cast (h > 0) go to their own mesh when there is one (citymesh.js makeAoCastMaterial).
+  const aoB = (h > 0 && C.aoCast) || C.ao;
+  if (b.style !== 'container') aoB.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, b.h > 20 ? 2.4 : 1.5, 0.17, 0.52, h);
+  else aoB.at((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2).aoSkirt(b.x0, b.z0, b.x1, b.z1, 0.8, 0.17, 0.55, h);
 }

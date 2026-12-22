@@ -24,7 +24,7 @@
 // whatever is drawn: only meshes stream, never collision shapes, so the
 // simulation does not depend on when a frame happened.
 import * as THREE from 'three';
-import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic } from './meshbuilder.js';
+import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic, TIER_PARTS, TIER_ORDER, tierRanges, setTierRange } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
 import { CAST_REACH } from './castshade.js';
@@ -224,12 +224,11 @@ export function* boundsOf(pos, n, bb, over) {
   }
   bb[6] = Math.sqrt(bb[6]);
 }
-// The parts of builder cb for the given quarters (subs), by tier:
-// [[tier 0 builders], [tier 1], [tier 2]] (tier-major, so the tiers'
-// draw ranges stay contiguous).
+// The parts of builder cb for the given quarters (subs), by quality part
+// (meshbuilder.js TIER_PARTS): [[part 0 builders], [1], [2], [Low only]].
 function partsOf(cb, subs) {
-  const out = [[], [], []];
-  for (let t = 0; t < 3; t++) for (const sub of subs) { const p = cb.map.get(sub * 3 + t); if (p && p.count) out[t].push(p); }
+  const out = [[], [], [], []];
+  for (let t = 0; t < TIER_PARTS; t++) for (const sub of subs) { const p = cb.map.get(sub * TIER_PARTS + t); if (p && p.count) out[t].push(p); }
   return out;
 }
 // One mesh from tier lists of builders. posOnly: positions and indices
@@ -251,10 +250,11 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
   if (over()) yield 'mesh';
   const idx = takeIndices(ni, nv > 65535);
   if (over()) yield 'mesh';
-  const tiered = tiers[1].length > 0 || tiers[2].length > 0;
-  const counts = [];
+  const tiered = tiers[1].length > 0 || tiers[2].length > 0 || tiers[3].length > 0;
+  const counts = [0, 0, 0, 0];
   let v = 0, k = 0;
-  for (const list of tiers) {
+  for (const q of TIER_ORDER) {
+    const list = tiers[q], k0 = k;
     for (const p of list) {
       yield* copyInto(pos, p.P, p.count * 3, v * 3, over);
       if (!posOnly) {
@@ -270,7 +270,7 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
       k += p.ni;
       if (!posOnly) p.release();
     }
-    counts.push(k);
+    counts[q] = k - k0;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', pooledAttr(pos, nv * 3, 3));
@@ -289,8 +289,8 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
   const m = new THREE.Mesh(geo, material);
   m.matrixAutoUpdate = false;
   if (tiered) {
-    m.userData.tierCounts = counts;
-    geo.setDrawRange(0, counts[1]);
+    m.userData.tierRanges = tierRanges(counts);
+    setTierRange(m, 1);
   }
   m.renderOrder = o.order || 0;
   m.castShadow = !!o.cast;
@@ -313,20 +313,20 @@ class QuarterBuilder {
     this.map = new Map();
   }
   at(x, z, q = 0) {
-    const k = ((z < this.cz ? 0 : 2) + (x < this.cx ? 0 : 1)) * 3 + q;
+    const k = ((z < this.cz ? 0 : 2) + (x < this.cx ? 0 : 1)) * TIER_PARTS + q;
     let b = this.map.get(k);
     if (!b) this.map.set(k, (b = new MeshBuilder(this.withUv, this.uvScale)));
     return b;
   }
 }
 const FACADES = ['glass', 'brick', 'office', 'stucco', 'siding', 'corrugated', 'roofing', 'shopfront', 'havana'];
-const QUARTERED = new Set(['plain', 'treeDetail', 'props', 'ao', 'lotSolid', 'trim', ...FACADES]);
+const QUARTERED = new Set(['plain', 'treeDetail', 'props', 'ao', 'aoCast', 'lotSolid', 'trim', ...FACADES]);
 // Quartered builders drawn as one mesh per tile (fewer draws; the
 // quarters only split the shadow proxies, or cull too little to pay).
 // The props (with the trim merged in) are drawn by quarter (0.13.8), so
 // a quarter past PROPS_R is left out: they were 50k of the 290k
 // triangles of the Downtown street view, most of them far off.
-const ONE_MESH = new Set(['ao', 'lotSolid', 'trim', ...FACADES]);
+const ONE_MESH = new Set(['ao', 'aoCast', 'lotSolid', 'trim', ...FACADES]);
 
 // The shadow casters of a tile (the solid, opaque ones) cast through
 // one position-only proxy mesh per quarter on SHADOW_LAYER (the sun's
@@ -649,7 +649,7 @@ function shadeHexF(hex, f) {
 // plus street props on their own (hidden at the middle level).
 const TILE_KEYS = [
   ['asphalt', true, 8], ['ground', true, 6], ['land', true, 10], ['sidewalk', true, 4.8], ['grass', true, 10], ['wood', true, 2],
-  ['paint', true, 2], ['decal', true, 1], ['ao', false, 1], ['plain', false, 1], ['detail', true, 1], ['glow', false, 1],
+  ['paint', true, 2], ['decal', true, 1], ['ao', false, 1], ['aoCast', false, 1], ['plain', false, 1], ['detail', true, 1], ['glow', false, 1],
   ['glass', true, 1], ['brick', true, 1], ['office', true, 1], ['stucco', true, 1], ['siding', true, 1], ['corrugated', true, 1],
   ['roofing', true, 1], ['shopfront', true, 1], ['props', false, 1], ['propsDetail', true, 1], ['havana', true, 1], ['treeDetail', true, 1],
   ['sand', true, 6], ['lotSolid', false, 1], ['trim', false, 1],
@@ -660,7 +660,7 @@ function tileMeshPlan(M) {
   return [
     ['asphalt', M.asphaltMat, ground], ['ground', M.groundMat, ground], ['land', M.landMat, ground], ['sidewalk', M.sidewalkMat, ground],
     ['grass', M.grassMat, ground], ['wood', M.woodMat, ground],
-    ['paint', M.paintMat, { order: 1, receive: true }, true], ['decal', M.decalMat, { order: 2, receive: true }, true], ['ao', M.aoMat, { order: 3 }, true],
+    ['paint', M.paintMat, { order: 1, receive: true }, true], ['decal', M.decalMat, { order: 2, receive: true }, true], ['ao', M.aoMat, { order: 3 }, true], ['aoCast', M.aoCastMat, { order: 3 }, true],
     ['plain', M.plainMat, solid], ['detail', M.detailMat, solid, true], ['glow', M.glowMat, {}, true],
     ['glass', M.glass, { ...solid, name: 'facade-glass' }], ['brick', M.brick, { ...solid, name: 'facade-brick' }],
     ['office', M.office, { ...solid, name: 'facade-office' }], ['stucco', M.stucco, { ...solid, name: 'facade-stucco' }],
@@ -1155,8 +1155,8 @@ export function buildRealCity(city, collision, opts = {}) {
       g.add(m);
       meshes.push(m);
       if (isSmall) small.push(m);
-      if (m.userData.tierCounts) {
-        m.geometry.setDrawRange(0, m.userData.tierCounts[ud.tier ?? 1]);
+      if (m.userData.tierRanges) {
+        setTierRange(m, ud.tier ?? 1);
         tiered.push(m);
       }
     };
@@ -1164,10 +1164,10 @@ export function buildRealCity(city, collision, opts = {}) {
     // drawn meshes then take and release).
     if (proxies) {
       for (let q = 0; q < 4; q++) {
-        const tiersQ = [[], [], []];
+        const tiersQ = [[], [], [], []];
         for (const key of CAST_KEYS) {
           const pq = partsOf(B[key], [q]);
-          for (let k = 0; k < 3; k++) tiersQ[k].push(...pq[k]);
+          for (let k = 0; k < TIER_PARTS; k++) tiersQ[k].push(...pq[k]);
         }
         const holder = [];
         for (const step of buildParts(tiersQ, false, proxyMat, { cast: true, name: 'shadow-proxy' }, over, holder, true)) { yield step; ts = workNow(); }
@@ -1190,12 +1190,12 @@ export function buildRealCity(city, collision, opts = {}) {
           // Building trim (cornices, sills, roof edges) is Normal detail:
           // the Low tier's draw range ends before it (A2: 120k triangles).
           const up = e === 'trim' ? 1 : 0;
-          for (let k = 0; k < 3; k++) parts[Math.max(k, up)].push(...pe[k]);
+          for (let k = 0; k < TIER_PARTS; k++) parts[k === 3 ? k : Math.max(k, up)].push(...pe[k]);
         }
         for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = workNow(); }
         if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
         // Low tier building shadows reach past the tile's own buildings (castshade.js).
-        if (key === 'ao' && holder[0] && holder[0].geometry.boundingSphere) holder[0].geometry.boundingSphere.radius += CAST_REACH;
+        if (key === 'aoCast' && holder[0] && holder[0].geometry.boundingSphere) holder[0].geometry.boundingSphere.radius += CAST_REACH;
         put(holder[0], isSmall);
       }
       for (const k of [key, ...extra]) {
@@ -1400,10 +1400,12 @@ export function buildRealCity(city, collision, opts = {}) {
   const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1, netLater: 0, netRedone: 0 };
   // Tree detail by distance: each quarter mesh on within r of the camera
   // (ground distance to its bounds, with a little hysteresis).
-  function inDetailRange(bb, x, z, r) {
+  // hy: the camera's height over the detail, so detail seen from the air
+  // goes as it would that far off on the ground.
+  function inDetailRange(bb, x, z, r, hy = 0) {
     const dx = Math.max(0, bb.min.x - x, x - bb.max.x);
     const dz = Math.max(0, bb.min.z - z, z - bb.max.z);
-    return dx * dx + dz * dz < r * r;
+    return dx * dx + dz * dz + hy * hy < r * r;
   }
   function treeDetail(t, x, z, r, fx, fz) {
     const list = t.trees;
@@ -1420,8 +1422,10 @@ export function buildRealCity(city, collision, opts = {}) {
     }
   }
   // Props quarters by distance (PROPS_R): on within r of the camera, never
-  // at the middle level. propsOn: 1 on, 0 off, 2 not set yet.
-  function propsDetail(t, x, z, r, fx, fz) {
+  // at the middle level. propsOn: 1 on, 0 off, 2 not set yet. hy: the
+  // camera's height (m; props stand on the ground, so from a helicopter
+  // 60 m up the Low tier's 60 m range holds none of them).
+  function propsDetail(t, x, z, r, fx, fz, hy) {
     const list = t.props;
     if (!list || !list.length) return;
     if (!t.propsOn) t.propsOn = new Uint8Array(list.length).fill(2);
@@ -1430,7 +1434,7 @@ export function buildRealCity(city, collision, opts = {}) {
       if (!t.mid) {
         const bb = list[i].geometry.boundingBox;
         const rr = t.propsOn[i] === 1 ? r + PROPS_HYST : r;
-        on = inDetailRange(bb, x, z, rr) || inDetailRange(bb, fx, fz, rr) ? 1 : 0;
+        on = inDetailRange(bb, x, z, rr, hy) || inDetailRange(bb, fx, fz, rr, hy) ? 1 : 0;
       }
       if (on !== t.propsOn[i]) {
         t.propsOn[i] = on;
@@ -1557,7 +1561,7 @@ export function buildRealCity(city, collision, opts = {}) {
             bulbsStale = true;
           }
           treeDetail(t, x, z, treeR, fx, fz);
-          propsDetail(t, x, z, propsR, fx, fz);
+          propsDetail(t, x, z, propsR, fx, fz, Math.max(0, camera.position.y));
         } else if (d > LOD.drop && t !== jobTile && (!lead || dist(t, lx, lz, 0) >= nearR + LOD.hyst)) {
           dropTile(t);
           stats.dropped++;
@@ -1600,8 +1604,17 @@ export function buildRealCity(city, collision, opts = {}) {
     stats.fast = fast;
     let budget = rush ? Math.max(budgetMs, CATCH_MS)
       : !hold && (soon || behind) ? Math.max(budgetMs, SOON_MS) : budgetMs;
-    // (Fast: no slice starts within SLICE_MS of the cap.)
-    if (fast) budget = Math.min(budget, FAST_DRIVE.ms) - SLICE_MS;
+    // Ordinary driving (below FAST_DRIVE.speed) is capped the same way
+    // unless the street under the car itself is unbuilt or a broken prop's
+    // tile waits: a tile only on the lead (next, ahead) or to the side was
+    // an 8 ms burst a frame on a 40 mph drive (stream-drive --rail --fast 1.8
+    // --cpu 4, Low: 67 of 3600 frames over 8 ms), with seconds still in hand.
+    const hereBare = driving && !tiles[here].group;
+    const capped = fast || (driving && !hereBare && !urgent && !(jobTile && jobUrgent));
+    stats.capped = capped;
+    stats.why = capped ? '' : urgent ? 'urgent' : jobTile && jobUrgent ? 'jobUrgent' : hereBare ? 'here' : !driving ? 'notDriving' : '?';
+    // (Capped: no slice starts within SLICE_MS of the cap.)
+    if (capped) budget = Math.min(budget, FAST_DRIVE.ms) - SLICE_MS;
     const t0 = workNow(), real0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';
@@ -1661,7 +1674,7 @@ export function buildRealCity(city, collision, opts = {}) {
           t.treeOn = null;
           treeDetail(t, x, z, treeR, fx, fz);
           t.propsOn = null;
-          propsDetail(t, x, z, propsR, fx, fz);
+          propsDetail(t, x, z, propsR, fx, fz, Math.max(0, camera.position.y));
         } else dropOld(t);
         if (budgetMs === Infinity) {
           if (one) { stats.lastOne = t.k; break; }

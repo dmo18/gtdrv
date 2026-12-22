@@ -33,9 +33,11 @@ const KEYS = [
   { h: 6.8, sky: 0x4a86d6, horizon: 0xffbe8a, fog: 0xd8baa8, sunColor: 0xffc48a, sunIntensity: 1.1, hemiSky: 0xb8ccf2, hemiGround: 0x7e6a58, hemiIntensity: 1.55, night: 0.12, windowGlow: 0.25 },
   // Golden morning (look pass, owner 2026-12-18): warm low light lingers.
   { h: 7.7, sky: 0x3278d8, horizon: 0xf2caa0, fog: 0xccc4bc, sunColor: 0xffd6a0, sunIntensity: 1.38, hemiSky: 0xb0c8f4, hemiGround: 0x8c7660, hemiIntensity: 1.7, night: 0, windowGlow: 0.05 },
-  { h: 8.5, sky: 0x2274e2, horizon: 0xa6d4f2, fog: 0xadcde6, sunColor: 0xffeccc, sunIntensity: 1.55, hemiSky: 0xa8ccff, hemiGround: 0x9a8468, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
-  { h: 12.5, sky: 0x176ade, horizon: 0x98cff2, fog: 0xa6cbe6, sunColor: 0xfff1da, sunIntensity: 1.8, hemiSky: 0xaed0ff, hemiGround: 0x9a8468, hemiIntensity: 1.9, night: 0, windowGlow: 0 },
-  { h: 16.5, sky: 0x1e6cda, horizon: 0xacd2ee, fog: 0xb4cde0, sunColor: 0xffe4b8, sunIntensity: 1.7, hemiSky: 0xb0ccf8, hemiGround: 0x9a8064, hemiIntensity: 1.8, night: 0, windowGlow: 0 },
+  // (2026-12-21, D's noon samples) Daytime: a deeper blue sky and harder
+  // sun over less sky fill, so light and shadow read apart.
+  { h: 8.5, sky: 0x1460dc, horizon: 0x90c8f0, fog: 0xadcde6, sunColor: 0xffeccc, sunIntensity: 2.05, hemiSky: 0xa8ccff, hemiGround: 0x9a8468, hemiIntensity: 1.4, night: 0, windowGlow: 0 },
+  { h: 12.5, sky: 0x0a54d0, horizon: 0x7cbcec, fog: 0xa2c8e6, sunColor: 0xfff1da, sunIntensity: 2.4, hemiSky: 0xaed0ff, hemiGround: 0x9a8468, hemiIntensity: 1.35, night: 0, windowGlow: 0 },
+  { h: 16.5, sky: 0x105ad4, horizon: 0x90c2ea, fog: 0xb4cde0, sunColor: 0xffe4b8, sunIntensity: 2.2, hemiSky: 0xb0ccf8, hemiGround: 0x9a8064, hemiIntensity: 1.4, night: 0, windowGlow: 0 },
   // Golden afternoon: the sun turns honey gold well before sunset.
   // (2026-12-20, D's reference videos: the ground light stays near neutral
   // and the fog gray, so streets, lawns and sidewalks keep their own
@@ -130,9 +132,12 @@ export function skyAt(hour, out = {}) {
     out[k] = a[k] + (b[k] - a[k]) * t;
   }
   // Sun on a tilted daily circle: rises about 6:25, sets about 19:25,
-  // east (+x) in the morning, a little to the south (+z).
+  // east (+x) in the morning, to the south (+z): about 66 degrees up at
+  // noon (was 74), so palms, awnings and the hotels on Ocean Drive throw
+  // shadows a player can see from the chase camera, as in D's Miami
+  // daytime samples, and still short ones (under half the caster's height).
   const ang = ((h - 12.9) / 24) * TAU;
-  let sx = -Math.sin(ang) * 0.9, sy = 0.95 * Math.cos(ang) + 0.12, sz = 0.3;
+  let sx = -Math.sin(ang) * 0.9, sy = 0.95 * Math.cos(ang) + 0.12, sz = 0.47;
   let n = Math.hypot(sx, sy, sz);
   sx /= n; sy /= n; sz /= n;
   const mAng = ang + Math.PI + 0.35;
@@ -377,6 +382,8 @@ void main() {
 
 // Soft additive pool on the ground: uv in -1..1, brightest in the middle.
 const POOL_VS = `
+attribute float aKind;
+varying float vKind;
 varying vec3 vC;
 varying vec2 vUv;
 varying float vD;
@@ -390,12 +397,15 @@ void main() {
   #ifdef USE_INSTANCING_COLOR
     vC *= instanceColor;
   #endif
+  vKind = aKind;
   vUv = uv;
   vD = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
 // Lamp and tail-light pools (uHead 0) and the headlight throw (uHead 1):
-// one program, the shape picked per material.
+// one program, the shape picked per material. The cars' head and tail
+// pools share one draw: aKind 1 (per instance; 0 where the geometry has
+// none) marks a tail, with the tail's own color, intensity and fade.
 // Lamp pool: a broad soft pool with a brighter core right under the lamp.
 // Headlight throw on the road: a cone that widens away from the car (quad
 // local -x end), brightest just ahead of the lamps, two soft lobes.
@@ -405,25 +415,33 @@ uniform float uIntensity;
 uniform float uFadeNear;
 uniform float uFadeFar;
 uniform float uHead;
+uniform vec3 uTailColor;
+uniform float uTailIntensity;
+uniform vec2 uTailFade;
+varying float vKind;
 varying vec3 vC;
 varying vec2 vUv;
 varying float vD;
 void main() {
   float a;
-  if (uHead > 0.5) {
+  vec3 col = uColor;
+  float inten = uIntensity, fn = uFadeNear, ff = uFadeFar;
+  bool head = uHead > 0.5;
+  if (vKind > 0.5) { head = false; col = uTailColor; inten = uTailIntensity; fn = uTailFade.x; ff = uTailFade.y; }
+  if (head) {
     float t = vUv.x * 0.5 + 0.5;
     float w = 0.2 + 0.8 * t;
     float q = abs(vUv.y) / w;
     float across = 1.0 - smoothstep(0.55, 1.0, q);
     float lobes = 0.75 + 0.25 * cos(clamp(q, 0.0, 1.0) * 6.2832);
     float along = smoothstep(0.0, 0.1, t) * pow(1.0 - t, 1.35);
-    a = across * along * mix(1.0, lobes, 1.0 - t) * uIntensity * (1.0 - smoothstep(uFadeNear, uFadeFar, vD));
+    a = across * along * mix(1.0, lobes, 1.0 - t) * inten * (1.0 - smoothstep(fn, ff, vD));
   } else {
     float d2 = dot(vUv, vUv);
     float r = clamp(1.0 - d2, 0.0, 1.0);
-    a = (r * r + 1.6 * exp(-d2 * 9.0) * r) * uIntensity * (1.0 - smoothstep(uFadeNear, uFadeFar, vD));
+    a = (r * r + 1.6 * exp(-d2 * 9.0) * r) * inten * (1.0 - smoothstep(fn, ff, vD));
   }
-  gl_FragColor = vec4(uColor * vC * a, 1.0);
+  gl_FragColor = vec4(col * vC * a, 1.0);
 }`;
 
 // Wet-street reflections of the lamps: one long soft streak per lamp on
@@ -680,6 +698,9 @@ function poolMaterial(color, head = false) {
       uFadeNear: { value: 160 },
       uFadeFar: { value: 420 },
       uHead: { value: head ? 1 : 0 },
+      uTailColor: { value: new THREE.Color() },
+      uTailIntensity: { value: 0 },
+      uTailFade: { value: new THREE.Vector2(1, 2) },
     },
     vertexShader: POOL_VS,
     fragmentShader: POOL_FS,
@@ -1081,41 +1102,32 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       vis.streakU = streakMat.uniforms;
     }
 
-    // Headlight pools: instanced quads in front of lit vehicles.
+    // Headlight pools in front of lit vehicles and the red glow on the road
+    // behind the same cars (brighter when braking): one instanced draw,
+    // car k's head at instance 2k and its tail at 2k + 1 (aKind).
     const hq = quadGeometry();
     hq.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
-    const headMat = poolMaterial(0xfff0d8, true);
-    headMat.uniforms.uFadeNear.value = 80;
-    headMat.uniforms.uFadeFar.value = 200;
     const NH = MAX_CARS + 1;
-    const heads = new THREE.InstancedMesh(hq, headMat, NH);
-    heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    heads.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NH * 3), 3);
-    heads.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    heads.frustumCulled = false;
-    heads.visible = false;
-    heads.count = 0;
-    heads.renderOrder = 1;
-    heads.name = 'headlight-pools';
-    scene.add(heads);
-    vis.heads = heads;
-    vis.headU = headMat.uniforms;
-    // Red glow on the road behind the same cars (brighter when braking).
-    const tailMat = poolMaterial(0xff2a14);
-    tailMat.uniforms.uFadeNear.value = 50;
-    tailMat.uniforms.uFadeFar.value = 140;
-    const tails = new THREE.InstancedMesh(hq, tailMat, NH);
-    tails.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    tails.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NH * 3), 3);
-    tails.instanceColor.setUsage(THREE.DynamicDrawUsage);
-    tails.frustumCulled = false;
-    tails.visible = false;
-    tails.count = 0;
-    tails.renderOrder = 1;
-    tails.name = 'tail-pools';
-    scene.add(tails);
-    vis.tails = tails;
-    vis.tailU = tailMat.uniforms;
+    const kinds = new Float32Array(NH * 2);
+    for (let i = 1; i < kinds.length; i += 2) kinds[i] = 1;
+    hq.setAttribute('aKind', new THREE.InstancedBufferAttribute(kinds, 1));
+    const poolMat = poolMaterial(0xfff0d8, true);
+    poolMat.uniforms.uFadeNear.value = 80;
+    poolMat.uniforms.uFadeFar.value = 200;
+    poolMat.uniforms.uTailColor.value.setHex(0xff2a14, THREE.SRGBColorSpace);
+    poolMat.uniforms.uTailFade.value.set(50, 140);
+    const pools = new THREE.InstancedMesh(hq, poolMat, NH * 2);
+    pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    pools.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(NH * 2 * 3), 3);
+    pools.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    pools.frustumCulled = false;
+    pools.visible = false;
+    pools.count = 0;
+    pools.renderOrder = 1;
+    pools.name = 'car-light-pools';
+    scene.add(pools);
+    vis.carPools = pools;
+    vis.carPoolU = poolMat.uniforms;
 
     // Rain: pooled quads wrapped in a box around the camera on the GPU
     // (RAIN_VS): streaks, ripple rings and bounced drops mixed through
@@ -1424,8 +1436,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       V.streakU.uStretch.value = 1 + 0.9 * wt;
       want(3, V.streakU.uIntensity.value > 0.01);
     }
-    V.headU.uIntensity.value = V.lit * (3 + 4 * night);
-    V.tailU.uIntensity.value = V.lit * (0.8 + 0.8 * night);
+    V.carPoolU.uIntensity.value = V.lit * (3 + 4 * night);
+    V.carPoolU.uTailIntensity.value = V.lit * (0.8 + 0.8 * night);
     // Additive glows fade out with the fog instead of shining through it.
     const fn = scene.fog ? scene.fog.near : 220, ff = scene.fog ? scene.fog.far : 1050;
     V.lampU.uFadeNear.value = Math.min(300, fn);
@@ -1494,7 +1506,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
 
   // Up to MAX_CARS nearest moving cars plus the player's craft.
   function updateHeadlights(cam, alpha) {
-    const H = V.heads;
+    const H = V.carPools;
     // Car lamp streaks only on a wet road, and only where reflections are drawn.
     const S = V.streaks;
     V.carStreakOn = !!(S && S.visible && S.parent && V.streakU.uIntensity.value > 0.01 && W.wet > 0.05);
@@ -1502,7 +1514,6 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     else clearCarStreaks();
     if (!(V.lit > 0.01) || !cam) {
       H.visible = false;
-      V.tails.visible = false;
       CL.n = 0;
       if (V.NB && V.bulbSize.array[V.NL] !== 0) clearBulbs();
       return;
@@ -1553,15 +1564,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       if (V.carStreakOn) carStreak(b - V.NL, 0, 0, 0, 0, 0, 0, 0, 0);
     }
     if (V.carStreakOn) markCarStreaks();
-    H.count = k;
+    H.count = 2 * k;
     H.visible = k > 0;
     H.instanceMatrix.needsUpdate = true;
     H.instanceColor.needsUpdate = true;
-    const T = V.tails;
-    T.count = k;
-    T.visible = k > 0;
-    T.instanceMatrix.needsUpdate = true;
-    T.instanceColor.needsUpdate = true;
     markBulbs();
   }
   // SB:B4 the halo points of the tier's lit signs (the rest sized 0). Runs
@@ -1644,8 +1650,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     V.q.setFromAxisAngle(V.up, -v.heading);
     V.s.set(skip ? 0.001 : len, 1, skip ? 0.001 : air ? 14 : 10);
     V.m4.compose(V.p, V.q, V.s);
-    V.heads.setMatrixAt(k, V.m4);
-    V.heads.instanceColor.setXYZ(k, f, f, f);
+    V.carPools.setMatrixAt(2 * k, V.m4);
+    V.carPools.instanceColor.setXYZ(2 * k, f, f, f);
     // Tail glow: cars only (none on the water or in the air).
     const tf = v.kind === 'car' && !skip ? f * ((v.brake || 0) > 0.1 ? 1.9 : 0.7) : 0;
     V.p.x = ax - ch * (L / 2 + 1.2);
@@ -1653,8 +1659,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     V.p.y = gy;
     V.s.set(tf > 0 ? 3.4 : 0.001, 1, tf > 0 ? 3.6 : 0.001);
     V.m4.compose(V.p, V.q, V.s);
-    V.tails.setMatrixAt(k, V.m4);
-    V.tails.instanceColor.setXYZ(k, tf, tf, tf);
+    V.carPools.setMatrixAt(2 * k + 1, V.m4);
+    V.carPools.instanceColor.setXYZ(2 * k + 1, tf, tf, tf);
     return true;
   }
   function placeBulbs(v, b, alpha) {

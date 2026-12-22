@@ -1,0 +1,46 @@
+name: Blender room
+# Models and lights the Coral Motors showroom in headless Blender (pip bpy,
+# CPU) and packs it for the game (scripts/blender-room/). The packed module and
+# three preview pictures are the artifact; a person commits the module after
+# looking at it in the game. Nothing is published from here.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: ['ccr-ab955321-f0bcru']
+    paths: ['scripts/blender-room/**', '.github/workflows/blender-room.yml']
+permissions:
+  contents: read
+concurrency:
+  group: blender-room-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  room:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/workflows/blender-room.yml
+      - run: python -m pip install bpy==5.3.1
+      - name: Model, light and bake
+        run: python scripts/blender-room/showroom.py build/blender-room/showroom.json --preview build/blender-room | tee build.log
+      - name: Pack for the game
+        run: |
+          node scripts/blender-room/pack.mjs build/blender-room/showroom.json build/blender-room/showroom.gen.js | tee -a build.log
+          { echo '```'; grep -E '^(faces|triangles|baked|day|night|[0-9]+ triangles)' build.log; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blender-room
+          retention-days: 14
+          path: |
+            build/blender-room/*.gen.js
+            build/blender-room/*.json
+            build/blender-room/*.png
+            build.log

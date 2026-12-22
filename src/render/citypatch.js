@@ -156,7 +156,8 @@ const FAR_COLOR = `
 			diffuseColor.rgb *= mix( 1.0, 0.86 + 0.24 * rwPh, rwPane * ( 1.0 - rwFade ) );
 			diffuseColor.rgb = mix( diffuseColor.rgb * 1.18, diffuseColor.rgb * vec3( 0.78, 0.86, 0.94 ), rwPane );
 			vec2 rwSeg = vec2( floor( rwAlong / 12.0 ), floor( rwC.y ) ) + floor( vRwWp.xz * 0.02 );
-			float rwOn = step( 0.58, rwgHash( rwSeg + vec2( 5.0, 11.0 ) ) );
+			// (2026-12-20, D's night reference clip) More of a tower lit at night: 58 % of the floor stretches, was 42 %.
+			float rwOn = step( 0.42, rwgHash( rwSeg + vec2( 5.0, 11.0 ) ) );
 			float rwT = rwgHash( rwSeg + vec2( 23.0, 7.0 ) );
 			vec3 rwTint = rwT < 0.6 ? vec3( 0.8, 1.0, 1.35 ) : rwT < 0.85 ? vec3( 1.0 ) : vec3( 1.2, 0.95, 0.7 );
 			rwFarLit = rwTint * mix( rwOn * rwPane, 0.22, rwFade ) * step( 5.0, vRwWp.y ) * 0.9;
@@ -214,11 +215,13 @@ const GRASS_COLOR = `
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.2, 1.05, 0.6 ), rwDry * 0.95 );
 		diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.7, 0.85, 0.8 ), rwLush * 0.85 );
 		// (0.46.2) A little less saturated: Miami turf, not a lime carpet from the air.
-		diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.86 );
+		// (2026-12-20, D's reference videos) Less again, a touch deeper.
+		diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.8 ) * vec3( 0.62, 0.68, 0.6 );
 		// Mow stripes (plan 4.2: a lawn read as one flat green field): soft light and dark
 		// bands 3 m wide, slanted to the street grid, faded where the grass runs dry.
 		float rwS = smoothstep( 0.3, 0.7, abs( fract( ( rwG.x * 0.92 + rwG.y * 0.39 ) / 6.0 ) * 2.0 - 1.0 ) );
-		diffuseColor.rgb *= 1.0 + ( rwS - 0.5 ) * 0.42 * ( 1.0 - 0.6 * rwDry );
+		// (2026-12-20) Faint: strong bands read as a sports field, not a park.
+		diffuseColor.rgb *= 1.0 + ( rwS - 0.5 ) * 0.14 * ( 1.0 - 0.6 * rwDry );
 	}`;
 
 // Ground detail (uRwGround, per material; docs in makeMaterials): world
@@ -254,9 +257,19 @@ const GROUND_COLOR = `
 			// Asphalt.
 			float rwM = ( rwgNoise( rwW * 0.035 ) - 0.5 ) * 0.2 + ( rwgNoise( rwW * 0.17 + 7.3 ) - 0.5 ) * 0.1;
 			diffuseColor.rgb *= ( 1.0 + rwM ) * vec3( 1.0 + rwM * 0.12, 1.0, 1.0 - rwM * 0.12 ) * rwGrain;
-			if ( rwDet > 0.5 && rwDist < 140.0 ) {
+			// (2026-12-21, D's noon samples) Sealed cracks: meandering tar
+			// lines (one noise's contour), on every tier, near by.
+			if ( rwDist < 80.0 ) {
+				float rwTn = rwgNoise( rwW * 0.065 + 11.0 );
+				float rwTw = max( fwidth( rwTn ), 1e-4 );
+				float rwTar = 1.0 - smoothstep( rwTw * 0.6, rwTw * 1.8, abs( rwTn - 0.5 ) );
+				rwTar *= smoothstep( 0.34, 0.5, rwgNoise( rwW * 0.021 + 5.0 ) ) * ( 1.0 - smoothstep( 45.0, 80.0, rwDist ) );
+				diffuseColor.rgb *= 1.0 - 0.6 * rwTar;
+			}
+			if ( rwDist < 140.0 ) {
 				float rwFade = 1.0 - smoothstep( 70.0, 140.0, rwDist );
-				// Repair patches: one cell in five, a rectangle of fresher or older asphalt.
+				// Repair patches: one cell in five, a rectangle of fresher or older
+				// asphalt (every tier since 2026-12-21: cheap, and seen from the chase camera).
 				vec2 rwC = floor( rwW / 11.0 );
 				vec2 rwH = rwgHash2( rwC + 17.0 );
 				if ( rwH.x > 0.78 ) {
@@ -271,9 +284,9 @@ const GROUND_COLOR = `
 					float rwSeam = 1.0 - smoothstep( 0.02, 0.02 + rwAa * 1.5, abs( rwSd ) );
 					diffuseColor.rgb *= 1.0 - 0.35 * rwSeam * rwFade;
 				}
-				// Alligator cracks in worn fields.
+				// Alligator cracks in worn fields (Normal and High).
 				float rwMask = smoothstep( 0.56, 0.72, rwgNoise( rwW * 0.045 + 31.0 ) );
-				if ( rwMask > 0.0 && rwDist < 70.0 ) {
+				if ( rwDet > 0.5 && rwMask > 0.0 && rwDist < 70.0 ) {
 					vec2 rwP = rwW / 0.9;
 					vec2 rwI = floor( rwP ), rwF = fract( rwP );
 					float rwD1 = 8.0, rwD2 = 8.0;
@@ -361,6 +374,11 @@ const FACADE_COLOR = `
 		float rwStreak = step( 0.6, rwCol ) * rwRun * rwRun * 0.2 * rwFar;
 		float rwPatch = sin( rwAlong * 0.21 + rwY * 0.13 ) * sin( rwAlong * 0.067 - rwY * 0.05 + 1.7 );
 		diffuseColor.rgb *= ( 1.0 - rwStreak ) * ( 1.0 + 0.06 * rwPatch ) * mix( 0.84, 1.0, smoothstep( 0.4, 3.2, rwY ) );
+		#ifndef USE_MAP
+		// Untextured walls (the street fronts): a stucco grain near by.
+		float rwGr = rwgNoise( vec2( rwAlong, rwY ) * 2.3 ) * 0.6 + rwgNoise( vec2( rwAlong, rwY ) * 7.9 + 3.1 ) * 0.4;
+		diffuseColor.rgb *= 1.0 + ( rwGr - 0.5 ) * 0.12 * rwFar;
+		#endif
 	}`;
 
 // Wet roads: in the rain the asphalt goes dark and glossy, with standing
@@ -491,13 +509,47 @@ if ( uRwFx.w > 0.5 ) {
 	}
 	// Dark asphalt still shows a pool (its sheen scatters some light back).
 	reflectedLight.indirectDiffuse += max( material.diffuseColor, vec3( 0.07, 0.065, 0.06 ) ) * rwL;
+	// (2026-12-20, D's night reference video) Street lamps glint in the
+	// asphalt: the road mirrors a lamp head about 5 m up, so the point
+	// that shows it lies further from the camera by 5 m times the ground
+	// distance over the camera's height. One more read of the lamp map;
+	// stronger at a glancing look and on a wet road.
+	if ( uRwGround > 0.5 && uRwGround < 1.5 && uLampK > 0.01 ) {
+		vec3 rwV = vRwWp - cameraPosition;
+		float rwDh = length( rwV.xz );
+		vec2 rwDir = rwV.xz / max( rwDh, 1e-3 );
+		float rwOff = min( 5.0 * rwDh / max( cameraPosition.y - vRwWp.y, 0.8 ), 80.0 );
+		vec3 rwRl = texture2D( uLampMap, ( vRwWp.xz + rwDir * rwOff - uLampBox.xy ) * uLampBox.zw ).rgb;
+		// Only the bright cores under the lamp heads glint, not the whole pool.
+		rwRl *= rwRl;
+		rwRl *= rwRl * 2.5;
+		float rwGl = 1.0 - clamp( - rwV.y / max( length( rwV ), 1e-3 ), 0.0, 1.0 );
+		float rwFr = 0.08 + 0.92 * rwGl * rwGl * rwGl;
+		reflectedLight.indirectSpecular += rwRl * ( uLampK * rwFr * mix( 0.15, 0.8, uWet ) );
+	}
 }`;
+
+// Crosswalk strips (world/junctions.js paint kind 2, citymesh.js): u is
+// CW_UV plus the distance across the road (m); bars 0.6 m wide every
+// 1.2 m, antialiased (the paint has alpha to coverage). No other surface
+// has a u that large (the map is at most about 3.3k uv units across).
+export const CW_UV = 8192;
+const CROSSWALK_BARS = `
+	#ifdef USE_MAP
+	if ( vMapUv.x > ${CW_UV - 100}.0 ) {
+		float rwCw = vMapUv.x - ${CW_UV}.0;
+		float rwS = mod( rwCw, 1.2 );
+		float rwE = max( fwidth( rwCw ), 1e-4 );
+		diffuseColor.a *= smoothstep( 0.0, rwE, rwS ) * ( 1.0 - smoothstep( 0.6 - rwE, 0.6, rwS ) );
+	}
+	#endif
+`;
 
 // Road paint and decals fade out with distance (cityFade): gone by
 // uRwFadeFar m from the camera, from 70 % of it on. 0: no fade.
 const DETAIL_FADE = `
 	if ( uRwFadeFar > 0.0 ) diffuseColor.a *= 1.0 - smoothstep( uRwFadeFar * 0.7, uRwFadeFar, length( vViewPosition ) );
-`;
+` + CROSSWALK_BARS;
 
 // The patch itself; `extra(shader)` (optional) runs after it.
 function compileCity(mat, shader) {

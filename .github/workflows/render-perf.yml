@@ -17,6 +17,9 @@ on:
       - 'src/render/markers.js'
       - 'src/render/vehiclemesh.js'
       - 'src/render/vehiclemats.js'
+      - 'src/render/carbody.js'
+      - 'src/render/effects.js'
+      - 'src/render/castblob.js'
       - 'src/systems/mapui.js'
 permissions:
   contents: read

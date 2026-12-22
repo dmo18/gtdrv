@@ -48,6 +48,8 @@ export const TRIM_MAX = 40;
 // Paint at a controlled approach (signal or stop sign): a two-line
 // crosswalk (0.3 m lines) and a stop bar, distances from the strip end.
 export const CW_NEAR = 0.65, CW_FAR = 3.65, CW_HW = 0.15;
+// Crosswalk bars (paint kind 2): bar width and spacing across the road (m).
+export const CW_BAR = 0.6, CW_PITCH = 1.2;
 export const STOP_BAR = 4.65, STOP_HW = 0.225;
 // Paint lines stop this far short of an uncontrolled junction.
 export const LINE_GAP = 0.4;
@@ -2657,11 +2659,18 @@ export function edgePaint(city, e, out) {
     const cwOnly = !geo.ctrl[q] && geo.cw && geo.cw[q];
     if ((!geo.ctrl[q] && !cwOnly) || !room) continue;
     const dir = end ? -1 : 1, d = end ? sB : sA;
-    for (const c of [CW_NEAR, CW_FAR]) {
-      const dd = d + dir * c;
-      curbsAt(geo, e, dd);
-      out.push(dd, CURBS.l + GUTTER, dd, CURBS.r - GUTTER, CW_HW, 0);
-    }
+    // Continental (ladder) crosswalk, one strip along the travel
+    // direction between the old two-line positions: kind 2, the paint
+    // shader cuts it into CW_BAR bars every CW_PITCH across the road
+    // (citymesh.js puts the across distance in its uv). One quad where
+    // the two lines were two (2026-12-20, D's reference videos: bold
+    // crossings that read from the driver's seat).
+    const d0 = d + dir * CW_NEAR, d1 = d + dir * CW_FAR;
+    curbsAt(geo, e, (d0 + d1) / 2);
+    const l = CURBS.l + GUTTER, r = CURBS.r - GUTTER;
+    const nb = Math.max(1, Math.floor((r - l + CW_PITCH - CW_BAR) / CW_PITCH));
+    const span = nb * CW_PITCH - (CW_PITCH - CW_BAR), oc = (l + r) / 2;
+    out.push(d0, oc, d1, oc, span / 2, 2);
     // (0.15 R1: a crosswalk alone where a street crosses a divided road
     // with no signal or stop sign: no stop bar.)
     if (cwOnly) continue;

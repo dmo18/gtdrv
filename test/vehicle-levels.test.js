@@ -17,6 +17,11 @@ import { compareLevels, mergeParts, rasterView, LEVEL_LIMITS as LIMIT } from '..
 const SAMPLE = ['sedan', 'police', 'convertible', 'semi'];
 
 const part = (g, extra) => ({ position: g.attributes.position.array, cls: g.attributes.aCls.array, index: g.index.array, ...extra });
+const panes = (p) => {
+  const keep = [];
+  for (let t = 0; t < p.index.length; t += 3) if (p.cls[p.index[t]] < 8.5) keep.push(p.index[t], p.index[t + 1], p.index[t + 2]);
+  return { ...p, index: Uint32Array.from(keep) };
+};
 async function levelsOf(id) {
   const spec = VEHICLE_SPECS[id], key = modelKey(spec);
   await loadAuthored(key);
@@ -27,7 +32,9 @@ async function levelsOf(id) {
   return {
     spec, size: spec.length / 2 + 0.6, L,
     ref: mergeParts([part(full.body), part(full.glass), lamps, part(full.wheel, { at })]),
-    near: mergeParts([part(L.near), lamps, part(L.wheel, { at })]),
+    // The near level's glass is its own see-through mesh (0.58.51), with the
+    // contact shadow (class 9) on the ground beside it: the panes only.
+    near: mergeParts([part(L.near), panes(part(L.glass)), lamps, part(L.wheel, { at })]),
     mid: part(L.mid), low: part(L.low), far: part(L.far),
   };
 }

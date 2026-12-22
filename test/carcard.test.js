@@ -192,7 +192,7 @@ test('panels: no text under 14 px, the new pieces in the showroom and the tuning
     assert.ok(!DASH.test(src), f + ' has a long dash');
   }
   const shop = readFileSync(new URL('../src/ui/shop.js', import.meta.url), 'utf8');
-  for (const k of ['rw-store-pic', 'rw-store-big', 'rw-store-stats', 'rw-store-howto', 'store-back', 'store-go']) assert.ok(shop.includes(k), k);
+  for (const k of ['rw-store-pic', 'rw-store-big', 'rw-store-stats', 'rw-store-howto', 'store-tune', 'store-go']) assert.ok(shop.includes(k), k);
 });
 
 test('showroom system: a bought car comes with its card, the GPS on it, a picture per car, BACK and GO TO IT', async () => {

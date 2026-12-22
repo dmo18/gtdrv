@@ -1,7 +1,7 @@
 // Pictures and fit checks of the Tuning screen (systems/tuning.js, ui/tuning.js)
 // in the built game at phone sizes: every pane fits without scrolling, every
 // button is at least 48 px, every text 16 px, nothing spills off the screen.
-// Writes shots/tune-*.png. Usage: node scripts/tune-shots.mjs (exits non-zero on a failed check).
+// Writes shots/tune-*.png. Usage: node scripts/tune-shots.mjs [--sizes 640x360,915x412] [--no-build] (exits non-zero on a failed check).
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { buildGame, serve } from './build.mjs';
@@ -12,7 +12,9 @@ try {
 } catch {
   ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
 }
-await buildGame();
+const si = process.argv.indexOf('--sizes');
+const sizes = (si > 0 ? process.argv[si + 1] : '640x360,740x360,915x412,568x320,690x280').split(',').map((s) => s.split('x').map(Number));
+if (!process.argv.includes('--no-build')) await buildGame();
 const server = await serve(0);
 const port = server.address().port;
 await mkdir('shots', { recursive: true });
@@ -20,7 +22,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 let failed = false;
 const check = (ok, label) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}`); if (!ok) failed = true; };
 try {
-  for (const [w, h] of [[640, 360], [740, 360], [915, 412]]) {
+  for (const [w, h] of sizes) {
     const page = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
@@ -46,11 +48,15 @@ try {
         const out = { open: !!el && getComputedStyle(el).display !== 'none', panes: [], small: [], off: [] };
         for (const p of el.querySelectorAll('.rw-tune-pane')) out.panes.push({ sh: p.scrollHeight, ch: p.clientHeight });
         for (const b of el.querySelectorAll('button')) {
+          // A list that a finger can scroll: its buttons count where they stop when scrolled to.
+          const list = b.closest('.rw-tune-grid, .rw-tune-opts, .rw-tune-sw');
+          if (list && getComputedStyle(list).overflowY === 'auto') b.scrollIntoView({ block: 'nearest' });
           const q = b.getBoundingClientRect();
           if (q.width === 0) continue;
           if (q.height < 47.5 || q.width < 47.5) out.small.push(b.textContent + ' ' + Math.round(q.width) + 'x' + Math.round(q.height));
           if (q.bottom > innerHeight + 0.5 || q.right > innerWidth + 0.5 || q.top < -0.5) out.off.push(b.textContent);
         }
+        for (const l of el.querySelectorAll('.rw-tune-grid, .rw-tune-opts, .rw-tune-sw')) l.scrollTop = 0;
         const texty = (e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
         out.fonts = [...el.querySelectorAll('*')].filter((e) => texty(e) && parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => e.tagName + ':' + e.textContent);
         out.clipped = [...el.querySelectorAll('.rw-tune-part b, .rw-tune-figs span')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent);
@@ -67,7 +73,7 @@ try {
     }
     await page.evaluate(() => window.__rw.tuning.close());
     if (w === 915) {
-      // The showroom counter: on foot inside Coral Motors, the store panel's TUNE MY CAR opens the screen for the car driven here.
+      // The showroom counter: on foot inside Coral Motors, the store panel's Tune button opens the screen for the car driven here.
       const s = await page.evaluate(() => {
         const g = window.__rw, it = g.interiors;
         const v = g.player.vehicle;
@@ -79,7 +85,7 @@ try {
         if (b) b.click();
         return { entered: true, shown, open: g.tuning.isOpen, car: g.tuning.view && g.tuning.isOpen ? g.tuning.view().car : '' };
       });
-      check(s.entered && s.shown && s.open, `showroom: TUNE MY CAR opens the screen (${JSON.stringify(s)})`);
+      check(s.entered && s.shown && s.open, `showroom: Tune opens the screen (${JSON.stringify(s)})`);
       await page.evaluate(() => { const g = window.__rw; g.tuning.pick('spoiler'); g.tuning.setDraft(2); });
       await page.waitForTimeout(400);
       await page.screenshot({ path: 'shots/tune-showroom.png' });

@@ -43,7 +43,7 @@ export const SIGN_STYLES = {
 };
 // Sidewalk furniture the kit may place, and the least walk (m) each needs
 // beside a road (a pedestrian mall has no such limit: it is all walk).
-export const KIT_FURNITURE = { bench: 1.8, bin: 1.6, bikes: 1.8, bollard: 1.5, planter: 3.2 };
+export const KIT_FURNITURE = { bench: 1.8, bin: 1.6, bikes: 1.8, bollard: 1.5, planter: 3.2, meter: 1.5, mailbox: 1.6, hydrant: 1.5 };
 // Lamp spacing on a palm boulevard: every second palm place (world/propsolid.js, 13 m).
 export const PALM_SLOT = 13;
 export const PALM_LAMP_STEP = 2 * PALM_SLOT;
@@ -66,17 +66,20 @@ export const END_PAD = 6;
  *   sign     SIGN_STYLES key
  *   main     the streets that get furniture and (tree) kit trees
  *   furniture  the furniture cycle along a main street's side
+ *   extra    (optional) a second cycle, placed past the half way to the
+ *            next lamp place (2026-12-20, directive section 17: a fuller
+ *            street of bike racks, planters, meters and mailboxes)
  *   tree     'palmtree' | 'streettree' | '': the kit's own trees on a main
  *            street that is not a palm boulevard
  */
 export const SB_KIT = {
-  oceandrive: { family: 'deco', lamp: 'deco', step: 26, both: true, sign: 'deco', main: ['Ocean Drive'], furniture: ['bench', 'bin'], tree: '' },
-  lummus: { family: 'deco', lamp: 'deco', step: 26, both: true, sign: 'deco', main: ['Ocean Drive'], furniture: ['bench', 'bin'], tree: '' },
-  collins: { family: 'deco', lamp: 'deco', step: 30, both: true, sign: 'deco', main: ['Collins Avenue'], furniture: ['bikes', 'bin'], tree: '' },
+  oceandrive: { family: 'deco', lamp: 'deco', step: 26, both: true, sign: 'deco', main: ['Ocean Drive'], furniture: ['bench', 'bin'], extra: ['bikes', 'planter', 'meter', 'bench'], tree: '' },
+  lummus: { family: 'deco', lamp: 'deco', step: 26, both: true, sign: 'deco', main: ['Ocean Drive'], furniture: ['bench', 'bin'], extra: ['planter', 'bikes', 'bench'], tree: '' },
+  collins: { family: 'deco', lamp: 'deco', step: 30, both: true, sign: 'deco', main: ['Collins Avenue'], furniture: ['bikes', 'bin'], extra: ['meter', 'mailbox', 'planter', 'meter'], tree: '' },
   oceanfront: { family: 'deco', lamp: 'deco', step: 30, both: true, sign: 'deco', main: ['Collins Avenue'], furniture: ['bin'], tree: '' },
   espanola: { family: 'deco', lamp: 'acorn', step: 24, both: true, sign: 'deco', main: ['Española Way', 'Espanola Way'], furniture: ['planter', 'bench'], tree: 'streettree' },
   flamingo: { family: 'deco', lamp: 'acorn', step: 36, both: false, sign: 'deco', main: [], furniture: [], tree: '' },
-  washington: { family: 'commercial', lamp: 'cobra', step: 30, both: true, sign: 'commercial', main: ['Washington Avenue'], furniture: ['bin', 'bikes', 'bench'], tree: 'palmtree' },
+  washington: { family: 'commercial', lamp: 'cobra', step: 30, both: true, sign: 'commercial', main: ['Washington Avenue'], furniture: ['bin', 'bikes', 'bench'], extra: ['meter', 'hydrant', 'mailbox', 'meter'], tree: 'palmtree' },
   lincoln: { family: 'commercial', lamp: 'mall', step: 24, both: true, sign: 'commercial', main: ['Lincoln Road'], furniture: ['planter', 'bench', 'planter', 'bin'], tree: 'palmtree' },
   fifth: { family: 'commercial', lamp: 'cobra', step: 30, both: true, sign: 'commercial', main: ['5th Street'], furniture: ['bin', 'bench'], tree: 'palmtree' },
   citycenter: { family: 'commercial', lamp: 'cobra', step: 32, both: true, sign: 'commercial', main: ['Washington Avenue', '17th Street', 'Convention Center Drive'], furniture: ['bollard', 'bin', 'bollard', 'bench'], tree: 'palmtree' },
@@ -414,6 +417,15 @@ export function applyStreetKit(city, props, furniture, spec, specOf, trimAt) {
           if (furnOk(type, side)) {
             const want = e.ped ? (type === 'planter' ? 2.2 : 1.6) : 0.5;
             const f = place({ type, x: 0, z: 0, rot: roadRot(e, side), q: 0, v: propHash(d * 7 + k, side), kit: id, e: k }, e, side, fd, want, lo, hi);
+            if (f) { furniture.push(f); stats.furniture++; stats[type] = (stats[type] || 0) + 1; }
+          }
+        }
+        const fd2 = boulevard ? d + PALM_SLOT * 1.5 : d + gap * 0.68;
+        if (K.extra && fd2 <= hi) {
+          const type = K.extra[(i + (side > 0 ? 0 : 1)) % K.extra.length];
+          if (furnOk(type, side)) {
+            const want = e.ped ? (type === 'planter' ? 2.2 : 1.6) : 0.5;
+            const f = place({ type, x: 0, z: 0, rot: roadRot(e, side), q: 0, v: propHash(d * 11 + k, side + 5), kit: id, e: k }, e, side, fd2, want, lo, hi);
             if (f) { furniture.push(f); stats.furniture++; stats[type] = (stats[type] || 0) + 1; }
           }
         }

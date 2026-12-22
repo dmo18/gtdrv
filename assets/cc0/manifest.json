@@ -1,0 +1,523 @@
+{
+  "note": "Only CC0 assets. Verify each new asset license separately before adding.",
+  "assets": [
+    {
+      "assetId": "Asphalt031",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Asphalt031",
+      "download": "https://ambientcg.com/get?file=Asphalt031_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "street asphalt (roads)",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 80976,
+          "normal.jpg": 45705,
+          "roughness.jpg": 76018
+        },
+        "totalBytes": 202699,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Road007",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Road007",
+      "download": "https://ambientcg.com/get?file=Road007_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "lane-marked road reference",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 31252,
+          "normal.jpg": 11227,
+          "roughness.jpg": 41916
+        },
+        "totalBytes": 84395,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "PaintedPlaster017",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=PaintedPlaster017",
+      "download": "https://ambientcg.com/get?file=PaintedPlaster017_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "Art Deco stucco walls (tint pastel: pink, mint, turquoise, lemon)",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 23750,
+          "normal.jpg": 75712,
+          "roughness.jpg": 15337
+        },
+        "totalBytes": 114799,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Plaster001",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Plaster001",
+      "download": "https://ambientcg.com/get?file=Plaster001_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "plain stucco walls",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 22833,
+          "normal.jpg": 45527,
+          "roughness.jpg": 20863
+        },
+        "totalBytes": 89223,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Ground054",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Ground054",
+      "download": "https://ambientcg.com/get?file=Ground054_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "beach sand",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 40682,
+          "normal.jpg": 60771,
+          "roughness.jpg": 42007
+        },
+        "totalBytes": 143460,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Concrete046",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Concrete046",
+      "download": "https://ambientcg.com/get?file=Concrete046_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "American concrete sidewalks (score joints added in kit)",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 37688,
+          "normal.jpg": 5864,
+          "roughness.jpg": 41183
+        },
+        "totalBytes": 84735,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Tiles141",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Tiles141",
+      "download": "https://ambientcg.com/get?file=Tiles141_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "pool deck / hotel tiles",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 50006,
+          "normal.jpg": 9202,
+          "roughness.jpg": 34335
+        },
+        "totalBytes": 93543,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Terrazzo013",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Terrazzo013",
+      "download": "https://ambientcg.com/get?file=Terrazzo013_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "Miami Art Deco lobby and plaza terrazzo",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 81396,
+          "normal.jpg": 5126,
+          "roughness.jpg": 39608
+        },
+        "totalBytes": 126130,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Planks037A",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Planks037A",
+      "download": "https://ambientcg.com/get?file=Planks037A_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "beach boardwalk and lifeguard stand planks",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 40491,
+          "normal.jpg": 27758,
+          "roughness.jpg": 37790
+        },
+        "totalBytes": 106039,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "Rubber004",
+      "type": "Material",
+      "source": "https://ambientcg.com/view?id=Rubber004",
+      "download": "https://ambientcg.com/get?file=Rubber004_1K-JPG.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "color.jpg",
+        "normal.jpg",
+        "roughness.jpg"
+      ],
+      "resolution": "512px JPG",
+      "intendedUse": "tire sidewalls (vehicle kit)",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "color.jpg": 42236,
+          "normal.jpg": 42702,
+          "roughness.jpg": 49453
+        },
+        "totalBytes": 134391,
+        "dimensions": {
+          "color.jpg": [
+            512,
+            512
+          ],
+          "normal.jpg": [
+            512,
+            512
+          ],
+          "roughness.jpg": [
+            512,
+            512
+          ]
+        },
+        "shippedInRuntime": false,
+        "mobileFit": "fits Low budget: 512px, <=256 KB per set; bake into atlases or shared materials before any runtime use, with before/after evidence",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "DaySkyHDRI069A",
+      "type": "HDRI",
+      "source": "https://ambientcg.com/view?id=DaySkyHDRI069A",
+      "download": "https://ambientcg.com/get?file=DaySkyHDRI069A_1K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "sky.exr"
+      ],
+      "resolution": "1K EXR",
+      "intendedUse": "daytime sky lighting (Blender Lab renders)",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "sky.exr": 1925977
+        },
+        "totalBytes": 1925977,
+        "dimensions": {},
+        "shippedInRuntime": false,
+        "mobileFit": "Blender Lab only; never bundled (EXR, dev-time lighting)",
+        "withinBudget": true
+      }
+    },
+    {
+      "assetId": "EveningSkyHDRI049A",
+      "type": "HDRI",
+      "source": "https://ambientcg.com/view?id=EveningSkyHDRI049A",
+      "download": "https://ambientcg.com/get?file=EveningSkyHDRI049A_1K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-20",
+      "licenseEvidence": "asset page states CC0",
+      "files": [
+        "sky.exr"
+      ],
+      "resolution": "1K EXR",
+      "intendedUse": "sunset sky lighting (Blender Lab renders)",
+      "usedIn": [],
+      "promoted": false,
+      "verification": {
+        "licenseIsCC0": true,
+        "attributionRequired": false,
+        "bytes": {
+          "sky.exr": 1787128
+        },
+        "totalBytes": 1787128,
+        "dimensions": {},
+        "shippedInRuntime": false,
+        "mobileFit": "Blender Lab only; never bundled (EXR, dev-time lighting)",
+        "withinBudget": true
+      }
+    }
+  ]
+}

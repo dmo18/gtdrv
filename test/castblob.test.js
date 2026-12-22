@@ -41,3 +41,24 @@ test('a car in the air: its ground blobs fade and spread with the clearance, nev
   assert.equal(liftGrow(0), 1);
   assert.ok(liftGrow(1) > 1 && Math.abs(liftGrow(10) - (1 + BLOB_GROW)) < 1e-9);
 });
+
+test('the ground blob is a soft rounded oblong, not a box (D 2026-12-20)', async () => {
+  const { blobAlpha, BLOB_IN } = await import('../src/render/castblob.js');
+  assert.equal(blobAlpha(0, 0), 1);
+  assert.equal(blobAlpha(BLOB_IN * 0.9, 0), 1, 'full over the middle of the car');
+  // Nothing at the quad's edge or its corners: no visible box outline.
+  for (const [u, v] of [[1, 0], [0, 1], [-1, 0.3], [0.98, 0.98], [0.85, 0.85]]) assert.ok(blobAlpha(u, v) < 0.02, `edge ${u},${v}`);
+  // Rounded corners: along the diagonal it fades well before the sides do.
+  assert.ok(blobAlpha(0.8, 0.8) < blobAlpha(0.8, 0) - 0.3);
+  // A smooth fall: no step of more than a sixth between 64-texel neighbors.
+  let prev = 1, step = 0;
+  for (let i = 32; i < 64; i++) {
+    const a = blobAlpha(((i + 0.5) / 64) * 2 - 1, 0);
+    step = Math.max(step, prev - a);
+    prev = a;
+  }
+  assert.ok(step < 1 / 6, 'steepest step ' + step);
+  // About a car's half width (the quad is 1.2 widths): partly shaded, never full.
+  const side = blobAlpha(0, 1 / 1.2);
+  assert.ok(side > 0.2 && side < 0.8, 'at the body side ' + side);
+});

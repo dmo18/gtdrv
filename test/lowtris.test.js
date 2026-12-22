@@ -104,14 +104,18 @@ test('South Beach tile: roof plant and belt courses are Normal detail (Low draws
   const t = st.tiles[st.tileOf(4902, 160)];
   const job = st.tileJob(t, false);
   while (!job.next().done);
-  let low = 0, normal = 0, all = 0;
+  let low = 0, normal = 0, high = 0, all = 0;
   for (const m of t.meshes) {
-    if (m.name || m.layers.mask !== 1 || !m.userData.tierCounts) continue; // the plain (unnamed, view layer) meshes
-    const c = m.userData.tierCounts;
-    low += c[0]; normal += c[1]; all += m.geometry.index.count;
+    if (m.name || m.layers.mask !== 1 || !m.userData.tierRanges) continue; // the plain (unnamed, view layer) meshes
+    const r = m.userData.tierRanges;
+    low += r[1]; normal += r[3]; high += r[5]; all += m.geometry.index.count;
+    // Each tier's share is one range inside the index.
+    for (let k = 0; k < 3; k++) assert.ok(r[2 * k] >= 0 && r[2 * k] + r[2 * k + 1] <= m.geometry.index.count);
   }
-  // Normal and High draw every plain triangle of the tile; Low leaves the roof plant out.
-  assert.equal(normal, all);
+  // Normal and High draw every plain triangle but Low's bare roofs (meshbuilder.js LOW_ONLY);
+  // Low leaves the roof plant, the sunk roofs and their parapets out.
+  assert.equal(normal, high);
+  assert.ok(all > high && all - high < (all - low) / 4, `Low-only ${(all - high) / 3} of ${all / 3}`);
   assert.ok(low < normal * 0.85, `Low ${low / 3} of ${normal / 3} plain triangles`);
 });
 

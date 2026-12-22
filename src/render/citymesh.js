@@ -12,6 +12,7 @@ import { addProps } from './props.js';
 import { fillCollision } from '../world/collision.js';
 import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND, LAWN_GROUND_T } from './lotmesh.js';
 import { CURB_H, MEDIAN_PLANT, divideOf } from '../world/roadprofile.js';
+import { CW_UV } from './citypatch.js';
 import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
 import { groundFn, groundOf, FILL_STEP, isInnerDeck } from '../world/ground.js';
 // (Q1) An inner deck's strip: under the junctions' asphalt (-0.004), their
@@ -147,14 +148,25 @@ function makeAoMaterial() {
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
-    // Low tier building shadows (castshade.js): each pixel darkened once.
-    // graphics.js turns stencilWrite on with the mode.
-    stencilRef: 1,
-    stencilFunc: THREE.NotEqualStencilFunc,
-    stencilZPass: THREE.ReplaceStencilOp,
   });
   // The shared cast values (not cloned: a plain object).
   mat.uniforms.uCast = { value: CAST };
+  return mat;
+}
+
+// The buildings' contact frames, which are also the Low tier building
+// shadows (castshade.js), in a mesh of their own: the same program and
+// uniform objects as the AO material, plus a stencil (graphics.js turns
+// it on with the mode) so each pixel is darkened once. Before, the frames
+// shared the AO mesh and its stencil with the palms' and props' contact
+// discs, and a disc drawn first kept the next one off its pixels: pale
+// hexagons under the palms on Low by day.
+function makeAoCastMaterial(ao) {
+  const mat = ao.clone();
+  mat.uniforms = ao.uniforms;
+  mat.stencilRef = 1;
+  mat.stencilFunc = THREE.NotEqualStencilFunc;
+  mat.stencilZPass = THREE.ReplaceStencilOp;
   CAST_MATS.add(mat);
   return mat;
 }
@@ -205,6 +217,7 @@ export function makeMaterials(T) {
     shopfront: std({ map: T.shopfront.map, emissiveMap: T.shopfront.emissiveMap, roughnessMap: T.shopfront.roughnessMap, metalnessMap: T.shopfront.metalnessMap, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0 }),
   };
   M.paintMat.alphaToCoverage = true;
+  M.aoCastMat = makeAoCastMaterial(M.aoMat);
   // Land under everything: pushed back a touch so roads sit on top.
   M.landMat = std({ map: T.grass.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   M.landRimMat = std({ map: T.grass.map, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -521,6 +534,7 @@ export function buildCityMesh(city, collision) {
     paint: new ChunkedBuilder(S, GT, true, 2),
     decal: new ChunkedBuilder(S, GT, true),
     ao: new ChunkedBuilder(S, GT),
+    aoCast: new ChunkedBuilder(S, GT),
     plain: new ChunkedBuilder(S, TILES),
     detail: new ChunkedBuilder(S, TILES, true),
     glow: new ChunkedBuilder(S, GT),
@@ -710,6 +724,7 @@ export function buildCityMesh(city, collision) {
   B.paint.buildInto(group, M.paintMat, { order: 1, receive: true });
   B.decal.buildInto(group, M.decalMat, { order: 2, receive: true });
   B.ao.buildInto(group, M.aoMat, { order: 3 });
+  B.aoCast.buildInto(group, M.aoCastMat, { order: 3 });
   const tiered = [...B.plain.buildInto(group, M.plainMat, solid), ...B.detail.buildInto(group, M.detailMat, solid)];
   B.glow.buildInto(group, M.glowMat, {});
   for (const k of ['glass', 'brick', 'office', 'stucco', 'siding', 'corrugated', 'roofing', 'shopfront']) B[k].buildInto(group, M[k], { ...solid, name: 'facade-' + k });
@@ -842,6 +857,13 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
     return false;
   };
   const P = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  // Far (s > 1): a full run with the same span, kind and color as one in
+  // the row above grows that rectangle instead of drawing its own (up to
+  // 24 rows, like the runs along a row): the same flat color, fewer
+  // triangles (Low budget, directive section 12).
+  const merge = s > 1;
+  let open = merge ? new Map() : null, next = merge ? new Map() : null;
+  const emit = (R) => R.bld.at((R.xa + R.xb) / 2, R.za).flat(R.xa, R.za, R.xb, R.zb, y, R.col);
   for (let j = j0; j < j1; j++) {
     const za = cz(j), zb = cz(j + 1);
     let run = -1, runPark = false, runCol = 0, runSand = false;
@@ -849,7 +871,16 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       if (run < 0) return;
       const xa = cx(run), xb = cx(iEnd);
       const bld = runSand && sandB ? sandB : runPark ? B.land : B.ground;
-      bld.at((xa + xb) / 2, za).flat(xa, za, xb, zb, y, runCol);
+      if (merge) {
+        const key = run * 65536 + iEnd;
+        const R = open.get(key);
+        if (R && R.bld === bld && R.col === runCol && R.rows < 24) {
+          R.zb = zb;
+          R.rows++;
+          open.delete(key);
+          next.set(key, R);
+        } else next.set(key, { xa, xb, za, zb, bld, col: runCol, rows: 1 });
+      } else bld.at((xa + xb) / 2, za).flat(xa, za, xb, zb, y, runCol);
       run = -1;
     };
     for (let i = i0; i < i1; i++) {
@@ -930,7 +961,15 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       }
     }
     flush(i1);
+    if (merge) {
+      for (const R of open.values()) emit(R);
+      open.clear();
+      const t = open;
+      open = next;
+      next = t;
+    }
   }
+  if (merge) for (const R of open.values()) emit(R);
 }
 
 const BEACH_T = LOT_TYPES.indexOf('beach') + 1;
@@ -1610,7 +1649,15 @@ export function* realEdgeJob(city, B, e, own, over, DR = null) {
     const dx = PT2.x - PT.x, dz = PT2.z - PT.z, L = Math.hypot(dx, dz);
     if (L < 0.05) continue;
     const hw = PAINT6[k + 4], nx = (-dz / L) * hw, nz = (dx / L) * hw;
-    orientedQuad(lb, PT.x + nx, PT.z + nz, PT2.x + nx, PT2.z + nz, PT2.x - nx, PT2.z - nz, PT.x - nx, PT.z - nz, 0.015, PAINT6[k + 5] ? COL.yellow : COL.line);
+    orientedQuad(lb, PT.x + nx, PT.z + nz, PT2.x + nx, PT2.z + nz, PT2.x - nx, PT2.z - nz, PT.x - nx, PT.z - nz, 0.015, PAINT6[k + 5] === 1 ? COL.yellow : COL.line);
+    // A crosswalk strip (kind 2): u is CW_UV plus the distance across it
+    // (m), v along it; the paint shader (citypatch.js CROSSWALK) cuts the
+    // bars from u.
+    if (PAINT6[k + 5] === 2 && lb.uv) {
+      const u = lb.uv, o = u.length - 8, w = 2 * hw;
+      u[o] = CW_UV + w; u[o + 1] = 0; u[o + 2] = CW_UV + w; u[o + 3] = L * 0.5;
+      u[o + 4] = CW_UV; u[o + 5] = L * 0.5; u[o + 6] = CW_UV; u[o + 7] = 0;
+    }
   }
   if (DR && DR.stain1 && B.decal && !e.bridge && !e.causeway) oilStains(city, B.decal.at((a.x + b.x) / 2, (a.z + b.z) / 2), e, DR);
   // Bridges and the causeway over water: concrete deck sides.

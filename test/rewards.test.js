@@ -133,7 +133,7 @@ test('a grant never charges: grantOwned and every reward through the story', () 
   const v = panelView('clothing', w, 0, 'gold', 0);
   const line = v.lines.find((l) => l.id === 'gold');
   assert.ok(line && line.owned && line.on && line.state === 'WEARING');
-  assert.deepEqual([v.action.label, v.action.enabled], ['WEAR', false]);
+  assert.deepEqual([v.action.label, v.action.enabled], ['Wear', false]);
 });
 
 test('a granted weapon and a worn story outfit survive the wallet sanitizer and a save round trip', () => {

@@ -17,7 +17,7 @@ import { setLampNight, setVehicleEnvMap, carEnvIntensity } from './vehiclemats.j
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
 import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
-import { castBlob, liftFade, liftGrow } from './castblob.js';
+import { castBlob, liftFade, liftGrow, blobAlpha } from './castblob.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
@@ -133,19 +133,26 @@ function toData(g, S) {
   return t;
 }
 
+// The ground blob (castblob.js blobAlpha): a soft rounded oval, computed
+// texel by texel (no canvas, no blur filter).
 function makeShadowTex() {
   const S = 64;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  const g = c.getContext('2d');
-  g.filter = 'blur(6px)';
-  g.fillStyle = '#fff';
-  const m = 12;
-  g.beginPath();
-  if (g.roundRect) g.roundRect(m, m, S - 2 * m, S - 2 * m, 10);
-  else g.rect(m, m, S - 2 * m, S - 2 * m);
-  g.fill();
-  return toData(g, S);
+  const d = new Uint8Array(S * S * 4);
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const a = Math.round(255 * blobAlpha(((x + 0.5) / S) * 2 - 1, ((y + 0.5) / S) * 2 - 1));
+      const o = (y * S + x) * 4;
+      d[o] = d[o + 1] = d[o + 2] = a;
+      d[o + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+  t.colorSpace = THREE.NoColorSpace;
+  t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
 }
 
 // ---- billboard particle system ---------------------------------------------------
@@ -1737,6 +1744,12 @@ export function createEffects(game) {
       stepShards(shards, dt, onShardBounce);
       stepPool(A, dt);
       stepPool(B, dt);
+    },
+    // The cars' reflection map and its strength now, not at the next 16th
+    // frame (tools: a picture right after a scene's sky or studio changed;
+    // on Low a blue car drew near white in one capture and not the next).
+    refreshEnv() {
+      updateEnv();
     },
     render() {
       const h = Number.isFinite(game.clock) ? game.clock : 12;

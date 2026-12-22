@@ -59,3 +59,78 @@ test('a direct goal (a gate straight ahead on the street) gets the arrow and its
   o.render(0, 1 / 60);
   assert.equal(o.routing, true);
 });
+
+// D on 0.58.46: "when you set it in a map it doesn't actually update the target all the time".
+test('the latest choice leads: a map pin beats a goal already there, a new mission step beats the pin', () => {
+  let cleared = 0;
+  const mission = { x: 500, z: 0, label: 'Ride to the Pier' };
+  const game = {
+    player: { x: 0, z: 0 }, camHeading: 0, paused: false, waypoint: null,
+    missions: { objective: mission },
+    map: { clearWaypoint() { cleared++; game.waypoint = null; } },
+  };
+  const o = createObjective(game, null);
+  o.render();
+  assert.equal(o.goalLabel(), 'Ride to the Pier');
+  // the player taps a destination on the map: it leads, though the mission goal stays
+  game.waypoint = { x: 0, z: 300 };
+  o.refresh();
+  assert.equal(o.goalLabel(), 'Waypoint');
+  assert.deepEqual([o.goalPos().x, o.goalPos().z], [0, 300]);
+  // the mission goal blinks out (a tracked gate near its line) and back: still the pin
+  game.missions.objective = null;
+  o.render();
+  game.missions.objective = mission;
+  o.render();
+  assert.equal(o.goalLabel(), 'Waypoint');
+  // a goal that drives along (a car to follow) is the same goal: still the pin
+  for (let i = 0; i < 100; i++) { mission.x += 4; o.render(); }
+  assert.equal(o.goalLabel(), 'Waypoint');
+  assert.equal(cleared, 0);
+  // the next mission step starts: it leads, and the pin comes off both maps
+  mission.label = 'Lose the cops';
+  o.render();
+  assert.equal(o.goalLabel(), 'Lose the cops');
+  assert.equal(cleared, 1);
+  assert.equal(game.waypoint, null);
+  // a new tap leads again
+  game.waypoint = { x: -200, z: 0 };
+  o.refresh();
+  assert.equal(o.goalLabel(), 'Waypoint');
+});
+
+test('a step that jumps far away is a new step too (same label)', () => {
+  const mission = { x: 500, z: 0, label: 'Deliver' };
+  const game = { player: { x: 0, z: 0 }, camHeading: 0, paused: false, waypoint: null, missions: { objective: mission } };
+  const o = createObjective(game, null);
+  o.render();
+  game.waypoint = { x: 0, z: 300 };
+  o.render();
+  assert.equal(o.goalLabel(), 'Waypoint');
+  mission.x = -900;
+  o.render();
+  assert.equal(o.goalLabel(), 'Deliver');
+  assert.equal(game.waypoint, null, 'no map: the pin itself is dropped');
+});
+
+test('the road arrows follow the turn pill: guiding for a chosen goal, not for a merely tracked adventure', async () => {
+  const { regionCity } = await import('./regionfixture.js');
+  const c = regionCity('miami-beach');
+  const e = c.edges.find((x) => x.length > 150 && !x.bridge && !x.oneway);
+  const a = c.nodes[e.a];
+  const h = Math.atan2(e.uz, e.ux);
+  const game = {
+    city: c, paused: false, camHeading: h, waypoint: null,
+    player: { x: a.x + e.ux * 10, z: a.z + e.uz * 10, mode: 'car', vehicle: { heading: h, speed: 10 } },
+    adventures: { objective: { x: a.x + 400, z: a.z + 400, label: 'Adventure' } },
+  };
+  const o = createObjective(game);
+  o.refresh();
+  for (let i = 0; i < 30; i++) o.fixedUpdate(1 / 60);
+  assert.equal(o.routing, true);
+  assert.equal(o.guiding, false, 'a tracked adventure: the minimap line only');
+  game.waypoint = { x: a.x + 400, z: a.z + 400 };
+  o.refresh();
+  for (let i = 0; i < 30; i++) o.fixedUpdate(1 / 60);
+  assert.equal(o.guiding, true);
+});

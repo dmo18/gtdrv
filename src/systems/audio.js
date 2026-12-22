@@ -111,6 +111,7 @@ export function createAudio(game) {
   let muted = false;
   let hidden = typeof document !== 'undefined' && document.hidden === true;
   let wantRunning = true;
+  let solo = false; // the Tuning screen's rev preview: only the engine bus is heard over the pause
   let quiet = false; // the game is paused: master gain at 0, the context keeps running
   const vol = { master: 0.8, engine: 1, tires: 1, world: 1, effects: 1, ui: 1, music: 0.6, sfx: 1, ambience: 1, musicOn: true, muteAll: false };
   let musicBus = null; // music -> its own duck -> master
@@ -504,7 +505,8 @@ export function createAudio(game) {
 
   function updatePlayer(now, dt) {
     const p = game.player;
-    const c = p.mode === 'foot' ? null : p.vehicle;
+    const rv = revNow();
+    const c = rv ? rv.car : p.mode === 'foot' ? null : p.vehicle;
     const inside = !!(c && c.kind === 'car' && game.chase && game.chase.getView && game.chase.getView() === 'Cockpit');
     if (inside !== cabinOn && cabinLp) {
       cabinOn = inside;
@@ -545,7 +547,15 @@ export function createAudio(game) {
 
     // engine
     if (r && r.kind === 'engine') {
-      const rpm = simRpm(pv.sim, c, r.ch, dt);
+      let rpm;
+      if (rv) {
+        // hold to rev (core/tunecam.js): never under this engine's own idle
+        const s = pv.sim;
+        rpm = s.rpm = Math.max(ENGINES[r.ch].idle / ENGINES[r.ch].red, rv.rpm);
+        s.load += (rv.load - s.load) * Math.min(1, LOAD_FOLLOW * dt);
+        if (!rv.held && pv.prevLoad > 0.45 && s.load <= 0.45) s.liftT = s.t;
+        s.t += dt;
+      } else rpm = simRpm(pv.sim, c, r.ch, dt);
       let level = 0;
       if (now >= pv.startT) {
         if (!pv.started) {
@@ -554,7 +564,7 @@ export function createAudio(game) {
           pv.sim.rpm = rpm + 0.22;
           pop(0.5);
         }
-        level = 0.75 * (0.5 + 0.5 * Math.min(1, pv.sim.rpm)) * (0.72 + 0.28 * pv.sim.load);
+        level = 0.75 * (0.5 + 0.5 * Math.min(1, pv.sim.rpm)) * (0.72 + 0.28 * pv.sim.load) * (rv ? rv.level : 1);
       }
       // 0.58: a slow drift (about +-0.5 % pitch, +-0.4 dB) so the 0.64 s
       // loop never repeats exactly (src/audio/wander.js)
@@ -1632,7 +1642,7 @@ export function createAudio(game) {
     for (const k of Object.keys(BUS)) {
       const cat = L[BUS_CATEGORY[k]];
       const v = k === 'music' ? cat * rmix.music : cat * vol[k];
-      bus[k].gain.setTargetAtTime(BUS[k] * v * (k === 'world' && cabinOn ? CABIN.worldIn : 1), now, 0.04);
+      bus[k].gain.setTargetAtTime(solo && k !== 'engine' ? 0 : BUS[k] * v * (k === 'world' && cabinOn ? CABIN.worldIn : 1), now, 0.04);
     }
   }
 
@@ -1642,10 +1652,19 @@ export function createAudio(game) {
   // you pause again and go back again, then it works": on Android a
   // suspend() and resume() pair could leave the output silent while the
   // context said 'running'; a pause no longer suspends at all.)
+  /** The Tuning screen's rev preview while it sounds (systems/tuning.js), else null. */
+  function revNow() {
+    const t = game.paused ? game.tuning : null;
+    return t && t.isOpen && t.rev && t.rev.active ? t.rev : null;
+  }
   function syncQuiet() {
-    const q = !!game.paused;
-    if (q === quiet) return;
+    const rv = revNow();
+    const q = !!game.paused && !rv;
+    // The other buses stay shut until the game runs again, so nothing leaks as the engine stops.
+    const s = !!game.paused && (solo || !!rv);
+    if (q === quiet && s === solo) return;
     quiet = q;
+    solo = s;
     applyBus();
   }
   function syncRunState() {
@@ -1989,6 +2008,7 @@ export function createAudio(game) {
         probePlace();
       }
       updatePlayer(now, udt);
+      if (solo) { voices.tick(now); return; } // the world stands still behind the Tuning screen
       updateOthers(now, udt);
       updateSiren(now, udt);
       updateAmbience(now);

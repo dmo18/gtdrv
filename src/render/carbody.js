@@ -1887,31 +1887,43 @@ function headliner(acc, G, isGlass, GJ) {
 }
 
 // ---- contact shadow ---------------------------------------------------------------
-// Rounded-rectangle rings under the car: darkest just inside the sills,
-// lighter in the middle, fading to nothing 0.3 m outside the body; and a
-// darker patch under each tire. Drawn by the glass material (class SHADOW,
-// u = opacity), pressed onto the ground there.
+// Soft rings under the car (D 2026-12-20: the old rings, a near-square
+// superellipse at 0.56 to 0.8 out to the body's edge and gone 0.32 m
+// past it, read as a dark rectangle round every car). Now: darkest in
+// the core between the wheels and under the sills, already faint at the
+// body's edge, then a long thin tail to nothing half a meter past it;
+// the corners round off ring by ring (exponent 4 under the car to 2.6 at
+// the tail), so the footprint follows the car's plan, not its bounding
+// box. Same rings and triangles as before, so it costs nothing more. A
+// darker patch stays under each tire. Drawn by the glass material (class
+// SHADOW, u = opacity), pressed onto the ground there.
+// Each ring: [length scale, width scale, pad (m past the body), opacity, exponent].
+export const CONTACT_RINGS = [
+  [0.7, 0.75, 0, 0.88, 4],
+  [0.97, 1.0, 0.04, 0.86, 4],
+  [1.0, 1.0, 0.28, 0.6, 3.2],
+  [1.0, 1.0, 0.85, 0, 2.6],
+];
+export const CONTACT_CORE = 0.88;
 function contactShadow(acc, sh, spec, near, trim = 0) {
   const hl = spec.length / 2 + 0.02, hw = spec.width / 2 + 0.01;
   const N = near ? (sh.S.fleet ? (trim >= 3 ? 12 : 16) : 20) : 12;
-  const rings = [[0.55, 0.62], [0.93, 0.8], [1.0, 0.56], [1.0, 0]];
-  const pad = [0, 0, 0, 0.32];
+  const rings = CONTACT_RINGS;
   const col = lin(0);
-  const e = 6;
   const P = [];
   for (let k = 0; k <= N; k++) {
     const a = (k / N) * Math.PI * 2;
-    const ca = spow(Math.cos(a), 2 / e), sa = spow(Math.sin(a), 2 / e);
+    const c0 = Math.cos(a), s0 = Math.sin(a);
     const row = [];
     for (let r = 0; r < rings.length; r++) {
-      const s = rings[r][0];
-      row.push([ca * (hl * s + pad[r]), sa * (hw * s + pad[r]), rings[r][1]]);
+      const [sx, sz, pad, op, e] = rings[r];
+      row.push([spow(c0, 2 / e) * (hl * sx + pad), spow(s0, 2 / e) * (hw * sz + pad), op]);
     }
     P.push(row);
   }
   const ids = [];
   for (let k = 0; k <= N; k++) ids.push(P[k].map(([x, z, a]) => acc.vert(x, 0.02, z, 0, 1, 0, col, CLS.SHADOW, a, 0)));
-  const c = acc.vert(0, 0.02, 0, 0, 1, 0, col, CLS.SHADOW, 0.6, 0);
+  const c = acc.vert(0, 0.02, 0, 0, 1, 0, col, CLS.SHADOW, CONTACT_CORE, 0);
   for (let k = 0; k < N; k++) {
     acc.tri(c, ids[k + 1][0], ids[k][0]);
     for (let r = 0; r < rings.length - 1; r++) {
