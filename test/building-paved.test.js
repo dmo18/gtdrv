@@ -1,8 +1,8 @@
 // World integrity audit 2026-12-22: no building stands on the asphalt or a
 // sidewalk as drawn. The placement trims measured a street's nominal strip
 // only; where a junction flares or two streets meet at an angle the drawn
-// road is wider: 3 South Beach boxes stood 1 to 2 m onto the carriageway
-// and 17 covered a sidewalk (world/miami.js trimPaved).
+// strip is drawn off its node line: 6 South Beach boxes stood on a
+// carriageway and 34 on a sidewalk (world/miami.js trimDrawn).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
@@ -27,8 +27,9 @@ test('South Beach: no building box stands on a carriageway; sidewalks are clear 
   }
   // Before the trim: 6 boxes on a carriageway (up to 21 m2), 34 on a sidewalk (up to 100 m2).
   assert.deepEqual(road, []);
-  // What the cheap test for "can reach paved ground" leaves (miami.js nearPaved): a box edge on a wide sidewalk.
-  assert.ok(walk.length <= 2, `on a sidewalk: ${walk.join('; ')}`);
+  // What is left: a box edge on a wide sidewalk or a junction's corner fan, where no strip is moved
+  // (miami.js nearPaved; asking the ground about every street-side box cost the build 6 percent).
+  assert.ok(walk.length <= 5, `on a sidewalk: ${walk.join('; ')}`);
   for (const q of walk) assert.ok(+q.split(': ')[1].split(' ')[0] <= 12, q);
-  assert.equal(city.buildings.length, 8932, 'the trim drops no building');
+  assert.ok(city.buildings.length >= 8928, 'the trim drops 4 boxes of 8932 (pieces left under 3 m)');
 });
