@@ -16,6 +16,7 @@
 // The rules run in node tests: meshes, the panel and the player's clothes
 // come in through `opts` (game.js) and are skipped when they are missing.
 //   opts.createMesh(scene, layout, frame, floorY)   render/interiormesh.js
+//   opts.loadRoom(id)                               the room modeled in Blender, read ahead (a promise)
 //   opts.createPanel(uiRoot, handlers)              ui/shop.js
 //   opts.dress(look)                                the player's body
 //   opts.createSigns(scene, places, fronts, titles) render/shopsigns.js
@@ -34,13 +35,17 @@ import {
   DOOR_HALF, WALL_T,
 } from '../world/interiors.js';
 import {
-  SHOPS, CAR_IDS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, carColor, finishIndex, EARNED_CARS, BUY_OK,
+  SHOPS, CAR_IDS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, carColor, finishIndex, CAR_FINISHES, CAR_PAINTS, EARNED_CARS, BUY_OK,
 } from '../core/shopstock.js';
 import { SIGN_COLORS } from '../world/shopsigns.js';
 import { defaultWallet, carKey, outfitKey, owns } from '../core/wallet.js';
 import { garageAdd, garageRemove, craftRecord } from '../core/garage.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { howToUse, showColor } from '../core/carcard.js';
+import { isDefaultLook, paintCode, paintRgb, codeRgb } from '../core/custom.js';
+import { kitOf, tunable, tunedSpec } from '../core/tuning.js';
+import { applyLook } from '../render/vehiclemats.js';
+import { applyKit } from '../render/tunekit.js';
 
 const NO_CRAFTS = [];
 export const ROOM_LAYER = 5; // three.js layer of everything drawn inside a room
@@ -61,8 +66,10 @@ const PIC_YAW = 0.6, PIC_TURN = 0.45, PIC_EVERY = 3, PIC_DRAG = 0.012; // the bi
 // bounce off the black glass; the rim is the studio reflection (render/graphics.js setStudio).
 const KEY = { u: -2.6, v: -3.8, y: 4.6, i: 3.4 }, FILL_I = 1.5;
 // The showroom camera while the Tuning screen is open: high in the front right corner, looking at the car
-// between the two panes; a drag on the picture swings it round (radians a pixel, the most either way).
-const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_MAX = 1.15, ORBIT_NEAR = 3.8;
+// between the two panes; a drag on the picture turns the car on its turntable, all the way round (radians a pixel).
+const ORBIT_FROM = Math.atan2(-0.72, 1), ORBIT_R = 6.4, ORBIT_Y = 2.75, ORBIT_PX = 0.008, ORBIT_NEAR = 3.8, TUNE_YAW = 0.55;
+const ROOM_LOAD_R = 60; // m on foot from a door that reads the shop's modeled room ahead of the visit
+const SHOW_R = 4.05; // m from the middle of the turntable that offers the car on show (a walker is held off at up to 3.8)
 const CAR_TRY = [0, 6.5, -6.5, 13, -13, 19.5, -19.5, 26, -26, 32.5, -32.5]; // m along the curb tried for a free spot
 
 export function createInteriors(game, uiRoot, opts = {}) {
@@ -102,16 +109,24 @@ export function createInteriors(game, uiRoot, opts = {}) {
   let thumbs = null, picsDone = null, bigKey = '', bigYaw = PIC_YAW, bigT = 0, lastHowTo = null, picsDrawn = 0;
   const L = { u: 0, v: 0 }, P = { x: 0, z: 0 }, C = { u: 0, v: 0, y: 0 };
   // Where the HUD hangs the door and the car on show (world points, set on entering).
-  const marks = { exit: { x: 0, y: 0, z: 0 }, show: null, showText: 'Cars on show: buy at the counter' }, showPt = { x: 0, y: 0, z: 0 };
-  let pulls = 0;
+  const marks = { exit: { x: 0, y: 0, z: 0 }, show: null, near: false, showText: 'On show' }, showPt = { x: 0, y: 0, z: 0 };
+  const asked = {}; // shops whose modeled room was asked for
+  let pulls = 0, atShow = false, shownId = '', fromPanel = false;
   // The orbit camera: turned and zoomed from the Tuning screen (systems/tuning.js turnView, zoomView).
-  const orb = { yaw: 0, r: ORBIT_R, dir: { x: 0, y: 0, z: 0 } };
+  const orb = { r: ORBIT_R, dir: { x: 0, y: 0, z: 0 } };
   const orbiting = () => !!(inside && inside.id === 'showroom' && game.tuning && game.tuning.isOpen && mesh && mesh.carMesh && game.player && !game.player.vehicle);
 
   function dress(id) {
     if (dressed === id) return;
     dressed = id;
     if (opts.dress) opts.dress(outfitLook(id));
+  }
+
+  function makeRoom() {
+    if (!opts.createMesh || !game.scene) return;
+    if (mesh) mesh.dispose();
+    mesh = opts.createMesh(game.scene, layout, inside.frame, floorY, ROOM_LAYER, { night: nightNow() });
+    showCar();
   }
 
   // ---- in and out ----------------------------------------------------------------
@@ -128,13 +143,11 @@ export function createInteriors(game, uiRoot, opts = {}) {
     w.vx = w.vz = w.speed = 0;
     inside = pl;
     sel = '';
-    if (opts.createMesh && game.scene) {
-      mesh = opts.createMesh(game.scene, layout, pl.frame, floorY, ROOM_LAYER, { night: nightNow() });
-      if (pl.id === 'showroom') mesh.setCar(CAR_IDS[CAR_IDS.length - 1], carColor(paint, finish));
-    }
+    makeRoom();
+    // Walked in before the modeled room was read (a teleport): it takes the simple room's place as it comes in.
+    if (mesh && !mesh.modeled && opts.loadRoom) opts.loadRoom(pl.id).then((ok) => { if (ok && inside === pl) makeRoom(); });
     if (pl.id === 'showroom') {
       if (game.graphics && game.graphics.setStudio) game.graphics.setStudio(true);
-      orb.yaw = 0;
       orb.r = ORBIT_R;
     }
     // Draw the room only: the camera sees ROOM_LAYER, which the room, the player and the two lights are on.
@@ -179,7 +192,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     layout = null;
     world = null;
     prompt = null;
-    atCounter = false;
+    atCounter = atShow = fromPanel = false;
     if (move && w) {
       w.x = w.px = p.x = pl.door.x;
       w.z = w.pz = p.z = pl.door.z;
@@ -263,7 +276,14 @@ export function createInteriors(game, uiRoot, opts = {}) {
       purchases++;
       if (events) events.emit('bought', carKey(specId), r.charged);
     }
+    // The class may carry a saved look (painted on the street or in Tuning) that goes on as the player gets in:
+    // it takes the color just bought, so the car at the door stays the car in the picture.
+    if (r.result === BUY_OK && game.custom && !isDefaultLook(game.custom.lookFor(specId))) {
+      game.custom.set(specId, 'paint', paintIndex(paintI));
+      game.custom.set(specId, 'finish', CAR_FINISHES[finishIndex(finishI)][1]);
+    }
     if (r.deliver && pl) {
+      if (r.result !== BUY_OK) r.color = deliverColor(specId, r.color);
       r.vehicle = deliver(pl, specId, r.color, r.result !== BUY_OK);
       if (r.vehicle && game.snapshotSession) game.snapshotSession();
       if (events) events.emit('progress'); // saved now (systems/economy.js)
@@ -274,7 +294,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
         r.howto = lastHowTo = howToUse(label, VEHICLE_SPECS[specId], 'door');
         if (game.map && game.map.setWaypoint) game.map.setWaypoint({ x: r.vehicle.x, z: r.vehicle.z, label: 'Your ' + label });
       }
-      else toast(r.result === BUY_OK ? 'Bought: ' + label + '. No room outside, press DELIVER to try again' : 'No room outside, try again', 3.5);
+      else toast(r.result === BUY_OK ? 'Bought: ' + label + '. No room outside, tap Bring to the door to try again' : 'No room outside, try again', 3.5);
     }
     return r;
   }
@@ -295,33 +315,99 @@ export function createInteriors(game, uiRoot, opts = {}) {
   // ---- the panel -------------------------------------------------------------------
   const SWATCHES = {};
   for (const o of OUTFITS) SWATCHES[o.id] = [o.look.shirt, o.look.trousers].concat(o.look.hat != null ? [o.look.hat] : []);
-  // The color the showroom draws a car in: the picked paint and finish, but an
-  // earned car not yet earned is shown in its own stock color (a locked preview).
+  const mine = (id) => !!id && owns(wal(), carKey(id));
+  // The player's own car of a class as it stands now: the one they drive or left, the garage's record of
+  // it, a car stored in a garage, else the color its tile shows.
+  function ownColor(id) {
+    const last = game.tuning && game.tuning.lastCar;
+    if (last && !last.removed && last.spec && last.spec.id === id && last.color != null) return last.color;
+    for (const e of game.garage || NO_CRAFTS) if (e.spec === id) { const c = e.vehicle ? e.vehicle.color : e.color; if (c != null) return c; }
+    const G = game.explore && game.explore.state && game.explore.state.garages;
+    if (G && Array.isArray(G.cars)) for (const c of G.cars) if (c.spec === id && c.color != null) return c.color;
+    return showColor(id);
+  }
+  // The color the showroom draws a car in. An owned car is the player's own, in its own color; one not
+  // owned wears the picked paint and finish; an earned car not yet earned its stock color (a locked preview).
   function showColorOf(id) {
-    if (id && EARNED_CARS.includes(id) && !owns(wal(), carKey(id))) return showColor(id);
+    if (mine(id)) return ownColor(id);
+    if (id && EARNED_CARS.includes(id)) return showColor(id);
     return carColor(paint, finish);
+  }
+  // What an owned car wears over that color: the class look (paint, wheels, tint, decal) and its fitted kit.
+  const NO_DRESS = { key: '', on: null };
+  function dressOf(id) {
+    if (!mine(id)) return NO_DRESS;
+    const look = game.custom ? game.custom.lookFor(id) : null, spec = VEHICLE_SPECS[id];
+    const tune = game.tuning && tunable(spec) ? game.tuning.tuneFor(id) : null;
+    const kit = tune && kitOf(spec).length > 0;
+    const ride = tune ? tunedSpec(spec, tune.lv).ride || 0 : 0;
+    const plain = isDefaultLook(look);
+    if (plain && !ride && !(kit && (tune.spoiler || tune.bumper))) return NO_DRESS;
+    return {
+      key: (plain ? '' : [look.paint, look.finish, look.wheels, look.tint, look.decal].join('.')) + '/' + (kit ? tune.spoiler + '.' + tune.bumper : '') + '/' + ride,
+      on(m) {
+        if (!plain) applyLook(m, look, ownColor(id));
+        if (tune) applyKit(m, kit ? tune.spoiler : 0, kit ? tune.bumper : 0, ride);
+      },
+    };
+  }
+  // The paint and finish the panel marks for a car: an owned one shows what it wears (-1: a color of its own).
+  function wornPaint(id) {
+    if (!mine(id) || !game.custom) return paint;
+    const p = game.custom.lookFor(id).paint;
+    if (p >= 0) return p < CAR_PAINTS.length ? p : -1;
+    return CAR_PAINTS.findIndex((c) => c[1] === codeRgb(ownColor(id)));
+  }
+  function wornFinish(id) {
+    if (!mine(id) || !game.custom) return finish;
+    const f = game.custom.lookFor(id).finish;
+    return Math.max(0, CAR_FINISHES.findIndex((c) => c[1] === f));
+  }
+  // The code a car delivered to the door is painted in, look and all (it wears the look before anyone gets in).
+  function deliverColor(id, picked) {
+    if (!mine(id) || !game.custom) return picked;
+    const look = game.custom.lookFor(id), own = ownColor(id);
+    return isDefaultLook(look) ? own : paintCode(look.paint >= 0 ? paintRgb(look.paint) : codeRgb(own), look.finish, look.decal);
+  }
+  /** Put the picked car (or the house's best one) on the turntable, exactly as the panel shows it. */
+  function showCar() {
+    if (!mesh || !inside || inside.id !== 'showroom') return;
+    shownId = sel || CAR_IDS[CAR_IDS.length - 1];
+    const d = dressOf(shownId);
+    mesh.setCar(shownId, showColorOf(shownId), d.on, d.key);
+    marks.showText = 'On show: ' + VEHICLE_SPECS[shownId].label;
+  }
+  // The car the Tune button opens: up close the owned car in the picture, else the one the player drove here.
+  function tuneTarget() {
+    if (!inside || inside.id !== 'showroom' || !game.tuning) return null;
+    if (sel) return mine(sel) && tunable(VEHICLE_SPECS[sel]) ? { specId: sel, color: ownColor(sel) } : null;
+    const v = game.tuning.target;
+    return v ? { specId: v.spec.id, color: v.color } : null;
   }
   const advState = () => (game.explore && game.explore.state) || null; // the explore state: adventure steps and done
   function paintPanel() {
     if (!panel || !panelOpen || !inside) return;
     // The economy's own offer for each car when it has one (core/offers.js via game.wallet.offer).
     const offer = game.wallet && typeof game.wallet.offer === 'function' ? game.wallet.offer : null;
-    panel.show(panelView(inside.id, wal(), total(), sel, paint, finish, offer, advState()), inside.id === 'clothing' ? SWATCHES : null, { tune: inside.id === 'showroom' && !!game.tuning });
+    const t = tuneTarget();
+    panel.show(panelView(inside.id, wal(), total(), sel, wornPaint(sel), wornFinish(sel), offer, advState()), inside.id === 'clothing' ? SWATCHES : null, { tune: t ? VEHICLE_SPECS[t.specId].label : '' });
   }
   function showPaint() {
-    if (inside && inside.id === 'showroom' && mesh) mesh.setCar(sel || CAR_IDS[CAR_IDS.length - 1], showColorOf(sel));
+    showCar();
     paintPanel();
   }
   const handlers = {
     onPick(id) {
       if (!inside) return;
       sel = id;
-      if (inside.id === 'showroom' && mesh) mesh.setCar(sel, showColorOf(sel));
+      showCar();
       if (inside.id === 'clothing') dress(id); // tried on; kept only when bought
       paintPanel();
     },
+    // On a car the player owns the paint goes on at once, free, as in Tuning; on one to buy it is the color it comes in.
     onPaint(i) {
-      paint = paintIndex(i);
+      if (mine(sel) && game.custom) game.custom.set(sel, 'paint', paintIndex(i));
+      else paint = paintIndex(i);
       showPaint();
     },
     // The finish (gloss, metallic, matte, satin): the car on show, the picture and the delivered car all wear it.
@@ -331,7 +417,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (!inside || inside.id !== 'showroom' || !sel || !game.wallet || typeof game.wallet.videoUnlock !== 'function') return;
       const id = sel;
       game.wallet.videoUnlock(carKey(id)).then((r) => {
-        if (r === 'rewarded' && owns(wal(), carKey(id))) toast(VEHICLE_SPECS[id].label + ' is yours: DELIVER it', 3);
+        if (r === 'rewarded' && owns(wal(), carKey(id))) toast(VEHICLE_SPECS[id].label + ' is yours: tap Bring to the door', 3);
         else if (r === 'rewarded') toast('Thanks for watching: one more toward the ' + VEHICLE_SPECS[id].label, 2.5);
         else if (r === 'canceled') toast('Video closed early: nothing counted', 2.5);
         else if (r === 'limit') toast('That is all the videos for today. Points always work', 3);
@@ -340,7 +426,8 @@ export function createInteriors(game, uiRoot, opts = {}) {
       });
     },
     onFinish(i) {
-      finish = finishIndex(i);
+      if (mine(sel) && game.custom) game.custom.set(sel, 'finish', CAR_FINISHES[finishIndex(i)][1]);
+      else finish = finishIndex(i);
       showPaint();
     },
     onAction() {
@@ -355,8 +442,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
     // The car up close goes back to the grid of cars.
     onBack() {
       if (!inside) return;
+      if (picsDone) picsDone.done[sel] = false; // its tile again, in the color it has now
       sel = '';
-      paintPanel();
+      showPaint();
     },
     // GO TO IT on the card after a buy: out of the door, the GPS on the car.
     onGo() {
@@ -370,11 +458,13 @@ export function createInteriors(game, uiRoot, opts = {}) {
       bigYaw += px * PIC_DRAG;
       bigT = PIC_EVERY;
     },
-    // The showroom counter's TUNE MY CAR: the Tuning screen for the car the player drove here (systems/tuning.js).
+    // Tune: the Tuning screen for the car the button names (systems/tuning.js); its Back returns to this panel.
     onTune() {
       if (!inside || inside.id !== 'showroom' || !game.tuning) return;
+      const pick = tuneTarget();
+      if (!pick) return;
       closePanel();
-      game.tuning.open('showroom');
+      fromPanel = game.tuning.open('showroom', pick) === true;
     },
   };
   function openPanel() {
@@ -388,6 +478,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
       pausedHere = true;
     }
     panelOpen = true;
+    picsDone = null; // the tiles again: a car may have been painted, tuned or bought since
     if (uiRoot && uiRoot.classList) uiRoot.classList.add('rw-shoppanel'); // the room's tags step back behind the panel
     paintPanel();
     return true;
@@ -409,29 +500,35 @@ export function createInteriors(game, uiRoot, opts = {}) {
   function drawPics(dt) {
     const pics = panel && panel.pics ? panel.pics() : null;
     if (!pics) return;
+    const state = (id) => (thumbs.state ? thumbs.state(id) : 2);
     if (!picsDone || picsDone.thumbs !== pics.thumbs) picsDone = { thumbs: pics.thumbs, done: {} };
-    const color = showColorOf(pics.card);
+    const color = showColorOf(pics.card), d = dressOf(pics.card);
     if (pics.card) {
-      const key = pics.card + ':' + color;
+      const st = state(pics.card), key = pics.card + ':' + color + ':' + d.key + ':' + st;
       if (key !== bigKey) {
+        if (!bigKey.startsWith(pics.card + ':')) bigYaw = PIC_YAW;
         bigKey = key;
-        bigYaw = PIC_YAW;
         bigT = 0;
-        if (thumbs.draw(pics.card, color, pics.big, bigYaw)) picsDrawn++;
+        // Its model is still loading: an empty stage for a moment, never another shape or the car picked before.
+        if (!st) { if (pics.big.getContext) pics.big.getContext('2d').clearRect(0, 0, pics.big.width, pics.big.height); return; }
+        if (thumbs.draw(pics.card, color, pics.big, bigYaw, d.on, d.key)) picsDrawn++;
         return;
       }
     } else bigKey = '';
     for (const id in pics.thumbs) {
-      if (picsDone.done[id]) continue;
-      picsDone.done[id] = true;
-      // A tile shows the car in its own most colorful stock color (the paints are picked up close).
-      if (thumbs.draw(id, showColor(id), pics.thumbs[id], PIC_YAW)) picsDrawn++;
+      if (picsDone.done[id] === 2) continue;
+      const st = state(id);
+      if (!st || st === picsDone.done[id]) continue;
+      picsDone.done[id] = st;
+      // A tile shows the car in its own most colorful stock color (the paints are picked up close), an owned one as it is.
+      const t = dressOf(id);
+      if (thumbs.draw(id, mine(id) ? ownColor(id) : showColor(id), pics.thumbs[id], PIC_YAW, t.on, t.key)) picsDrawn++;
       return;
     }
-    if (pics.card && ++bigT >= PIC_EVERY) {
+    if (pics.card && !bigKey.endsWith(':0') && ++bigT >= PIC_EVERY) {
       bigYaw += PIC_TURN * Math.min(0.1, dt > 0 ? dt : 1 / 60) * bigT;
       bigT = 0;
-      if (thumbs.draw(pics.card, color, pics.big, bigYaw)) picsDrawn++;
+      if (thumbs.draw(pics.card, color, pics.big, bigYaw, d.on, d.key)) picsDrawn++;
     }
   }
 
@@ -478,6 +575,23 @@ export function createInteriors(game, uiRoot, opts = {}) {
     }
   }
 
+  // Back from Tuning: the panel it was opened from, at the same car, now wearing what was fitted.
+  if (events) events.on('tuning', (from, on) => {
+    if (on) {
+      // Tuning opens on a three quarter view of the front, wherever the turntable stood.
+      if (orbiting() && mesh.aim) {
+        const d = layout.display, a = toWorld(inside.frame, d.u, d.v, P).x, b = P.z;
+        toWorld(inside.frame, d.u + Math.cos(ORBIT_FROM), d.v + Math.sin(ORBIT_FROM), P);
+        mesh.aim(Math.atan2(P.z - b, P.x - a) + TUNE_YAW);
+      }
+      return;
+    }
+    if (!fromPanel) return;
+    fromPanel = false;
+    if (!inside || inside.id !== 'showroom') return;
+    showCar();
+    openPanel();
+  });
   if (events) events.on('progressReset', () => { dressed = ''; dress(wornOutfit(wal())); });
 
   const sys = {
@@ -491,7 +605,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     get prompt() { return prompt; },
     /** The Tuning screen's finger (dx, CSS px) and pinch (ratio over 1: closer) on the car on show. */
     turnCar(dx) {
-      if (orbiting() && Number.isFinite(dx)) orb.yaw = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orb.yaw - dx * ORBIT_PX));
+      if (orbiting() && Number.isFinite(dx) && mesh.turn) mesh.turn(-dx * ORBIT_PX);
     },
     zoomCar(ratio) {
       if (orbiting() && ratio > 0) orb.r = Math.max(ORBIT_NEAR, Math.min(ORBIT_R, orb.r / ratio));
@@ -535,7 +649,8 @@ export function createInteriors(game, uiRoot, opts = {}) {
     /** ENTER was pressed: true when a door or a counter took it. */
     use() {
       if (panelOpen) return true;
-      if (inside) return atCounter ? openPanel() : false;
+      if (inside && atShow) sel = shownId;
+      if (inside) return atCounter || atShow ? openPanel() : false;
       if (!doorNear) return false;
       if (wanted()) {
         toast('Lose the police first', 2.5);
@@ -559,7 +674,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (!dressed || !inside) dress(wornOutfit(wal()));
       prompt = null;
       doorNear = null;
-      atCounter = false;
+      atCounter = atShow = marks.near = false;
       if (!w) return;
       if (inside) {
         toLocal(inside.frame, w.x, w.z, L);
@@ -571,6 +686,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
         if (Math.hypot(L.u - c.u, L.v - c.v) < COUNTER_R) {
           atCounter = true;
           prompt = SHOPS[inside.id].counter;
+        } else if (layout.display && shownId && Math.hypot(L.u - layout.display.u, L.v - layout.display.v) < SHOW_R) {
+          atShow = marks.near = true;
+          prompt = 'Tap ENTER: ' + VEHICLE_SPECS[shownId].label;
         }
         return;
       }
@@ -588,6 +706,10 @@ export function createInteriors(game, uiRoot, opts = {}) {
       for (let i = 0; i < places.length; i++) {
         const pl = places[i];
         const dx = w.x - pl.door.x, dz = w.z - pl.door.z;
+        if (opts.loadRoom && !asked[pl.id] && dx * dx + dz * dz < ROOM_LOAD_R * ROOM_LOAD_R) {
+          asked[pl.id] = true;
+          opts.loadRoom(pl.id);
+        }
         if (dx * dx + dz * dz < ENTER_R * ENTER_R) {
           doorNear = pl;
           prompt = 'Tap ENTER: ' + SHOPS[pl.id].name;
@@ -597,7 +719,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     },
     render(alpha, dt) {
       if (!inside) return;
-      if (mesh) mesh.update(dt);
+      if (mesh) mesh.update(orbiting() ? 0 : dt); // in Tuning the car stands still: the player turns it
       if (panelOpen && thumbs && inside.id === 'showroom') drawPics(dt);
       // Shop light on the people at any hour (systems/daynight.js sets the sky light again every frame outside).
       const hemi = game.lights && game.lights.hemi;
@@ -607,13 +729,14 @@ export function createInteriors(game, uiRoot, opts = {}) {
         hemi.color.setRGB(1, 0.97, 0.9);
         hemi.groundColor.setRGB(0.5, 0.47, 0.42);
       }
+      if (mesh && mesh.settle) mesh.settle();
       const cam = game.camera, w = game.player.walker, body = game.personMesh;
       if (!cam) return;
       // The Tuning screen over the showroom: the orbit camera on the car, the tags and the player out of the way.
       const orbit = orbiting();
       if (uiRoot && uiRoot.classList && orbit !== uiRoot.classList.contains('rw-shoporbit')) uiRoot.classList.toggle('rw-shoporbit', orbit);
       if (orbit) {
-        const d = layout.display, a = ORBIT_FROM + orb.yaw;
+        const d = layout.display, a = ORBIT_FROM;
         C.u = d.u + Math.cos(a) * orb.r;
         C.v = d.v + Math.sin(a) * orb.r;
         C.y = 0.62 + (ORBIT_Y - 0.62) * (orb.r / ORBIT_R);

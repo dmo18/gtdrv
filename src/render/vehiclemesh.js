@@ -326,6 +326,25 @@ export function requestVehicleModel(spec) {
   return p;
 }
 
+// How a picture of a car up close may be drawn now: 2 its own model is in (or it has none to load),
+// 0 still loading, 1 loading for so long that the plainer stand-in body is better than no car.
+// The stand-in has another shape, so a shop that drew it at once showed "a different car".
+const STAND_IN_MS = 2500;
+const waits = new Map();
+export function vehicleModelState(spec) {
+  const p = requestVehicleModel(spec);
+  if (!p) return 2;
+  const key = modelKey(spec);
+  let w = waits.get(key);
+  if (!w) {
+    waits.set(key, w = { state: 0 });
+    const own = w;
+    p.then(() => { if (labCache.has(key)) own.state = 2; else { own.state = 1; waits.delete(key); } });
+    setTimeout(() => { if (!own.state) own.state = 1; }, STAND_IN_MS);
+  }
+  return w.state;
+}
+
 export function labEntry(spec, levels = null) {
   if (!spec || !isFleetModel(spec)) return null;
   const key = modelKey(spec);

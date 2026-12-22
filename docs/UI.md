@@ -168,6 +168,21 @@ showing): every target stays on screen or in a list that scrolls to it.
   stronger engine climbs sooner. Locked story paints show a lock, explained
   as "Story reward" where the balance stands. Lists scroll on screens too
   short for them. The HUD and its messages are hidden while it is open.
+- Coral Motors (2026-12-21, D: "you see a different kind of car"): one car
+  everywhere. The tile, the picture, the turntable, the car at the door and
+  Tuning all take it from `showColorOf` and `dressOf` (`src/systems/interiors.js`);
+  an owned car wears its own paint, finish, wheels and kit, and a paint picked
+  on it goes on at once, free. While a car's own model loads its picture stays
+  empty (at most 2.5 s), never the stand-in body of another shape
+  (`vehicleModelState`). One Back, top left: card to grid, grid to room. Tune
+  names its car and its Back returns to that car. ENTER beside the turntable
+  opens the car on it. In Tuning the turntable stands still and a drag turns
+  the car all the way round. Driving hints and street news wait outside.
+  The room is modeled and lit in Blender (`scripts/blender-room/`, workflow
+  "Blender room", GitHub only) and packed to `src/render/rooms/showroom.gen.js`
+  as one plain mesh with baked day and night light; the room keeps its 15,000
+  triangle limit. To change it: edit `showroom.py`, push, look at the artifact,
+  pack it with `pack.mjs`, look at it in the game, commit the module.
 - Stores page at 360 px high (0.19 polish): a one-line hint ("ROUTE sets
   the GPS. Inside, tap ENTER at the counter.") and 52 px rows, so the three
   stores and the weapons row fit without scrolling. The page used to be

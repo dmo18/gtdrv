@@ -8,6 +8,10 @@
 //   lit   every solid surface, one vertex colored mesh drawn through an
 //         InstancedMesh of one: the material settings of the crowd
 //         (render/crowd.js), so it shares that program.
+//         The showroom's room and furniture come from Blender with their
+//         light baked in (scripts/blender-room/, loadRoomModel): the same
+//         mesh and material, its normals all up, so the two lights are one
+//         plain gain that BAKE_GAIN takes out again.
 //   glow  lamps, neon, the sign's letters, window panes, light shafts and
 //         the polished floor's colored reflections: one unlit see-through
 //         vertex colored mesh with the settings of the street signs
@@ -16,7 +20,8 @@
 // Built on entry, disposed on exit; update(dt) only moves what exists.
 import * as THREE from 'three';
 import { createPersonMesh, updatePersonMesh, releasePersonMesh, PERSON_PALETTES } from './personmesh.js';
-import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh } from './vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, vehicleModelState } from './vehiclemesh.js';
+import { decodeRoom } from './roompack.js';
 import { createCarMirror } from './carmirror.js';
 import { createWalker } from '../entities/onfoot.js';
 import { createVehicle } from '../entities/vehicle.js';
@@ -175,11 +180,20 @@ function createKit() {
     tri, htri, quad, sheet, box, lathe, cyl, bar, gtri, gquad, gdisc, gring, gband, gcone,
     get litTriangles() { return lp.length / 9; },
     get glowTriangles() { return gp.length / 9; },
-    build() {
+    // bakedP, bakedC (optional): triangles that carry their own light, put first with normals straight up.
+    build(bakedP = null, bakedC = null) {
       const lit = new THREE.BufferGeometry();
-      lit.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lp), 3));
-      lit.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(ln), 3));
-      lit.setAttribute('color', new THREE.BufferAttribute(new Float32Array(lc), 3));
+      const nb = bakedP ? bakedP.length : 0;
+      const pos = new Float32Array(nb + lp.length), nrm = new Float32Array(nb + ln.length), colr = new Float32Array(nb + lc.length);
+      if (nb) {
+        pos.set(bakedP);
+        colr.set(bakedC);
+        for (let i = 1; i < nb; i += 3) nrm[i] = 1;
+      }
+      pos.set(lp, nb); nrm.set(ln, nb); colr.set(lc, nb);
+      lit.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      lit.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      lit.setAttribute('color', new THREE.BufferAttribute(colr, 3));
       const glow = new THREE.BufferGeometry();
       glow.setAttribute('position', new THREE.BufferAttribute(new Float32Array(gp), 3));
       glow.setAttribute('color', new THREE.BufferAttribute(new Float32Array(gc), 4));
@@ -523,7 +537,7 @@ function sign(K, L, p) {
     wallBox(K, F, p.a, p.y + lh / 2, width + 0.5, lh + 0.44, 0.05, 0, p.boardColor || 'dark');
     wallNeon(K, F, p.a - width / 2 - 0.2, p.a + width / 2 + 0.2, p.y - 0.16, 0.025, [1, 0.96, 0.85, 1], 0.06);
   }
-  wallText(K, F, p.a, p.y, lh, p.text, ink, p.board ? 0.06 : 0.01, halo);
+  wallText(K, F, p.a, p.y, lh, p.text, ink, p.board ? 0.06 : p.out || 0.01, halo);
 }
 
 function palm(K, L, p, rng) {
@@ -974,6 +988,21 @@ const BUILD = {
 };
 const FLOORS = { tile: 1, concrete: 1, wood: 1 };
 
+// ---- the room made in Blender --------------------------------------------------------
+// What the game still draws itself in a modeled room: the parts that move, glow or mirror the car.
+const OWN = new Set(['plinth', 'spot', 'sign']);
+// The showroom's lights on a surface facing up (systems/interiors.js KEY, FILL_I), over pi: baked light
+// is divided by this, so it shows as it was baked.
+const BAKE_GAIN = [1 / 1.2, 1 / 1.17, 1 / 1.15];
+const MODELS = { showroom: () => import('./rooms/showroom.gen.js') };
+const models = new Map();
+/** Load the modeled room of a shop ahead of the first visit (a file of the game's own, kept offline). True when it is in. */
+export function loadRoomModel(id) {
+  if (models.get(id)) return Promise.resolve(true);
+  if (!MODELS[id]) return Promise.resolve(false);
+  return MODELS[id]().then((m) => { models.set(id, m); return true; }, () => false);
+}
+
 /**
  * The room's two meshes as geometry (no scene needed): { lit, glow,
  * litTriangles, glowTriangles }. `night` (0..1) closes the windows to the dark.
@@ -982,6 +1011,16 @@ export function buildRoomGeometry(layout, night = 0) {
   const K = createKit();
   const rng = createRng(4021 + layout.id.length * 31);
   const dark = night > 0.5;
+  const model = models.get(layout.id);
+  if (model) {
+    const { positions, colors, triangles } = decodeRoom(model.HEAD, model.DATA, night);
+    for (let i = 0; i < colors.length; i++) colors[i] = Math.min(1.5, colors[i] * BAKE_GAIN[i % 3]);
+    glassStage(K, layout);
+    for (const p of layout.props) if (OWN.has(p.kind)) BUILD[p.kind](K, layout, p.kind === 'sign' ? { ...p, board: false, out: 0.1 } : p, rng);
+    floorMarks(K, layout);
+    const g = K.build(positions, colors);
+    return { lit: g.lit, glow: g.glow, litTriangles: K.litTriangles + triangles, glowTriangles: K.glowTriangles, modeled: true };
+  }
   for (const b of layout.boxes) {
     if (FLOORS[b.color] && b.y < 0) {
       outside(layout.well, b.u - b.su / 2, b.v - b.sv / 2, b.u + b.su / 2, b.v + b.sv / 2, (u0, v0, u1, v1) => K.box((u0 + u1) / 2, (v0 + v1) / 2, b.y, u1 - u0, v1 - v0, b.sy, 'grout'));
@@ -1080,7 +1119,7 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
   const counterPoint = { x: at.x, y: floorY + 1.75, z: at.z };
 
   // The showroom car, centered on the plinth by its own drawn middle, turning slowly.
-  let car = null, carMesh = null, carKey = '', spin = 0, cx = 0, cz = 0, lx = 0, lz = 0;
+  let car = null, carMesh = null, carKey = '', spin = 0, cx = 0, cz = 0, lx = 0, lz = 0, shape = 2;
   const base = Math.atan2(frame.tz, frame.tx);
   function placeCar() {
     const h = car.heading, cs = Math.cos(h), sn = Math.sin(h);
@@ -1092,10 +1131,11 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
   // The car mirrored in the black glass (layout.well), about the turntable's top (render/carmirror.js).
   const carMirror = layout.well && layout.display ? createCarMirror(layer) : null;
   if (carMirror) scene.add(carMirror.group);
-  const syncMirror = () => carMirror.sync(carMesh, floorY + layout.display.y);
-  function setCar(specId, color) {
+  const syncMirror = () => { if (carMesh.visible) carMirror.sync(carMesh, floorY + layout.display.y); else carMirror.hide(); };
+  // dress(mesh): the player's own look and kit on it (systems/interiors.js); dressKey names them, so a change redraws.
+  function setCar(specId, color, dress = null, dressKey = '') {
     if (!layout.display) return false;
-    const key = specId + ':' + color;
+    const key = specId + ':' + color + (dressKey ? ':' + dressKey : '');
     if (key === carKey) return true;
     if (carMesh) {
       scene.remove(carMesh);
@@ -1107,11 +1147,22 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     cx = at.x; cz = at.z;
     car = createVehicle(specId, at.x, at.z, base + d.yaw + spin, null);
     car.color = color;
+    // The finest model the tier allows, as in the panel's pictures (render/carthumbs.js): one car everywhere.
+    car.driver = 'player';
+    shape = vehicleModelState(car.spec);
     car.px = car.x; car.pz = car.z; car.pheading = car.heading;
     car.y = car.py = floorY + d.y;
     carMesh = createVehicleMesh(car.spec, color);
+    if (dress) dress(carMesh);
     carMesh.traverse(onLayer);
     scene.add(carMesh);
+    center();
+    carMesh.visible = shape > 0;
+    carKey = key;
+    if (carMirror) syncMirror();
+    return true;
+  }
+  function center() {
     updateVehicleMesh(carMesh, car, 1, 0);
     // The drawn middle of the car, in its own frame: the turn is about it.
     carMesh.updateMatrixWorld(true);
@@ -1121,18 +1172,37 @@ export function createInteriorMesh(scene, layout, frame, floorY = 0, layer = 0, 
     lx = ox * cs + oz * sn;
     lz = -ox * sn + oz * cs;
     placeCar();
-    carKey = key;
+  }
+  // The car's own model came in: it takes the stand-in's place, about its own middle again.
+  function settle() {
+    const s = vehicleModelState(car.spec);
+    if (s === shape) return;
+    shape = s;
+    center();
+    carMesh.visible = true;
     if (carMirror) syncMirror();
-    return true;
   }
 
   return {
     group,
     stats: { draws: 2 + people.length, triangles, litTriangles: geo.litTriangles, glowTriangles: geo.glowTriangles, boxes: layout.boxes.length, props: layout.props.length },
+    modeled: !!geo.modeled,
     counterPoint,
     setCar,
     get carKey() { return carKey; },
     get carMesh() { return carMesh; }, // the display car (systems/tuning.js previews a kit on it)
+    /** Every drawn frame, the game paused or not: the car's own model goes on as soon as it is loaded. */
+    settle() { if (carMesh && shape < 2) settle(); },
+    /** Turn the car on its turntable by hand (radians), all the way round. */
+    turn(a) {
+      if (!carMesh || !Number.isFinite(a)) return;
+      spin += a;
+      car.heading += a;
+      placeCar();
+      if (carMirror) syncMirror();
+    },
+    /** Point the car's nose at a heading (radians, world). */
+    aim(h) { if (carMesh) this.turn(h - car.heading); },
     get carHeading() { return car ? car.heading : 0; },
     update(dt = 0) {
       for (let i = 0; i < people.length; i++) updatePersonMesh(people[i].mesh, people[i].w, 1);

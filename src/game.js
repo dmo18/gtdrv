@@ -72,7 +72,7 @@ import { createServiceCalls } from './systems/servicecalls.js';
 import { createChaseReport } from './systems/chasereport.js';
 import { createInteriors } from './systems/interiors.js'; // SB:D2
 import { createFuelGauge } from './ui/fuelgauge.js'; // v0.58: the compact fuel gauge (reads game.fuel.view())
-import { createInteriorMesh } from './render/interiormesh.js'; // SB:D2
+import { createInteriorMesh, loadRoomModel } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
 import { createShopPanel, createShopHud } from './ui/shop.js'; // SB:D2
 import { createCarThumbs } from './render/carthumbs.js'; // the showroom's car pictures
@@ -767,6 +767,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // SB:D2 walk-in places: the room, its panel and the player's clothes are made here (the system is pure).
   game.addSystem(createInteriors(game, uiRoot, {
     createMesh: createInteriorMesh,
+    loadRoom: loadRoomModel,
     createPanel: createShopPanel,
     createHud: createShopHud, // the clean shop HUD while inside
     createThumbs: () => createCarThumbs(renderer, scene, game.lights), // the showroom's car pictures (no new shader program)

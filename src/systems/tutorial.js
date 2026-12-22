@@ -361,7 +361,8 @@ export function createTutorial(game) {
       if (wait === 2.5 && queue.length === 0) offer(game.player.mode);
       wait -= dt;
       if (wait > 0 || queue.length === 0) return;
-      // Hold hints back while a race or a street event is running.
+      // Hold hints back in a shop (its HUD hides them) and while a race or a street event is running.
+      if (game.interiors && game.interiors.inside) return;
       if (game.activities && game.activities.active) return;
       if (se() && se().active) return;
       // Hints keep to their own queue while wanted or just after a police toast.
