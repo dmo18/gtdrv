@@ -32,6 +32,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: held for later.
 
+## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
+- Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
+  `src/systems/cloudsave.js`, `src/ui/cloudsync.js`, `PlayGamesSavesPlugin.java`,
+  `android-build.yml`. Off until D's Play Games id; state and steps: `docs/CLOUD_SAVES.md`.
+
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).
 Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow

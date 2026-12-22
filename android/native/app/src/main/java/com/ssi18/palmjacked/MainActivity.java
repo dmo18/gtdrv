@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // SHARE and SAVE for photos and clips (the WebView has neither): src/ui/fileout.js.
         registerPlugin(ClipFilesPlugin.class);
+        registerPlugin(PlayGamesSavesPlugin.class); // cloud saves: src/systems/cloudsave.js
         super.onCreate(savedInstanceState);
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

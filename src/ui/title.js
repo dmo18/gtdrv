@@ -221,7 +221,7 @@ export function createTitle(doc) {
   const play = doc.getElementById('play');
   const cont = doc.getElementById('continue');
   const msg = doc.getElementById('bootmsg');
-  let startFn = null, contFn = null;
+  let startFn = null, contFn = null, cloudFn = null;
   const aboutBtn = doc.getElementById('aboutbtn');
   const verEl = doc.getElementById('bootver');
   const bar = doc.getElementById('bootbar');
@@ -362,6 +362,23 @@ export function createTitle(doc) {
         // One map at launch (South Beach): nothing to choose, no button.
         mapBtn.hidden = !canChooseMap(mapId);
       }
+    },
+    // Android with cloud saves, a phone with no save: one button beside About. No `fn`: only words.
+    setCloud(text, fn) {
+      if (!boot) return;
+      let b = doc.getElementById('cloudbtn');
+      if (!b) {
+        b = doc.createElement('button');
+        b.id = 'cloudbtn';
+        b.type = 'button';
+        b.className = 'rw-aboutbtn';
+        b.style.right = 'calc(132px + var(--sr))';
+        b.addEventListener('click', () => { if (cloudFn) cloudFn(); });
+        boot.appendChild(b);
+      }
+      cloudFn = fn;
+      b.textContent = text;
+      b.disabled = !fn;
     },
     isAboutOpen: () => !!aboutBox,
     isMapOpen: () => !!mapBox,

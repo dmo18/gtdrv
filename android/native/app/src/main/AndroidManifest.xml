@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- No permissions at all: the game is bundled and runs offline. Photos and clips go to
          the gallery through MediaStore (Android 10+, no permission) or the share sheet. -->
@@ -32,6 +33,20 @@
             </intent-filter>
 
         </activity>
+
+        <!-- Cloud saves (docs/CLOUD_SAVES.md). Play Games starts only after the player turns them on
+             (PlayGamesSavesPlugin), so the library's own start with the app is taken out, and it never
+             opens its profile form by itself. -->
+        <meta-data
+            android:name="com.google.android.gms.games.APP_ID"
+            android:value="@string/game_services_project_id" />
+        <meta-data
+            android:name="com.google.android.gms.games.SUPPRESS_GAME_PROFILE_CREATION"
+            android:value="true" />
+        <provider
+            android:name="com.google.android.gms.games.provider.PlayGamesInitProvider"
+            android:authorities="${applicationId}.playgamesinitprovider"
+            tools:node="remove" />
 
         <!-- Hands one photo or clip from the app's cache to the app the player picks in the share sheet. -->
         <provider

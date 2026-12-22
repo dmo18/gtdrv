@@ -1097,6 +1097,8 @@ export function createMenu(root, game, economy) {
         body.appendChild(row);
       }
       if (canChooseMap(currentMap())) body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
+      // Only in the Android app with cloud saves built in (systems/cloudsave.js).
+      if (game.cloud && game.cloud.available) body.appendChild(goRow('Cloud save', game.cloud.on ? 'On' : 'Off', 'cloud', 'cloud'));
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));
