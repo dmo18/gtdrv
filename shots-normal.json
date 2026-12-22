@@ -213,12 +213,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30014,
+   "tris": 29844,
    "draws": 5,
    "size": [
     4.96,
-    1.38,
-    1.88
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -236,12 +236,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30014,
+   "tris": 29844,
    "draws": 5,
    "size": [
     4.96,
-    1.38,
-    1.88
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -259,12 +259,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30014,
+   "tris": 29844,
    "draws": 5,
    "size": [
     4.96,
-    1.38,
-    1.88
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -282,12 +282,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8126,
+   "tris": 7971,
    "draws": 5,
    "size": [
     4.96,
-    1.38,
-    1.878
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -305,12 +305,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8126,
+   "tris": 7971,
    "draws": 5,
    "size": [
     4.96,
-    1.38,
-    1.878
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -328,12 +328,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8126,
+   "tris": 7971,
    "draws": 5,
    "size": [
     4.96,
-    1.38,
-    1.878
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -351,12 +351,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 13518,
+   "tris": 13363,
    "draws": 6,
    "size": [
     4.96,
-    1.38,
-    1.878
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -374,12 +374,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16094,
+   "tris": 16439,
    "draws": 10,
    "size": [
     4.96,
-    1.38,
-    1.878
+    1.359,
+    1.873
    ],
    "materials": [
     "MeshPhysicalMaterial",
