@@ -90,7 +90,7 @@ test('how to use it: every class has where, ENTER and three short control lines'
 });
 
 test('upgrades: every part has an icon, one short plain sentence and says whether it moves a bar', () => {
-  const parts = TUNE_STATS.concat(KIT_PARTS, ['paint', 'finish', 'wheels']);
+  const parts = TUNE_STATS.concat(KIT_PARTS, ['paint', 'finish', 'wheels', 'code']);
   for (const p of parts) {
     const u = UPGRADES[p];
     assert.ok(u, p);
@@ -154,7 +154,8 @@ test('tuning screen: icons and states on the tiles, the sentence, the bar, and w
   let view = game.tuning.view();
   for (const p of view.parts) {
     assert.ok(TUNE_ICON[p.icon], p.id);
-    assert.equal(p.state, 'Stock', p.id);
+    if (p.id === 'code') assert.equal(p.state, 'share this look or load another');
+    else assert.equal(p.state, 'Stock', p.id);
   }
   game.tuning.pick('brakes');
   game.tuning.setDraft(2);

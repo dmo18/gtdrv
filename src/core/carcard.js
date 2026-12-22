@@ -177,6 +177,7 @@ export const UPGRADES = {
   paint: { icon: 'paint', say: 'A new color for this model. Free, looks only.', bar: '' },
   finish: { icon: 'paint', say: 'How the paint takes the light. Free, looks only.', bar: '' },
   wheels: { icon: 'wheels', say: 'New rims for this model. Free, looks only.', bar: '' },
+  code: { icon: 'code', say: 'Send this look to a friend, or load theirs. Looks only.', bar: '' },
 };
 export const UPGRADE_BARS = { accel: 'Acceleration', top: 'Top speed', stop: 'Stopping', grip: 'Grip', corner: 'Cornering' };
 // The ranges a bar runs over (figures of core/tuning.js: seconds, mph, feet, g, degrees).
