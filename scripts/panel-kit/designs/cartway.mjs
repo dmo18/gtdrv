@@ -12,7 +12,7 @@ const FRONT = 2.93, BACK = -2.94;
 
 // Pressed panels in the load side where a passenger van has windows.
 const PRESS = [poly([[-2.66, 1.3], [-0.68, 1.3], [-0.68, 1.83], [-2.6, 1.83]], 0.07), poly([[-0.45, 1.3], [0.71, 1.3], [0.71, 1.83], [-0.45, 1.83]], 0.07)];
-const section = curve([[0.3, 0.955], [0.5, 0.985], [0.8, 0.997], [1.08, 1.0], [1.14, 0.985], [1.3, 0.972], [1.6, 0.945], [1.9, 0.9], [2.1, 0.86]]);
+const section = curve([[0.3, 0.955], [0.5, 0.985], [0.8, 0.997], [1.0, 0.999], [1.2, 0.987], [1.4, 0.967], [1.6, 0.945], [1.9, 0.9], [2.1, 0.86]]);
 function side(x, y) {
   let w = section(y);
   w -= 0.075 * smooth(1.6, 2.9, x) ** 1.5 * smooth(0.95, 1.2, y) + 0.02 * smooth(1.9, 2.9, x);
@@ -103,7 +103,7 @@ export function build() {
   // interior: cab floor, dash, two seats, bulkhead
   box(P, [1.0, 0.8, 0], [0.9, 0.02, 0.9], 0.01, M.dark, 0);
   box(P, [1.72, 1.17, 0], [0.24, 0.09, 0.84], 0.05, M.dark, 2);
-  box(P, [0.02, 1.35, 0], [0.02, 0.6, 0.86], 0.01, M.dark, 0);
+  box(P, [0.02, 1.32, 0], [0.02, 0.52, 0.8], 0.01, M.dark, 0);
   pair((s) => seat(P, 0.2, 1.02, s * 0.44, 0.25));
   steering(P, 1.26, 1.3, -0.44, 0.19);
   wheel(P.wheel, { r: WR, width: SIZE.tw, rim: 0.62, n: 8, w0: 0.05, w1: 0.07, dish: 0.035 });
