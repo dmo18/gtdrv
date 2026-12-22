@@ -450,6 +450,24 @@ test('canopyAt: a cafe canopy and a walkable umbrella prop block their shade ban
   assert.equal(col.heightAt(10.8, 10.8), 0);
 });
 
+test('on foot a canopy between the camera and the walker is looked under, not over; a car keeps its height', () => {
+  for (const kind of ['foot', 'car']) {
+    const y = [];
+    for (const shade of [false, true]) {
+      const col = createCollisionWorld();
+      if (shade) col.addCanopy(-2.6, 0, CAFE_CANOPY.r, CAFE_CANOPY.y0, CAFE_CANOPY.y1);
+      const cam = fakeCamera(), chase = createChaseCamera(cam);
+      chase.setMode(kind);
+      chase.setShake(0);
+      const t = { x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: 0, height: 0 };
+      for (let i = 0; i < 120; i++) chase.update(t, DT, null, col);
+      y.push(cam.position.y);
+    }
+    if (kind === 'foot') assert.ok(y[0] > CAFE_CANOPY.y0 && y[1] < CAFE_CANOPY.y0, `over ${y[0]}, under ${y[1]}`);
+    else assert.equal(y[0], y[1]);
+  }
+});
+
 test('South Beach, the Caribe Arms cafe tables at 4893, 158 (phone flag 13): the on-foot camera never sits in an umbrella, steps under 1 ft', () => {
   const city = createMiamiCity(JSON.parse(readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8')), { region: 'south-beach' });
   attachExplore(city);

@@ -205,6 +205,7 @@ export function createStorySlice(game) {
       if (st && (!van || van.removed || van.wrecked)) {
         const x = st.x + Math.cos(st.heading) * VAN_AHEAD, z = st.z + Math.sin(st.heading) * VAN_AHEAD;
         clearNear(x, z, 10);
+        if (van) { van.home = null; drop(van); } // the wreck makes room
         van = addCar('van', x, z, st.heading, TANGERINE);
       }
       toast(ODA.van);
@@ -254,6 +255,7 @@ export function createStorySlice(game) {
         if (sports && !sports.removed && !sports.wrecked && game.player.vehicle !== sports && Math.hypot(sports.x - x, sports.z - z) > SPORTS_STRAY_M) { sports.home = null; drop(sports); sports = null; }
         if (!sports || sports.removed || sports.wrecked) {
           clearNear(x, z, 10);
+          if (sports) { sports.home = null; drop(sports); }
           sports = addCar('sports', x, z, st.heading, 0x1d2a44);
           if (sports) sports.asleep = true;
         }
@@ -326,6 +328,7 @@ export function createStorySlice(game) {
           if (game.errors && game.errors.report) game.errors.report('storyslice.enter', e);
         }
       },
+      ride: (s) => (s.key === 'van' ? van : s.key === 'board' ? sports : null),
       aim(out) {
         const s = mine === id ? story.stage : null;
         return !!s && goalOf(id, s.key, out);

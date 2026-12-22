@@ -73,7 +73,9 @@ export function sanitizeCraft(raw) {
   if (color === null) color = spec.colors ? spec.colors[0] : 0x888888;
   let health = has(raw, 'health') && isNum(raw.health) ? raw.health : 1;
   health = round2(Math.max(MIN_HEALTH, Math.min(1, health)));
-  return { spec: raw.spec, color, health };
+  const c = { spec: raw.spec, color, health };
+  if (has(raw, 'bought') && raw.bought === true) c.bought = true; // the Coral Motors car itself, not another of its model
+  return c;
 }
 
 // A craft placed on the map: adds x, z, heading.
@@ -146,6 +148,7 @@ export function craftRecord(v) {
     health: Math.max(0, Math.min(1, (isNum(v.health) ? v.health : maxHp) / maxHp)),
     x: v.x, z: v.z, heading: v.heading,
   };
+  if (v.bought === true) rec.bought = true;
   return rec;
 }
 

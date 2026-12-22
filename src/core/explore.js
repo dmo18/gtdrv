@@ -9,6 +9,7 @@
 // everything that can be derived (unlocks, reward cars) is derived from
 // the finished adventures, never trusted from storage.
 import { sanitizeCraft, kindOfSpec, specOf } from './garage.js';
+import { PAINT_LIST, FINISHES, DECALS, codeRgb, codeFinish, codeDecal } from './custom.js';
 import { GARAGE_IDS, GARAGE_DEFS, GARAGE_CARS_MAX, PAINT_COLORS } from '../world/garages.js';
 import { ADVENTURE_DEFS, ADVENTURE_IDS, REWARD_CARS } from '../world/adventures.js';
 
@@ -159,11 +160,22 @@ export function paintAllowed(specId, color) {
   return !!(spec && spec.colors && spec.colors.includes(color));
 }
 
+// A paint a car may keep: one a garage sprays, or a code from Coral Motors and
+// Tuning (their paints, with a finish and a decal in the bits above). Wider
+// than paintAllowed, which is only what the garage's own grid offers.
+function paintKept(specId, code) {
+  if (paintAllowed(specId, code)) return true;
+  if (!Number.isInteger(code) || code < 0 || code > 0x7fffffff) return false;
+  if (codeFinish(code) >= FINISHES.length || codeDecal(code) >= DECALS.length) return false;
+  const rgb = codeRgb(code);
+  return paintAllowed(specId, rgb) || PAINT_LIST.some((p) => p[1] === rgb);
+}
+
 function cleanCar(raw) {
   if (!isObj(raw)) return null;
   const c = sanitizeCraft(raw);
   if (!c || kindOfSpec(c.spec) !== 'car' || c.spec === 'ghostwake') return null;
-  if (!paintAllowed(c.spec, c.color)) {
+  if (!paintKept(c.spec, c.color)) {
     const spec = specOf(c.spec);
     c.color = spec.colors ? spec.colors[0] : PAINT_COLORS[0];
   }

@@ -30,7 +30,17 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,
   `src/core/tunecam.js`, `src/render/tunekit.js`. The Coral Motors thread builds on it and owns
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
-- Shareable build codes: held for later.
+- Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
+
+## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
+- Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
+  `src/systems/cloudsave.js`, `src/ui/cloudsync.js`, `PlayGamesSavesPlugin.java`,
+  `android-build.yml`. Off until D's Play Games id; state and steps: `docs/CLOUD_SAVES.md`.
+
+## Rewarded videos (thread "Add optional rewarded video ads", 2026-12-22)
+- Branch `claude/project-thread-5jns8w`. Owns `src/core/rewarded.js`, `src/core/nativeads.js`,
+  `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
+  Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
 
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).

@@ -7,6 +7,7 @@
 // network, no account.
 import { dayKey, dailyThree, rollDay, completeDaily } from '../core/daily.js';
 import { loopOf } from '../core/records.js';
+import { storyHolds } from '../core/storyhost.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 
 const TIME_SLACK = 1.5; // hours either side of the twist's hour
@@ -42,6 +43,7 @@ export function createDaily(game, opts = {}) {
     const p = picks.find((q) => q.slot === slot);
     if (!p || !se) return 'No daily here';
     if ((game.police ? game.police.stars : game.player.wanted) > 0) return 'Lose the police first';
+    if (storyHolds(game)) return 'Finish or quit the mission first';
     const t = p.twist;
     if (!se.stage(p.ev, t.kind === 'class' ? t.value : null)) return 'Get in a car first';
     if (t.kind === 'weather' && game.daynight && game.daynight.setWeather) game.daynight.setWeather(t.value, true);

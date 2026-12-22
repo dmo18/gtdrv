@@ -11,7 +11,8 @@ import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
   partsOf, kitOf, fit, statView, kitView,
 } from '../core/tuning.js';
-import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName, lookFinish } from '../core/custom.js';
+import { encodeLook, decodeLook, lookToShare, planLook, lookMessage } from '../core/lookcode.js';
 import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { applyKit, keepKit } from '../render/tunekit.js';
@@ -22,7 +23,7 @@ import {
 } from '../core/tunecam.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
-const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', finish: 'Finish', wheels: 'Wheels' };
+const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', finish: 'Finish', wheels: 'Wheels', code: 'Look code' };
 
 export function createTuning(game, uiRoot = null, opts = {}) {
   const events = game.events;
@@ -73,6 +74,8 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   // The view round the car (on the street; the showroom has its own, systems/interiors.js) and hold to rev.
   const view3 = createTuneCam(), rev = createRev();
   let turned = false, heldChase = false, showColor = null;
+  // The look code typed or pasted (core/lookcode.js), and whether its look is on the car for a preview.
+  let codeText = '', codeShown = false;
   const inShowroom = () => !!(game.interiors && game.interiors.inside);
   // Only round a car that is here: the last car driven may be streets away.
   const viewOn = () => isOpen && !!carV && !carV.standIn && !carV.removed && !inShowroom()
@@ -118,8 +121,8 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     return carV ? carV.mesh || null : null;
   }
   // Show a kit or a ride height on the preview (the draft), without fitting it.
-  function preview(spoiler, bumper, ride) {
-    const m = previewMesh();
+  function preview(spoiler, bumper, ride, mesh = null) {
+    const m = mesh || previewMesh();
     if (m) applyKit(m, spoiler, bumper, ride);
   }
   function showFitted() {
@@ -127,8 +130,90 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     const k = kitOf(base).length > 0;
     preview(k ? t.spoiler : 0, k ? t.bumper : 0, tunedSpec(base, t.lv).ride || 0);
   }
+  // ---- look codes: share this look, load a friend's (core/lookcode.js) ---------
+  const lookNow = (t) => Object.assign(game.custom.lookFor(specId), { spoiler: t.spoiler, bumper: t.bumper });
+  const carColor = () => (showColor != null ? showColor : carV && Number.isFinite(carV.color) ? carV.color : null);
+  /** The code of the look on the car now. */
+  const shareCode = () => encodeLook(specId, lookToShare(game.custom.lookFor(specId), tuneFor(specId), carColor()));
+  /** What the typed code would do to this car: { code (decodeLook), plan (planLook, or null) }. */
+  function codePlan() {
+    const code = decodeLook(codeText), t = tuneFor(specId);
+    return { code, plan: code.ok ? planLook(VEHICLE_SPECS[specId], lookNow(t), code.look, t, game.custom.open) : null };
+  }
+  // The look a code would give, on the car before it is loaded; hideCode puts the player's own back.
+  function showCode() {
+    const { plan } = codePlan();
+    if (!plan || plan.same) { hideCode(); return; }
+    const m = previewMesh();
+    if (!m) return;
+    const color = carColor();
+    applyLook(m, plan.look, color == null ? VEHICLE_SPECS[specId].colors[0] : color);
+    codeShown = true;
+    preview(plan.look.spoiler, plan.look.bumper, tunedSpec(VEHICLE_SPECS[specId], tuneFor(specId).lv).ride || 0, m);
+    if (carV) carV.meshDirty = true;
+  }
+  function hideCode() {
+    if (!codeShown) return;
+    codeShown = false;
+    if (carV && carV.mesh) game.custom.apply(carV);
+    showFitted();
+  }
+  function setCode(text) {
+    if (sel !== 'code') return;
+    codeText = String(text || '');
+    changed = null;
+    showCode();
+    paint();
+  }
+  /** Put the typed code's look on this car class: only what the player has opened or bought, and never for points. */
+  function loadCode() {
+    const out = { ok: false, charged: 0, reason: 'bad' };
+    const { plan } = codePlan();
+    if (!plan) return out;
+    if (plan.same) { out.reason = 'same'; return out; }
+    const t = tuneFor(specId), done = [], kit = [];
+    for (const s of plan.set) {
+      if (KIT[s.key]) {
+        if (!fit(t, s.key, s.i, () => false).ok) continue;
+        kit.push(s.text);
+      } else if (game.custom.set(specId, s.key, s.i)) done.push(s.text);
+    }
+    if (kit.length && store(specId, t)) done.push(...kit);
+    codeShown = true; // the preview gives way to what is saved now
+    hideCode();
+    if (!done.length) {
+      out.reason = 'full';
+      toast('Too many tuned cars', 2.5);
+    } else {
+      out.ok = true; out.reason = '';
+      codeText = '';
+      changed = { part: 'code', text: 'Loaded. ' + done.join(', '), bar: null };
+      const v = game.player && game.player.vehicle;
+      if (v && v.spec && stockSpec(v.spec).id === specId) apply(v);
+      toast('Look loaded', 2.5);
+      if (events) events.emit('progress');
+    }
+    paint();
+    return out;
+  }
+  const CODE_SAYS = { empty: 'Type or paste a code to load its look.', short: 'A code has 10 letters and digits.', bad: 'That code is not right. Check each letter.', newer: 'Made in a newer version. Update the game first.' };
+  function codeDetail(base) {
+    const { code, plan } = codePlan();
+    const mine = shareCode();
+    let message = CODE_SAYS[code.reason] || '';
+    if (plan) {
+      const from = code.specId && code.specId !== specId ? 'From a ' + VEHICLE_SPECS[code.specId].label + '. ' : '';
+      const kept = plan.kept.map((k) => k.text + ' (' + k.why + ')').join(', ');
+      if (!plan.same) message = from + (viewOn() || inShowroom() ? 'Shown on the car.' : 'Ready to load.') + (kept ? ' Not yours yet: ' + kept + '.' : '');
+      else message = kept ? from + 'Not yours yet: ' + kept + '.' : 'This ' + base.label + ' has that look already.';
+    }
+    return {
+      kind: 'code', name: NAMES.code, code: mine, shareText: lookMessage(base.label, mine), text: codeText, message,
+      warn: code.reason === 'bad' || code.reason === 'newer', action: { label: 'Load look', enabled: !!plan && !plan.same }, bar: null, state: 'This look',
+    };
+  }
   function partList(base) {
-    return partsOf(base).concat(kitOf(base), ['paint', 'finish', 'wheels']);
+    return partsOf(base).concat(kitOf(base), ['paint', 'finish', 'wheels'], game.custom ? ['code'] : []);
   }
   function draftOf(t, part) {
     if (TUNE_STATS.includes(part)) return t.lv[part];
@@ -137,12 +222,13 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   }
 
   /** What the screen shows now (also read by tests). */
+  const ownPaint = () => (carV && Number.isFinite(carV.color) ? carV.color : -1); // the paint code the car itself carries
   function view() {
     const base = VEHICLE_SPECS[specId];
     const t = tuneFor(specId);
     const bal = balance();
     const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, finish: 0, wheels: 0 };
-    const fin = look.finish | 0;
+    const fin = lookFinish(look, ownPaint());
     // Each part: its icon, and its state in words (the tile shows the level pips or the choice).
     const parts = partList(base).map((id) => {
       const icon = UPGRADES[id].icon;
@@ -150,6 +236,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
       if (KIT[id]) return { id, name: NAMES[id], icon, kind: 'choice', value: KIT[id][t[id]][0], state: t[id] ? 'Fitted: ' + KIT[id][t[id]][0] : 'Stock' };
       if (id === 'paint') return { id, name: NAMES.paint, icon, kind: 'choice', value: paintName(look.paint), state: look.paint < 0 ? 'Stock' : 'Fitted: ' + paintName(look.paint) };
       if (id === 'finish') return { id, name: NAMES.finish, icon, kind: 'choice', value: FINISHES[fin][0], state: fin ? 'Fitted: ' + FINISHES[fin][0] : 'Stock' };
+      if (id === 'code') return { id, name: NAMES.code, icon, kind: 'choice', value: 'Share', state: 'share this look or load another' };
       return { id, name: NAMES.wheels, icon, kind: 'choice', value: WHEELS[look.wheels][0], state: look.wheels ? 'Fitted: ' + WHEELS[look.wheels][0] : 'Stock' };
     });
     let detail;
@@ -187,7 +274,8 @@ export function createTuning(game, uiRoot = null, opts = {}) {
           return { name: f[0], sub: open ? (fin === i ? 'Fitted' : 'Free') : lockText('finish', i), picked: fin === i, locked: !open, finish: i, color: rgb };
         }),
       };
-    } else {
+    } else if (sel === 'code') detail = codeDetail(base);
+    else {
       detail = {
         kind: 'choice', name: NAMES.wheels, message: 'Free, kept for every ' + base.label, action: null, bar: null, state: 'Fitted: ' + WHEELS[look.wheels][0],
         options: WHEELS.map((w, i) => {
@@ -211,6 +299,8 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     const base = VEHICLE_SPECS[specId];
     if (!partList(base).includes(part)) return false;
     if (part !== sel) changed = null;
+    hideCode();
+    codeText = '';
     sel = part;
     draft = draftOf(tuneFor(specId), part);
     face(false);
@@ -219,6 +309,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     return true;
   }
   function setDraft(i) {
+    if (sel === 'code') return; // no levels or options: setCode
     changed = null;
     if (TUNE_STATS.includes(sel)) {
       draft = Math.max(0, Math.min(MAX_LEVEL, i | 0));
@@ -234,7 +325,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     } else if (game.custom) {
       // Paint and wheels are free looks: on at once (game.custom keeps them).
       if (sel === 'paint') game.custom.set(specId, 'paint', (i | 0) - 1);
-      else if (sel === 'finish') game.custom.set(specId, 'finish', i | 0);
+      else if (sel === 'finish') game.custom.setFinish(specId, i | 0, ownPaint());
       else game.custom.set(specId, 'wheels', i | 0);
       if (!(game.player && game.player.vehicle)) previewMesh();
     }
@@ -242,6 +333,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   }
   /** Fit the draft of the picked part. Returns the fit result. */
   function fitDraft() {
+    if (sel === 'code') return loadCode();
     const t = tuneFor(specId);
     const was = Object.assign({}, t.lv), wasKit = KIT[sel] ? t[sel] : 0;
     const r = fit(t, sel, draft, spend);
@@ -272,6 +364,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     onLevel: (i) => setDraft(i),
     onOption: (i) => setDraft(i),
     onAction: () => fitDraft(),
+    onCode: setCode,
     onClose: () => close(),
     onTurn: turnView,
     onZoom: zoomView,
@@ -296,6 +389,8 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     carV = v;
     specId = stockSpec(v.spec).id;
     changed = null;
+    codeText = '';
+    codeShown = false;
     if (!partList(VEHICLE_SPECS[specId]).includes(sel)) sel = 'engine';
     draft = draftOf(tuneFor(specId), sel);
     if (game.menu && game.menu.isOpen && game.menu.isOpen()) game.menu.close();
@@ -319,6 +414,8 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     stopRev(rev);
     if (heldChase) game.chase.holdChase(false);
     heldChase = false;
+    hideCode();
+    codeText = '';
     if (specId) showFitted();
     if (panel) panel.hide();
     if (game.touch && game.touch.setVisible) game.touch.setVisible(true);
@@ -338,6 +435,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     pick,
     setDraft,
     fit: fitDraft,
+    setCode,
     get isOpen() { return isOpen; },
     get target() { return target(); },
     get lastCar() { return lastCar; },

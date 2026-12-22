@@ -1,8 +1,19 @@
 // Run against the built game in the existing Playwright smoke session.
 // The last probe advances only the streamer, at a simulated 30 frames/s.
 // It measures tile readiness along a path, not device frame rate.
-export async function graphicsRun(page, check) {
-  const result = await page.evaluate(async () => {
+// fixedWork: the streamer's frame budget counts work steps (0.05 ms a clock
+// reading, as ?fixedwork) instead of the runner's clock, so the result does
+// not depend on how fast the machine is (smoke on CI runners; D 2026-12-22).
+// The Android and mobile labs keep the real clock: there it is the device.
+// One clock reading counts as WORK_STEP_MS of work. Measured on the real
+// clock (smoke, 2026-12-22): 280,000 to 350,000 readings in 1.7 s of tile
+// building, about 0.006 ms a reading on a dev container that builds 14 to
+// 17 tiles on this path; a CI runner built 8 to 9 (about 1.5x slower).
+// 0.01 ms stands for a machine about 1.7x slower than that container, a
+// little slower than the runners, so the check is no easier than before.
+const WORK_STEP_MS = 0.01;
+export async function graphicsRun(page, check, { fixedWork = false } = {}) {
+  const result = await page.evaluate(async ([fixedWork, WORK_STEP_MS]) => {
     const g = window.__rw, s = g.cityMesh.userData.stream;
     g.loop.stop();
     const { x, z } = g.city.spawn;
@@ -42,7 +53,8 @@ export async function graphicsRun(page, check) {
     if (!family || u.level !== 0 || (u.body.geometry !== family.near && u.body.geometry !== family.model.body)) mismatched++;
     const start = s.stats.built;
     const sign = x < (g.city.bounds.x0 + g.city.bounds.x1) / 2 ? 1 : -1;
-    let held = 0, gaps = 0, unrevealed = 0, frames = 0;
+    let held = 0, gaps = 0, unrevealed = 0, frames = 0, workT = 0;
+    if (fixedWork) s.setWorkClock(() => (workT += WORK_STEP_MS));
     const camera = { position: { x, y: 3, z } }, lead = { x, z };
     for (let i = 0; i <= 360; i++) {
       camera.position.x = x + sign * i * 80 / 30;
@@ -55,8 +67,13 @@ export async function graphicsRun(page, check) {
       if (!s.nearMask[k]) unrevealed++;
       frames++;
     }
+    s.setWorkClock(null);
     // Park the title far from a saved position. Its prebuilt tile must
     // stay cached, even when the camera is beyond the eviction radius.
+    // The tile is finished first: on the work count the drive can end with
+    // its road net still owed, and filling that in builds a new group,
+    // which is not the eviction this asks about.
+    s.flush(camera);
     const destination = { x: camera.position.x, z, destination: true };
     const saved = s.tiles[s.tileOf(destination.x, z)].group;
     camera.position.x -= sign * 1400;
@@ -67,8 +84,8 @@ export async function graphicsRun(page, check) {
       if (s.tiles[s.tileOf(destination.x, z)].group !== saved) retained = false;
     }
     return { familyMs, fallback, levels: [...levels], mismatched, missing, held, gaps, unrevealed, retained,
-      frames, built: s.stats.built - start, speed: s.stats.speed };
-  });
+      frames, built: s.stats.built - start, speed: s.stats.speed, fixedWork };
+  }, [fixedWork, WORK_STEP_MS]);
   console.log('PLAY_LAB_GRAPHICS ' + JSON.stringify(result));
   check(result.retained, 'the title camera retains the distant saved street');
   check(result.levels.length === 3 && !result.mismatched && !result.missing,

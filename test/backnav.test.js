@@ -50,4 +50,34 @@ test('a pause sub-screen goes back to its parent, then the hub, then leaves', ()
   assert.equal(backStep(g), 'leave');
 });
 
+test('the Jobs panel: Back goes one level up, then closes, and never leaves the game', () => {
+  const g = fake();
+  g.paused = true; // moving or flying: the panel holds the pause itself, with no menu open
+  g.phone = { depth: 2, isOpen() { return this.depth > 0; }, back() { this.depth--; if (!this.depth) g.paused = false; } };
+  assert.equal(backStep(g), 'paused');
+  assert.equal(g.phone.depth, 1);
+  assert.equal(backStep(g), 'paused');
+  assert.equal(g.phone.depth, 0);
+  assert.equal(g.menu.opened, false);
+});
+
+test('the bust prompt keeps the game up and Back chooses nothing', () => {
+  const g = fake();
+  g.paused = true;
+  g.police = { bustOpen: true };
+  assert.equal(backStep(g), 'paused');
+  assert.equal(g.police.bustOpen, true);
+  assert.deepEqual(g.log, []);
+});
+
+test('the travel prompt takes Stay, the radio picker closes', () => {
+  const g = fake();
+  g.travelPrompt = { open: true, isOpen() { return this.open; }, stay() { this.open = false; g.log.push('stay'); } };
+  g.radio = { pickerOpen: true, closePicker() { this.pickerOpen = false; g.log.push('radio'); } };
+  assert.equal(backStep(g), 'paused');
+  assert.equal(backStep(g), 'paused');
+  assert.deepEqual(g.log, ['stay', 'radio']);
+  assert.equal(g.paused, false);
+});
+
 test('no game: leave', () => assert.equal(backStep(null), 'leave'));

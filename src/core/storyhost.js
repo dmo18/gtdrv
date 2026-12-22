@@ -210,3 +210,8 @@ export function buildRunDef(row, content, resolve) {
 
 /** Every reward id of the table has a name (for tests and the card). */
 export const unnamedRewards = () => REWARD_IDS.filter((id) => !Object.hasOwn(REWARD_NAMES, id));
+
+/** Does a story mission hold the player now? The cold open does not: other play steps it aside (coldOpen.yieldTo). */
+export function storyHolds(game) {
+  return !!(game.story && game.story.active) && !(game.coldOpen && game.coldOpen.running);
+}

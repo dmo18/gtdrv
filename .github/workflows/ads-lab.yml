@@ -1,0 +1,129 @@
+# The optional rewarded videos in the Android app (docs/ADS.md): the default
+# app and release bundle must carry no ad library or ad permission. Test ads
+# must be debug-only and pay only for a watched sample video on an emulator.
+name: Ads Lab
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'android/native/app/build.gradle'
+      - 'android/native/app/src/main/AndroidManifest.xml'
+      - 'android/native/app/src/ads*/**'
+      - 'src/core/nativeads.js'
+      - 'src/core/rewarded.js'
+      - 'scripts/ads-lab/**'
+      - '.github/workflows/ads-lab.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  ads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ANDROID_API: '33'
+      PHONE_PROFILE: compact
+      LAB_NETWORK: 'on'
+      LAB_SCRIPT: scripts/ads-lab/device.mjs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            android/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      - run: npm ci --prefix android
+      - name: Build the default app and the test-ads app
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          sed -i 's/"webContentsDebuggingEnabled": false/"webContentsDebuggingEnabled": true/' android/capacitor.config.json
+          npm run sync --prefix android
+          cd android/native
+          build() {
+            for attempt in 1 2 3; do
+              if ./gradlew assembleDebug "$@" 2>&1 | tee "$RUNNER_TEMP/build.log"; then return 0; fi
+              grep -Eq '429|Too Many Requests|Read timed out' "$RUNNER_TEMP/build.log" || return 1
+              sleep "$((attempt * 30))"
+            done
+            return 1
+          }
+          set -o pipefail
+          build
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/default.apk"
+          build -PpalmjackedAds=test
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/app-debug.apk"
+          if ./gradlew help -PpalmjackedAds=live >/dev/null 2>&1; then echo '::error::a live ads mode exists'; exit 1; fi
+      - name: The default app has no ads in it
+        run: bash scripts/ads-lab/apk-check.sh default.apk app-debug.apk
+      - name: Test ads cannot be packaged for release
+        working-directory: android/native
+        run: |
+          for task in bundleRelease assembleRelease; do
+            log="$RUNNER_TEMP/$task-test-ads.log"
+            if ./gradlew ":app:$task" -PpalmjackedAds=test --no-daemon --console=plain >"$log" 2>&1; then
+              echo "::error::$task accepted test ads"
+              exit 1
+            fi
+            if ! grep -Fq "task '$task' not found in project ':app'" "$log"; then
+              cat "$log"
+              exit 1
+            fi
+          done
+          shopt -s nullglob
+          release_outputs=(app/build/outputs/bundle/release/*.aab app/build/outputs/apk/release/*.apk)
+          if (( ${#release_outputs[@]} )); then
+            printf 'Unexpected release artifact: %s\n' "${release_outputs[@]}"
+            exit 1
+          fi
+      - name: The default release bundle has no ads in it
+        working-directory: android/native
+        run: |
+          ./gradlew bundleRelease --no-daemon
+          python3 ../../scripts/ads-lab/bundle-check.py app/build/outputs/bundle/release/app-release.aab
+      - name: Enable KVM
+        run: |
+          sudo chmod a+rw /dev/kvm
+          sdkmanager 'emulator' 'platform-tools' "system-images;android-${ANDROID_API};google_apis;x86_64"
+      - name: Watch the sample video
+        # Retry only when the emulator died before a report was written.
+        run: |
+          for attempt in 1 2; do
+            rm -rf play-lab-results
+            if xvfb-run -a bash scripts/play-lab/android.sh; then exit 0; fi
+            if [[ -f play-lab-results/report.json ]]; then exit 1; fi
+            adb kill-server || true
+          done
+          exit 1
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ads-lab
+          path: play-lab-results/
+          retention-days: 14
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          p = 'play-lab-results/report.json'
+          print('### Ads Lab\n')
+          if not os.path.exists(p): print('No device report: see the failed step.')
+          else:
+              for k, v in json.load(open(p))['checks'].items(): print(f"- {'pass' if v else '**FAIL**'}: {k}")
+          PY

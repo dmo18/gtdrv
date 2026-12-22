@@ -93,38 +93,38 @@ export function showColor(specOrId) {
 // ---- how to use it ----------------------------------------------------------------------
 // The touch layout is ui/touch.js: in a car or on a bike the steering wheel
 // is on the left, GAS and BRAKE (hold to back up) and HAND on the right;
-// HORN, VIEW and the rest are in the MORE fan; the radio is the PHONE's Radio app.
+// HORN has its own button; the MORE fan holds the rest, RADIO too (car and boat only).
 export const CONTROL_CLASSES = ['car', 'bike', 'boat', 'plane', 'heli', 'tank'];
 export const HOWTO_CONTROLS = {
   car: [
     'Left thumb: turn the wheel to steer.',
     'Right thumb: GAS to go, BRAKE to stop or back up, HAND to slide.',
-    'HORN is under MORE. Radio: PHONE, then Radio. EXIT gets out.',
+    'HORN is beside the wheel. Radio: MORE, then RADIO. EXIT gets out.',
   ],
   bike: [
     'Left thumb: turn the wheel to lean and steer.',
     'Right thumb: GAS to go, BRAKE to stop or back up, HAND to slide.',
-    'HORN is under MORE. Radio: PHONE, then Radio. EXIT gets off.',
+    'HORN is beside the wheel. Radio: MORE, then RADIO. EXIT gets off.',
   ],
   boat: [
     'Left thumb: turn the wheel to steer.',
     'Right thumb: GAS to go, BRAKE to slow down or back up.',
-    'HORN is under MORE. Radio: PHONE, then Radio. EXIT at a pier.',
+    'HORN is beside the wheel. Radio: MORE, then RADIO. EXIT at a pier.',
   ],
   plane: [
     'Left thumb: the stick pitches and rolls the plane.',
     'Right thumb: THRUST to speed up, BRAKE on the runway.',
-    'Radio: PHONE, then Radio. Land slowly before you EXIT.',
+    'Land slowly before you EXIT.',
   ],
   heli: [
     'Left thumb: the stick tilts the helicopter to fly that way.',
     'Right thumb: UP to climb, DOWN to come down.',
-    'Radio: PHONE, then Radio. Set down before you EXIT.',
+    'Set down before you EXIT.',
   ],
   tank: [
     'Left thumb: the stick drives the tank.',
     'Right side: drag to aim the turret, CANNON to fire.',
-    'Radio: PHONE, then Radio. EXIT gets out.',
+    'EXIT gets out.',
   ],
 };
 const NOUN = { car: 'car', bike: 'bike', boat: 'boat', plane: 'plane', heli: 'helicopter', tank: 'tank' };
@@ -177,6 +177,7 @@ export const UPGRADES = {
   paint: { icon: 'paint', say: 'A new color for this model. Free, looks only.', bar: '' },
   finish: { icon: 'paint', say: 'How the paint takes the light. Free, looks only.', bar: '' },
   wheels: { icon: 'wheels', say: 'New rims for this model. Free, looks only.', bar: '' },
+  code: { icon: 'code', say: 'Send this look to a friend, or load theirs. Looks only.', bar: '' },
 };
 export const UPGRADE_BARS = { accel: 'Acceleration', top: 'Top speed', stop: 'Stopping', grip: 'Grip', corner: 'Cornering' };
 // The ranges a bar runs over (figures of core/tuning.js: seconds, mph, feet, g, degrees).

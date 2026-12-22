@@ -266,6 +266,15 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     W.holdOk = s.host === 'style' ? style >= s.style : false;
     W.beat = s.host === 'board' ? craftOk(s, v) : s.host === 'flow' ? flowBeat() : false;
     if (cont && cont.snapshot) cont.snapshot(game, W, run, s);
+    // The craft this stage waits for was wrecked or taken away: a miss, so the
+    // retry brings a new one (it used to wait forever).
+    if (!W.beat && rideLost(s)) { s.failText = RIDE_LOST; W.busted = true; rideMiss = s; }
+  }
+  const RIDE_LOST = 'Your ride is gone';
+  let rideMiss = null; // the stage whose line says so (cleared at the retry)
+  function rideLost(s) {
+    const v = cont && cont.ride ? cont.ride(s) : null;
+    return !!v && (!!v.wrecked || !!v.removed);
   }
 
   // The player's pose as a checkpoint (or the stage's own pose when it gives one).
@@ -296,6 +305,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   function placeAtPose(ps, keepHeat) {
     const p = game.player;
     if (game.carjack && game.carjack.cancel) game.carjack.cancel();
+    // Knocked out: up again at the checkpoint, or the same fall would be a miss at every retry.
+    if (p.walker && p.walker.life && p.walker.life !== 'ok' && game.combat && game.combat.reviveAt) game.combat.reviveAt(ps.x, ps.z);
     let v = p.vehicle;
     const h = ps.heading;
     if (ps.kind === 'foot') {
@@ -423,6 +434,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     if (card) { card.hideBrief(); card.hideResult(); }
     resultT = 0;
     style = 0;
+    busted = false; // a stop from before this mission is not its miss
     for (let i = 0; i < poses.length; i++) poses[i].set = false;
     recordPose(0);
     if (rings) rings.hideStarts();
@@ -551,7 +563,10 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     const ps = poses[run.cp];
     const s = def.stages[run.cp];
     if (ps && ps.set) placeAtPose(ps, !!s.keepHeat);
+    if (rideMiss) { rideMiss.failText = undefined; rideMiss = null; }
     enterStage(run.stage, true);
+    // A first stage makes its craft only on a fresh start: start it afresh when the craft is gone.
+    if (rideLost(s) && cont.enter) cont.enter(game, run, run.stage, false);
     emit('storyRetry', { id: mission.id, index: run.stage, seconds: (game.time || 0) - missT });
   }
 
@@ -673,7 +688,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     /**
      * A package lays its content over a table row: { stages, par?, start?,
      * snapshot?(game, w, run, stage), enter?(game, run, index, retry),
-     * aim?(out) (fills out.x, out.z, out.label: the GPS goal when the stage
+     * ride?(stage) (the craft a boarding stage waits for: wrecked or removed
+     * is a miss, and the retry makes a new one), aim?(out) (fills out.x, out.z, out.label: the GPS goal when the stage
      * has none of its own), clock?() (seconds left on a mission-wide clock,
      * shown in the objective line; below 0: none) }.
      * Stages are table kinds (sbstory STAGE_KINDS) or runner kinds

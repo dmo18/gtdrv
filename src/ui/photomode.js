@@ -249,13 +249,14 @@ export function createPhotoUi(doc, h) {
 
 // The small camera on the minimal HUD: a 48 px target with a 36 px dim circle
 // (the look of the MARK flag, ui/feedback.js), under MARK in the top left.
+// The station strip (ui/radiostrip.js) sits left of it, on the same row.
 // It lives in the HUD root, after the touch layer, so it hides with the
 // controls, in Full (the fan stays open there), while the fan is open and
 // while the minimap is grown. Short screens (300 px high or less) put it in
 // the top row between the speed readout and the top center stack.
 const CAM_CSS = `
 .rw-snapcam {
-  position: absolute; left: calc(var(--rw-sl, 0px) + 96px); top: calc(var(--rw-st, 0px) + 120px); width: 48px; height: 48px; padding: 0; border: 0;
+  position: absolute; left: calc(var(--rw-sl, 0px) + 150px); top: calc(var(--rw-st, 0px) + 120px); width: 48px; height: 48px; padding: 0; border: 0;
   background: transparent; color: #f4f6f9; pointer-events: auto; cursor: pointer; display: flex; align-items: center; justify-content: center;
   touch-action: manipulation; -webkit-tap-highlight-color: transparent;
 }
@@ -265,7 +266,7 @@ const CAM_CSS = `
 }
 .rw-snapcam:active i { opacity: 1; background: rgba(255, 138, 43, 0.9); }
 .rw-snapcam svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-.rw-touch.rw-lefty ~ .rw-hud .rw-snapcam { top: calc(var(--rw-st, 0px) + 144px); }
+.rw-touch.rw-lefty ~ .rw-hud .rw-snapcam { left: calc(var(--rw-sl, 0px) + 96px); top: calc(var(--rw-st, 0px) + 144px); }
 .rw-touch.rw-hidden ~ .rw-hud .rw-snapcam, .rw-touch.rw-full ~ .rw-hud .rw-snapcam, .rw-touch.rw-fan-open ~ .rw-hud .rw-snapcam,
 .rw-hud.rw-mapbig .rw-snapcam, .rw-snapcam[hidden] { display: none; }
 @media (max-height: 300px) {

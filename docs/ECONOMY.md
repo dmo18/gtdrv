@@ -1,7 +1,7 @@
 # Economy (0.58)
 
 Owner: Agent 4 of the v0.58 campaign. Pure logic in `src/core` (wallet, offers, fuel, ammo, rewarded); systems in
-`src/systems` (wallet, fuel, ammo, adctx). No real ads or purchases: the shipped provider is `createNoAds()`.
+`src/systems` (wallet, fuel, ammo, adctx). No live ads or purchases: only a test build of the app has a video provider (`docs/ADS.md`).
 
 ## How the rates were measured
 

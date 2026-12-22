@@ -12,6 +12,7 @@ import {
   valueText, clock,
 } from '../core/streetevents.js';
 import { formatDistance } from '../core/units.js';
+import { storyHolds } from '../core/storyhost.js';
 import { loopOf, recordEvent, recordTry, noteBest } from '../core/records.js';
 import { resetHeat, MAX_HEAT } from './police.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
@@ -314,7 +315,7 @@ export function createStreetEvents(game, opts = {}) {
   // heat escape) or on foot without a class to give.
   function stage(ev, specId = null) {
     const p = game.player;
-    if (!ev || run.on) return false;
+    if (!ev || run.on || storyHolds(game)) return false; // a mission holds the gates shut: going there would only strand it
     if (p.vehicle && p.vehicle.kind !== 'car' && !specId) return false;
     if (!p.vehicle && !specId) specId = 'sedan';
     if (game.carjack && game.carjack.busy) return false;
@@ -342,6 +343,7 @@ export function createStreetEvents(game, opts = {}) {
       v = nv;
     }
     if (!v || v.wrecked) return false;
+    if (game.coldOpen && game.coldOpen.running) game.coldOpen.yieldTo(); // the opening never holds the sandbox
     v.x = v.px = x;
     v.z = v.pz = z;
     v.heading = v.pheading = ev.heading;
@@ -383,6 +385,7 @@ export function createStreetEvents(game, opts = {}) {
       jumpSeen = e.ok ? e.dist : -1;
     });
     bus.on('policeEscaped', () => { escaped = true; });
+    bus.on('policePaid', () => { busted = true; }); // stars paid off are not an escape
     // Close shaves of parked cars: the flow counts them as passes, the intro's first run does not.
     bus.on('scored', (amount, reason) => { if (amount > 0 && reason === 'Close shave') shaves++; });
     bus.on('busted', () => { busted = true; });

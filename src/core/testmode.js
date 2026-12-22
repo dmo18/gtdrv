@@ -9,8 +9,8 @@
 // puts every key under TEST_PREFIX, so the normal save, explore state,
 // story, records and settings are never read or written; switching back
 // finds them exactly as they were. Rewarded videos are never shown or
-// counted in the profile (systems/fuel.js passes it as `blocked`), and a
-// future cloud save must skip TEST_PREFIX keys (docs/OVERNIGHT_SB_LOCK_PROGRESSION.md).
+// counted in the profile (systems/fuel.js passes it as `blocked`), and cloud
+// saves (core/cloudsave.js) never read or send it.
 // A full reset (core/reset.js, prefix rustwater.) erases the profile too.
 // Pure: no DOM.
 import { AMMO_MAX } from './ammo.js';

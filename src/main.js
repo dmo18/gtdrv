@@ -17,6 +17,9 @@ import { TIERS } from './core/tiers.js';
 import { setCrowdDetail } from './render/crowd.js';
 import { continueAfter, failureKind, failureMessage } from './core/launch.js';
 import { applyPendingReset } from './core/reset.js';
+import { applyPending } from './core/cloudsave.js';
+import { nativeCloud, createCloudSave } from './systems/cloudsave.js';
+import { registerCloudScreen } from './ui/cloudsync.js';
 
 // A full reset (About, hidden) asked for on the last page: erase the game
 // keys again before anything reads them (core/reset.js).
@@ -24,6 +27,12 @@ try {
   applyPendingReset(localStorage, sessionStorage);
 } catch {
   // no storage: nothing saved, nothing to erase
+}
+// A cloud save picked on the last page goes in place, also before anything reads the save (core/cloudsave.js).
+try {
+  applyPending(localStorage);
+} catch {
+  // no storage: nothing was staged
 }
 
 const msg = document.getElementById('bootmsg');
@@ -408,6 +417,8 @@ async function startUp() {
       requestAnimationFrame(more);
     }, 3600);
   }
+  // Cloud saves (docs/CLOUD_SAVES.md): only in an Android build that has a Play Games id.
+  if (!autostart) startCloud(game).catch((e) => console.error(e));
   title.onStart(() => {
     game.startInput.playMs = Math.round(performance.now() - readyAt);
     game.audio.unlock();
@@ -460,6 +471,29 @@ async function startUp() {
   }
   if (note && !autostart) continueGame(false, note.link, true);
   if (autostart) start(game);
+}
+async function startCloud(game) {
+  const provider = await nativeCloud(window);
+  if (!provider || game.testMode) return;
+  game.cloud = createCloudSave(game, {
+    provider,
+    storage: window.localStorage,
+    reload: () => location.reload(),
+    atTitle: () => title.isShown(),
+    save: () => { if (game.saveSession) game.saveSession(); game.economy.save(); },
+  });
+  registerCloudScreen(game);
+  // A phone with nothing saved yet: a returning player finds their progress here.
+  if (!game.cloud.on && !game.session.canContinue()) {
+    title.setCloud('Restore save', async () => {
+      title.setCloud('Checking...', null);
+      await game.cloud.turnOn();
+      // A save that was found reloads the page; anything else says so and stays out of the way.
+      const s = game.cloud.status;
+      title.setCloud(s === 'synced' ? 'No cloud save yet' : s === 'ask' ? 'Pick a save in Settings' : s === 'busy' ? 'Loading...' : 'Not available now', null);
+    });
+  }
+  await game.cloud.start();
 }
 // A failure after the title hid #boot: bring #boot back so the player sees
 // the line written to #bootmsg (style only, nothing else changes).
