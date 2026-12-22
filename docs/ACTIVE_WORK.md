@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 01:50 UTC, cage lab (Sandpiper and Brigham promoted on PR 256, thread "Rebuild every vehicle with Blender kit"); before: 2026-12-22 00:26 UTC, release record 0.58.65 by the integration owner,
+**Last updated:** 2026-12-22 02:27 UTC, release record 0.58.66 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-22 00:25 UTC) | **0.58.65**, Android code 231, merge `ee6f2f5` (release PR 290 = PR 288 Coral Motors showroom revamp, generated room approved by D 2026-12-21 23:05 UTC), every check green. Previous: 0.58.64 (PR 286 lamp outlines at Low and distant, PR 287 tuning screen). Codex review item 3: the Kestrel 44.2 % came from a 0.58.51 lab base; live measures 26.2 %. Pickup fails the same Low level check before and after (35.4 % / 46.8 %), open, unowned |
+| Live (verified on the site 2026-12-22 02:26 UTC) | **0.58.66**, Android code 232, merge `4da4d98` (release PR 292 = PR 256 Sandpiper crossover and Brigham sedan cage-lab models, approved by D 2026-12-22 00:48 UTC; Tallgrass held for D's handling answer), every check green. Previous: 0.58.65 (PR 288 Coral Motors showroom), 0.58.64 (PR 286 lamp outlines, PR 287 tuning screen). Pickup fails the Low level check before and after 0.58.64 (35.4 % / 46.8 %), open, unowned |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
