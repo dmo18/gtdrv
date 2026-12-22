@@ -34,25 +34,25 @@
    },
    "memory": {
     "before": [
-     399,
+     385,
      149
     ],
     "closed": [
      [
-      410,
-      153
+      402,
+      156
      ],
      [
-      414,
-      155
+      409,
+      159
      ],
      [
-      414,
-      155
+      409,
+      159
      ],
      [
-      414,
-      155
+      409,
+      159
      ]
     ]
    }
@@ -91,25 +91,25 @@
    },
    "memory": {
     "before": [
-     390,
-     149
+     388,
+     148
     ],
     "closed": [
      [
       406,
-      155
-     ],
-     [
-      409,
       156
      ],
      [
       413,
-      158
+      159
      ],
      [
-      413,
-      158
+      417,
+      161
+     ],
+     [
+      417,
+      161
      ]
     ]
    }
@@ -123,9 +123,9 @@
    "off": [],
    "clipped": [],
    "card": "midsize",
-   "bigFill": 0.5336507161458334,
-   "bigSum": 451794483,
-   "picsDrawn": 33,
+   "bigFill": 0.4920450846354167,
+   "bigSum": 2520146658,
+   "picsDrawn": 34,
    "car": "midsize",
    "result": "owned",
    "color": 31613482,
@@ -140,9 +140,9 @@
    "off": [],
    "clipped": [],
    "card": "sedan",
-   "bigFill": 0.4889119466145833,
-   "bigSum": 1098680470,
-   "picsDrawn": 42,
+   "bigFill": 0.4670206705729167,
+   "bigSum": 28752715,
+   "picsDrawn": 43,
    "car": "sedan",
    "result": "owned",
    "color": 58704927,
@@ -157,9 +157,9 @@
    "off": [],
    "clipped": [],
    "card": "crossover",
-   "bigFill": 0.5519476996527778,
-   "bigSum": 2125254378,
-   "picsDrawn": 49,
+   "bigFill": 0.4794175889756944,
+   "bigSum": 3033045517,
+   "picsDrawn": 52,
    "car": "crossover",
    "result": "ok",
    "color": 49344750,
@@ -174,9 +174,9 @@
    "off": [],
    "clipped": [],
    "card": "suv",
-   "bigFill": 0.4970635308159722,
-   "bigSum": 1387856762,
-   "picsDrawn": 57,
+   "bigFill": 0.4766370985243056,
+   "bigSum": 2741578160,
+   "picsDrawn": 61,
    "car": "suv",
    "result": "owned",
    "color": 31613482,
@@ -191,9 +191,9 @@
    "off": [],
    "clipped": [],
    "card": "convertible",
-   "bigFill": 0.4914618598090278,
-   "bigSum": 2185648966,
-   "picsDrawn": 64,
+   "bigFill": 0.45587158203125,
+   "bigSum": 2300351744,
+   "picsDrawn": 71,
    "car": "convertible",
    "result": "ok",
    "color": 58704927,
@@ -208,9 +208,9 @@
    "off": [],
    "clipped": [],
    "card": "midsize",
-   "bigFill": 0.5154283311631944,
-   "bigSum": 1384617840,
-   "picsDrawn": 33,
+   "bigFill": 0.4787733289930556,
+   "bigSum": 2411951327,
+   "picsDrawn": 34,
    "car": "midsize",
    "result": "owned",
    "color": 31613482,
@@ -225,9 +225,9 @@
    "off": [],
    "clipped": [],
    "card": "sedan",
-   "bigFill": 0.4889119466145833,
-   "bigSum": 1098680470,
-   "picsDrawn": 41,
+   "bigFill": 0.4670206705729167,
+   "bigSum": 28752715,
+   "picsDrawn": 43,
    "car": "sedan",
    "result": "owned",
    "color": 58704927,
@@ -242,9 +242,9 @@
    "off": [],
    "clipped": [],
    "card": "crossover",
-   "bigFill": 0.5103420681423612,
-   "bigSum": 1977321761,
-   "picsDrawn": 48,
+   "bigFill": 0.4794175889756944,
+   "bigSum": 3033045517,
+   "picsDrawn": 53,
    "car": "crossover",
    "result": "ok",
    "color": 49344750,
@@ -259,9 +259,9 @@
    "off": [],
    "clipped": [],
    "card": "suv",
-   "bigFill": 0.4970635308159722,
-   "bigSum": 1387856762,
-   "picsDrawn": 56,
+   "bigFill": 0.4766370985243056,
+   "bigSum": 2741578160,
+   "picsDrawn": 62,
    "car": "suv",
    "result": "owned",
    "color": 31613482,
@@ -276,9 +276,9 @@
    "off": [],
    "clipped": [],
    "card": "convertible",
-   "bigFill": 0.4914618598090278,
-   "bigSum": 2185648966,
-   "picsDrawn": 64,
+   "bigFill": 0.45587158203125,
+   "bigSum": 2300351744,
+   "picsDrawn": 71,
    "car": "convertible",
    "result": "ok",
    "color": 58704927,
@@ -288,6 +288,6 @@
   }
  ],
  "fails": [
-  "640x360: repeated browsing frees its pictures (after warm-up: geometries 409 -> 413, textures 156 -> 158)"
+  "640x360: repeated browsing frees its pictures (after warm-up: geometries 413 -> 417, textures 159 -> 161)"
  ]
 }

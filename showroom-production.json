@@ -34,25 +34,25 @@
    },
    "memory": {
     "before": [
-     398,
-     149
+     386,
+     148
     ],
     "closed": [
      [
-      409,
-      153
-     ],
-     [
-      409,
-      153
-     ],
-     [
-      413,
+      403,
       155
      ],
      [
-      416,
-      156
+      407,
+      157
+     ],
+     [
+      410,
+      158
+     ],
+     [
+      410,
+      158
      ]
     ]
    }
@@ -91,25 +91,25 @@
    },
    "memory": {
     "before": [
-     376,
-     145
+     406,
+     153
     ],
     "closed": [
      [
-      394,
-      153
-     ],
-     [
-      398,
-      155
-     ],
-     [
-      402,
+      416,
       157
      ],
      [
-      402,
-      157
+      426,
+      161
+     ],
+     [
+      426,
+      161
+     ],
+     [
+      429,
+      162
      ]
     ]
    }
@@ -123,9 +123,9 @@
    "off": [],
    "clipped": [],
    "card": "midsize",
-   "bigFill": 0.5223727756076388,
-   "bigSum": 4076173963,
-   "picsDrawn": 33,
+   "bigFill": 0.4899834526909722,
+   "bigSum": 3727677530,
+   "picsDrawn": 34,
    "car": "midsize",
    "result": "owned",
    "color": 31613482,
@@ -140,9 +140,9 @@
    "off": [],
    "clipped": [],
    "card": "sedan",
-   "bigFill": 0.5088026258680556,
-   "bigSum": 562572357,
-   "picsDrawn": 41,
+   "bigFill": 0.4670206705729167,
+   "bigSum": 28752715,
+   "picsDrawn": 43,
    "car": "sedan",
    "result": "owned",
    "color": 58704927,
@@ -157,9 +157,9 @@
    "off": [],
    "clipped": [],
    "card": "crossover",
-   "bigFill": 0.5246988932291666,
-   "bigSum": 4146740957,
-   "picsDrawn": 49,
+   "bigFill": 0.4794175889756944,
+   "bigSum": 3033045517,
+   "picsDrawn": 52,
    "car": "crossover",
    "result": "ok",
    "color": 49344750,
@@ -174,9 +174,9 @@
    "off": [],
    "clipped": [],
    "card": "suv",
-   "bigFill": 0.5256279839409722,
-   "bigSum": 632705128,
-   "picsDrawn": 57,
+   "bigFill": 0.4766370985243056,
+   "bigSum": 2741578160,
+   "picsDrawn": 60,
    "car": "suv",
    "result": "owned",
    "color": 31613482,
@@ -191,9 +191,9 @@
    "off": [],
    "clipped": [],
    "card": "convertible",
-   "bigFill": 0.5073513454861112,
-   "bigSum": 3470638152,
-   "picsDrawn": 65,
+   "bigFill": 0.46923828125,
+   "bigSum": 243754221,
+   "picsDrawn": 69,
    "car": "convertible",
    "result": "ok",
    "color": 58704927,
@@ -208,9 +208,9 @@
    "off": [],
    "clipped": [],
    "card": "midsize",
-   "bigFill": 0.5343560112847222,
-   "bigSum": 1642458263,
-   "picsDrawn": 33,
+   "bigFill": 0.5021158854166666,
+   "bigSum": 456506055,
+   "picsDrawn": 35,
    "car": "midsize",
    "result": "owned",
    "color": 31613482,
@@ -225,9 +225,9 @@
    "off": [],
    "clipped": [],
    "card": "sedan",
-   "bigFill": 0.5088026258680556,
-   "bigSum": 562572357,
-   "picsDrawn": 41,
+   "bigFill": 0.4670206705729167,
+   "bigSum": 28752715,
+   "picsDrawn": 43,
    "car": "sedan",
    "result": "owned",
    "color": 58704927,
@@ -242,9 +242,9 @@
    "off": [],
    "clipped": [],
    "card": "crossover",
-   "bigFill": 0.5246988932291666,
-   "bigSum": 4146740957,
-   "picsDrawn": 48,
+   "bigFill": 0.4794175889756944,
+   "bigSum": 3033045517,
+   "picsDrawn": 52,
    "car": "crossover",
    "result": "ok",
    "color": 49344750,
@@ -259,9 +259,9 @@
    "off": [],
    "clipped": [],
    "card": "suv",
-   "bigFill": 0.5256279839409722,
-   "bigSum": 632705128,
-   "picsDrawn": 56,
+   "bigFill": 0.4766370985243056,
+   "bigSum": 2741578160,
+   "picsDrawn": 61,
    "car": "suv",
    "result": "owned",
    "color": 31613482,
@@ -276,9 +276,9 @@
    "off": [],
    "clipped": [],
    "card": "convertible",
-   "bigFill": 0.5073513454861112,
-   "bigSum": 3470638152,
-   "picsDrawn": 64,
+   "bigFill": 0.46923828125,
+   "bigSum": 243754221,
+   "picsDrawn": 70,
    "car": "convertible",
    "result": "ok",
    "color": 58704927,
@@ -288,7 +288,7 @@
   }
  ],
  "fails": [
-  "915x412: repeated browsing frees its pictures (after warm-up: geometries 409 -> 416, textures 153 -> 156)",
-  "640x360: repeated browsing frees its pictures (after warm-up: geometries 398 -> 402, textures 155 -> 157)"
+  "915x412: repeated browsing frees its pictures (after warm-up: geometries 407 -> 410, textures 157 -> 158)",
+  "640x360: repeated browsing frees its pictures (after warm-up: geometries 426 -> 429, textures 161 -> 162)"
  ]
 }

@@ -1,4 +1,4 @@
-### Fit: tallgrass vs spec suv (with spec-patches.json: height, eye)
+### Fit: tallgrass vs spec suv
 
 | Measure | Candidate | Spec | Diff | Result |
 | --- | --- | --- | --- | --- |
@@ -32,8 +32,8 @@
 
 | Measure | Candidate | Spec | Diff | Result |
 | --- | --- | --- | --- | --- |
-| length | 4.900 | 4.900 | 0.0% | pass |
-| width | 1.860 | 1.860 | 0.0% | pass |
+| length | 4.899 | 4.900 | -0.0% | pass |
+| width | 1.858 | 1.860 | -0.1% | pass |
 | height | 1.458 | 1.450 | 0.6% | pass |
 | wheelbase | 2.830 | 2.830 | 0.0% | pass |
 | wheelRadius | 0.345 | 0.345 | 0.0% | pass |
@@ -42,9 +42,9 @@
 
 | Measure | Candidate | Spec | Diff | Result |
 | --- | --- | --- | --- | --- |
-| length | 4.950 | 4.950 | 0.0% | pass |
-| width | 1.880 | 1.880 | 0.0% | pass |
-| height | 1.380 | 1.400 | -1.4% | pass |
+| length | 4.949 | 4.950 | -0.0% | pass |
+| width | 1.873 | 1.880 | -0.4% | pass |
+| height | 1.359 | 1.400 | -2.9% | pass |
 | wheelbase | 2.850 | 2.850 | 0.0% | pass |
 | wheelRadius | 0.350 | 0.350 | 0.0% | pass |
 
@@ -52,8 +52,8 @@
 
 | Measure | Candidate | Spec | Diff | Result |
 | --- | --- | --- | --- | --- |
-| length | 5.100 | 5.100 | 0.0% | pass |
-| width | 1.850 | 1.850 | 0.0% | pass |
+| length | 5.099 | 5.100 | -0.0% | pass |
+| width | 1.848 | 1.850 | -0.1% | pass |
 | height | 1.610 | 1.470 | 9.5% | EXCEPTION: the roof sign stands above the roof; the body itself is the sedan height |
 | wheelbase | 2.950 | 2.950 | 0.0% | pass |
 | wheelRadius | 0.350 | 0.350 | 0.0% | pass |
