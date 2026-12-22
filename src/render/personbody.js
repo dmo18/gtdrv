@@ -348,6 +348,89 @@ function shell(bd, col, front, side, back, thick, opt = {}) {
 // ears, eyes and brows. Only the hero's near mesh uses it. D approved it on
 // 2026-12-18; HEAD_STYLE.sculpt = false brings back the old head.
 export const HEAD_STYLE = { sculpt: true };
+
+// The packed head is a coarse sculpt: flat planes on the cheeks and brow, and
+// a bake whose shade changes from one vertex to the next. Once, at the first
+// build, it is relaxed into a smooth surface: positions by a Taubin pass
+// (rounds the planes, keeps the volume), the skin's baked shade averaged with
+// its neighbors (eyes, brows and lips keep their own colors and edges), and
+// normals worked out again from the relaxed surface in full precision. No
+// triangle is added. Returns positions in meters, unit normals, linear colors.
+function smoothHead(nv, nt, pos16, nor8, col8, idx) {
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+  for (let i = 0; i < nv * 3; i++) {
+    pos[i] = pos16[i] / 8000;
+    const q = col8[i] / 255;
+    col[i] = q * q;
+  }
+  // Neighbors of every vertex (each edge once per side).
+  const nb = [];
+  for (let v = 0; v < nv; v++) nb.push([]);
+  const link = (a, b) => { if (!nb[a].includes(b)) nb[a].push(b); };
+  for (let t = 0; t < nt * 3; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    link(a, b); link(b, a); link(b, c); link(c, b); link(a, c); link(c, a);
+  }
+  // Features keep their color and most of their place: eye whites, pupils and brows, lips.
+  const feature = new Uint8Array(nv), lum = new Float32Array(nv);
+  for (let v = 0; v < nv; v++) {
+    const r = col[v * 3], g = col[v * 3 + 1], b = col[v * 3 + 2];
+    const l = r * 0.2126 + g * 0.7152 + b * 0.0722;
+    lum[v] = l;
+    const x = pos[v * 3], y = pos[v * 3 + 1];
+    const eyeZone = y > -0.006 && y < 0.05 && x > 0.045;
+    if ((eyeZone && ((l > 0.5 && b > 0.4) || l < 0.06)) || (r > 2.6 * g && y < -0.03 && x > 0.06)) feature[v] = 1;
+  }
+  // Positions: three Taubin rounds.
+  const tmp = new Float32Array(nv * 3);
+  const relax = (f) => {
+    for (let v = 0; v < nv; v++) {
+      const n = nb[v];
+      let x = 0, y = 0, z = 0;
+      for (let i = 0; i < n.length; i++) { x += pos[n[i] * 3]; y += pos[n[i] * 3 + 1]; z += pos[n[i] * 3 + 2]; }
+      const k = n.length ? f * (feature[v] ? 0.35 : 1) : 0, d = n.length || 1;
+      tmp[v * 3] = pos[v * 3] + (x / d - pos[v * 3]) * k;
+      tmp[v * 3 + 1] = pos[v * 3 + 1] + (y / d - pos[v * 3 + 1]) * k;
+      tmp[v * 3 + 2] = pos[v * 3 + 2] + (z / d - pos[v * 3 + 2]) * k;
+    }
+    pos.set(tmp);
+  };
+  for (let i = 0; i < 3; i++) { relax(0.5); relax(-0.53); }
+  // The skin's shade: averaged over skin neighbors, four rounds; the color itself is rescaled.
+  const sh = lum.slice(), sh2 = new Float32Array(nv);
+  for (let it = 0; it < 4; it++) {
+    for (let v = 0; v < nv; v++) {
+      if (feature[v]) { sh2[v] = sh[v]; continue; }
+      const n = nb[v];
+      let s = sh[v], c = 1;
+      for (let i = 0; i < n.length; i++) if (!feature[n[i]]) { s += sh[n[i]]; c++; }
+      sh2[v] = s / c;
+    }
+    sh.set(sh2);
+  }
+  for (let v = 0; v < nv; v++) {
+    if (feature[v] || lum[v] < 1e-4) continue;
+    const k = sh[v] / lum[v];
+    col[v * 3] *= k; col[v * 3 + 1] *= k; col[v * 3 + 2] *= k;
+  }
+  // Normals from the relaxed surface, weighted by area.
+  for (let t = 0; t < nt * 3; t += 3) {
+    const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const q of [a, b, c]) { nor[q] += nx; nor[q + 1] += ny; nor[q + 2] += nz; }
+  }
+  for (let v = 0; v < nv; v++) {
+    let x = nor[v * 3], y = nor[v * 3 + 1], z = nor[v * 3 + 2];
+    let l = Math.hypot(x, y, z);
+    // (A vertex of no area, or a surface wound the other way: the packed normal.)
+    const px = nor8[v * 3], py = nor8[v * 3 + 1], pz = nor8[v * 3 + 2], pl = Math.hypot(px, py, pz) || 1;
+    if (l < 1e-12 || x * px + y * py + z * pz < 0) { x = px; y = py; z = pz; l = pl; }
+    nor[v * 3] = x / l; nor[v * 3 + 1] = y / l; nor[v * 3 + 2] = z / l;
+  }
+  return { nv, nt, pos, nor, col, idx };
+}
 let heroHeadData = null;
 function decodeHead() {
   if (heroHeadData) return heroHeadData;
@@ -362,7 +445,7 @@ function decodeHead() {
     off += n * Type.BYTES_PER_ELEMENT;
     return a;
   };
-  heroHeadData = { nv, nt, pos: take(Int16Array, nv * 3), nor: take(Int8Array, nv * 3), col: take(Uint8Array, nv * 3), idx: take(Uint16Array, nt * 3) };
+  heroHeadData = smoothHead(nv, nt, take(Int16Array, nv * 3), take(Int8Array, nv * 3), take(Uint8Array, nv * 3), take(Uint16Array, nt * 3));
   return heroHeadData;
 }
 // `re` (people v2): { shape(pt), color(rgb, pt) } reshapes and recolors the
@@ -373,16 +456,14 @@ function heroHead(bd, re = null) {
   const base = bd.count;
   for (let v = 0; v < h.nv; v++) {
     const k = v * 3;
-    RE_PT.x = h.pos[k] / 8000; RE_PT.y = h.pos[k + 1] / 8000; RE_PT.z = h.pos[k + 2] / 8000;
-    for (let c = 0; c < 3; c++) { const q = h.col[k + c] / 255; RE_C[c] = q * q; }
+    RE_PT.x = h.pos[k]; RE_PT.y = h.pos[k + 1]; RE_PT.z = h.pos[k + 2];
+    for (let c = 0; c < 3; c++) RE_C[c] = h.col[k + c];
     if (re) {
       re.color(RE_C, RE_PT);
       re.shape(RE_PT);
     }
     bd.p.push(HEAD.x + RE_PT.x, HEAD.y + RE_PT.y, RE_PT.z);
-    // The packed normals are bytes: normalized again here, so a 16 bit store keeps them unit length.
-    const nx = h.nor[k], ny = h.nor[k + 1], nz = h.nor[k + 2], nl = Math.hypot(nx, ny, nz) || 1;
-    bd.n.push(nx / nl, ny / nl, nz / nl);
+    bd.n.push(h.nor[k], h.nor[k + 1], h.nor[k + 2]);
     bd.c.push(RE_C[0], RE_C[1], RE_C[2]);
     bd.si.push(B.head, 0, 0, 0);
     bd.sw.push(1, 0, 0, 0);
@@ -446,7 +527,7 @@ function pedHead(L, skin, hair, beard, soft) {
       const base = lip ? lips : beard && (chin || jaw || tache) ? beard : skin;
       // The bake's deep shade (under the nose, the lip crease, the chin) is eased on a
       // pedestrian: at street distance it read as a beard on every face.
-      const kk = lip ? Math.max(0.86, Math.min(1.1, k)) : base === skin ? Math.max(soft ? 0.8 : 0.72, 1 + (k - 1) * (soft ? 0.5 : 0.65)) : k;
+      const kk = lip ? Math.max(0.86, Math.min(1.1, k)) : base === skin ? Math.max(soft ? 0.88 : 0.84, 1 + (k - 1) * (soft ? 0.4 : 0.5)) : k;
       c[0] = base[0] * kk; c[1] = base[1] * kk; c[2] = base[2] * kk;
       void b;
     },
@@ -919,9 +1000,9 @@ export function buildPerson(L, far = false, crowd = false) {
         // Eyes that read at a glance: a clear white, this person's iris with a pupil,
         // a lash line (heavier on a soft build).
         const k = F.eye;
-        blob(bd, at - 0.0035, ey, ez, 0.006, 0.0068 * k, 0.0125 * k, lin(0xe8e2d8), B.head, { seg: 6, rows: sculpt ? 2 : 3, deform: (pt) => { pt.y += pt.z * s * 0.1; } });
-        blob(bd, at + 0.0012, ey - 0.0004, ez * 0.97, 0.0032, 0.0062 * k, 0.0062 * k, lin(F.iris), B.head, { seg: 8, rows: sculpt ? 2 : 3 });
-        blob(bd, at + 0.0036, ey - 0.0004, ez * 0.97, 0.0014, 0.003 * k, 0.003 * k, lin(0x0a0807), B.head, { seg: 6, rows: 2 });
+        blob(bd, at - 0.0035, ey, ez, 0.006, 0.0058 * k, 0.0135 * k, lin(0xe8e2d8), B.head, { seg: 8, rows: 2, p: 2.6, deform: (pt) => { pt.y += pt.z * s * 0.05; } });
+        blob(bd, at + 0.0012, ey - 0.0004, ez * 0.97, 0.0032, 0.0052 * k, 0.005 * k, lin(F.iris), B.head, { seg: 8, rows: sculpt ? 2 : 3 });
+        blob(bd, at + 0.0036, ey - 0.0004, ez * 0.97, 0.0014, 0.0024 * k, 0.0024 * k, lin(0x0a0807), B.head, { seg: 6, rows: 2 });
         if (!sculpt) blob(bd, at - 0.001, ey + 0.0066 * k, ez, 0.0062, soft ? 0.0024 : 0.0015, 0.0142 * k, mix(lin(0x120c0a), skin, soft ? 0.1 : 0.35), B.head, { seg: 6, rows: 2, deform: (pt) => { const u = pt.z / (0.0142 * k); pt.y += pt.z * s * 0.1 - u * u * 0.0028 + (soft && u * s > 0.6 ? 0.0016 : 0); } });
       }
     }
