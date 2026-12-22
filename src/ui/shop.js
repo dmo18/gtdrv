@@ -74,6 +74,8 @@ const CSS = `
 .rw-store-dfoot { flex: none; display: flex; gap: var(--ui-s2); margin-top: auto; }
 .rw-store-dfoot .rw-store-buy { flex: 2 1 0; }
 .rw-store-dfoot .rw-store-tune { flex: 1 1 0; min-width: 0; }
+.rw-store-test { white-space: normal; line-height: 1.1; padding-left: 6px; padding-right: 6px; }
+.rw-store-test[disabled] { opacity: 0.55; }
 .rw-store-head .rw-store-tune { max-width: 40%; gap: 0.3em; }
 /* The title keeps its whole name; on a narrow head the Tune button gives way instead: the car's name on a
    second, smaller line (568x320 with a five-figure balance cut 'Coral Motors' to 'Coral Mo...'). */
@@ -224,6 +226,11 @@ export function createShopPanel(uiRoot, handlers) {
   const tuneBtn = button('rw-store-tune rw-ui-btn', head, 'Tune', () => { if (handlers.onTune) handlers.onTune(); });
   tuneBtn.dataset.role = 'store-tune';
   tuneBtn.style.display = 'none';
+  // A test drive of the car up close (systems/loaner.js): beside Buy, where Tune stands for an owned car
+  // (a car is either owned or can be test driven, never both).
+  const testBtn = button('rw-store-tune rw-store-test rw-ui-btn', head, 'Test drive', () => { if (handlers.onTest && !testBtn.disabled) { testBtn.disabled = true; handlers.onTest(); } });
+  testBtn.dataset.role = 'store-test';
+  testBtn.style.display = 'none';
   // Back is first in the head (as in the pause menu and every panel), on screen in every view, and the only
   // Back there is: from a car up close to all the cars, from there out of the panel.
   const closeBtn = backButton(document, head, 'Back', () => {
@@ -363,6 +370,15 @@ export function createShopPanel(uiRoot, handlers) {
     if (buyBtn.parentNode !== home) home.insertBefore(buyBtn, home.firstChild);
     const tuneHome = card ? dfoot : head;
     if (tuneBtn.parentNode !== tuneHome) tuneHome.appendChild(tuneBtn);
+    const test = card && card.test ? card.test : null;
+    if (test && testBtn.parentNode !== dfoot) dfoot.appendChild(testBtn);
+    testBtn.style.display = test ? '' : 'none';
+    testBtn.disabled = false;
+    if (test) {
+      testBtn.textContent = test.label;
+      testBtn.dataset.mode = test.mode;
+      testBtn.setAttribute('aria-label', test.say);
+    }
     if (!card) return;
     dnameB.textContent = card.name;
     dprice.textContent = card.priceText;

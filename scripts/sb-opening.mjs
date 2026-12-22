@@ -15,7 +15,7 @@
 import { createRequire } from 'node:module';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { buildGame, serve } from './build.mjs';
-import { STARTER_SPEC } from '../src/core/wallet.js';
+import { LOANER_SPEC } from '../src/core/loaner.js';
 
 let chromium;
 try {
@@ -83,12 +83,13 @@ try {
     const v = g.player.vehicle;
     const fire = [...document.querySelectorAll('.rw-cmb')].some((b) => b.offsetParent && getComputedStyle(b).visibility !== 'hidden');
     return {
-      active: g.story && g.story.active, skip: !!(skip && skip.offsetParent), jobs: g.jobs ? g.jobs.defs.map((d) => d.id) : [], car: v && v.spec ? v.spec.id : null,
+      active: g.story && g.story.active, skip: !!(skip && skip.offsetParent), jobs: g.jobs ? g.jobs.defs.map((d) => d.id) : [], car: v && v.spec ? v.spec.id : null, loan: !!(v && v.loan),
       health: v ? v.health : 0, fullHealth: v && v.spec ? v.spec.health : -1, burning: !!(v && (v.onFire || v.burning || v.crashWreck)), fire,
     };
   });
   result.coldOpen = cold;
-  check(cold.car === STARTER_SPEC, 'the first car is the starter car', cold.car + ' (starter ' + STARTER_SPEC + ')');
+  // Since 2026-12-22 the opening is driven in the car on loan from Coral Motors (core/loaner.js), not the starter.
+  check(cold.car === LOANER_SPEC && cold.loan, 'the first car is the car on loan for the opening', cold.car + ' (on loan: ' + LOANER_SPEC + ')');
   check(cold.active === 'A1', 'the cold open (A1) runs', cold.active);
   check(cold.jobs.length === 6, 'six South Beach jobs built', cold.jobs.join(','));
   check(cold.health === cold.fullHealth && !cold.burning, 'the first car is undamaged and not burning after the first drive', `health ${cold.health} of ${cold.fullHealth}, burning ${cold.burning}`);

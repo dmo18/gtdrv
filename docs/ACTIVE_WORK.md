@@ -53,6 +53,12 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Independent of the car (PR 320 loans a Kestrel for A1). Not re-measured: the seen bot's A1 time
   (`docs/seen/play-slice.json` a1Seconds 100.9 is from before the lap; A1 par is 240 s now).
 - Open for D: subjective feel on a phone. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
+## Best car first: loaned opening car and test drives (thread "Research best-car-first opening hook", 2026-12-22)
+- Branch `claude/project-thread-9h253w`. Owns `src/core/loaner.js`, `src/systems/loaner.js`, `test/loaner.test.js`.
+  Small hooks in files others own: `coldOpen.prepare` (storyslice.js), a `test-drive` placement
+  (rewarded.js LIMITS), the Test drive button (ui/shop.js, interiors.js `onTest`), `savable`
+  (garage.js), `loanLimp` (vehicle.js), `loanDone` (onfoot.js), `car-sports` in wallet.js VIDEO_KEYS.
+- Not published; no version set. Open for D: which car is lent (now the Kestrel, the dearest on sale).
 
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
