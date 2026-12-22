@@ -54,7 +54,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   their `personmesh.js` (import, `gear` in resolveLook and in the geometry key).
   Round 3 (12 outfits, block letters, shades, hats): D 2026-12-22 "Body ok, head bad"; D then approved the newly
   sculpted head (381293f, answer "A" in the characters thread, 22:56 UTC). That head is merged here, `BODY_SKIN_READY`
-  is true (8 skin tones, checked on the head in a render and in the built game). PR 326 is ready for the integration
+  is true (8 skin tones, checked on the head in a render and in the built game). D approved all 12 outfits (card, 23:05 UTC). PR 326 is ready for the integration
   owner. Its `compare` check fails only on `on-foot` (the redesigned player body, intended): needs a baseline proposal.
   Not done: the safehouse door still only cycles owned outfits.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
