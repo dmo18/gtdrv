@@ -201,6 +201,12 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `docs/RELEASE.md`.
 - [decision] Verified web publishing about every 20 to 30 minutes; never
   broken work or skipped checks; sequential versions, rollback tags.
+- [decision] D 2026-12-22: publish to the test site as soon as the required
+  checks are green, bundling whatever is merged; our checks plus D's look at
+  the pictures decide car promotions (no Codex gate); one approval card for
+  all pending cars; when a release needs the Android emulator test, dispatch
+  it beside the other checks, not after. Reference picture changes still
+  need D (reviewed proposal, merged only on D's approval).
 - [decision] No Google Play upload without D's explicit authorization.
 - [fact] `pages.yml` ignores Markdown-only pushes (memory edits never
   republish). After each deploy its `record` job commits `release/last.json`;
