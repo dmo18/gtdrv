@@ -76,6 +76,7 @@ import { createFuelGauge } from './ui/fuelgauge.js'; // v0.58: the compact fuel 
 import { createInteriorMesh, loadRoomModel } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
 import { createShopPanel, createShopHud } from './ui/shop.js'; // SB:D2
+import { createWardrobePanel } from './ui/wardrobe.js';
 import { createCarThumbs } from './render/carthumbs.js'; // the showroom's car pictures
 import { createTuning } from './systems/tuning.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -105,7 +106,7 @@ import { createWalker, stepWalker, findEnterable, exitPosition } from './entitie
 import { stepTank, collideTank } from './entities/tank.js';
 import { createTankMesh, updateTankMesh } from './render/tankmesh.js';
 import { createArmor } from './systems/armor.js';
-import { createPersonMesh, updatePersonMesh, personGeometry } from './render/personmesh.js';
+import { createPersonMesh, updatePersonMesh, dressPerson } from './render/personmesh.js';
 import { outfitLook } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
 import { createSeatDriver } from './render/seatdriver.js';
@@ -776,10 +777,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     createHud: createShopHud, // the clean shop HUD while inside
     createThumbs: () => createCarThumbs(renderer, scene, game.lights), // the showroom's car pictures (no new shader program)
     createSigns: createShopSigns,
+    createWardrobe: createWardrobePanel, // the clothing shop's screen: outfits, hair and body (ui/wardrobe.js)
+    // The player's body and the same person in the driver's seat: clothes, hair, build (render/personmesh.js dressPerson).
     dress(look) {
-      const P = personMesh.userData.person;
-      P.skin.geometry = personGeometry(look, 0);
-      P.far.geometry = personGeometry(look, 1);
+      dressPerson(personMesh, look);
+      dressPerson(seatDriver.mesh, look);
     },
   }));
   // Full tuning (core/tuning.js): opened from a garage or the showroom counter; after the wallet, the looks and the rooms.

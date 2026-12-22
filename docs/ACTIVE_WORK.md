@@ -42,6 +42,15 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
   Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
 
+## Character looks (thread "Add character skins and looks", 2026-12-22 20:30 UTC)
+- Branch `claude/project-thread-rappy4`. New: `src/core/charlook.js`, `src/core/wardrobe.js`, `src/ui/wardrobe.js`,
+  `test/charlook.test.js`. Touched: `wallet.js` (prices, `VIDEO_KEYS`, `wallet.body`), `shopstock.js` (8 outfits,
+  `outfitLook(id, body)`), `interiors.js` (clothing shop opens the wardrobe screen), `game.js` (dress callback
+  uses `dressPerson`, seat driver wears the same look). No version bump; integration owner publishes.
+- Waiting on the characters thread: hero head must follow `look.skin` in `personbody.js`, then set
+  `BODY_SKIN_READY = true` (skin tone row appears). Not done: the safehouse door still only cycles owned outfits.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
+
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).
 Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow

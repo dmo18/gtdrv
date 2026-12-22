@@ -14,6 +14,7 @@ import { WEAPON_IDS } from './weapons.js';
 import { PAINTS, FINISHES, paintCode } from './custom.js';
 import { statRows, showColor } from './carcard.js';
 import { ADVENTURE_DEFS } from '../world/adventures.js';
+import { dressedLook } from './charlook.js';
 import {
   PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
   UNLISTED,
@@ -103,6 +104,15 @@ export const OUTFITS = [
   { id: 'track', name: 'Track suit', look: { shirt: 0xc21f1f, trousers: 0xc21f1f, outfit: 'hoodie', hairStyle: 'cap', hat: 0xf0f0ee } },
   { id: 'linen', name: 'Linen', look: { shirt: 0xf2efe4, trousers: 0xc9b48a, outfit: 'long', hairStyle: 'cap', hat: 0xd8c79a } },
   { id: 'gala', name: 'Gala suit', look: { shirt: 0x1f2a44, trousers: 0x1f2a44, outfit: 'jacket', inner: 0xf4f4f0 } },
+  // More looks (owner request 2026-12-22), in the brand's turquoise, coral, sunset orange, yellow and deep purple.
+  { id: 'aloha', name: 'Aloha shirt', look: { shirt: 0x19c3c0, trousers: 0xf3ead8, outfit: 'tee', camp: true, inner: 0xfff6e8, pattern: 'floral', accent: 0xff5e5b, accent2: 0xffd23f, legs: 'shorts', shoes: 0xf6f4ef, shades: 0x15161a } },
+  { id: 'stripes', name: 'Sunset stripes', look: { shirt: 0xff8a2b, trousers: 0x2b1550, outfit: 'tee', pattern: 'stripes', accent: 0xffd23f, legs: 'shorts', shoes: 0xf6f4ef } },
+  { id: 'lifeguard', name: 'Lifeguard', look: { shirt: 0xff5e5b, trousers: 0xffd23f, outfit: 'tank', legs: 'shorts', shoes: 0xf6f4ef, shades: 0x15161a } },
+  { id: 'neon', name: 'Neon runner', look: { shirt: 0xb8e05a, trousers: 0x1b1b20, outfit: 'hoodie', legs: 'shorts', shoes: 0xff5e5b } },
+  { id: 'haze', name: 'Purple haze', look: { shirt: 0x2b1550, trousers: 0x1b1b20, outfit: 'hoodie', hairStyle: 'cap', hat: 0xffd23f, shoes: 0xf6f4ef } },
+  { id: 'yacht', name: 'Yacht whites', look: { shirt: 0xf4f2ec, trousers: 0xf4f2ec, outfit: 'long', hairStyle: 'cap', hat: 0x1f2a44, shoes: 0xf6f4ef } },
+  { id: 'flamingo', name: 'Flamingo suit', look: { shirt: 0xff7aa2, trousers: 0xff7aa2, outfit: 'jacket', inner: 0xfff6e8, shoes: 0xf6f4ef } },
+  { id: 'blacktie', name: 'Black tie', look: { shirt: 0x121318, trousers: 0x121318, outfit: 'jacket', inner: 0xf4f4f0, tie: 0x8a1f2a } },
 ];
 // Story outfits (docs/DESIGN_PLAY.md 3.3): handed over by a mission, worn at
 // once, never sold (wallet.js GRANT_ONLY); changed at a safehouse door or at
@@ -123,8 +133,12 @@ export const outfitOf = (id) => OUTFIT_BY_ID[id] || OUTFIT_BY_ID.street;
 // The player's own skin and hair never change with the clothes.
 // `hero` gives every outfit the player's own hands and haircut.
 export const PLAYER_BASE = { skin: 0xc68e62, hair: 0x2a1c14, hero: true, hairStyle: 'quiff' };
-/** The person palette for an outfit id (an unknown id reads as the street clothes). */
-export const outfitLook = (id) => ({ ...PLAYER_BASE, ...outfitOf(id).look });
+/**
+ * The person palette for an outfit id (an unknown id reads as the street
+ * clothes) over the player's `body` (core/charlook.js: hair, build, skin;
+ * none = the body the game starts with). An outfit's cap covers the haircut.
+ */
+export const outfitLook = (id, body = null) => dressedLook(body, outfitOf(id).look);
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 

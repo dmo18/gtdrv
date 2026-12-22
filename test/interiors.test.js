@@ -17,6 +17,8 @@ import { createInteriors } from '../src/systems/interiors.js';
 import { SHOPS, SHOP_IDS, CAR_PAINTS } from '../src/core/shopstock.js';
 import { PRICES, balance, owns } from '../src/core/wallet.js';
 import { buildSession, garageAdd, GARAGE_MAX } from '../src/core/garage.js';
+import { createFakeAds } from '../src/core/rewarded.js';
+import { createWallet } from '../src/systems/wallet.js';
 const FUND = 1000000; // points a player has earned (a new wallet holds none since the launch plan)
 
 const city = regionCity('south-beach');
@@ -376,4 +378,91 @@ test('system: a respawn from inside a shop ends outside it, with the room closed
   }
   // The old order (search from inside the room) lands within a room's reach for some shop.
   assert.ok(trapped.some((t) => t.endsWith(':true')), trapped.join(' '));
+});
+
+// Owner request 2026-12-22: change and skin the character. The clothing shop opens the wardrobe screen.
+test('system: the wardrobe screen tries on, buys with points or an optional video, and changes hair and build for free', async () => {
+  const g = fake();
+  const dressed = [];
+  let view = null, shown = false;
+  createInteriors(g, null, {
+    dress: (look) => dressed.push(look),
+    createWardrobe: () => ({ show(v) { view = v; shown = true; }, hide() { shown = false; } }),
+  });
+  const it = g.interiors;
+  let saves = 0;
+  g.events.on('progress', () => saves++);
+  it.fixedUpdate();
+  it.enter('clothing');
+  const hd = g.player.walker.heading;
+  assert.equal(it.openPanel(), true);
+  assert.ok(shown && it.looksOpen && it.panelOpen && g.paused === true);
+  assert.equal(view.tab, 'outfits');
+  assert.equal(view.video, null, 'no video where none can play');
+  // An outfit to buy is tried on, not worn; closing puts the owned clothes back.
+  it.looks.onPick('outfit', 'aloha');
+  assert.equal(dressed.at(-1).shirt, 0x19c3c0);
+  assert.equal(it.outfit, 'street');
+  assert.equal(view.action.show, true);
+  assert.equal(it.pauseKey(), true);
+  assert.ok(!shown && !it.looksOpen && g.paused === false);
+  assert.equal(dressed.at(-1).shirt, 0xff5e5b);
+  assert.equal(g.player.walker.heading, hd, 'the player faces the counter again');
+  // Hair and build: free, on at once, saved, and kept under every outfit.
+  it.openPanel();
+  it.looks.onTab('hair');
+  assert.deepEqual(view.groups.map((x) => x.id), ['style', 'hair']);
+  it.looks.onPick('style', 'afro');
+  it.looks.onPick('hair', 'blonde');
+  it.looks.onTab('body');
+  it.looks.onPick('build', 'athletic');
+  assert.deepEqual(g.progress.wallet.body, { skin: 'tone4', hair: 'blonde', style: 'afro', build: 'athletic' });
+  assert.deepEqual([dressed.at(-1).hairStyle, dressed.at(-1).hair, dressed.at(-1).build], ['afro', 0xd8b56a, 0.9]);
+  assert.equal(saves, 3);
+  assert.equal(g.progress.wallet.spent, 0, 'the body is never charged');
+  // A dyed color: tried on, bought with points, worn.
+  it.looks.onTab('hair');
+  it.looks.onPick('hair', 'teal');
+  assert.equal(dressed.at(-1).hair, 0x19c3c0);
+  assert.equal(g.progress.wallet.body.hair, 'blonde');
+  it.looks.onAction();
+  assert.equal(g.progress.wallet.body.hair, 'teal');
+  assert.equal(g.progress.wallet.spent, PRICES['hair-teal']);
+  assert.equal(view.action.show, false);
+  // An optional video (a test provider): one of two counts, the second opens the outfit and it goes on.
+  g.ads = createFakeAds();
+  g.adDay = () => 100;
+  createWallet(g);
+  it.looks.onTab('outfits');
+  it.looks.onPick('outfit', 'flamingo');
+  assert.deepEqual(view.video, { have: 0, need: 2 });
+  const spent = g.progress.wallet.spent;
+  it.looks.onVideo();
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.deepEqual(view.video, { have: 1, need: 2 });
+  assert.equal(it.outfit, 'street');
+  it.looks.onVideo();
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.equal(it.outfit, 'flamingo');
+  assert.equal(dressed.at(-1).shirt, 0xff7aa2);
+  assert.equal(dressed.at(-1).hairStyle, 'afro', 'the haircut stays under the new clothes');
+  assert.equal(g.progress.wallet.spent, spent, 'a video charges no points');
+  assert.equal(g.ads.shown.length, 2);
+  // A video closed early counts nothing; the testing profile is never shown one.
+  g.ads = createFakeAds(['canceled']);
+  it.looks.onPick('outfit', 'blacktie');
+  it.looks.onVideo();
+  await new Promise((ok) => setTimeout(ok, 0));
+  assert.equal(g.progress.ads.unlock['outfit-blacktie'], undefined);
+  assert.equal(it.outfit, 'flamingo');
+  g.testMode = true;
+  it.looks.onPick('outfit', 'blacktie');
+  assert.equal(view.video, null);
+  g.testMode = false;
+  // Everything survives a save and a load.
+  it.pauseKey();
+  const back = sanitizeProgress(JSON.parse(JSON.stringify(g.progress)));
+  assert.equal(back.wallet.outfit, 'flamingo');
+  assert.deepEqual(back.wallet.body, { skin: 'tone4', hair: 'teal', style: 'afro', build: 'athletic' });
+  assert.equal(back.ads.unlock['outfit-flamingo'], 2);
 });

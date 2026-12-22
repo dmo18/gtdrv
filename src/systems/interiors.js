@@ -36,10 +36,12 @@ import {
   DOOR_HALF, WALL_T,
 } from '../world/interiors.js';
 import {
-  SHOPS, CAR_IDS, OUTFITS, carDeal, outfitDeal, outfitLook, wornOutfit, panelView, paintIndex, carColor, finishIndex, CAR_FINISHES, CAR_PAINTS, EARNED_CARS, BUY_OK,
+  SHOPS, CAR_IDS, OUTFITS, carDeal, outfitDeal, outfitLook, outfitOf, wornOutfit, panelView, paintIndex, carColor, finishIndex, CAR_FINISHES, CAR_PAINTS, EARNED_CARS, BUY_OK,
 } from '../core/shopstock.js';
 import { SIGN_COLORS } from '../world/shopsigns.js';
 import { defaultWallet, carKey, outfitKey, owns } from '../core/wallet.js';
+import { wardrobeView, pickLook, buyLook, lookKey } from '../core/wardrobe.js';
+import { bodyOption } from '../core/charlook.js';
 import { garageAdd, garageRemove, craftRecord } from '../core/garage.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { howToUse, showColor } from '../core/carcard.js';
@@ -51,6 +53,9 @@ import { applyKit } from '../render/tunekit.js';
 const NO_CRAFTS = [];
 export const ROOM_LAYER = 5; // three.js layer of everything drawn inside a room
 const CAM_BACK = 4.4, CAM_Y = 2.5; // the room camera: m behind the player, m above the floor
+// The wardrobe screen's camera: m in front of the player, eye height, the height it looks at, and how far
+// to the side of the player it aims (the sheet covers the right of the screen).
+const LOOK_BACK = 3.9, LOOK_Y = 1.3, LOOK_AT_Y = 0.95, LOOK_SIDE = 0.9;
 const onRoomLayer = (o) => { o.layers.enable(ROOM_LAYER); };
 const INSIDE_HEMI = 1.7; // the least sky light while inside (the room is lit at night)
 // The windows show night between these hours (systems/daynight.js keeps the clock in game.clock).
@@ -117,11 +122,29 @@ export function createInteriors(game, uiRoot, opts = {}) {
   const orb = { r: ORBIT_R, dir: { x: 0, y: 0, z: 0 } };
   const orbiting = () => !!(inside && inside.id === 'showroom' && game.tuning && game.tuning.isOpen && mesh && mesh.carMesh && game.player && !game.player.vehicle);
 
-  function dress(id) {
-    if (dressed === id) return;
+  // The body follows the outfit and the player's own body (core/charlook.js: hair, build, skin).
+  const dB = { skin: '', hair: '', style: '', build: '' }, tryB = { skin: '', hair: '', style: '', build: '' };
+  function dress(id, body = wal().body) {
+    const b = body || dB;
+    if (dressed === id && dB.skin === b.skin && dB.hair === b.hair && dB.style === b.style && dB.build === b.build) return;
     dressed = id;
-    if (opts.dress) opts.dress(outfitLook(id));
+    dB.skin = b.skin; dB.hair = b.hair; dB.style = b.style; dB.build = b.build;
+    if (opts.dress) opts.dress(outfitLook(id, body));
   }
+  // The wardrobe screen (ui/wardrobe.js) in the clothing shop: its tab and the look being tried on.
+  let looks = null, looksOpen = false, lookTab = 'outfits', lookSel = null, faceHd = 0;
+  const lookBuy = { result: '', charged: 0, worn: false };
+  /** What the body shows now: what the wallet wears, with the look being tried on over it. */
+  function dressNow() {
+    const w = wal();
+    if (!lookSel) return dress(wornOutfit(w));
+    if (lookSel.group === 'outfit') return dress(lookSel.id);
+    const b = w.body || dB;
+    tryB.skin = b.skin; tryB.hair = b.hair; tryB.style = b.style; tryB.build = b.build;
+    tryB[lookSel.group] = lookSel.id;
+    dress(wornOutfit(w), tryB);
+  }
+  const lookName = (group, id) => (group === 'outfit' ? outfitOf(id).name : (bodyOption(group, id) || { name: '' }).name) || 'look';
 
   function makeRoom() {
     if (!opts.createMesh || !game.scene) return;
@@ -386,6 +409,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
   }
   const advState = () => (game.explore && game.explore.state) || null; // the explore state: adventure steps and done
   function paintPanel() {
+    if (looksOpen) return paintLooks();
     if (!panel || !panelOpen || !inside) return;
     // The economy's own offer for each car when it has one (core/offers.js via game.wallet.offer).
     const all = game.wallet && typeof game.wallet.offer === 'function' ? game.wallet.offer : null;
@@ -394,6 +418,63 @@ export function createInteriors(game, uiRoot, opts = {}) {
     const t = tuneTarget();
     panel.show(panelView(inside.id, wal(), total(), sel, wornPaint(sel), wornFinish(sel), offer, advState()), inside.id === 'clothing' ? SWATCHES : null, { tune: t ? VEHICLE_SPECS[t.specId].label : '' });
   }
+  function paintLooks() {
+    if (!looks || !looksOpen) return;
+    const all = game.wallet && typeof game.wallet.offer === 'function' ? game.wallet.offer : null;
+    // No video button where no video can play (a browser, the default app, offline, the testing profile).
+    looks.show(wardrobeView(wal(), total(), lookTab, lookSel, all && videosOn(game) ? all : null));
+  }
+  const lookHandlers = {
+    onTab(id) {
+      lookTab = id;
+      lookSel = null;
+      dressNow();
+      paintLooks();
+    },
+    // A look the player owns (or a free one) goes on at once and is saved; one to buy is tried on.
+    onPick(group, id) {
+      const r = pickLook(wal(), group, id);
+      if (!r) return;
+      lookSel = r === 'try' ? { group, id } : null;
+      dressNow();
+      if (r === 'worn' && events) events.emit('progress');
+      paintLooks();
+    },
+    onAction() {
+      if (!lookSel) return;
+      const { group, id } = lookSel;
+      const r = buyLook(wal(), total(), group, id, lookBuy);
+      if (r.result === BUY_OK) {
+        purchases++;
+        if (events) events.emit('bought', lookKey(group, id), r.charged);
+        toast('Bought: ' + lookName(group, id), 2);
+      }
+      if (r.worn) {
+        lookSel = null;
+        if (events) events.emit('progress');
+      }
+      dressNow();
+      paintLooks();
+    },
+    // An optional rewarded video toward the look being tried on. Asked for by a tap here only.
+    onVideo() {
+      if (!lookSel || !game.wallet || typeof game.wallet.videoUnlock !== 'function') return paintLooks();
+      const { group, id } = lookSel, key = lookKey(group, id), name = lookName(group, id);
+      game.wallet.videoUnlock(key).then((r) => {
+        if (r === 'rewarded' && owns(wal(), key)) {
+          toast(name + ' is yours', 3);
+          if (pickLook(wal(), group, id) === 'worn' && lookSel && lookSel.group === group && lookSel.id === id) lookSel = null;
+          if (events) events.emit('progress');
+          dressNow();
+        } else if (r === 'rewarded') toast('Thanks for watching: one more toward ' + name, 2.5);
+        else if (r === 'canceled') toast('Video closed early: nothing counted', 2.5);
+        else if (r === 'limit') toast('That is all the videos for today. Points always work', 3);
+        else if (r !== 'busy' && r !== 'owned') toast('No video right now. Points always work', 2.5);
+        paintLooks();
+      });
+    },
+    onClose() { closePanel(); },
+  };
   function showPaint() {
     showCar();
     paintPanel();
@@ -473,6 +554,23 @@ export function createInteriors(game, uiRoot, opts = {}) {
   function openPanel() {
     if (!inside) return false;
     if (inside.id === 'gear') return !!(game.wallet && game.wallet.openShop && game.wallet.openShop());
+    // The clothing shop opens the wardrobe screen: outfits, hair and body, the player turned to face the camera.
+    if (inside.id === 'clothing' && opts.createWardrobe) {
+      if (!looks) looks = opts.createWardrobe(uiRoot, lookHandlers);
+      if (looks) {
+        if (!game.paused) {
+          game.paused = true;
+          pausedHere = true;
+        }
+        const w = game.player && game.player.walker;
+        if (w) faceHd = w.heading;
+        panelOpen = looksOpen = true;
+        lookSel = null;
+        if (uiRoot && uiRoot.classList) uiRoot.classList.add('rw-shoppanel');
+        paintLooks();
+        return true;
+      }
+    }
     if (!panel && opts.createPanel) panel = opts.createPanel(uiRoot, handlers);
     if (!panel) return false;
     if (inside.id === 'showroom' && !thumbs && opts.createThumbs) thumbs = opts.createThumbs(game);
@@ -491,6 +589,13 @@ export function createInteriors(game, uiRoot, opts = {}) {
     panelOpen = false;
     if (uiRoot && uiRoot.classList) uiRoot.classList.remove('rw-shoppanel');
     if (panel) panel.hide();
+    if (looksOpen) {
+      looksOpen = false;
+      lookSel = null;
+      if (looks) looks.hide();
+      const w = game.player && game.player.walker;
+      if (w) w.heading = w.pheading = faceHd; // back to the counter
+    }
     if (thumbs) thumbs.release();
     bigKey = '';
     if (pausedHere && !(game.menu && game.menu.isOpen && game.menu.isOpen())) game.paused = false;
@@ -595,7 +700,7 @@ export function createInteriors(game, uiRoot, opts = {}) {
     showCar();
     openPanel();
   });
-  if (events) events.on('progressReset', () => { dressed = ''; dress(wornOutfit(wal())); });
+  if (events) events.on('progressReset', () => { dressed = ''; lookSel = null; dress(wornOutfit(wal())); });
 
   const sys = {
     name: 'interiors',
@@ -617,6 +722,9 @@ export function createInteriors(game, uiRoot, opts = {}) {
     get mesh() { return mesh; },
     get hud() { return hud; },
     get panelOpen() { return panelOpen; },
+    /** The wardrobe screen (the clothing shop): open, its handlers for tests and scripts. */
+    get looksOpen() { return looksOpen; },
+    looks: lookHandlers,
     get visits() { return visits; },
     get purchases() { return purchases; },
     get lastCar() { return lastCar; },
@@ -755,6 +863,24 @@ export function createInteriors(game, uiRoot, opts = {}) {
       if (body && --layerT < 0) {
         layerT = 20;
         body.traverse(onRoomLayer);
+      }
+      if (body && body.visible && looksOpen) {
+        // The wardrobe screen: the player turns to the camera, which comes close on the door side and looks
+        // a little past them, so the body stands in the left half of the screen beside the sheet.
+        toLocal(inside.frame, w.x, w.z, L);
+        C.u = L.u;
+        C.v = L.v - LOOK_BACK;
+        C.y = LOOK_Y;
+        clampInside(layout, C, 0.3);
+        toWorld(inside.frame, C.u, C.v, P);
+        cam.position.set(P.x, C.y + floorY, P.z);
+        w.heading = w.pheading = Math.atan2(P.z - w.z, P.x - w.x);
+        cam.lookAt(w.x, floorY + LOOK_AT_Y, w.z);
+        const m = cam.matrixWorld && cam.updateMatrixWorld ? (cam.updateMatrixWorld(), cam.matrixWorld.elements) : null;
+        if (m) cam.lookAt(w.x + m[0] * LOOK_SIDE, floorY + LOOK_AT_Y, w.z + m[2] * LOOK_SIDE);
+        game.camHeading = Math.atan2(w.z - cam.position.z, w.x - cam.position.x);
+        if (cam.updateMatrixWorld) cam.updateMatrixWorld();
+        return;
       }
       if (body && body.visible) {
         // A room camera: high on the door side, behind the player, looking in.
