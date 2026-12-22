@@ -11,11 +11,12 @@ import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
   partsOf, kitOf, fit, statView, kitView,
 } from '../core/tuning.js';
-import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, lockText, paintRgb, paintName, lookFinish } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, TINTS, DECALS, LOOK_BUY, lookKey, lockText, paintRgb, paintName, lookFinish } from '../core/custom.js';
+import { BUY_OK } from '../core/wallet.js';
 import { encodeLook, decodeLook, lookToShare, planLook, lookMessage } from '../core/lookcode.js';
 import { loopOf } from '../core/records.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
-import { applyKit, keepKit } from '../render/tunekit.js';
+import { applyKit, keepKits } from '../render/tunekit.js';
 import { applyLook } from '../render/vehiclemats.js';
 import { UPGRADES, upgradeBar } from '../core/carcard.js';
 import {
@@ -23,7 +24,9 @@ import {
 } from '../core/tunecam.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
-const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', finish: 'Finish', wheels: 'Wheels', code: 'Look code' };
+const NAMES = { spoiler: 'Spoiler', bumper: 'Bumpers', paint: 'Paint', finish: 'Finish', wheels: 'Wheels', tint: 'Window tint', decal: 'Stripes', code: 'Look code' };
+// The free looks picked from a plain list (core/custom.js): the same ones the pause menu's Customize page offers.
+const LISTS = { tint: TINTS, decal: DECALS };
 
 export function createTuning(game, uiRoot = null, opts = {}) {
   const events = game.events;
@@ -76,6 +79,9 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   let turned = false, heldChase = false, showColor = null;
   // The look code typed or pasted (core/lookcode.js), and whether its look is on the car for a preview.
   let codeText = '', codeShown = false;
+  // A finish or a wheel that is still locked and that points can open (core/custom.js LOOK_BUY), looked at before buying; -1: none.
+  let lookDraft = -1;
+  const lookPrice = (key, i) => (game.custom && game.wallet && game.wallet.priceOf && Object.hasOwn(LOOK_BUY, key) && LOOK_BUY[key].includes(i) && !game.custom.open(key, i) ? game.wallet.priceOf(lookKey(key, i)) : 0);
   const inShowroom = () => !!(game.interiors && game.interiors.inside);
   // Only round a car that is here: the last car driven may be streets away.
   const viewOn = () => isOpen && !!carV && !carV.standIn && !carV.removed && !inShowroom()
@@ -152,7 +158,17 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     preview(plan.look.spoiler, plan.look.bumper, tunedSpec(VEHICLE_SPECS[specId], tuneFor(specId).lv).ride || 0, m);
     if (carV) carV.meshDirty = true;
   }
+  // A locked finish or wheel on the car before it is bought (hideCode puts the player's own back).
+  function showLook(key, i) {
+    const m = previewMesh();
+    if (!m) return;
+    const color = carColor();
+    applyLook(m, Object.assign(game.custom.lookFor(specId), { [key]: i }), color == null ? VEHICLE_SPECS[specId].colors[0] : color);
+    codeShown = true;
+    if (carV) carV.meshDirty = true;
+  }
   function hideCode() {
+    lookDraft = -1;
     if (!codeShown) return;
     codeShown = false;
     if (carV && carV.mesh) game.custom.apply(carV);
@@ -213,7 +229,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     };
   }
   function partList(base) {
-    return partsOf(base).concat(kitOf(base), ['paint', 'finish', 'wheels'], game.custom ? ['code'] : []);
+    return partsOf(base).concat(kitOf(base), ['paint', 'finish', 'wheels'], game.custom ? ['tint', 'decal', 'code'] : []);
   }
   function draftOf(t, part) {
     if (TUNE_STATS.includes(part)) return t.lv[part];
@@ -227,7 +243,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     const base = VEHICLE_SPECS[specId];
     const t = tuneFor(specId);
     const bal = balance();
-    const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, finish: 0, wheels: 0 };
+    const look = game.custom ? game.custom.lookFor(specId) : { paint: -1, finish: 0, wheels: 0, tint: 0, decal: 0 };
     const fin = lookFinish(look, ownPaint());
     // Each part: its icon, and its state in words (the tile shows the level pips or the choice).
     const parts = partList(base).map((id) => {
@@ -237,6 +253,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
       if (id === 'paint') return { id, name: NAMES.paint, icon, kind: 'choice', value: paintName(look.paint), state: look.paint < 0 ? 'Stock' : 'Fitted: ' + paintName(look.paint) };
       if (id === 'finish') return { id, name: NAMES.finish, icon, kind: 'choice', value: FINISHES[fin][0], state: fin ? 'Fitted: ' + FINISHES[fin][0] : 'Stock' };
       if (id === 'code') return { id, name: NAMES.code, icon, kind: 'choice', value: 'Share', state: 'share this look or load another' };
+      if (LISTS[id]) return { id, name: NAMES[id], icon, kind: 'choice', value: LISTS[id][look[id]][0], state: look[id] ? 'Fitted: ' + LISTS[id][look[id]][0] : 'Stock' };
       return { id, name: NAMES.wheels, icon, kind: 'choice', value: WHEELS[look.wheels][0], state: look.wheels ? 'Fitted: ' + WHEELS[look.wheels][0] : 'Stock' };
     });
     let detail;
@@ -270,19 +287,27 @@ export function createTuning(game, uiRoot = null, opts = {}) {
       detail = {
         kind: 'choice', name: NAMES.finish, message: 'Free, kept for every ' + base.label, action: null, bar: null, state: 'Fitted: ' + FINISHES[fin][0],
         options: FINISHES.map((f, i) => {
-          const open = !game.custom || game.custom.open('finish', i);
-          return { name: f[0], sub: open ? (fin === i ? 'Fitted' : 'Free') : lockText('finish', i), picked: fin === i, locked: !open, finish: i, color: rgb };
+          const open = !game.custom || game.custom.open('finish', i), price = open ? 0 : lookPrice('finish', i);
+          return { name: f[0], sub: open ? (fin === i ? 'Fitted' : 'Free') : (price ? fmt(price) + ' pts' : lockText('finish', i)), picked: lookDraft >= 0 ? lookDraft === i : fin === i, locked: !open && !price, finish: i, color: rgb };
         }),
       };
+      buyLook(detail, bal);
     } else if (sel === 'code') detail = codeDetail(base);
-    else {
+    else if (LISTS[sel]) {
+      const now = look[sel];
+      detail = {
+        kind: 'choice', name: NAMES[sel], message: 'Free, kept for every ' + base.label, action: null, bar: null, state: now ? 'Fitted: ' + LISTS[sel][now][0] : 'Stock',
+        options: LISTS[sel].map((o, i) => ({ name: o[0], sub: now === i ? 'Fitted' : 'Free', picked: now === i })),
+      };
+    } else {
       detail = {
         kind: 'choice', name: NAMES.wheels, message: 'Free, kept for every ' + base.label, action: null, bar: null, state: 'Fitted: ' + WHEELS[look.wheels][0],
         options: WHEELS.map((w, i) => {
-          const open = !game.custom || game.custom.open('wheels', i);
-          return { name: w[0], sub: open ? (look.wheels === i ? 'Fitted' : 'Free') : lockText('wheels', i), picked: look.wheels === i, locked: !open, rim: w[1] };
+          const open = !game.custom || game.custom.open('wheels', i), price = open ? 0 : lookPrice('wheels', i);
+          return { name: w[0], sub: open ? (look.wheels === i ? 'Fitted' : 'Free') : (price ? fmt(price) + ' pts' : lockText('wheels', i)), picked: lookDraft >= 0 ? lookDraft === i : look.wheels === i, locked: !open && !price, rim: w[1] };
         }),
       };
+      buyLook(detail, bal);
     }
     // One plain sentence of what the part changes, its icon, and what the last fit changed.
     detail.say = UPGRADES[sel].say;
@@ -291,6 +316,16 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     detail.changed = changed && changed.part === sel ? changed.text : '';
     if (detail.changed) detail.message = detail.changed;
     return { car: base.label, specId, balanceText: bal === Infinity ? '' : fmt(bal) + ' pts', parts, sel, detail };
+  }
+  // The buy button of a locked finish or wheel being looked at: medals open it for free, points open it now.
+  function buyLook(detail, bal) {
+    if (lookDraft < 0) return;
+    const price = lookPrice(sel, lookDraft), name = (sel === 'finish' ? FINISHES : WHEELS)[lookDraft][0];
+    if (!price) return;
+    const poor = price > bal;
+    detail.action = { label: poor ? 'BUY' : 'Buy ' + fmt(price), enabled: !poor };
+    detail.message = poor ? 'Not enough points (' + fmt(price) + '). ' + lockText(sel, lookDraft) + ' open it for free.'
+      : name + ' for ' + fmt(price) + ' points, or free with ' + lockText(sel, lookDraft) + '. Shown on the car.';
   }
   function paint() {
     if (panel && isOpen) panel.show(view());
@@ -324,16 +359,43 @@ export function createTuning(game, uiRoot = null, opts = {}) {
       preview(sel === 'spoiler' ? draft : t.spoiler, sel === 'bumper' ? draft : t.bumper, tunedSpec(base, t.lv).ride || 0);
     } else if (game.custom) {
       // Paint and wheels are free looks: on at once (game.custom keeps them).
-      if (sel === 'paint') game.custom.set(specId, 'paint', (i | 0) - 1);
+      hideCode();
+      if ((sel === 'finish' || sel === 'wheels') && lookPrice(sel, i | 0) > 0) {
+        // Locked, and points can open it: on the car to look at, bought with the button.
+        lookDraft = i | 0;
+        showLook(sel, lookDraft);
+      } else if (sel === 'paint') game.custom.set(specId, 'paint', (i | 0) - 1);
       else if (sel === 'finish') game.custom.setFinish(specId, i | 0, ownPaint());
-      else game.custom.set(specId, 'wheels', i | 0);
+      else game.custom.set(specId, sel, i | 0);
       if (!(game.player && game.player.vehicle)) previewMesh();
     }
     paint();
   }
+  /** Buy the locked finish or wheel looked at (the wallet's look key) and fit it. */
+  function buyDraftLook() {
+    const out = { ok: false, charged: 0, reason: 'bad' };
+    const key = sel, i = lookDraft, price = i >= 0 ? lookPrice(key, i) : 0;
+    if (!price) { out.reason = 'same'; return out; }
+    if (game.wallet.buy(lookKey(key, i)) !== BUY_OK) {
+      out.reason = 'poor';
+      toast('Not enough points', 2);
+      paint();
+      return out;
+    }
+    hideCode();
+    if (key === 'finish') game.custom.setFinish(specId, i, ownPaint()); else game.custom.set(specId, key, i);
+    if (!(game.player && game.player.vehicle)) previewMesh();
+    const name = (key === 'finish' ? FINISHES : WHEELS)[i][0];
+    out.ok = true; out.charged = price; out.reason = '';
+    changed = { part: key, bar: null, text: 'Yours now! ' + name + ' fitted, and open for every car.' };
+    toast(name + ' bought for ' + fmt(price) + ' points', 2.5);
+    paint();
+    return out;
+  }
   /** Fit the draft of the picked part. Returns the fit result. */
   function fitDraft() {
     if (sel === 'code') return loadCode();
+    if (sel === 'finish' || sel === 'wheels') return buyDraftLook();
     const t = tuneFor(specId);
     const was = Object.assign({}, t.lv), wasKit = KIT[sel] ? t[sel] : 0;
     const r = fit(t, sel, draft, spend);
@@ -462,8 +524,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
       }
     },
     render(alpha, dt) {
-      const v = game.player && game.player.vehicle;
-      if (v && v.mesh) keepKit(v.mesh);
+      keepKits();
       const cam = game.camera;
       if (!isOpen || !cam || !viewOn()) return;
       // After the chase camera has placed its frame (systems render after it).

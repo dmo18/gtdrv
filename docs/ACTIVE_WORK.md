@@ -59,6 +59,28 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   (rewarded.js LIMITS), the Test drive button (ui/shop.js, interiors.js `onTest`), `savable`
   (garage.js), `loanLimp` (vehicle.js), `loanDone` (onfoot.js), `car-sports` in wallet.js VIDEO_KEYS.
 - Not published; no version set. Open for D: which car is lent (now the Kestrel, the dearest on sale).
+## Body kits that fit, Tuning review (thread "Fix car add-on parts and customization", 2026-12-22)
+- Branch `claude/project-thread-ntq909`, built on release PR 317's head (0.58.72 bodies). Not published; goes
+  through the integration owner. D's report (0.58.71): bumpers, fins and spoilers did not connect to the car.
+- Cause: the kit was boxes placed from the body's extremes, which included the contact shadow drawn on the road
+  (same geometry, class SHADOW), and it was fitted once per car class to whichever body level was shown first
+  (the driven car swaps to the full model later). Fix: `src/render/kitfit.js` measures each body geometry (shadow
+  left out) and cuts every part to it; `tunekit.js` refits when the body geometry changes and keeps the kit of
+  cars left parked (`keepKits`). `test/kitfit.test.js` fits all 12 kits to all 33 bodies, driven and traffic level.
+- Tuning review: Window tint and Stripes were only in the pause menu (now in Tuning too); Pearl, Chrome and Gold
+  wheels had a points price and no place to buy them (now a Buy button in Tuning, shown on the car first).
+- Round 2 after D's "Looks bad. Tires are horrible too.": kit parts other than the wing blade are black trim
+  (their dark was an sRGB value used as linear, so they drew gray). Tires: `src/render/tirefit.js` swaps every
+  wheel's plain tire band for a made one (tread, grooves, sidewall, same size, never more triangles) through
+  `withTire` in `carentry.js` (drawn, authored and lab near wheels); rubber floor in `vehiclemats.js` 0.035 to 0.014
+  so tires draw black. This changes every car's wheels: visual baselines need a proposal by the integration owner.
+- Round 3 after D's "Still hexagons, not circles": the made tire is round first (`tireCut`: 32 sides at least,
+  40 to 56 where the budget has them; the lightest is 128 triangles even where the old tire was 96) and lays a
+  round lip over the rim's polygon edge. Drawn wheels +24 to 32 triangles, lab near wheels +96; the Low frame
+  measured in game stayed at 117.7k of 120k. CI budget and visual checks must confirm.
+- Open: Ghostwake has a wing of its own under the kit wing; the video route to those three looks
+  (`wallet.videoUnlock`) still has no button (ads are off). Pictures: project files `kit-fit/`.
+- Touches `src/ui/tuning.js`, `src/systems/tuning.js`, `src/render/tunekit.js` (Tuning thread's files; that work shipped in 0.58.71).
 
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,

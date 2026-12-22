@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { withTire } from '../src/render/carentry.js';
 import { VEHICLE_SPECS, createVehicle } from '../src/entities/vehicle.js';
 import { createVehicleMesh, updateVehicleMesh, setHeroDetail, labEntry, modelKey } from '../src/render/vehiclemesh.js';
 import { loadAuthored, authoredParts } from '../src/render/authored.js';
@@ -31,7 +32,7 @@ async function levelsOf(id) {
   const lamps = part(full.lamps, { lamps: true });
   return {
     spec, size: spec.length / 2 + 0.6, L,
-    ref: mergeParts([part(full.body), part(full.glass), lamps, part(full.wheel, { at })]),
+    ref: mergeParts([part(full.body), part(full.glass), lamps, part(withTire(full.wheel), { at })]),
     // The near level's glass is its own see-through mesh (0.58.51), with the
     // contact shadow (class 9) on the ground beside it: the panes only.
     near: mergeParts([part(L.near), panes(part(L.glass)), lamps, part(L.wheel, { at })]),

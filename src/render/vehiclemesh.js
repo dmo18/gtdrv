@@ -30,7 +30,7 @@ import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
 import { CLS, shellPaint, paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 
-import { specEntry, hasEntry, modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry } from './carentry.js';
+import { specEntry, hasEntry, modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry, withTire } from './carentry.js';
 export { modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry };
 
 // Underbody light (spec.glow): a soft additive pool of color on the road
@@ -155,7 +155,7 @@ export function heroEntry(spec) {
     const e = specEntry(spec);
     crumpleLamps(model.lamps, spec.length / 2);
     seatsBehindDriver(spec, model);
-    h = { body: model.body, glass: withShadow(model.glass, e.glass), lamps: model.lamps, wheel: model.wheel, authored: true };
+    h = { body: model.body, glass: withShadow(model.glass, e.glass), lamps: model.lamps, wheel: withTire(model.wheel), authored: true };
   } else {
     const { wr, tw } = wheelLayout(spec);
     const ws = wheelStyle(spec);
@@ -163,7 +163,7 @@ export function heroEntry(spec) {
     h = {
       body: buildCar(spec, true, false, 0, true).body,
       glass: e.glass, lamps: e.lamps,
-      wheel: buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, false, 20, 0, 32),
+      wheel: withTire(buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, false, 20, 0, 32)),
       authored: false,
     };
   }
@@ -368,7 +368,7 @@ export function labEntry(spec, levels = null) {
   l = {
     model,
     near: labGeometry(withoutGlass(levels.near)),
-    wheel: labGeometry(levels.wheel),
+    wheel: withTire(labGeometry(levels.wheel)),
     glass: withShadow(model.glass, e.glass),
     lamps: model.lamps,
     mid: labGeometry(glassTint(levels.mid, model.glass)),

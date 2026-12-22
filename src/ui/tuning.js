@@ -216,6 +216,8 @@ export const TUNE_ICON = {
   bumper: '<path d="M3 11h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 14h2M15 14h2M3 11l2-3h14l2 3"/>',
   paint: '<path d="M5 4h12v5H5z"/><path d="M17 6h2v5h-7v3"/><path d="M11 14h2v6h-2z"/>',
   wheels: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V4M13.9 12.6l5.7 1.9M10.1 12.6l-5.7 1.9M13.2 13.6l3.5 4.9M10.8 13.6l-3.5 4.9"/>',
+  tint: '<path d="M4 16l3-7h10l3 7z"/><path d="M8 16l2-7M12 16V9M16 16l-2-7"/>',
+  decal: '<path d="M5 4h14v16H5z"/><path d="M10 4v16M14 4v16"/>',
   code: '<path d="M4 7h16v10H4zM8 10v4M11 10v4M14 10v4M17 10v4"/>',
 };
 const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>';
