@@ -381,6 +381,22 @@ function smoothHead(nv, nt, pos16, nor8, col8, idx) {
     const eyeZone = y > -0.006 && y < 0.05 && x > 0.045;
     if ((eyeZone && ((l > 0.5 && b > 0.4) || l < 0.06)) || (r > 2.6 * g && y < -0.03 && x > 0.06)) feature[v] = 1;
   }
+  // Only the skull itself is relaxed (the largest connected piece): eyes, lids, brows and ears keep their shape.
+  const comp = new Int32Array(nv).fill(-1), size = [];
+  for (let v = 0; v < nv; v++) {
+    if (comp[v] >= 0) continue;
+    const id = size.length, stack = [v];
+    comp[v] = id;
+    let n = 0;
+    while (stack.length) {
+      const q = stack.pop();
+      n++;
+      for (const w of nb[q]) if (comp[w] < 0) { comp[w] = id; stack.push(w); }
+    }
+    size.push(n);
+  }
+  const main = size.indexOf(Math.max(...size));
+  for (let v = 0; v < nv; v++) if (comp[v] !== main) feature[v] = 2;
   // Positions: three Taubin rounds.
   const tmp = new Float32Array(nv * 3);
   const relax = (f) => {
@@ -388,7 +404,7 @@ function smoothHead(nv, nt, pos16, nor8, col8, idx) {
       const n = nb[v];
       let x = 0, y = 0, z = 0;
       for (let i = 0; i < n.length; i++) { x += pos[n[i] * 3]; y += pos[n[i] * 3 + 1]; z += pos[n[i] * 3 + 2]; }
-      const k = n.length ? f * (feature[v] ? 0.35 : 1) : 0, d = n.length || 1;
+      const k = n.length && feature[v] < 2 ? f * (feature[v] ? 0.35 : 1) : 0, d = n.length || 1;
       tmp[v * 3] = pos[v * 3] + (x / d - pos[v * 3]) * k;
       tmp[v * 3 + 1] = pos[v * 3 + 1] + (y / d - pos[v * 3 + 1]) * k;
       tmp[v * 3 + 2] = pos[v * 3 + 2] + (z / d - pos[v * 3 + 2]) * k;
@@ -499,9 +515,9 @@ const HERO_SKIN_LUM = 0.36; // the baked skin's mean luminance (0xc68e62, square
 function pedHead(L, skin, hair, beard, soft) {
   const lum = (c) => c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
   const brow = mix(mul(hair, 0.8), skin, hair[0] + hair[1] > 0.6 ? 0.3 : 0.08);
-  const lips = mix(skin, lin(soft ? 0xc0485a : 0xa84a48), soft ? 0.6 : 0.3);
+  const lips = mix(skin, lin(soft ? 0xc0485a : 0xa84a48), soft ? 0.6 : 0.42);
   const F = faceOf(L, soft);
-  const jaw = F.jaw;
+  const jaw = F.jaw, iris = lin(F.iris);
   return {
     color(c, pt) {
       const r = c[0], g = c[1], b = c[2];
@@ -513,7 +529,8 @@ function pedHead(L, skin, hair, beard, soft) {
       const eyeZone = pt.y > -0.006 && pt.y < 0.05 && pt.x > 0.045;
       if (white && eyeZone) return;
       if (dark && eyeZone) {
-        if (pt.y > 0.026 && l > 0.004) { c[0] = brow[0]; c[1] = brow[1]; c[2] = brow[2]; }
+        if (pt.y > 0.024 && l > 0.008) { c[0] = brow[0]; c[1] = brow[1]; c[2] = brow[2]; } // (the lash edge under it is darker and stays)
+        else if (l > 0.02) { c[0] = iris[0]; c[1] = iris[1]; c[2] = iris[2]; } // this person's iris
         return;
       }
       const k = Math.min(1.25, l / HERO_SKIN_LUM);
@@ -996,14 +1013,6 @@ export function buildPerson(L, far = false, crowd = false) {
         blob(bd, at + 0.009, ey + 0.001, s * 0.0335, 0.003, 0.0165, 0.0245, (nx, ny) => mix(glassCol, lin(0x8fb6c8), ny < 0 ? -ny * 0.35 : 0), B.head, { seg: 10, rows: 3, p: 3.2 });
         // The arm back to the ear.
         loop(bd, [[at + 0.006, ey + 0.008, s * 0.058], [H.x + 0.03, ey + 0.009, s * 0.079], [H.x - 0.02, ey + 0.006, s * 0.083]], 0.002, frame, B.head, 4);
-      } else {
-        // Eyes that read at a glance: a clear white, this person's iris with a pupil,
-        // a lash line (heavier on a soft build).
-        const k = F.eye;
-        blob(bd, at - 0.0035, ey, ez, 0.006, 0.0058 * k, 0.0135 * k, lin(0xe8e2d8), B.head, { seg: 8, rows: 2, p: 2.6, deform: (pt) => { pt.y += pt.z * s * 0.05; } });
-        blob(bd, at + 0.0012, ey - 0.0004, ez * 0.97, 0.0032, 0.0052 * k, 0.005 * k, lin(F.iris), B.head, { seg: 8, rows: sculpt ? 2 : 3 });
-        blob(bd, at + 0.0036, ey - 0.0004, ez * 0.97, 0.0014, 0.0024 * k, 0.0024 * k, lin(0x0a0807), B.head, { seg: 6, rows: 2 });
-        if (!sculpt) blob(bd, at - 0.001, ey + 0.0066 * k, ez, 0.0062, soft ? 0.0024 : 0.0015, 0.0142 * k, mix(lin(0x120c0a), skin, soft ? 0.1 : 0.35), B.head, { seg: 6, rows: 2, deform: (pt) => { const u = pt.z / (0.0142 * k); pt.y += pt.z * s * 0.1 - u * u * 0.0028 + (soft && u * s > 0.6 ? 0.0016 : 0); } });
       }
     }
     if (glassCol) blob(bd, headFront(H.y + 0.021, 0) + 0.0085, H.y + 0.021, 0, 0.0025, 0.003, 0.011, F.gold ? lin(0xc9a13c) : lin(0x18181c), B.head, { seg: 4, rows: 2 });
