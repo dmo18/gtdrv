@@ -35,7 +35,7 @@ export { modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry
 
 // Underbody light (spec.glow): a soft additive pool of color on the road
 // under the car. One shared texture and material per color.
-const glowMats = new Map();
+const glowMats = new Map(), glowGeos = new Map();
 function underglow(spec) {
   let m = glowMats.get(spec.glow);
   if (!m) {
@@ -57,7 +57,10 @@ function underglow(spec) {
     m = new THREE.MeshBasicMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     glowMats.set(spec.glow, m);
   }
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(spec.length * 1.15, spec.width * 1.3), m);
+  // One plane a model, shared (a plane a car was never freed: one geometry more each time the car was made).
+  let g = glowGeos.get(spec.id);
+  if (!g) glowGeos.set(spec.id, g = new THREE.PlaneGeometry(spec.length * 1.15, spec.width * 1.3));
+  const mesh = new THREE.Mesh(g, m);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.05;
   mesh.renderOrder = 2;

@@ -163,9 +163,12 @@ try {
     const mem = await page.evaluate(async (cars) => {
       const g = window.__rw, it = g.interiors, m = g.renderer.info.memory, wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const at = [];
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 4; k++) {
         it.closePanel(); await wait(100);
         at.push([m.geometries, m.textures]);
+        // Warm-up: every car's own model in before the count starts. On a slow runner a model can arrive
+        // after the first pass (a stand-in drawn meanwhile), and its one-time load looked like a leak.
+        if (k === 1) for (let i = 0; i < 300 && g.debug.modelsPending() > 0; i++) await wait(100);
         it.openPanel();
         for (const c of cars) { it.back(); it.pick(c); await wait(60); }
         it.back();
@@ -175,9 +178,9 @@ try {
       return at;
     }, ids.slice(0, 8));
     report.sizes[report.sizes.length - 1].memory = { before: mem0, closed: mem };
-    // The first pass loads each car's model once (the shared model cache, kept for the street);
-    // from then on a pass must leave nothing behind.
-    const [g1, t1] = mem[1], [gN, tN] = mem[mem.length - 1];
+    // The first two passes load each car's model once (the shared model cache, kept for the street; the
+    // second draws any model that came in late); from then on a pass must leave nothing behind.
+    const [g1, t1] = mem[2], [gN, tN] = mem[mem.length - 1];
     check(gN <= g1 && tN <= t1, `${w}x${h}: repeated browsing frees its pictures (after warm-up: geometries ${g1} -> ${gN}, textures ${t1} -> ${tN})`);
     // The fuel gauge on the street (a stand-in reserve with the economy's view() shape), at four levels.
     await page.evaluate(() => { const g = window.__rw; g.interiors.closePanel(); g.interiors.leave(); });
