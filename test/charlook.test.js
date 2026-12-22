@@ -80,7 +80,7 @@ test('wardrobe: prices follow the rule and every sold look has an optional video
   // Story outfits are never sold and never opened by a video.
   for (const k of GRANT_ONLY) assert.ok(!VIDEO_KEYS.includes(k) && !(k in PRICES), k);
   // Video progress on the new keys survives a save.
-  assert.equal(sanitizeAds({ unlock: { 'outfit-flamingo': 1, 'outfit-bowling': 1 } }, VIDEO_KEYS).unlock['outfit-flamingo'], 1);
+  assert.equal(sanitizeAds({ unlock: { 'outfit-varsity': 1, 'outfit-bowling': 1 } }, VIDEO_KEYS).unlock['outfit-varsity'], 1);
   assert.equal(sanitizeAds({ unlock: { 'outfit-bowling': 1 } }, VIDEO_KEYS).unlock['outfit-bowling'], undefined);
 });
 
@@ -92,7 +92,7 @@ test('wardrobe: a free or owned look goes on at a tap; one to buy is tried on, t
   assert.equal(pickLook(w, 'build', 'athletic'), 'worn');
   assert.equal(pickLook(w, 'hair', 'teal'), 'try');
   assert.equal(w.body.hair, 'blonde', 'a dyed color not owned is not worn');
-  assert.equal(pickLook(w, 'outfit', 'aloha'), 'try');
+  assert.equal(pickLook(w, 'outfit', 'tiedye'), 'try');
   assert.equal(w.outfit, '');
   assert.equal(pickLook(w, 'outfit', 'bowling'), '', 'a story outfit not earned cannot be tried on');
   assert.equal(pickLook(w, 'outfit', 'nope'), '');
@@ -101,23 +101,23 @@ test('wardrobe: a free or owned look goes on at a tap; one to buy is tried on, t
   assert.equal(lookKey('style', 'afro'), '');
   assert.equal(lookKey('outfit', 'nope'), null);
   // Not enough points: nothing changes.
-  assert.equal(buyLook(w, 0, 'outfit', 'blacktie').result, BUY_POOR);
+  assert.equal(buyLook(w, 0, 'outfit', 'rodeo').result, BUY_POOR);
   assert.equal(w.outfit, '');
-  assert.equal(wearLook(w, 'outfit', 'blacktie'), false);
+  assert.equal(wearLook(w, 'outfit', 'rodeo'), false);
   // Enough: charged once, worn, and a second buy charges nothing.
   const total = 20000, before = balance(w, total);
-  const r = buyLook(w, total, 'outfit', 'aloha');
-  assert.deepEqual(r, { result: BUY_OK, charged: PRICES['outfit-aloha'], worn: true });
-  assert.equal(w.outfit, 'aloha');
-  assert.equal(balance(w, total), before - PRICES['outfit-aloha']);
-  buyLook(w, total, 'outfit', 'aloha');
-  assert.equal(balance(w, total), before - PRICES['outfit-aloha']);
+  const r = buyLook(w, total, 'outfit', 'tiedye');
+  assert.deepEqual(r, { result: BUY_OK, charged: PRICES['outfit-tiedye'], worn: true });
+  assert.equal(w.outfit, 'tiedye');
+  assert.equal(balance(w, total), before - PRICES['outfit-tiedye']);
+  buyLook(w, total, 'outfit', 'tiedye');
+  assert.equal(balance(w, total), before - PRICES['outfit-tiedye']);
   const h = buyLook(w, total, 'hair', 'teal');
   assert.equal(h.result, BUY_OK);
   assert.equal(w.body.hair, 'teal');
   assert.equal(wornLook(w, 'hair'), 'teal');
   // The body choices are never charged.
-  assert.equal(balance(w, total), before - PRICES['outfit-aloha'] - PRICES['hair-teal']);
+  assert.equal(balance(w, total), before - PRICES['outfit-tiedye'] - PRICES['hair-teal']);
   // The street clothes come back for free.
   assert.equal(pickLook(w, 'outfit', 'street'), 'worn');
   assert.equal(w.outfit, '');
@@ -135,18 +135,18 @@ test('wardrobe: the screen shows three tabs, prices, what is worn, and a video o
   assert.equal(v.action.show, false);
   assert.equal(v.video, null);
   // Trying on one the player cannot afford: the price, the gap, and the video path.
-  v = wardrobeView(w, 0, 'outfits', { group: 'outfit', id: 'flamingo' }, offer);
-  const line = v.groups[0].lines.find((l) => l.id === 'flamingo');
+  v = wardrobeView(w, 0, 'outfits', { group: 'outfit', id: 'varsity' }, offer);
+  const line = v.groups[0].lines.find((l) => l.id === 'varsity');
   assert.ok(line.picked && line.poor && !line.owned);
   assert.equal(v.action.show, true);
   assert.equal(v.action.enabled, false);
   assert.match(v.action.label, /^Need .* more$/);
-  assert.deepEqual(v.video, { have: 0, need: VIDEO_UNLOCK['outfit-flamingo'] });
-  assert.match(v.message, /Flamingo suit: 6,000 points, or 2 videos/);
-  ads.unlock['outfit-flamingo'] = 1;
-  assert.deepEqual(wardrobeView(w, 0, 'outfits', { group: 'outfit', id: 'flamingo' }, offer).video, { have: 1, need: 2 });
+  assert.deepEqual(v.video, { have: 0, need: VIDEO_UNLOCK['outfit-varsity'] });
+  assert.match(v.message, /Varsity jacket: 6,000 points, or 2 videos/);
+  ads.unlock['outfit-varsity'] = 1;
+  assert.deepEqual(wardrobeView(w, 0, 'outfits', { group: 'outfit', id: 'varsity' }, offer).video, { have: 1, need: 2 });
   // No provider (a browser, offline, the testing profile): no video, points still work.
-  v = wardrobeView(w, 99999, 'outfits', { group: 'outfit', id: 'flamingo' }, null);
+  v = wardrobeView(w, 99999, 'outfits', { group: 'outfit', id: 'varsity' }, null);
   assert.equal(v.video, null);
   assert.equal(v.action.enabled, true);
   assert.equal(v.action.label, 'Buy 6,000');

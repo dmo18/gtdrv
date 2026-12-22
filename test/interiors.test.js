@@ -400,7 +400,7 @@ test('system: the wardrobe screen tries on, buys with points or an optional vide
   assert.equal(view.tab, 'outfits');
   assert.equal(view.video, null, 'no video where none can play');
   // An outfit to buy is tried on, not worn; closing puts the owned clothes back.
-  it.looks.onPick('outfit', 'aloha');
+  it.looks.onPick('outfit', 'tiedye');
   assert.equal(dressed.at(-1).shirt, 0x19c3c0);
   assert.equal(it.outfit, 'street');
   assert.equal(view.action.show, true);
@@ -434,7 +434,7 @@ test('system: the wardrobe screen tries on, buys with points or an optional vide
   g.adDay = () => 100;
   createWallet(g);
   it.looks.onTab('outfits');
-  it.looks.onPick('outfit', 'flamingo');
+  it.looks.onPick('outfit', 'varsity');
   assert.deepEqual(view.video, { have: 0, need: 2 });
   const spent = g.progress.wallet.spent;
   it.looks.onVideo();
@@ -443,26 +443,27 @@ test('system: the wardrobe screen tries on, buys with points or an optional vide
   assert.equal(it.outfit, 'street');
   it.looks.onVideo();
   await new Promise((ok) => setTimeout(ok, 0));
-  assert.equal(it.outfit, 'flamingo');
-  assert.equal(dressed.at(-1).shirt, 0xff7aa2);
-  assert.equal(dressed.at(-1).hairStyle, 'afro', 'the haircut stays under the new clothes');
+  assert.equal(it.outfit, 'varsity');
+  assert.equal(dressed.at(-1).shirt, 0x2b1550);
+  assert.equal(dressed.at(-1).hair, 0x19c3c0, 'the hair color stays under the new clothes');
+  assert.equal(dressed.at(-1).gear, 'varsity');
   assert.equal(g.progress.wallet.spent, spent, 'a video charges no points');
   assert.equal(g.ads.shown.length, 2);
   // A video closed early counts nothing; the testing profile is never shown one.
   g.ads = createFakeAds(['canceled']);
-  it.looks.onPick('outfit', 'blacktie');
+  it.looks.onPick('outfit', 'rodeo');
   it.looks.onVideo();
   await new Promise((ok) => setTimeout(ok, 0));
-  assert.equal(g.progress.ads.unlock['outfit-blacktie'], undefined);
-  assert.equal(it.outfit, 'flamingo');
+  assert.equal(g.progress.ads.unlock['outfit-rodeo'], undefined);
+  assert.equal(it.outfit, 'varsity');
   g.testMode = true;
-  it.looks.onPick('outfit', 'blacktie');
+  it.looks.onPick('outfit', 'rodeo');
   assert.equal(view.video, null);
   g.testMode = false;
   // Everything survives a save and a load.
   it.pauseKey();
   const back = sanitizeProgress(JSON.parse(JSON.stringify(g.progress)));
-  assert.equal(back.wallet.outfit, 'flamingo');
+  assert.equal(back.wallet.outfit, 'varsity');
   assert.deepEqual(back.wallet.body, { skin: 'tone4', hair: 'teal', style: 'afro', build: 'athletic' });
-  assert.equal(back.ads.unlock['outfit-flamingo'], 2);
+  assert.equal(back.ads.unlock['outfit-varsity'], 2);
 });

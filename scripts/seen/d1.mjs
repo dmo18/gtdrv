@@ -6,7 +6,7 @@
 //     (the fist's world position moves a quarter turn at full lock), driving
 //     60 m at 25 mph in first person, pictures straight and in a turn;
 //   - on foot: the eye at 1.62 m (bob 3.5 cm at most), the player's own
-//     body hidden, 100 m walked in first person, picture;
+//     head hidden (the body is drawn without it), 100 m walked in first person, picture;
 //   - the saved choice (settings.firstPerson) and that it holds across
 //     getting out and in; tap again -> third person, body shown;
 //   - draw calls and triangles in first person.
@@ -28,7 +28,7 @@ export async function run(h) {
     const g = window.__rw, f = g.chase.getFirst();
     return {
       first: g.chase.isFirstPerson(), view: g.chase.getView(), saved: g.progress.settings.firstPerson === true,
-      interior: !!f.interior, personVisible: g.personMesh.visible, y: g.camera.position.y, near: g.camera.near, mode: g.player.mode,
+      interior: !!f.interior, personVisible: g.personMesh.visible && !(g.personMesh.userData.person.head.scale.x < 0.01), y: g.camera.position.y, near: g.camera.near, mode: g.player.mode,
     };
   });
   // The VIEW button in the opened fan: size, on screen, clear of its neighbors.
@@ -105,7 +105,7 @@ export async function run(h) {
       }
     }
     src.moveY = src.throttle = 0;
-    return { dist, steps, minY, maxY, visible: g.personMesh.visible, first: g.chase.isFirstPerson() };
+    return { dist, steps, minY, maxY, visible: g.personMesh.visible && !(g.personMesh.userData.person.head.scale.x < 0.01), first: g.chase.isFirstPerson() };
   }, route.filter((p, i) => i > 0 && Math.hypot(p.x - route[0].x, p.z - route[0].z) <= meters + 5));
   await h.steps(20, 5);
   await h.shot('foot-walked');

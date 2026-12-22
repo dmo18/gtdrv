@@ -81,15 +81,16 @@ export const PRICES = {
   'outfit-track': minutes(8),
   'outfit-linen': minutes(10),
   'outfit-gala': minutes(15),
-  // More looks (owner request 2026-12-22): points, or optional videos (VIDEO_KEYS).
-  'outfit-aloha': minutes(10),
-  'outfit-stripes': minutes(10),
-  'outfit-lifeguard': minutes(10),
-  'outfit-neon': minutes(12),
-  'outfit-haze': minutes(12),
-  'outfit-yacht': minutes(20),
-  'outfit-flamingo': minutes(24),
-  'outfit-blacktie': minutes(30),
+  // Streetwear looks (owner request 2026-12-22): points, or optional videos (VIDEO_KEYS).
+  'outfit-tiedye': minutes(10),
+  'outfit-bighoodie': minutes(12),
+  'outfit-flames': minutes(10),
+  'outfit-allstar': minutes(10),
+  'outfit-hoops': minutes(12),
+  'outfit-gameday': minutes(15),
+  'outfit-tracksuit': minutes(15),
+  'outfit-rodeo': minutes(20),
+  'outfit-varsity': minutes(24),
   // Dyed hair colors (core/charlook.js; every natural color, haircut, build and skin tone is free).
   'hair-teal': minutes(5),
   'hair-coral': minutes(5),
@@ -114,7 +115,7 @@ export const VIDEO_KEYS = [
   // The player's looks (owner request 2026-12-22: character skins, "more videos"): every outfit the
   // clothing shop sells and the dyed hair colors. Story outfits stay story rewards.
   'outfit-beach', 'outfit-deco', 'outfit-night', 'outfit-track', 'outfit-linen', 'outfit-gala',
-  'outfit-aloha', 'outfit-stripes', 'outfit-lifeguard', 'outfit-neon', 'outfit-haze', 'outfit-yacht', 'outfit-flamingo', 'outfit-blacktie',
+  'outfit-tiedye', 'outfit-bighoodie', 'outfit-flames', 'outfit-allstar', 'outfit-hoops', 'outfit-gameday', 'outfit-tracksuit', 'outfit-rodeo', 'outfit-varsity',
   'hair-teal', 'hair-coral', 'hair-sunset', 'hair-violet', 'hair-platinum',
 ];
 export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, Math.max(1, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12))]));

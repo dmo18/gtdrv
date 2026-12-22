@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLIPS, POSE_KEYS, makePose, makeAnim, stepAnim, poseOf, clipFor, cycleLength, walkClip, runClip, idleClip, sitClip, getinClip, blendPose } from '../src/core/pedanim.js';
 import { createPersonMesh, updatePersonMesh, personPose, setPersonCheap, personGeometry, resolveLook, PERSON_PALETTES, PERSON_LOD_M } from '../src/render/personmesh.js';
-import { createCrowd, CROWD_PARTS, CROWD_PART_TRIANGLES } from '../src/render/crowd.js';
+import { createCrowd, CROWD_TRIANGLES, CROWD_TEXELS, CROWD_REGION, CROWD_PALETTE, CROWD_HAIR_SHAPE } from '../src/render/crowd.js';
 
 const TAU = Math.PI * 2;
 const finite = (o) => POSE_KEYS.every((k) => Number.isFinite(o[k]));
@@ -137,10 +137,13 @@ test('skinned person: sit lowers the body, the Low tier draws the coarse body up
   assert.equal(P.lod.levels[1].distance, PERSON_LOD_M);
 });
 
-test('crowd: forty people are one instanced mesh, 13 parts each, finite matrices', () => {
+test('crowd: forty people are one draw of one shared skinned figure, at most 500 triangles each, finite data', () => {
   const c = createCrowd(40);
-  assert.ok(c.mesh.isInstancedMesh);
-  assert.equal(c.mesh.geometry.index.count / 3, CROWD_PART_TRIANGLES);
+  assert.ok(c.mesh.isMesh && !c.mesh.isInstancedMesh && c.mesh.geometry.isInstancedBufferGeometry, 'one mesh, drawn once per person');
+  assert.ok(CROWD_TRIANGLES > 300 && CROWD_TRIANGLES <= 500, 'triangles per person: ' + CROWD_TRIANGLES);
+  assert.equal(c.mesh.geometry.attributes.position.count, CROWD_TRIANGLES * 3);
+  assert.equal(c.texture.image.width, CROWD_TEXELS);
+  assert.equal(c.texture.image.height, 40);
   c.begin();
   const meshes = PERSON_PALETTES.map((p) => createPersonMesh(p));
   for (let i = 0; i < 40; i++) {
@@ -151,30 +154,73 @@ test('crowd: forty people are one instanced mesh, 13 parts each, finite matrices
   assert.equal(c.add(0, 0, 0, 0, personPose(meshes[0], {}), meshes[0].userData.person.look), false);
   c.end();
   assert.equal(c.people, 40);
-  assert.equal(c.mesh.count, 40 * CROWD_PARTS);
-  assert.ok(c.mesh.count * CROWD_PART_TRIANGLES <= 40 * 500);
-  const M = c.mesh.instanceMatrix.array;
-  for (let i = 0; i < c.mesh.count * 16; i++) assert.ok(Number.isFinite(M[i]));
-  // The first person's parts stay within a person-sized box around its place.
-  for (let k = 0; k < CROWD_PARTS; k++) {
-    const x = M[k * 16 + 12], y = M[k * 16 + 13], z = M[k * 16 + 14];
-    assert.ok(Math.abs(x) < 1 && Math.abs(z) < 1 && y > -0.1 && y < 2, `part ${k}: ${x}, ${y}, ${z}`);
-  }
+  assert.equal(c.mesh.geometry.instanceCount, 40);
+  assert.ok(c.mesh.visible);
+  const D = c.texture.image.data;
+  for (let i = 0; i < D.length; i++) assert.ok(Number.isFinite(D[i]));
   c.begin();
   c.end();
-  assert.equal(c.mesh.count, 0);
+  assert.equal(c.mesh.geometry.instanceCount, 0);
+  assert.equal(c.mesh.visible, false);
 });
 
-test('crowd: a page that starts on Low makes coarser parts, the default stays', async () => {
-  const { setCrowdDetail, CROWD_PART_TRIANGLES_LOW } = await import('../src/render/crowd.js');
-  setCrowdDetail(true);
-  const low = createCrowd(12);
-  setCrowdDetail(false);
-  const full = createCrowd(12);
-  assert.equal(low.mesh.geometry.index.count / 3, CROWD_PART_TRIANGLES_LOW);
-  assert.equal(full.mesh.geometry.index.count / 3, CROWD_PART_TRIANGLES);
-  assert.ok(low.mesh.geometry.attributes.color, 'vertex colors for the shared program');
-  assert.ok(CROWD_PART_TRIANGLES_LOW < CROWD_PART_TRIANGLES);
+test('crowd: the far figure is the near body (same bones, same pose, one smooth surface)', () => {
+  const c = createCrowd(4);
+  const g = c.mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal, A = g.attributes.pjA;
+  // The rest figure: a standing person's box, unit normals, every bone and region in range.
+  let top = 0, wide = 0;
+  const regions = new Set();
+  for (let i = 0; i < pos.count; i++) {
+    const hairPiece = A.getW(i) > 11.5;
+    if (!hairPiece) {
+      top = Math.max(top, pos.getY(i));
+      wide = Math.max(wide, Math.abs(pos.getZ(i)));
+      assert.ok(pos.getY(i) > -0.02 && Math.abs(pos.getX(i)) < 0.4);
+      regions.add(A.getW(i));
+    }
+    assert.ok(Math.abs(Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)) - 1) < 1e-3);
+    assert.ok(A.getX(i) >= 0 && A.getX(i) <= 10 && A.getY(i) >= 0 && A.getY(i) <= 10 && A.getZ(i) >= 0 && A.getZ(i) <= 1);
+  }
+  assert.ok(top > 1.6 && top < 1.9, 'head height ' + top);
+  assert.ok(wide > 0.2 && wide < 0.45, 'shoulder half width ' + wide);
+  for (const r of Object.values(CROWD_REGION)) if (r !== CROWD_REGION.hair) assert.ok(regions.has(r), 'region ' + r + ' has triangles');
+  // A triangle is one region: a hem is a clean line.
+  for (let t = 0; t < pos.count; t += 3) assert.ok(A.getW(t) === A.getW(t + 1) && A.getW(t) === A.getW(t + 2));
+
+  const D = c.texture.image.data;
+  const by = (test) => createPersonMesh(PERSON_PALETTES.find(test));
+  const stand = (m, w = {}) => { c.begin(); c.add(3, 0, -2, 0, personPose(m, w), m.userData.person.look); c.end(); };
+  const col = (name) => { const k = (CROWD_PALETTE + CROWD_REGION[name]) * 4; return [D[k], D[k + 1], D[k + 2]]; };
+  // The bones are the near body's own (personmesh.js poseBones): the root bone's row holds the place.
+  const tee = by((p) => p.outfit === 'tee' && !p.legs && p.hairStyle === 'short');
+  stand(tee);
+  assert.ok(Math.abs(D[3] - 3) < 1e-6 && Math.abs(D[11] + 2) < 1e-6, 'the body bone carries the person to its place');
+  const still = Array.from(D.subarray(0, 11 * 12));
+  stand(tee, { moving: true, speed: 1.4, stride: 1.1 });
+  let moved = 0;
+  for (let i = 0; i < still.length; i++) moved = Math.max(moved, Math.abs(still[i] - D[i]));
+  assert.ok(moved > 0.05, 'a walking pose moves the bones');
+  // A tee: shirt on the chest and upper arms, skin forearms, trousers to the shoes.
+  stand(tee);
+  assert.deepEqual(col('chest'), col('upperArm'));
+  assert.deepEqual(col('forearm'), col('head'));
+  assert.deepEqual(col('thigh'), col('shin'));
+  assert.notDeepEqual(col('chest'), col('thigh'));
+  // A sun hat is a wide brim; short hair is not.
+  const hairW = D[(CROWD_HAIR_SHAPE + 1) * 4 + 1];
+  stand(by((p) => p.hairStyle === 'sunhat'));
+  assert.ok(D[(CROWD_HAIR_SHAPE + 1) * 4 + 1] > hairW * 1.5);
+  // A two-piece: its top on the chest, skin belly and legs, its bottom on the hips.
+  stand(by((p) => p.outfit === 'bikini'));
+  assert.deepEqual(col('belly'), col('head'));
+  assert.deepEqual(col('thigh'), col('head'));
+  assert.notDeepEqual(col('chest'), col('head'));
+  assert.notDeepEqual(col('pelvis'), col('head'));
+  // A sundress: the dress to the thighs, bare arms and shins.
+  stand(by((p) => p.outfit === 'sundress'));
+  assert.deepEqual(col('thigh'), col('chest'));
+  assert.deepEqual(col('upperArm'), col('head'));
+  assert.deepEqual(col('shin'), col('head'));
 });
 
 test('beach city looks: zones, swimwear, prints, hats, accessories; a pooled figure re-dresses cleanly', async () => {
@@ -314,4 +360,44 @@ test('each walker has its own gait, the same every run, within natural limits', 
   const a = poseOf(Object.assign(makeAnim(0.1), { move: 1, phase: 1 }), makePose());
   const b = poseOf(Object.assign(makeAnim(0.6), { move: 1, phase: 1 }), makePose());
   assert.notEqual(a.armL.toFixed(3), b.armL.toFixed(3));
+});
+
+test('eye level: the hero\'s own body loses its head, turns with the look and its hands rise into view at a run', async () => {
+  const { eyeBody, EYE_BACK, updatePersonMesh } = await import('../src/render/personmesh.js');
+  const { makeAnim, stepAnim, poseOf, makePose } = await import('../src/core/pedanim.js');
+  const pose = (eye, speed) => {
+    const S = makeAnim(0.3);
+    S.hero = true;
+    S.eye = eye;
+    const w = { moving: speed > 0, speed, stride: 0, heading: 0, pheading: 0 };
+    for (let i = 0; i < 240; i++) { w.stride = (w.stride + (speed / 60 / 1.5) * Math.PI * 2) % (Math.PI * 2); stepAnim(S, w, 1 / 60); }
+    return poseOf(S, makePose());
+  };
+  // Standing: the arms as in the chase view (nothing waved in front of the eye), the head's own turns dropped.
+  const still = pose(true, 0), stillChase = pose(false, 0);
+  assert.equal(still.armL, stillChase.armL);
+  assert.equal(still.elbowR, stillChase.elbowR);
+  assert.equal(still.headYaw, 0);
+  // Running: the forearms carry higher than in the chase view, within a jog's range; the chest more upright.
+  const run = pose(true, 5), runChase = pose(false, 5);
+  assert.ok(run.armL + run.armR > runChase.armL + runChase.armR);
+  assert.ok(run.elbowL > 1.2 && run.elbowL < 2.2);
+  assert.ok(pose(true, 1.4).elbowL > pose(false, 1.4).elbowL, 'a walk bends the elbows more than in the chase view');
+  assert.ok(Math.abs(run.lean) < Math.abs(runChase.lean));
+  for (const k of POSE_KEYS) assert.ok(Number.isFinite(run[k]), k);
+
+  const m = createPersonMesh(PERSON_PALETTES[0]);
+  const P = m.userData.person;
+  const w = { x: 10, z: 5, px: 10, pz: 5, heading: 0, pheading: 0, moving: false, speed: 0, stride: 0 };
+  updatePersonMesh(m, w, 1);
+  eyeBody(m, true, Math.PI / 2); // looking toward +z while the body faced +x
+  assert.ok(P.head.scale.x < 0.01, 'the head is out of the view');
+  assert.ok(Math.abs(m.rotation.y + Math.PI / 2) < 1e-9, 'the body turns with the look');
+  assert.ok(Math.abs(m.position.x - 10) < 1e-9 && Math.abs(m.position.z - (5 - EYE_BACK)) < 1e-9, 'the body stands behind the eye');
+  assert.equal(P.anim.eye, true);
+  updatePersonMesh(m, w, 1);
+  eyeBody(m, false, 0);
+  assert.equal(P.head.scale.x, 1);
+  assert.equal(P.anim.eye, false);
+  assert.ok(Math.abs(m.position.z - 5) < 1e-9);
 });

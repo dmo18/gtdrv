@@ -104,15 +104,17 @@ export const OUTFITS = [
   { id: 'track', name: 'Track suit', look: { shirt: 0xc21f1f, trousers: 0xc21f1f, outfit: 'hoodie', hairStyle: 'cap', hat: 0xf0f0ee } },
   { id: 'linen', name: 'Linen', look: { shirt: 0xf2efe4, trousers: 0xc9b48a, outfit: 'long', hairStyle: 'cap', hat: 0xd8c79a } },
   { id: 'gala', name: 'Gala suit', look: { shirt: 0x1f2a44, trousers: 0x1f2a44, outfit: 'jacket', inner: 0xf4f4f0 } },
-  // More looks (owner request 2026-12-22), in the brand's turquoise, coral, sunset orange, yellow and deep purple.
-  { id: 'aloha', name: 'Aloha shirt', look: { shirt: 0x19c3c0, trousers: 0xf3ead8, outfit: 'tee', camp: true, inner: 0xfff6e8, pattern: 'floral', accent: 0xff5e5b, accent2: 0xffd23f, legs: 'shorts', shoes: 0xf6f4ef, shades: 0x15161a } },
-  { id: 'stripes', name: 'Sunset stripes', look: { shirt: 0xff8a2b, trousers: 0x2b1550, outfit: 'tee', pattern: 'stripes', accent: 0xffd23f, legs: 'shorts', shoes: 0xf6f4ef } },
-  { id: 'lifeguard', name: 'Lifeguard', look: { shirt: 0xff5e5b, trousers: 0xffd23f, outfit: 'tank', legs: 'shorts', shoes: 0xf6f4ef, shades: 0x15161a } },
-  { id: 'neon', name: 'Neon runner', look: { shirt: 0xb8e05a, trousers: 0x1b1b20, outfit: 'hoodie', legs: 'shorts', shoes: 0xff5e5b } },
-  { id: 'haze', name: 'Purple haze', look: { shirt: 0x2b1550, trousers: 0x1b1b20, outfit: 'hoodie', hairStyle: 'cap', hat: 0xffd23f, shoes: 0xf6f4ef } },
-  { id: 'yacht', name: 'Yacht whites', look: { shirt: 0xf4f2ec, trousers: 0xf4f2ec, outfit: 'long', hairStyle: 'cap', hat: 0x1f2a44, shoes: 0xf6f4ef } },
-  { id: 'flamingo', name: 'Flamingo suit', look: { shirt: 0xff7aa2, trousers: 0xff7aa2, outfit: 'jacket', inner: 0xfff6e8, shoes: 0xf6f4ef } },
-  { id: 'blacktie', name: 'Black tie', look: { shirt: 0x121318, trousers: 0x121318, outfit: 'jacket', inner: 0xf4f4f0, tie: 0x8a1f2a } },
+  // Streetwear (owner 2026-12-22: fun, American, the TikTok generation). `gear` names the set render/persongear.js
+  // draws (prints, hats, loose fits); a hat outfit wears a short cut under it.
+  { id: 'tiedye', name: 'Tie-dye & bucket hat', look: { shirt: 0x19c3c0, trousers: 0x6f93c4, outfit: 'tee', legs: 'shorts', accent: 0xffffff, shoes: 0xf6f4ef, hat: 0xf4f2ec, hairStyle: 'buzz', chain: 0xf0c048, gear: 'tiedye' } },
+  { id: 'bighoodie', name: 'Big smiley hoodie', look: { shirt: 0xff5e5b, trousers: 0x4a5640, outfit: 'hoodie', accent: 0x19c3c0, accent2: 0xffd23f, shoes: 0xf6f4ef, hairStyle: 'beanie', hat: 0x1b1b20, gear: 'bighoodie' } },
+  { id: 'flames', name: 'Flame tee', look: { shirt: 0x16181d, trousers: 0x1b1b20, outfit: 'tee', legs: 'shorts', accent: 0xff5e1a, accent2: 0xffd23f, shoes: 0xff5e5b, gear: 'flames' } },
+  { id: 'allstar', name: 'All-star tee', look: { shirt: 0x1f2a6b, trousers: 0xd8262e, outfit: 'tee', legs: 'shorts', accent: 0xffffff, accent2: 0xffffff, shoes: 0xf6f4ef, gear: 'allstar' } },
+  { id: 'hoops', name: 'Hoops jersey 18', look: { shirt: 0x19c3c0, trousers: 0x19c3c0, outfit: 'tank', legs: 'shorts', accent: 0xff5e5b, accent2: 0xffffff, shoes: 0xff5e5b, gear: 'hoops' } },
+  { id: 'gameday', name: 'Game day jersey', look: { shirt: 0xff8a2b, trousers: 0x3a5a8a, outfit: 'tee', accent: 0xffffff, accent2: 0xffffff, shoes: 0xf6f4ef, hat: 0x2b1550, hairStyle: 'buzz', gear: 'gameday' } },
+  { id: 'tracksuit', name: 'Blackout tracksuit', look: { shirt: 0x1b1b20, trousers: 0x1b1b20, outfit: 'long', accent: 0xffffff, shoes: 0xf6f4ef, hat: 0x1b1b20, hairStyle: 'buzz', gear: 'tracksuit' } },
+  { id: 'rodeo', name: 'Rodeo', look: { shirt: 0xc8372d, trousers: 0x2c4a70, outfit: 'dress', accent: 0x1b1b20, shoes: 0x6a4428, hat: 0xe8d6a0, hairStyle: 'buzz', gear: 'rodeo' } },
+  { id: 'varsity', name: 'Varsity jacket', look: { shirt: 0x2b1550, trousers: 0x3a5a8a, outfit: 'jacket', inner: 0xf4f2ec, accent: 0xffd23f, accent2: 0xf4f0e4, shoes: 0xf6f4ef, hat: 0x2b1550, hairStyle: 'buzz', gear: 'varsity' } },
 ];
 // Story outfits (docs/DESIGN_PLAY.md 3.3): handed over by a mission, worn at
 // once, never sold (wallet.js GRANT_ONLY); changed at a safehouse door or at
