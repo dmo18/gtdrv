@@ -553,6 +553,12 @@ def details(body):
         pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.07, zn + 0.01, lya, lyb, 0.018, 12, 6)
         pocket(body, 'grille_pk', 'gloss_black', 1, zn - 0.2, zn + 0.0, L(-0.4, -0.44), L(0.4, 0.44), 0.05, 25, 6, False)
         pocket(body, 'intake_pk', 'gloss_black', 1, 0.47, 0.58, L(-0.5, -0.46), L(0.5, 0.46), 0.05, 25, 4, False)
+    elif face == 'wide':
+        # modern American sedan: a broad grille almost the width of the nose,
+        # thin lamps tucked into its top corners, the mouth merged into it
+        lya, lyb = C(0.56), C(0.8)
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.06, zn + 0.008, lya, lyb, 0.016, 12, 4)
+        pocket(body, 'grille_pk', 'gloss_black', 1, 0.5, zn - 0.02, L(-0.54, -0.5), L(0.54, 0.5), 0.05, 31, 8, False)
     elif face == 'lightbar':
         # midsize: one connected light bar across the nose that thickens into
         # the lamp units at the ends, a wide low mouth (no upright grille)
@@ -620,6 +626,13 @@ def details(body):
             zb = zn - 0.17 + 0.045 * k
             out.append(panel('slat', 'chrome' if k == 3 else 'alu_dark', bvh, 1, zb, zb + 0.008, C(-0.39), C(0.39), 0.03, 23, 1, False))
         out.append(panel('ibar', 'alu_dark', bvh, 1, 0.515, 0.525, C(-0.46), C(0.46), 0.03, 23, 1, False))
+    elif face == 'wide':
+        glow.append(panel('drl', 'head', bvh, 1, zn - 0.006, zn + 0.0, C(0.57), C(0.79), 0.003, 12, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.05, zn - 0.014, C(0.6), C(0.78), 0.004, 6, 1))
+        nb = 6
+        for k in range(nb):                 # fine horizontal bars, chrome frame top and bottom
+            zb = 0.515 + (zn - 0.06 - 0.515) * k / (nb - 1)
+            out.append(panel('slat', 'chrome' if k in (0, nb - 1) else 'alu_dark', bvh, 1, zb, zb + 0.01, C(-0.5), C(0.5), 0.03, 25, 1, False))
     elif face == 'lightbar':
         glow.append(panel('drl', 'head', bvh, 1, zn - 0.009, zn - 0.001, lambda t: 0.012, lambda t: 0.79, 0.003, 30, 1))
         glow.append(panel('lamp', 'head', bvh, 1, zn - 0.046, zn - 0.022, C(0.58), C(0.78), 0.004, 6, 1))
@@ -878,7 +891,7 @@ def build_body(upto='C', keep_hi=False):
             yy = min(1.0, abs(y) / HW) if SMOOTH_ENDS else y / HW
             if x > 1.8:
                 band = sm(0.3, 1.0, z) if SMOOTH_ENDS else sm(0.6, 0.86, z)
-                v.co.x -= 0.16 * sm(2.0, 2.7, x) * yy ** 2 + float(os.environ.get('RAKE', T.get('rake', 0.15))) * band * sm(2.2, 2.7, x)
+                v.co.x -= T.get('sweep', 0.16) * sm(2.0, 2.7, x) * yy ** 2 + float(os.environ.get('RAKE', T.get('rake', 0.15))) * band * sm(2.2, 2.7, x)
             if x < -1.9:
                 band = sm(0.4, 1.25, z) if SMOOTH_ENDS else sm(0.7, 1.2, z)
                 v.co.x += 0.22 * sm(-1.9, -2.7, x) * yy ** 2 + 0.12 * band * sm(-2.2, -2.7, x)

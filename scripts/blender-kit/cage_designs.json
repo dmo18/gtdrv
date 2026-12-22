@@ -359,8 +359,8 @@
     "spec": "midsize",
     "frame": {
       "ws": [
-        1.35,
-        0.15
+        1.2,
+        0.05
       ],
       "bl": [
         -0.75,
@@ -368,13 +368,13 @@
       ],
       "roof": 1.68,
       "belt": [
-        1.08,
-        0.08
+        0.99,
+        0.05
       ],
-      "flare": 0.18,
+      "flare": 0.24,
       "noseLift": 0.2,
       "tailLift": 0.2,
-      "beltDrop": 0.09,
+      "beltDrop": 0.06,
       "hoodDroop": 0.05,
       "stations": [
         -2.64,
@@ -426,7 +426,8 @@
       "creaseFade": 1.9,
       "capCrease": 0.0,
       "rake": 0.22,
-      "fenderRun": 0.55
+      "fenderRun": 0.55,
+      "sweep": 0.06
     },
     "final": {
       "length": 4.9,
@@ -618,8 +619,8 @@
     "spec": "convertible",
     "frame": {
       "ws": [
-        1.35,
-        0.2
+        1.2,
+        0.1
       ],
       "bl": [
         -1.0,
@@ -627,13 +628,13 @@
       ],
       "roof": 1.68,
       "belt": [
-        1.08,
-        0.08
+        0.99,
+        0.05
       ],
-      "flare": 0.18,
+      "flare": 0.24,
       "noseLift": 0.2,
       "tailLift": 0.2,
-      "beltDrop": 0.09,
+      "beltDrop": 0.06,
       "hoodDroop": 0.05,
       "seams": [
         0.9,
@@ -702,7 +703,8 @@
       "creaseFade": 1.9,
       "capCrease": 0.0,
       "rake": 0.22,
-      "fenderRun": 0.55
+      "fenderRun": 0.55,
+      "sweep": 0.06
     },
     "final": {
       "length": 4.95,
@@ -800,8 +802,8 @@
     "spec": "taxi",
     "frame": {
       "ws": [
-        1.35,
-        0.15
+        1.2,
+        0.05
       ],
       "bl": [
         -1.0,
@@ -809,13 +811,13 @@
       ],
       "roof": 1.68,
       "belt": [
-        1.06,
-        0.06
+        0.99,
+        0.05
       ],
-      "flare": 0.18,
+      "flare": 0.24,
       "noseLift": 0.2,
       "tailLift": 0.2,
-      "beltDrop": 0.09,
+      "beltDrop": 0.06,
       "hoodDroop": 0.05,
       "stations": [
         -2.64,
@@ -853,7 +855,7 @@
         -1.6,
         0.6
       ],
-      "face": "grille",
+      "face": "wide",
       "tail": "twin",
       "roofSign": true,
       "checker": [
@@ -868,7 +870,8 @@
       "creaseFade": 1.9,
       "capCrease": 0.0,
       "rake": 0.22,
-      "fenderRun": 0.55
+      "fenderRun": 0.55,
+      "sweep": 0.06
     },
     "final": {
       "length": 5.1,
