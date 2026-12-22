@@ -372,7 +372,7 @@
         0.03
       ],
       "flare": 0.2,
-      "noseLift": 0.06,
+      "noseLift": 0.12,
       "tailLift": 0.1,
       "beltDrop": 0.06,
       "hoodDroop": 0.02,
@@ -425,13 +425,15 @@
       "tailTaperFrom": -2.3,
       "creaseFade": 1.9,
       "capCrease": 0.0,
-      "rake": 0.22,
+      "rake": -0.04,
       "fenderRun": 0.55,
       "sweep": 0.06,
       "shoulderCrease": 1.0,
       "beltCrease": 0.9,
       "dome": 0.0,
-      "tumble": 0.6
+      "tumble": 0.6,
+      "chinTuck": 0.24,
+      "tailTuck": 0.16
     },
     "final": {
       "length": 4.9,
@@ -636,7 +638,7 @@
         0.03
       ],
       "flare": 0.2,
-      "noseLift": 0.06,
+      "noseLift": 0.12,
       "tailLift": 0.1,
       "beltDrop": 0.06,
       "hoodDroop": 0.02,
@@ -706,13 +708,15 @@
       "tailTaperFrom": -2.3,
       "creaseFade": 1.9,
       "capCrease": 0.0,
-      "rake": 0.22,
+      "rake": -0.04,
       "fenderRun": 0.55,
       "sweep": 0.06,
       "shoulderCrease": 1.0,
       "beltCrease": 0.9,
       "dome": 0.0,
-      "tumble": 0.6
+      "tumble": 0.6,
+      "chinTuck": 0.24,
+      "tailTuck": 0.16
     },
     "final": {
       "length": 4.95,
@@ -823,7 +827,7 @@
         0.03
       ],
       "flare": 0.2,
-      "noseLift": 0.06,
+      "noseLift": 0.12,
       "tailLift": 0.1,
       "beltDrop": 0.06,
       "hoodDroop": 0.02,
@@ -877,13 +881,15 @@
       "tailTaperFrom": -2.3,
       "creaseFade": 1.9,
       "capCrease": 0.0,
-      "rake": 0.22,
+      "rake": -0.04,
       "fenderRun": 0.55,
       "sweep": 0.06,
       "shoulderCrease": 1.0,
       "beltCrease": 0.9,
       "dome": 0.0,
-      "tumble": 0.6
+      "tumble": 0.6,
+      "chinTuck": 0.24,
+      "tailTuck": 0.16
     },
     "final": {
       "length": 5.1,

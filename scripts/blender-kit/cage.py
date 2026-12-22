@@ -556,8 +556,8 @@ def details(body):
     elif face == 'wide':
         # modern American sedan: a broad grille almost the width of the nose,
         # thin lamps tucked into its top corners, the mouth merged into it
-        lya, lyb = C(0.56), C(0.8)
-        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.06, zn + 0.008, lya, lyb, 0.016, 12, 4)
+        lya, lyb = C(0.54), C(0.8)
+        pocket(body, 'lamp_pk', 'gloss_black', 1, zn - 0.075, zn + 0.008, lya, lyb, 0.016, 12, 4)
         pocket(body, 'grille_pk', 'gloss_black', 1, 0.5, zn - 0.02, L(-0.54, -0.5), L(0.54, 0.5), 0.05, 31, 8, False)
     elif face == 'lightbar':
         # midsize: one connected light bar across the nose that thickens into
@@ -628,7 +628,7 @@ def details(body):
         out.append(panel('ibar', 'alu_dark', bvh, 1, 0.515, 0.525, C(-0.46), C(0.46), 0.03, 23, 1, False))
     elif face == 'wide':
         glow.append(panel('drl', 'head', bvh, 1, zn - 0.006, zn + 0.0, C(0.57), C(0.79), 0.003, 12, 1))
-        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.05, zn - 0.014, C(0.6), C(0.78), 0.004, 6, 1))
+        glow.append(panel('lamp', 'head', bvh, 1, zn - 0.064, zn - 0.012, C(0.59), C(0.785), 0.004, 6, 2))
         nb = 6
         for k in range(nb):                 # fine horizontal bars, chrome frame top and bottom
             zb = 0.515 + (zn - 0.06 - 0.515) * k / (nb - 1)
@@ -892,9 +892,13 @@ def build_body(upto='C', keep_hi=False):
             if x > 1.8:
                 band = sm(0.3, 1.0, z) if SMOOTH_ENDS else sm(0.6, 0.86, z)
                 v.co.x -= T.get('sweep', 0.16) * sm(2.0, 2.7, x) * yy ** 2 + float(os.environ.get('RAKE', T.get('rake', 0.15))) * band * sm(2.2, 2.7, x)
+                # chinTuck: pull the lower nose back instead, an upright face
+                # with its top edge leading (no rounded chin pushed forward)
+                v.co.x -= T.get('chinTuck', 0.0) * (1 - sm(0.3, 0.75, z)) * sm(2.1, 2.7, x)
             if x < -1.9:
                 band = sm(0.4, 1.25, z) if SMOOTH_ENDS else sm(0.7, 1.2, z)
                 v.co.x += 0.22 * sm(-1.9, -2.7, x) * yy ** 2 + 0.12 * band * sm(-2.2, -2.7, x)
+                v.co.x += T.get('tailTuck', 0.0) * (1 - sm(0.35, 0.8, z)) * sm(-2.1, -2.7, x)
         if sx2 is None:
             xs = [v.co.x for v in ob.data.vertices]
             sx2 = LEN / (max(xs) - min(xs))
