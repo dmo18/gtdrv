@@ -107,7 +107,7 @@ export const OUTFITS = [
   // Streetwear (owner 2026-12-22: fun, American, the TikTok generation). `gear` names the set render/persongear.js
   // draws (prints, hats, loose fits); a hat outfit wears a short cut under it.
   { id: 'tiedye', name: 'Tie-dye & bucket hat', look: { shirt: 0x19c3c0, trousers: 0x6f93c4, outfit: 'tee', legs: 'shorts', accent: 0xffffff, shoes: 0xf6f4ef, hat: 0xf4f2ec, hairStyle: 'buzz', chain: 0xf0c048, gear: 'tiedye' } },
-  { id: 'bighoodie', name: 'Big smiley hoodie', look: { shirt: 0xff5e5b, trousers: 0x4a5640, outfit: 'hoodie', accent: 0x19c3c0, accent2: 0xffd23f, shoes: 0xf6f4ef, hairStyle: 'beanie', hat: 0x1b1b20, gear: 'bighoodie' } },
+  { id: 'bighoodie', name: 'Big smiley hoodie', look: { shirt: 0xff5e5b, trousers: 0x4a5640, outfit: 'hoodie', accent: 0x19c3c0, accent2: 0xffd23f, shoes: 0xf6f4ef, gear: 'bighoodie' } },
   { id: 'flames', name: 'Flame tee', look: { shirt: 0x16181d, trousers: 0x1b1b20, outfit: 'tee', legs: 'shorts', accent: 0xff5e1a, accent2: 0xffd23f, shoes: 0xff5e5b, gear: 'flames' } },
   { id: 'allstar', name: 'All-star tee', look: { shirt: 0x1f2a6b, trousers: 0xd8262e, outfit: 'tee', legs: 'shorts', accent: 0xffffff, accent2: 0xffffff, shoes: 0xf6f4ef, gear: 'allstar' } },
   { id: 'hoops', name: 'Hoops jersey 18', look: { shirt: 0x19c3c0, trousers: 0x19c3c0, outfit: 'tank', legs: 'shorts', accent: 0xff5e5b, accent2: 0xffffff, shoes: 0xff5e5b, gear: 'hoops' } },
