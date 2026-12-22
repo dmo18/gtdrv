@@ -28,7 +28,7 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30139,
+   "tris": 30140,
    "draws": 5,
    "size": [
     4.993,
@@ -51,7 +51,7 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30139,
+   "tris": 30140,
    "draws": 5,
    "size": [
     4.993,
@@ -74,7 +74,7 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30139,
+   "tris": 30140,
    "draws": 5,
    "size": [
     4.993,
@@ -97,7 +97,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8734,
+   "tris": 8815,
    "draws": 5,
    "size": [
     4.993,
@@ -120,7 +120,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8734,
+   "tris": 8815,
    "draws": 5,
    "size": [
     4.993,
@@ -143,7 +143,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8734,
+   "tris": 8815,
    "draws": 5,
    "size": [
     4.993,
@@ -166,7 +166,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 14126,
+   "tris": 14207,
    "draws": 6,
    "size": [
     4.993,
@@ -189,7 +189,7 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16745,
+   "tris": 16798,
    "draws": 10,
    "size": [
     4.993,
@@ -213,10 +213,10 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29521,
+   "tris": 30014,
    "draws": 5,
    "size": [
-    4.961,
+    4.96,
     1.38,
     1.88
    ],
@@ -236,10 +236,10 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29521,
+   "tris": 30014,
    "draws": 5,
    "size": [
-    4.961,
+    4.96,
     1.38,
     1.88
    ],
@@ -259,10 +259,10 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 29521,
+   "tris": 30014,
    "draws": 5,
    "size": [
-    4.961,
+    4.96,
     1.38,
     1.88
    ],
@@ -282,12 +282,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7714,
+   "tris": 8126,
    "draws": 5,
    "size": [
-    4.961,
+    4.96,
     1.38,
-    1.879
+    1.878
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -305,12 +305,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7714,
+   "tris": 8126,
    "draws": 5,
    "size": [
-    4.961,
+    4.96,
     1.38,
-    1.879
+    1.878
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -328,12 +328,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 7714,
+   "tris": 8126,
    "draws": 5,
    "size": [
-    4.961,
+    4.96,
     1.38,
-    1.879
+    1.878
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -351,12 +351,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 13106,
+   "tris": 13518,
    "draws": 6,
    "size": [
-    4.961,
+    4.96,
     1.38,
-    1.879
+    1.878
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -374,12 +374,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16292,
+   "tris": 16094,
    "draws": 10,
    "size": [
-    4.961,
+    4.96,
     1.38,
-    1.879
+    1.878
    ],
    "materials": [
     "MeshPhysicalMaterial",
