@@ -140,7 +140,7 @@ try {
     zip.includes('flag-001.jpg') && zip.includes('flag-002.jpg') && zip.includes(Buffer.from([255, 216, 255])),
   'Report downloads two numbered game screenshots and session details in one ZIP');
   await page.evaluate(() => window.__rw.menu.close());
-  await graphicsRun(page, check);
+  await graphicsRun(page, check, { fixedWork: true });
   if (process.argv.includes('--extra')) {
     // The extra checks start on the procedural island (?map=island).
     await page.goto(`http://127.0.0.1:${port}/?autostart&map=island`);

@@ -688,7 +688,10 @@ function tileMeshPlan(M) {
 export function buildRealCity(city, collision, opts = {}) {
   const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
   // The clock the draw-time slices are budgeted by (game.js workNow); `now` stays the page's, for the stats.
-  const workNow = typeof opts.now === 'function' ? opts.now : now;
+  const pageWork = typeof opts.now === 'function' ? opts.now : now;
+  // A test may swap in a work counter for a while (stream.setWorkClock: the smoke's 80 m/s probe measures
+  // which tile is ready when, not the runner's speed; D 2026-12-22). null gives back the page's clock.
+  let workNow = pageWork;
   const tStart = now();
   const group = new THREE.Group();
   group.name = 'city';
@@ -1765,7 +1768,7 @@ export function buildRealCity(city, collision, opts = {}) {
     cacheLimits.keepR = o && o.keepR > 0 ? o.keepR : 0;
     applyCacheLimits();
   }
-  ud.stream = { update, prime, flush, reset, setCacheLimits, cacheLimits: () => cacheLimits, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
+  ud.stream = { setWorkClock: (fn) => { workNow = typeof fn === 'function' ? fn : pageWork; }, update, prime, flush, reset, setCacheLimits, cacheLimits: () => cacheLimits, propBreak, setTreeBatch, nearMask, heldCount: () => held.length, trees: () => trees, tileJob, stats, lotStats, tiles, tileOf, NX, NZ, LOD, lotShapes: () => lotLayer.count(), lotLayer: () => lotLayer };
 
   // Start: the tiles round the spawn point. opts.startNear: only those
   // within this distance (m; a negative one: none, the caller builds
