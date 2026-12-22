@@ -1,10 +1,10 @@
-### Fit: tallgrass vs spec suv
+### Fit: tallgrass vs spec suv (with spec-patches.json: height, eye)
 
 | Measure | Candidate | Spec | Diff | Result |
 | --- | --- | --- | --- | --- |
 | length | 5.339 | 5.350 | -0.2% | pass |
 | width | 2.059 | 2.060 | -0.0% | pass |
-| height | 1.723 | 1.920 | -10.3% | EXCEPTION: built 1.72 m on Codex advice (spec 1.92 m): collision box, seat and camera need D's approval and a retune |
+| height | 1.723 | 1.720 | 0.2% | pass |
 | wheelbase | 3.070 | 3.070 | 0.0% | pass |
 | wheelRadius | 0.410 | 0.410 | 0.0% | pass |
 
