@@ -13,7 +13,7 @@ import { createVehicleMesh, updateVehicleMesh } from '../src/render/vehiclemesh.
 import { CLS } from '../src/render/vehiclemats.js';
 import {
   carGeometry, measureCabin, eyePoint, hoodPoint, inCabin, buildInterior, attachInterior, frontShell, interiorLayout,
-  pointTri, bodyClearance, EYE_DEFAULTS, WHEEL_MAX_DEG, COCKPIT_FOV_H, cockpitFov, LOOKS, lookOf, paintAtlas, DIAL,
+  pointTri, bodyClearance, EYE_DEFAULTS, WHEEL_MAX_DEG, COCKPIT_FOV_H, cockpitFov, LOOKS, lookOf, paintAtlas, DIAL, SCHEMES, schemeOf,
 } from '../src/render/carinterior.js';
 
 // A motorcycle has no cabin, dashboard or hood: the rider's eye is the spec's (chasecam.js syncFirst; test/bikes.test.js).
@@ -139,6 +139,21 @@ test('dash skin: one smooth surface from the driver door, across the car, to the
     assert.ok(zMin < -(s.hwBelt - 0.02) && zMax > s.hwBelt - 0.02, `${id}: the skin reaches both doors (${zMin.toFixed(2)} to ${zMax.toFixed(2)})`);
     assert.ok(xMin < eye.x, `${id}: the door tops run back past the driver`);
     for (let i = 0; i < nor.count; i++) assert.ok(Math.abs(vn.fromBufferAttribute(nor, i).length() - 1) < 1e-3, `${id}: unit normals`);
+  }
+});
+
+test('trim schemes: one per body kind, every scheme with the same keys and a dark dash top', () => {
+  assert.equal(schemeOf(VEHICLE_SPECS.sedan), 'classic');
+  assert.equal(schemeOf(VEHICLE_SPECS.sports), 'sport');
+  assert.equal(schemeOf(VEHICLE_SPECS.suv), 'trail');
+  assert.equal(schemeOf(VEHICLE_SPECS.pickup), 'trail');
+  assert.equal(schemeOf(VEHICLE_SPECS.van), 'work');
+  assert.equal(schemeOf(VEHICLE_SPECS.schoolbus), 'work');
+  for (const [name, sc] of Object.entries(SCHEMES)) {
+    for (const k of ['top', 'upper', 'piping', 'pillar', 'liner', 'lower', 'lowerDark', 'door', 'mark']) assert.equal(typeof sc[k], 'number', `${name}.${k}`);
+    // A pale dash top mirrors in the windshield: keep it under a third gray.
+    const c = new THREE.Color(sc.top);
+    assert.ok(Math.max(c.r, c.g, c.b) < 0.1, `${name}: dark dash top`);
   }
 });
 

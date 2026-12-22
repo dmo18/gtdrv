@@ -695,12 +695,25 @@ const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
 // Interior colors (original, no brand marks): a two-tone cabin, charcoal
 // upper and warm gray lower.
-const COL = {
-  top: 0x2f3034, upper: 0x37383d, lower: 0x77705f, lowerDark: 0x5c574b, accent: 0xa9adb3, seam: 0x1c1c1e, stitch: 0xd8d2c4,
+const BASE_COL = {
+  top: 0x3a3c42, upper: 0x45474d, piping: 0xb9bcc0, lower: 0x77705f, lowerDark: 0x5c574b, accent: 0xa9adb3, seam: 0x1c1c1e, stitch: 0xd8d2c4,
   binnacle: 0x1d1e21, pillar: 0x6c6860, liner: 0xa8a399, door: 0x6f6a62, doorTop: 0x2c2d30, trim: 0x3d3e42,
   seat: 0x34312e, seatSide: 0x403c37, floor: 0x1e1e1e, console: 0x2b2c30, knob: 0x8d9095, chrome: 0xb9bcc0,
   mirror: 0xa8b8c6, mirrorSky: 0xc4dcf0, mirrorLow: 0x6f7f8e, mirrorFrame: 0x18191b, trimBand: 0x8e9196, bezel: 0x141518, rim: 0x4b4744, spoke: 0x3a3b3f, hub: 0x26272a, mark: 0xc9b48a,
 };
+// Trim schemes by body kind (original, no brand marks): the rolled pad
+// round the cockpit, its piping, the pillar and headliner cloth, the lower
+// face and the wheel's center mark. The dash top stays dark in all of them
+// (a pale top mirrors in the windshield).
+export const SCHEMES = {
+  classic: { top: 0x3a3c42, upper: 0x7a5538, piping: 0xeadfc6, pillar: 0x8f897d, liner: 0xb3ada2, lower: 0x735035, lowerDark: 0x4e3826, door: 0x735035, mark: 0xeadfc6 },
+  sport: { top: 0x2b2c30, upper: 0x303136, piping: 0xff5a45, pillar: 0x3b3b40, liner: 0x4a4a50, lower: 0x34353a, lowerDark: 0x26272a, door: 0x34353a, mark: 0xff5a45, accent: 0xc9ccd1 },
+  trail: { top: 0x43423f, upper: 0xa89a80, piping: 0xe8842c, pillar: 0x9c978c, liner: 0xb5b0a5, lower: 0x9a8d75, lowerDark: 0x685f4f, door: 0x9a8d75, mark: 0xe8842c },
+  work: { top: 0x45484d, upper: 0x5a5e64, piping: 0x9a9da2, pillar: 0x7e8186, liner: 0xa3a5a8, lower: 0x6c6f74, lowerDark: 0x4d5055, door: 0x6c6f74, mark: 0x9a9da2 },
+};
+const SCHEME_OF = { coupe: 'sport', suv: 'trail', crossover: 'trail', pickup: 'trail', van: 'work', truck: 'work', bus: 'work' };
+export const schemeOf = (spec) => SCHEME_OF[spec && spec.body] || 'classic';
+const colorsOf = (lay) => ({ ...BASE_COL, ...SCHEMES[lay.scheme] });
 
 // Where the parts sit for one cabin and eye (car local). Exported for the
 // tests (wheel, cluster, header).
@@ -749,7 +762,7 @@ export function interiorLayout(cab, eye, spec = cab.spec) {
   const hd = Math.max(0.32, Math.min(1.4, cab.rfX - eye.x));
   const headerX = eye.x + hd, headerY = eye.y + hd * tan(lk.header);
   return {
-    look: lk, s, hw, gX, gY, lipD, lipY, lipAng, headerX, headerY,
+    look: lk, scheme: schemeOf(spec), s, hw, gX, gY, lipD, lipY, lipAng, headerX, headerY,
     dashW: Math.min(hw, cab.hwBase + 0.02),
     wheelX, wheelY, wheelR: R, rimR: lk.rimR, tilt: t,
     clusterX, clusterY, clusterW, clusterH,
@@ -757,7 +770,7 @@ export function interiorLayout(cab, eye, spec = cab.spec) {
 }
 
 function buildShell(cab, eye, lay) {
-  const k = new Kit();
+  const k = new Kit(), COL = colorsOf(lay);
   const { s, hw, look: lk } = lay;
   const ex = eye.x, ey = eye.y, ez = eye.z;
   const gX = lay.gX, gY = lay.gY;
@@ -816,13 +829,16 @@ function buildShell(cab, eye, lay) {
     }
     r[1] = [(O[0] + r[2][0]) / 2, Math.max(O[1], r[2][1]) * 0.5 + (O[1] + r[2][1]) * 0.25 + 0.01, (O[2] + r[2][2]) / 2];
     r.splice(5, 0, r[4]); r.splice(7, 0, r[6]); // the accent line under the brow has its own colors
+    // Piping where the dash top meets the pad: a thin cord between points 2 and 3.
+    const cord = [mix(r[2][0], r[3][0], 0.22), mix(r[2][1], r[3][1], 0.22) + 0.002, mix(r[2][2], r[3][2], 0.22)];
+    r.splice(3, 0, r[2], cord, cord);
     // The band, face and knee roll hang under the edge, and under the hood's
     // chin where that dips lower (a bus dash sweeps a long way).
-    const band = pt(0.004, Math.min(-0.064, r[11][1] - 0.022 - I[1]));
+    const band = pt(0.004, Math.min(-0.064, r[14][1] - 0.022 - I[1]));
     const faceY = Math.min(I[1] - mix(lk.face, 0.25, f), band[1] - 0.05);
     const kneeY = Math.min(faceY - 0.05, Math.max(floorKnee, faceY - 0.3));
     const fa = mix(-0.03, 0.012, f), ka = mix(-0.24, 0.012, f);
-    r.push(r[11], band, band, [I[0] + n[0] * fa, faceY, I[2] + n[1] * fa], [I[0] + n[0] * ka, mix(kneeY, floor, f), I[2] + n[1] * ka]);
+    r.push(r[14], band, band, [I[0] + n[0] * fa, faceY, I[2] + n[1] * fa], [I[0] + n[0] * ka, mix(kneeY, floor, f), I[2] + n[1] * ka]);
     return r;
   };
   const rows = [];
@@ -836,11 +852,11 @@ function buildShell(cab, eye, lay) {
   };
   const doorEnd = (sg) => station([rearX, belt, sg * zo], [rearX, belt - 0.006, sg * zin], [0, -sg], 1, null);
   rows.push(doorEnd(-1));
-  for (const deg of [90, 67.5, 45, 22.5]) rows.push(corner(-1, zsL, deg));
+  for (const deg of [90, 60, 30]) rows.push(corner(-1, zsL, deg));
   {
     const keys = [zc0 - SH, zc0 - SH / 2, zc0, zc1, zc1 + 0.04, sc.z0 - 0.03, sc.z0, sc.z1, sc.z1 + 0.03, sc.z1 + 0.03 + SHR / 3, sc.z1 + 0.03 + (SHR * 2) / 3, sc.z1 + 0.03 + SHR].filter((z) => z > -zsL + 0.02 && z < zsR - 0.02);
     const zl = [-zsL, zsR, ...keys];
-    const NU = 11;
+    const NU = 9;
     for (let i = 1; i < NU; i++) {
       const z = -zsL + ((zsL + zsR) * i) / NU;
       if (!zl.some((q) => Math.abs(q - z) < 0.03)) zl.push(z);
@@ -848,13 +864,14 @@ function buildShell(cab, eye, lay) {
     zl.sort((p, q) => p - q);
     for (const z of zl) rows.push(station([gX, gY, z], [lipX(z), lay.lipY(z), z], [-1, 0], 0, z));
   }
-  for (const deg of [22.5, 45, 67.5, 90]) rows.push(corner(1, zsR, deg));
+  for (const deg of [30, 60, 90]) rows.push(corner(1, zsR, deg));
   rows.push(doorEnd(1));
   k.loft(rows, [
-    { hex: COL.top, shade: 0.72, uv: G }, { hex: COL.top, shade: 1.0, uv: G }, { hex: COL.top, shade: 1.15, uv: G },
-    { hex: COL.upper, shade: 1.4 }, { hex: COL.upper, shade: 1.1 },
+    { hex: COL.top, shade: 1.3, uv: G }, { hex: COL.top, shade: 0.95, uv: G }, { hex: COL.top, shade: 0.85, uv: G },
+    { hex: COL.piping, shade: 1.3, cut: 'soft' }, { hex: COL.piping, shade: 1.3 }, { hex: COL.upper, shade: 1.0, cut: 'soft', uv: G },
+    { hex: COL.upper, shade: 1.35, uv: G }, { hex: COL.upper, shade: 0.95, uv: G },
     { hex: COL.accent, shade: 1.3, cut: 'soft' }, { hex: COL.accent, shade: 1.0 }, { hex: COL.upper, shade: 0.6, cut: 'soft' },
-    { hex: COL.bezel, shade: 0.7 }, { hex: COL.bezel, shade: 1.0 }, { hex: COL.binnacle, shade: 0.9 }, { hex: COL.upper, shade: 0.9 },
+    { hex: COL.bezel, shade: 0.7 }, { hex: COL.bezel, shade: 1.0 }, { hex: COL.binnacle, shade: 0.9 }, { hex: COL.upper, shade: 0.8 },
     { hex: COL.trimBand, shade: 1.15, cut: 'soft' }, { hex: COL.trimBand, shade: 0.95 },
     { hex: COL.lower, shade: 1.0, cut: 'soft', uv: G }, { hex: COL.lower, shade: 0.9, uv: G }, { hex: COL.lowerDark, shade: 0.75, uv: G },
   ]);
@@ -957,8 +974,8 @@ function buildShell(cab, eye, lay) {
   k.bar([hx + 0.03, hy + 0.012, 0], [mx + 0.012, my + 0.012, 0], [0, 0, 1], 0.016, 0.014, COL.mirrorFrame);
   // Housing with rounded corners, the glass a hair proud of it: sky at
   // the top fading down, as a mirror shows the rear window.
-  k.pill([mx, my, 0], u, Y, w, 0.15 * ms, 0.05 * ms, 0.028, COL.mirrorFrame, COL.mirrorFrame, COL.mirrorFrame, 12);
-  k.pill([mx + w[0] * 0.002, my, w[2] * 0.002], u, Y, w, 0.134 * ms, 0.036 * ms, 0.002, COL.mirrorSky, COL.mirrorLow, COL.mirrorFrame, 12, 4);
+  k.pill([mx, my, 0], u, Y, w, 0.15 * ms, 0.05 * ms, 0.028, COL.mirrorFrame, COL.mirrorFrame, COL.mirrorFrame, 10);
+  k.pill([mx + w[0] * 0.002, my, w[2] * 0.002], u, Y, w, 0.134 * ms, 0.036 * ms, 0.002, COL.mirrorSky, COL.mirrorLow, COL.mirrorFrame, 10, 4);
   // ---- seats: the driver's cushion, the passenger's seat, a rear bench.
   k.begin('seats');
   const seat = (sx0, sz, sw, own) => {
@@ -985,27 +1002,31 @@ function buildShell(cab, eye, lay) {
 // The steering wheel in its own frame: rim in the xy plane, +z toward
 // the driver. Three spokes (four on buses and trucks), a padded hub.
 function buildWheel(lay) {
-  const k = new Kit();
+  const k = new Kit(), COL = colorsOf(lay);
   const R = lay.wheelR, r = lay.rimR, four = lay.look.spokes === 4;
   k.begin('rim');
-  k.torus(R, r, 36, 6, COL.rim, { half: 0.09, hex: COL.mark }, UV.grain);
+  k.torus(R, r, 32, 6, COL.rim, { half: 0.09, hex: COL.mark }, UV.grain);
   k.begin('spokes');
   // Four spokes on big wheels in a low pair and a near level pair: the
   // upper half stays open so the gauges show through it (spokes at 45
-  // degrees crossed both dials).
+  // degrees crossed both dials). Each spoke is a blade that widens into
+  // the hub, with a satin inlay and (level spokes) a dark switch pad.
   const angs = four ? [-0.2, Math.PI + 0.2, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5] : [-0.12, Math.PI + 0.12, -Math.PI / 2];
   for (const a of angs) {
     const c = Math.cos(a), s = Math.sin(a);
-    const wide = !four && a === -Math.PI / 2;
-    k.bar([c * 0.05, s * 0.05, 0.018], [c * (R - r * 0.6), s * (R - r * 0.6), 0], [0, 0, 1], wide ? 0.075 : 0.06, 0.016, COL.spoke, wide ? 0.05 : 0.036);
-    // A thin bright edge along the spoke's top face.
-    k.bar([c * 0.055, s * 0.055, 0.027], [c * (R - r * 1.2), s * (R - r * 1.2), 0.012], [0, 0, 1], 0.006, 0.003, COL.chrome);
+    const down = !four && a === -Math.PI / 2, level = Math.abs(s) < 0.3;
+    const r0 = 0.045, r1 = R - r * 0.5;
+    k.bar([c * r0, s * r0, 0.02], [c * r1, s * r1, 0.002], [0, 0, 1], down ? 0.085 : 0.095, 0.02, COL.spoke, down ? 0.045 : 0.05);
+    k.bar([c * (r0 + 0.045), s * (r0 + 0.045), 0.0285], [c * (r1 - 0.012), s * (r1 - 0.012), 0.0125], [0, 0, 1], down ? 0.02 : 0.016, 0.002, COL.accent, down ? 0.012 : 0.01);
+    if (level) k.obox(c * (r0 + 0.035), s * (r0 + 0.035) + 0.0, 0.027, [c, s, 0], [-s, c, 0], Z, 0.04, 0.05, 0.006, COL.bezel, 'W');
   }
   k.begin('hub');
-  // Hub: a rounded pad (elliptic on cars), a ring around it, the column.
-  const px = four ? 0.06 : 0.072, py = four ? 0.06 : 0.058;
-  k.cyl(0, 0, -0.005, 0.03, px, py, 16, COL.hub);
-  k.cyl(0, 0, 0.03, 0.046, px * 0.86, py * 0.84, 16, COL.spoke, true, 1.1);
+  // Hub: a soft pad (wider than tall on cars) with a bright ring mark, the column behind.
+  const px = four ? 0.066 : 0.082, py = four ? 0.066 : 0.064;
+  k.cyl(0, 0, -0.005, 0.026, px, py, 18, COL.spoke, false);
+  k.cyl(0, 0, 0.026, 0.04, px * 0.9, py * 0.88, 18, COL.hub, true, 1.25);
+  k.cyl(0, 0, 0.04, 0.043, 0.02, 0.02, 12, COL.mark, true, 1.2);
+  k.cyl(0, 0, 0.043, 0.0445, 0.0135, 0.0135, 12, COL.hub, true, 1.1);
   k.cyl(0, 0, -0.16, -0.005, 0.035, 0.035, 8, COL.seam, false);
   k.end();
   return k;
