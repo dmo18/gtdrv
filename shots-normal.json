@@ -213,12 +213,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30881,
+   "tris": 30377,
    "draws": 5,
    "size": [
     5.11,
     1.61,
-    1.85
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -236,12 +236,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30881,
+   "tris": 30377,
    "draws": 5,
    "size": [
     5.11,
     1.61,
-    1.85
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -259,12 +259,12 @@
    "level": "near-full",
    "source": "generated-full",
    "heroOn": true,
-   "tris": 30881,
+   "tris": 30377,
    "draws": 5,
    "size": [
     5.11,
     1.61,
-    1.85
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -282,12 +282,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8450,
+   "tris": 8308,
    "draws": 5,
    "size": [
     5.11,
     1.61,
-    1.849
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -305,12 +305,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8450,
+   "tris": 8308,
    "draws": 5,
    "size": [
     5.11,
     1.61,
-    1.849
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -328,12 +328,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 8450,
+   "tris": 8308,
    "draws": 5,
    "size": [
     5.11,
     1.61,
-    1.849
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -351,12 +351,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 9311,
+   "tris": 9169,
    "draws": 6,
    "size": [
     5.11,
     1.61,
-    1.849
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
@@ -374,12 +374,12 @@
    "level": "near",
    "source": "generated-lod",
    "heroOn": false,
-   "tris": 16023,
+   "tris": 16415,
    "draws": 10,
    "size": [
     5.11,
     1.61,
-    1.849
+    1.848
    ],
    "materials": [
     "MeshPhysicalMaterial",
