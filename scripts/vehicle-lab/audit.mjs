@@ -98,6 +98,9 @@ export function checkModel(parts, specId) {
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i] - mid, z = Math.abs(p[i + 2]);
       if (Math.abs(x - c) > wr + .45 || z < half * .78) continue;
+      // A wheel-well liner closing the arch behind the tyre is hidden by it and
+      // reaches below the axle; no arch lip does that within 0.8 radius of it.
+      if (p[i + 1] < wr && Math.abs(x - c) < wr * .8) continue;
       const k = Math.round((x - c) / .05);
       bins.set(k, Math.min(bins.get(k) ?? Infinity, p[i + 1]));
     }

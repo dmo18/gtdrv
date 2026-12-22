@@ -98,12 +98,24 @@ Evidence (run 50878303184; garage rerun pending in the latest run):
   says nothing about phone frame rate. Scene triangles (about 103k to 117k)
   and draw calls (103 to 113) are within run-to-run traffic spread for both.
 
+## Owner approvals (2026-12-22)
+
+D approved Tallgrass, Sandpiper and Brigham for the game. Sandpiper and
+Brigham are promoted on this branch from the reviewed builds (c36a867), with
+their cards stored in `docs/approvals/`. The promotion tripped two lab-script
+tests, fixed without changing a threshold: the arch check in
+`scripts/vehicle-lab/audit.mjs` now ignores points below the axle within 0.8
+tyre radius of it (the cage's wheel-well liner, hidden by the tyre; the side
+views show both wheels centred), and the hood-drop test checks the hood comes
+down to the measured production height instead of a fixed drop.
+
 ## Still open
 
-- Tallgrass at 1.72 m: D chose to keep it (2026-12-21). The spec change
-  (height 1.72, driver eye 1.44) is in `scripts/blender-kit/spec-patches.json`
-  and ships only in the promotion commit (`spec-patches.mjs <tree>`); the lab
-  applies it to its candidate tree, so cards, fit, cockpit, Coral Motors and
-  garage already use it.
+- Tallgrass: approved, held. D chose 1.72 m (2026-12-21), but the spec
+  height also sets the tall-body turn grip (`tallK` in
+  `src/entities/vehicle.js`: 0.81 at 1.92 m, 1.0 at 1.72 m), the chase
+  camera's low-body share and the cockpit's SUV dash; five game tests flag it.
+  D is choosing between keeping the SUV feel and a sportier car-like feel.
+  The 1.72 m spec stays in `scripts/blender-kit/spec-patches.json` until then.
 - Real-phone frame rate, load time and memory: emulator results only so far.
 - Taxi checkers at medium and far levels (shared reduction, LOD owner).

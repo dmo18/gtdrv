@@ -4,7 +4,7 @@ Short-term coordination. Durable knowledge goes in `docs/PROJECT_MEMORY.md`.
 Replace stale rows during each reconciliation; do not keep history here.
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-21 21:40 UTC (cage lab after the Codex second review); before: 2026-12-20 03:05 UTC (0.58.48 glitch fixes; 0.58.47 on-foot traffic); before: 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
+**Last updated:** 2026-12-22 01:40 UTC (Sandpiper and Brigham promoted on PR 256); before: 2026-12-21 21:40 UTC (cage lab after the Codex second review); before: 2026-12-20 03:05 UTC (0.58.48 glitch fixes; 0.58.47 on-foot traffic); before: 2026-12-18 00:05 UTC (phone report findings added; earlier: 23:10 UTC (end of the 19:10 to 23:10
 acceleration window: interim Codex handoff below)). Updated by: integration
 owner.
 
@@ -57,9 +57,16 @@ Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow
 `candidates` job (all six in one throwaway tree: fit, Coral Motors, garage) on
 `review/candidates-lab`. Review page: `docs/vehicle-review/README.md`.
 Codex second review: Tallgrass, Sandpiper, Brigham approve visually; Shoreline,
-Cab, Avenel approve with fixes (fixes applied after). Rejected six stay
-production. Nothing promoted: needs D's approval per car, then PR 256 goes to
-the integration owner. Tallgrass 1.72 m vs spec 1.92 m awaits D.
+Cab, Avenel approve with fixes (fixes applied after, need Codex's look). Rejected
+six stay production.
+D approved Tallgrass, Sandpiper and Brigham (card, 2026-12-22 00:48 UTC).
+Sandpiper and Brigham are promoted on this branch (src/render/models, headers
+cite `docs/approvals/<car>-cage-c36a867.jpg`); all unit tests, lint and smoke
+pass. Tallgrass is approved but held: at 1.72 m the spec height also drives
+handling (`tallK`: 0.81 to 1.0 turn grip), chase camera and cockpit dash, so
+D was asked whether to keep the SUV feel. Its 1.72 m spec stays in
+`scripts/blender-kit/spec-patches.json` until then. Integration owner merges
+and publishes PR 256; no version bump from this thread.
 Play Lab evidence came from lab-only branch `play-lab/cage-candidates`
 (deleted after; runs listed on the review page). Taxi checkers at medium and
 far levels: shared reduction in `src/render/lablod.js` (LOD owner).
