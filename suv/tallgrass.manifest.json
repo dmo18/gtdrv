@@ -2,9 +2,9 @@
  "id": "tallgrass",
  "spec": "suv",
  "generator": "shellkit-1",
- "inputsHash": "488419eb5ae2b80e",
- "sourceCommit": "35fc6425a9cee5786fb4a90d695d5af38481a756",
- "builtAt": "2026-12-21T01:46:22.213Z",
+ "inputsHash": "2e592909b7cfc54d",
+ "sourceCommit": "b12ec80eaebd73fba7454d79cac84514100b696a",
+ "builtAt": "2026-12-22T03:21:54.345Z",
  "triangles": {
   "body": 17468,
   "glass": 252,
@@ -25,7 +25,7 @@
   "spec": {
    "length": 5.35,
    "width": 2.06,
-   "height": 1.92,
+   "height": 1.72,
    "wheelBase": 3.07,
    "wheelRadius": 0.41
   },
@@ -40,13 +40,14 @@
   "diffPercent": {
    "length": 0.4,
    "bodyWidth": 3.3,
-   "height": 2.2,
+   "height": 14.1,
    "mirrorOverhangM": 0.011
   },
   "pass": false
  },
  "checks": [
-  "bodyWidth differs from the spec by 3.3%"
+  "bodyWidth differs from the spec by 3.3%",
+  "height differs from the spec by 14.1%"
  ],
  "packedBytes": 430948,
  "drawCalls": "one per part (body, glass, lamps, wheel instances): same as production",
