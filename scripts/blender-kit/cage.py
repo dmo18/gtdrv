@@ -168,7 +168,7 @@ def profile(x, zf, k, kind):
         if kind == 'bl':
             t = (x - BL_B) / (BL_T - BL_B)
             zr = belt_z(BL_B) + 0.06 + (roof_z(BL_T) - belt_z(BL_B) - 0.06) * max(0.0, t)
-        inset = 0.06 + 0.06 * sm(zb, ROOF, zr)       # tumblehome
+        inset = (0.06 + 0.06 * sm(zb, ROOF, zr)) * T.get('tumble', 1.0)       # tumblehome
         p += [(hw - 0.07, zb + 0.03), (hw - inset - 0.03, zr - 0.05), (hw - inset - 0.12, zr), (0.0, zr + 0.02)]
     return p
 
@@ -211,7 +211,7 @@ def build_cage():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     # creases: rocker (2), shoulder (4), belt (5), glass base (6), roof edge (7)
     cl = bm.edges.layers.float.get('crease_edge') or bm.edges.layers.float.new('crease_edge')
-    CR = {2: 0.9, 4: float(os.environ.get('SH_CR', '0.6')), 5: float(os.environ.get('BELT_CR', '0.7')), 6: 1.0, 7: 0.85}
+    CR = {2: 0.9, 4: float(os.environ.get('SH_CR', T.get('shoulderCrease', 0.6))), 5: float(os.environ.get('BELT_CR', T.get('beltCrease', 0.7))), 6: 1.0, 7: 0.85}
     if T.get('lowerCrease'):            # a lower body-side character line
         CR[3] = T['lowerCrease']
     # crease edges that run along the car at one profile index
