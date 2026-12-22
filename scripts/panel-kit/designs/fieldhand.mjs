@@ -143,6 +143,7 @@ export function build() {
   // ---- underbody ----
   box(P, [AX, 0.8, 0], [0.5, 0.18, 0.6], 0.02, M.dark, 0); // engine bay: no daylight through the front arches
   box(P, [0, 0.6, 0], [2.3, 0.12, 0.56], 0.02, M.dark, 0);
+  box(P, [-0.612, 0.86, 0], [0.03, 0.3, 0.87], 0.01, M.dark, 0); // no daylight between cab and box
   box(P, [-1.55, 0.42, 0], [0.12, 0.12, 0.13], 0.08, M.steel, 2);
   for (const x of [AX, -AX]) box(P, [x, 0.42, 0], [0.05, 0.05, 0.76], 0.03, M.steel, 1);
   box(P, [0.25, 0.55, 0], [0.72, 0.06, 0.88], 0.02, M.dark, 0);
