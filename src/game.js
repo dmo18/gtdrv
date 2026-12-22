@@ -25,7 +25,7 @@ import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
 import { trackedMaterialCount, materialCensus } from './render/vehiclemats.js';
 import { scratchPooledBytes } from './render/meshbuilder.js';
-import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel } from './render/vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel, vehicleModelsPending } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
 import { createTouchControls } from './ui/touch.js';
@@ -548,6 +548,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   };
   // Test hook: put a fresh car on the map and keep it from being swept away.
   game.debug = {
+    // Car models still on their way from the model worker (scripts/showroom-shots.mjs waits for none).
+    modelsPending: () => vehicleModelsPending(),
     // Fill of the bounded caches the soak's heap samples watch (scripts/soak.mjs LAB_CACHES).
     caches() {
       const st = game.cityMesh && game.cityMesh.userData && game.cityMesh.userData.stream;
