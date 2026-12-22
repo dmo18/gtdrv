@@ -14,16 +14,16 @@
    "previous": "9a956c8c7cee038393e4dd6b41d415bf941933423bec0178bced7ccc530a137a"
   },
   "low/hud-drive.png": {
-   "pixels": "b3415df0f065ac6d25ecdb7dedcce4f1bc10a9117639c331dc5e393222a55ffd",
-   "review": "https://github.com/dmo18/gtdrv/pull/295",
-   "reason": "Tallgrass (suv) cage-lab model at 1.72 m, approved by D 2026-12-22 (model 00:48 UTC, sportier feel 02:28 UTC): only the traffic Tallgrass region changes in these 18 pictures (evidence reviewed on run 50956876637); every other picture unchanged",
+   "pixels": "375c3e4169a5d04688b6e70571749292ed1a1330500a06dde4e4c72865b92cc3",
+   "review": "https://github.com/dmo18/gtdrv/pull/312",
+   "reason": "Photo and flag moved right of the radio strip; D approved 2026-12-22 15:23 UTC",
    "by": "dmo18",
-   "at": "2026-12-22T02:56:32.428Z",
-   "commit": "aaad16125108794dbef069e38767a4bfffd104c9",
-   "version": "0.58.67",
+   "at": "2026-12-22T16:14:45.781Z",
+   "commit": "314048a3c4f26790e08b7330096a70a012998030",
+   "version": "0.58.71",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "40c666d1dedaf9551bb2af65ee4285e55424940f1882dfa4e31e43b3afaa1d75"
+   "previous": "b3415df0f065ac6d25ecdb7dedcce4f1bc10a9117639c331dc5e393222a55ffd"
   },
   "low/menu-pause.png": {
    "pixels": "ac2630afa2d790d9e2332b80c5e010f3670875a238906b4f44b6a76553d14322",
@@ -242,16 +242,16 @@
    "previous": "2c46ee6c15eee6f95103448c0854defbe40124f44f056f50cf572ffe880c8cd2"
   },
   "normal/hud-drive.png": {
-   "pixels": "ad9d6ba14cb602d97d62117f4c2d18838c7e1c4c4cac316d838dea8cc1dec514",
-   "review": "https://github.com/dmo18/gtdrv/pull/295",
-   "reason": "Tallgrass (suv) cage-lab model at 1.72 m, approved by D 2026-12-22 (model 00:48 UTC, sportier feel 02:28 UTC): only the traffic Tallgrass region changes in these 18 pictures (evidence reviewed on run 50956876637); every other picture unchanged",
+   "pixels": "c12edccaabeb748dda9a373ba535a98e8598470d901845b644ff4e5cbd341169",
+   "review": "https://github.com/dmo18/gtdrv/pull/312",
+   "reason": "Photo and flag moved right of the radio strip; D approved 2026-12-22 15:23 UTC",
    "by": "dmo18",
-   "at": "2026-12-22T02:56:32.563Z",
-   "commit": "aaad16125108794dbef069e38767a4bfffd104c9",
-   "version": "0.58.67",
+   "at": "2026-12-22T16:14:45.809Z",
+   "commit": "314048a3c4f26790e08b7330096a70a012998030",
+   "version": "0.58.71",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "35d26b786b799d439a56fd4c3ba39ea5f94d86d32055be6f638586d91df68473"
+   "previous": "ad9d6ba14cb602d97d62117f4c2d18838c7e1c4c4cac316d838dea8cc1dec514"
   },
   "normal/menu-pause.png": {
    "pixels": "ce74384ad0e3591c33d64b671bd03b9d60ee113f384f8916671c5ca7cd45d30f",
@@ -470,16 +470,16 @@
    "previous": "c08bb65a3837a7ca86e6837051fbd9371fa9b565c0e2dd00b6e6662c011efa3b"
   },
   "high/hud-drive.png": {
-   "pixels": "a38bfc7be7edbac450100ebde387d86adb6d49d01a730a80c12689e99e5324d2",
-   "review": "https://github.com/dmo18/gtdrv/pull/295",
-   "reason": "Tallgrass (suv) cage-lab model at 1.72 m, approved by D 2026-12-22 (model 00:48 UTC, sportier feel 02:28 UTC): only the traffic Tallgrass region changes in these 18 pictures (evidence reviewed on run 50956876637); every other picture unchanged",
+   "pixels": "318b8aa40e8f43b52f48431fa7920561584e487514c7b169c0b54c4046a2b83c",
+   "review": "https://github.com/dmo18/gtdrv/pull/312",
+   "reason": "Photo and flag moved right of the radio strip; D approved 2026-12-22 15:23 UTC",
    "by": "dmo18",
-   "at": "2026-12-22T02:56:32.699Z",
-   "commit": "aaad16125108794dbef069e38767a4bfffd104c9",
-   "version": "0.58.67",
+   "at": "2026-12-22T16:14:45.832Z",
+   "commit": "314048a3c4f26790e08b7330096a70a012998030",
+   "version": "0.58.71",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "1b045a53ac944f7edbaeb5073ecbd7d6b8dc03f8b8e6bdee02b7d969ab46da7a"
+   "previous": "a38bfc7be7edbac450100ebde387d86adb6d49d01a730a80c12689e99e5324d2"
   },
   "high/menu-pause.png": {
    "pixels": "d3d7e6c8fad3f300c5d5f9b59af6a6b9d754315bc7fa9bba7216fab9d90e80f2",
@@ -686,5 +686,5 @@
    "previous": "4e59148e25ed452d53dd20a14fdb416ff2fac28134260b5bca8db566bfc867ac"
   }
  },
- "source": "v0.58.67 aaad161"
+ "source": "v0.58.71 314048a"
 }
