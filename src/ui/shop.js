@@ -80,7 +80,7 @@ const CSS = `
 .rw-store-head .rw-store-bal { margin-left: auto; }
 @media (max-width: 679px) {
   .rw-store-head .rw-store-tune { flex-direction: column; justify-content: center; gap: 0; line-height: 1.05; }
-  .rw-store-head .rw-store-tune .rw-store-tune-car { display: block; font-size: 13px; font-weight: 600; opacity: 0.85; }
+  .rw-store-head .rw-store-tune .rw-store-tune-car { display: block; font-size: 14px; font-weight: 600; opacity: 0.85; }
 }
 /* status of each car (owned, can buy, short of points, locked) on its tile and up close */
 .rw-store-item.rw-st-afford small { color: #ffc49e; }
