@@ -712,7 +712,10 @@ def small_parts(bvh):
             v.co.z = v.co.z * (1 - 0.22 * t) + 0.012 * t
         gl = block('mglass', 'mirror_glass', (-0.115, 0.1, -0.035), (-0.075, 0.24, 0.045), 0.012, 1)
         st = block('mstalk', 'gloss_black', (-0.03, -0.05, -0.05), (0.035, 0.12, -0.028), 0.008, 1)
+        reach = min(1.0, (m['tip'] - y) / 0.265)             # the mirrors stay inside the width the game allows
         for o in (k, gl, st):
+            for v in o.data.vertices:
+                v.co.y *= reach
             if s < 0:
                 for v in o.data.vertices:
                     v.co.y *= -1
