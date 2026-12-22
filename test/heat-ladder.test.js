@@ -6,7 +6,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_HEAT, LEVEL_RULES, COOLDOWN, pursuitCap, nextUnit, unitSpare, heatMessage, wantedStars,
+  MAX_HEAT, LEVEL_RULES, blockDue, BLOCK_AFTER_2, COOLDOWN, pursuitCap, nextUnit, unitSpare, heatMessage, wantedStars,
   createHeat, updateHeat, SPOTTED_RATE, HIDE_RATE,
 } from '../src/core/heat.js';
 import { generateCity } from '../src/world/citygen.js';
@@ -191,4 +191,12 @@ test('system: the same seed brings the same units to the same places', () => {
     return game.vehicles.filter((v) => v.police).map((v) => [v.kind, v.unit || '', v.role || '', v.x.toFixed(3), v.z.toFixed(3)].join(' '));
   };
   assert.deepEqual(run(), run());
+});
+
+test('ladder: a 2 star chase gets its first roadblock only after a while; higher levels at once', () => {
+  assert.equal(blockDue(1, 999), false);
+  assert.equal(blockDue(2, 0), false);
+  assert.equal(blockDue(2, BLOCK_AFTER_2 - 0.1), false);
+  assert.equal(blockDue(2, BLOCK_AFTER_2), true);
+  for (let l = 3; l <= MAX_HEAT; l++) assert.equal(blockDue(l, 0), true, 'level ' + l);
 });
