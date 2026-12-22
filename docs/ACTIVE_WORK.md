@@ -52,10 +52,10 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   outfits drawn by the new `src/render/persongear.js` (mine) through the characters thread's `setPersonGear` hook;
   their branch `claude/project-thread-xd2nu7` (8e6c3a9, PR 325) is merged into this one. I added three lines to
   their `personmesh.js` (import, `gear` in resolveLook and in the geometry key).
-  Round 3 (12 outfits, block letters, shades, hats): D 2026-12-22 "Body ok, head bad". Outfits and body stay; the
-  head is the characters thread's. Their new, sculpted head (381293f) is merged here and the sheet re-rendered on it
-  (`/mnt/project-files/character-looks/outfits-on-new-head-front-and-back.png`), awaiting D's verdict on the head.
-- `BODY_SKIN_READY` still false: the head follows `look.skin` now (render checked), flip it when D approves the body.
+  Round 3 (12 outfits, block letters, shades, hats): D 2026-12-22 "Body ok, head bad"; D then approved the newly
+  sculpted head (381293f, answer "A" in the characters thread, 22:56 UTC). That head is merged here, `BODY_SKIN_READY`
+  is true (8 skin tones, checked on the head in a render and in the built game). PR 326 is ready for the integration
+  owner. Its `compare` check fails only on `on-foot` (the redesigned player body, intended): needs a baseline proposal.
   Not done: the safehouse door still only cycles owned outfits.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
 

@@ -13,7 +13,7 @@
 // heroHead): until the body builder recolors it from `skin`, another tone
 // would leave the face and the arms in two colors. The characters
 // workstream owns that file and turns this on when the head follows.
-export const BODY_SKIN_READY = false;
+export const BODY_SKIN_READY = true;
 
 export const SKINS = [
   { id: 'tone1', name: 'Tone 1', rgb: 0xf1c9a5 },
