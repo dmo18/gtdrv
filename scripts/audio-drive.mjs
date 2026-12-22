@@ -1,0 +1,251 @@
+// Audio lab, real gameplay part: plays the real game (South Beach start,
+// keyboard inputs, no fake game object) in headless Chromium, records what
+// reaches the speakers and measures each moment of a short drive: idle,
+// launch, shifts, braking, a handbrake slide, a wall hit, walking.
+// It answers "what does a player on a phone hear at this moment": every
+// window is measured twice, whole and through a phone-speaker curve
+// (analyze.js `phoneBand`), next to the game state that caused it.
+// Usage: node scripts/audio-drive.mjs [--out dir] [--no-build]
+// Writes drive.wav, drive.json and drive.md into dir (default
+// dist/audio-lab). Exit code 1 when a check fails.
+import { createRequire } from 'node:module';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildGame, serve } from './build.mjs';
+import { wav } from './audio-lab-wav.mjs';
+import { phoneBand, rmsDb, peakDb } from '../src/audio/analyze.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '..');
+const arg = (k, d) => {
+  const i = process.argv.indexOf(k);
+  return i > 0 ? process.argv[i + 1] : d;
+};
+const out = path.resolve(arg('--out', path.join(repo, 'dist', 'audio-lab')));
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch {
+  ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
+}
+
+if (!process.argv.includes('--no-build')) await buildGame();
+const server = await serve(0);
+const port = server.address().port;
+await mkdir(out, { recursive: true });
+
+const browser = await chromium.launch({
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'],
+});
+// A small window: the picture is not the subject, the frame rate is.
+const page = await browser.newPage({ viewport: { width: 400, height: 180 }, deviceScaleFactor: 1 });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+
+let failed = false;
+const lines = [];
+const check = (ok, label) => {
+  const l = `${ok ? 'ok  ' : 'FAIL'} ${label}`;
+  console.log(l);
+  lines.push(l);
+  if (!ok) failed = true;
+};
+
+await page.goto(`http://127.0.0.1:${port}/?autostart`);
+await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });
+// ?autostart skips the Play tap that unlocks sound. The final draw is
+// switched off: software GL drew 8 pictures a second, which the loop turns
+// into a game at 0.4 speed; everything else in a frame still runs.
+await page.evaluate(() => {
+  window.__rw.audio.unlock();
+  window.__rw.renderFrame = () => {};
+});
+await page.waitForFunction(() => window.__rw.audio && window.__rw.audio.debug.ready, null, { timeout: 60000 });
+await page.waitForTimeout(2500);
+
+// Tap the last node before the speakers and log the game state beside it.
+await page.evaluate(() => {
+  const g = window.__rw;
+  const node = g.audio.output;
+  const ctx = node.context;
+  const sp = ctx.createScriptProcessor(4096, 1, 1);
+  const mute = ctx.createGain();
+  mute.gain.value = 0;
+  const rec = (window.__rec = { sr: ctx.sampleRate, chunks: [], t0: ctx.currentTime, log: [], events: [], marks: [] });
+  sp.onaudioprocess = (e) => rec.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
+  node.connect(sp);
+  sp.connect(mute);
+  mute.connect(ctx.destination);
+  const t = () => ctx.currentTime - rec.t0;
+  // every bus on its own, whole and through a phone-speaker high-pass:
+  // mean squares per block, so the report can say what made each moment
+  const d0 = g.audio.debug;
+  const taps = { ...d0.buses, music: d0.musicBus };
+  const names = (rec.buses = Object.keys(taps).filter((k) => taps[k]));
+  const merge = ctx.createChannelMerger(names.length * 2);
+  names.forEach((k, i) => {
+    taps[k].connect(merge, 0, i * 2);
+    const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter();
+    h1.type = h2.type = 'highpass';
+    h1.frequency.value = h2.frequency.value = 250;
+    h1.Q.value = 0.5412;
+    h2.Q.value = 1.3066;
+    taps[k].connect(h1);
+    h1.connect(h2);
+    h2.connect(merge, 0, i * 2 + 1);
+  });
+  const sp2 = ctx.createScriptProcessor(2048, names.length * 2, 1);
+  rec.busLog = [];
+  sp2.onaudioprocess = (e) => {
+    const row = [t()];
+    for (let c = 0; c < names.length * 2; c++) {
+      const a = e.inputBuffer.getChannelData(c);
+      let q = 0;
+      for (let i = 0; i < a.length; i++) q += a[i] * a[i];
+      row.push(q / a.length);
+    }
+    rec.busLog.push(row);
+  };
+  merge.connect(sp2);
+  sp2.connect(mute);
+  let frames = 0;
+  const count = () => { frames++; requestAnimationFrame(count); };
+  requestAnimationFrame(count);
+  rec.frames = () => frames;
+  for (const name of ['vehicleImpact', 'vehicleCrash', 'propBreak', 'enter', 'exit']) {
+    g.events.on(name, (a, b, c) => rec.events.push({ t: t(), name, s: typeof c === 'number' ? c : typeof b === 'number' ? b : a && typeof a.speed === 'number' ? a.speed : 0 }));
+  }
+  window.__mark = (name) => rec.marks.push({ t: t(), name });
+  setInterval(() => {
+    const p = g.player;
+    const c = p.vehicle;
+    const d = g.audio.debug;
+    rec.log.push({ t: t(), mode: p.mode, speed: c ? c.speed : 0, th: c ? c.throttle : 0, slip: c ? c.slip || 0 : 0, rpm: d.rpm, gear: d.gear });
+  }, 50);
+});
+
+const mark = (name) => page.evaluate((n) => window.__mark(n), name);
+const hold = async (name, keys, ms) => {
+  await mark(name);
+  for (const k of keys) await page.keyboard.down(k);
+  await page.waitForTimeout(ms);
+  for (const k of keys) await page.keyboard.up(k);
+};
+const info = await page.evaluate(() => ({ mode: window.__rw.player.mode, car: window.__rw.player.vehicle && window.__rw.player.vehicle.spec.id, x: window.__rw.player.x, z: window.__rw.player.z }));
+console.log('start', JSON.stringify(info));
+
+await hold('idle', [], 2500);
+await hold('launch', ['ArrowUp'], 6000);
+await hold('coast', [], 1500);
+await hold('brake', ['ArrowDown'], 1800);
+await hold('launch2', ['ArrowUp'], 3500);
+await hold('slide', ['ArrowUp', 'ArrowLeft', 'Space'], 2200);
+await hold('recover', ['ArrowUp'], 1500);
+await hold('ram', ['ArrowUp', 'ArrowRight'], 7000);
+await hold('reverse', ['ArrowDown'], 2500);
+await hold('stop', [], 1500);
+await mark('exit');
+await page.keyboard.press('KeyF');
+await page.waitForTimeout(1500);
+await hold('walk', ['ArrowUp'], 3000);
+await hold('stand', [], 3000);
+await mark('end');
+
+const rec = await page.evaluate(() => {
+  const r = window.__rec;
+  let n = 0;
+  for (const c of r.chunks) n += c.length;
+  const all = new Float32Array(n);
+  let o = 0;
+  for (const c of r.chunks) { all.set(c, o); o += c.length; }
+  // base64 of the float samples (a JSON array of this size is slow)
+  const u8 = new Uint8Array(all.buffer);
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return { sr: r.sr, pcm: btoa(s), buses: r.buses, busLog: r.busLog, frames: r.frames(), log: r.log, events: r.events, marks: r.marks, health: window.__rw.audio.health ? window.__rw.audio.health() : null };
+});
+await browser.close();
+server.close();
+
+const bytes = Buffer.from(rec.pcm, 'base64');
+const pcm = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length >> 2);
+const sr = rec.sr;
+const phone = phoneBand(pcm, sr);
+const slice = (a, t0, t1) => a.subarray(Math.max(0, Math.round(t0 * sr)), Math.min(a.length, Math.round(t1 * sr)));
+const f1 = (v) => (Number.isFinite(v) ? v.toFixed(1) : '-');
+
+// One row per scenario phase.
+const rows = [];
+for (let i = 0; i < rec.marks.length - 1; i++) {
+  const m = rec.marks[i];
+  const t1 = rec.marks[i + 1].t;
+  const st = rec.log.filter((l) => l.t >= m.t && l.t < t1);
+  const full = slice(pcm, m.t, t1);
+  const ph = slice(phone, m.t, t1);
+  rows.push({
+    name: m.name, t0: m.t, t1,
+    rms: rmsDb(full), peak: peakDb(full), phoneRms: rmsDb(ph),
+    speedMax: Math.max(0, ...st.map((l) => Math.abs(l.speed))),
+    rpmMin: Math.min(...st.map((l) => l.rpm)), rpmMax: Math.max(...st.map((l) => l.rpm)),
+    slipMax: Math.max(0, ...st.map((l) => l.slip)),
+    events: rec.events.filter((e) => e.t >= m.t && e.t < t1).length,
+  });
+}
+// What each bus put into each moment (dB, whole / phone band).
+const busRows = rows.map((r) => {
+  const bl = rec.busLog.filter((b) => b[0] >= r.t0 && b[0] < r.t1);
+  const o = { name: r.name };
+  rec.buses.forEach((k, i) => {
+    let a = 0, p = 0;
+    for (const b of bl) { a += b[1 + i * 2]; p += b[2 + i * 2]; }
+    o[k] = [10 * Math.log10(a / Math.max(1, bl.length) + 1e-12), 10 * Math.log10(p / Math.max(1, bl.length) + 1e-12)];
+  });
+  return o;
+});
+// Each impact: how far the effects bus stands over the player's engine in
+// the 0.3 s after it, in the phone band (what a crash has to beat).
+const bi = (k) => rec.buses.indexOf(k);
+const hits = rec.events.filter((e) => e.name !== 'enter' && e.name !== 'exit').map((e) => {
+  const bl = rec.busLog.filter((b) => b[0] >= e.t && b[0] < e.t + 0.3);
+  let fxMax = 0, eng = 0;
+  for (const b of bl) {
+    fxMax = Math.max(fxMax, b[2 + bi('effects') * 2]);
+    eng += b[2 + bi('engine') * 2];
+  }
+  const fx = 10 * Math.log10(fxMax + 1e-12);
+  const en = 10 * Math.log10(eng / Math.max(1, bl.length) + 1e-12);
+  return { t: e.t, name: e.name, s: e.s, fx, engine: en, over: fx - en };
+});
+
+const md = [];
+md.push('## Drive recording (real game, South Beach start)', '');
+md.push(`Start: ${info.mode}, ${info.car || 'no car'}. ${(pcm.length / sr).toFixed(1)} s at ${sr} Hz.`, '');
+md.push('| moment | s | level dB | phone dB | peak dB | top speed m/s | rpm | slip | impacts |', '|---|---|---|---|---|---|---|---|---|');
+for (const r of rows) md.push(`| ${r.name} | ${r.t0.toFixed(1)} to ${r.t1.toFixed(1)} | ${f1(r.rms)} | ${f1(r.phoneRms)} | ${f1(r.peak)} | ${f1(r.speedMax)} | ${r.rpmMin.toFixed(2)} to ${r.rpmMax.toFixed(2)} | ${r.slipMax.toFixed(2)} | ${r.events} |`);
+md.push('', `Per bus, dB before the master chain (whole / phone band). ${(rec.frames / (pcm.length / sr)).toFixed(0)} frames a second.`, '', `| moment | ${rec.buses.join(' | ')} |`, `|---|${rec.buses.map(() => '---').join('|')}|`);
+for (const b of busRows) md.push(`| ${b.name} | ${rec.buses.map((k) => `${b[k][0].toFixed(0)} / ${b[k][1].toFixed(0)}`).join(' | ')} |`);
+md.push('', 'Impacts, phone band: the effects bus at its loudest in the 0.3 s after the hit against the engine bus.', '', '| impact | at s | strength | effects dB | engine dB | over the engine dB |', '|---|---|---|---|---|---|');
+for (const h of hits.slice(0, 40)) md.push(`| ${h.name} | ${h.t.toFixed(2)} | ${f1(h.s)} | ${f1(h.fx)} | ${f1(h.engine)} | ${f1(h.over)} |`);
+const hard = hits.filter((h) => h.name !== 'propBreak' && h.s >= 4);
+const hardOver = hard.length ? hard.reduce((a, h) => a + h.over, 0) / hard.length : NaN;
+console.log(md.join('\n'));
+
+const row = (n) => rows.find((r) => r.name === n);
+check(errors.length === 0, `no page errors (${errors.slice(0, 2).join(' | ') || 'none'})`);
+check(info.mode !== 'foot', `the game starts in a vehicle (${info.mode})`);
+check(peakDb(pcm) < -0.2, `no full-scale sample in the drive (peak ${f1(peakDb(pcm))} dBFS)`);
+if (row('idle') && row('launch')) {
+  check(row('idle').phoneRms > -45, `idle engine is audible on a phone speaker (${f1(row('idle').phoneRms)} dB)`);
+  check(row('launch').phoneRms > row('idle').phoneRms + 3, `full throttle is louder than idle on a phone (${f1(row('launch').phoneRms)} vs ${f1(row('idle').phoneRms)} dB)`);
+}
+
+if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (${f1(hardOver)} dB against it, ${hard.length} hits)`);
+else console.log('note: no hard hit in this drive');
+
+md.push('', '```', ...lines, '```');
+await writeFile(path.join(out, 'drive.wav'), wav(pcm, sr));
+await writeFile(path.join(out, 'drive.json'), JSON.stringify({ info, sr, rows, busRows, hits, events: rec.events, marks: rec.marks, log: rec.log, health: rec.health }, null, 1));
+await writeFile(path.join(out, 'drive.md'), md.join('\n') + '\n');
+process.exit(failed ? 1 : 0);

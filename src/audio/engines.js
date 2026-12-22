@@ -13,6 +13,7 @@ import { R, TAU, lp1, white, gauss, removeDC, peak, scale, runSpecJS, warm, harm
 // Highest frequency kept in an engine loop (Hz): the rasp sits at 1.5 to
 // 3.2 kHz; above about 4 kHz there is only fizz on a phone speaker.
 export const ENGINE_TOP = 3900;
+export const IDLE_TICK = 1, IDLE_TICK_BAND = 0.1;
 
 // Normalized rpm points (fraction of redline) shared by all characters:
 // idle (replaced by each character's own), low, mid, high, redline.
@@ -231,6 +232,14 @@ export function engineSpec(ch, rpmNorm, load, rng, sr = R.sr, target = LOOP_S) {
     { x: comb, bands: [['hp', 1100, 0.7, e.clatter * (on ? 1.6 : 0.5)]] },
     { x: nz, bands: [['bp', e.intakeF * (0.8 + 0.4 * rpmNorm), 1.1, e.intake * (on ? 1.4 : 0.35) * (0.4 + 0.8 * rpmNorm)]] },
   ];
+  // Idle only, firing layer: the valve train and injectors, a soft tick
+  // with every firing at 620 and 1250 Hz. An idle loop held 97 % of its
+  // power under 300 Hz, so a phone speaker played next to nothing of a
+  // car standing still (docs/AUDIO.md, "Recorded drive"). Road engines
+  // only (those with gears). Gone by
+  // IDLE_TICK_BAND of rpm above idle: the other rpm points are unchanged.
+  const idleK = on && e.gears ? Math.max(0, 1 - (rpmNorm - e.idle / e.red) / IDLE_TICK_BAND) : 0;
+  if (idleK > 0) parts.push({ x: comb, bands: [['bp', 620, 0.9, IDLE_TICK * idleK], ['bp', 1250, 1, IDLE_TICK * 0.7 * idleK]] });
   // exhaust rasp: noise gated by each exhaust pulse, a hard edge in the
   // 1.5 to 3.5 kHz region that real recordings have and phones reproduce
   if (e.rasp) {

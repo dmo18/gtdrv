@@ -32,6 +32,16 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
 
+## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
+- Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,
+  `test/audio*.test.js`, `audio-lab.yml`. New: `scripts/audio-drive.mjs` records a real South Beach drive
+  and measures each moment as a phone speaker plays it (docs/AUDIO.md, "Recorded drive").
+- In the PR: crashes heard over the engine (0.6 to 7 dB in the phone band), prop clatter, firing idle,
+  ambience up on foot. Not heard by anyone yet: D's ear on a phone is the real check.
+- Coordinator chose to publish once checks pass (D can retune after hearing it); PR 323 goes to the integration owner.
+- Next: idle level by ear (`IDLE_TICK`, `IDLE_LOAD`); music phone-band level; tire squeal in a clean slide.
+  PR 231 (radio headroom) is still open and unowned.
+
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
   `src/systems/cloudsave.js`, `src/ui/cloudsync.js`, `PlayGamesSavesPlugin.java`,
