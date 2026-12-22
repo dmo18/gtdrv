@@ -228,6 +228,29 @@ export function progressText(label, pct) {
   return String(label || 'Loading').slice(0, 40) + ' ' + p + ' percent';
 }
 
+/**
+ * A title button that starts the game: a tap runs `run`, and so does a long
+ * press. A phone that stalls just as the title appears holds a quick tap past
+ * the long-press time; the WebView then sends `contextmenu` and no `click`,
+ * and PLAY did nothing (Android Play Lab cold start, 2026-12-22). One run per
+ * press: a click that follows the long press of the same touch is dropped.
+ */
+export function wirePress(btn, run) {
+  if (!btn || !btn.addEventListener) return;
+  let held = false;
+  btn.addEventListener('pointerdown', () => { held = false; });
+  btn.addEventListener('contextmenu', (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (held) return;
+    held = true;
+    run();
+  });
+  btn.addEventListener('click', () => {
+    if (held) { held = false; return; }
+    run();
+  });
+}
+
 export function createTitle(doc) {
   const boot = doc.getElementById('boot');
   const play = doc.getElementById('play');
@@ -325,8 +348,8 @@ export function createTitle(doc) {
   }
   if (mapBtn) mapBtn.addEventListener('click', openMap);
   if (aboutBtn) aboutBtn.addEventListener('click', openAbout);
-  if (play) play.addEventListener('click', () => { if (startFn && !play.disabled) startFn(); });
-  if (cont) cont.addEventListener('click', () => { if (contFn && !cont.disabled) contFn(); });
+  wirePress(play, () => { if (startFn && !play.disabled) startFn(); });
+  wirePress(cont, () => { if (contFn && !cont.disabled) contFn(); });
   return {
     onStart(fn) { startFn = fn; },
     onContinue(fn) { contFn = fn; },

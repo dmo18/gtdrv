@@ -491,3 +491,45 @@ What changed (Low only unless said):
   contact shadows, props quarters), plus a call per parked car. Making the plain solids one mesh
   per tile on Low cut 6 calls but added 6k triangles (the quarters behind the camera); a tile
   frustum cull found nothing three.js's own per-mesh test did not already leave out.
+
+## Weak phones: startup and the Low drive (after 0.58.70)
+
+Measured in this container (headless Chromium, 4x CPU slowdown, not a phone), Low tier read
+from the saved setting, South Beach, 0.58.70 and this change side by side:
+
+    node scripts/perf-phonecheck.mjs --saved --quality 0.75 --map south-beach --passes 2 --seconds 40 --settle 5
+
+(`--saved` boots on Low. Without it the page boots on its own tier and is switched, which
+compiles about 30 shader programs a real Low phone never makes: read no program count there.)
+
+| measure (4x), two runs | 0.58.70 | this change |
+|---|---|---|
+| drive: median frame, ms | 20.6, 18.6 | 19.9, 17.2 |
+| drive: p99 frame, ms | 35.3, 30.9 | 35.5, 30.2 |
+| drive: draw, mean, ms | 15.3, 13.7 | 14.6, 12.6 |
+| drive: frames over (28 ms excess) | 2, 0 | 1, 0 |
+| drive: allocated a frame | 320, 324 KB | 314, 314 KB |
+| start to the drive's first frame, s | 18.4, 17.1 | 17.1, 16.0 |
+
+(Each run is both builds side by side on one machine; the two runs were on different loads,
+so read across a row pair by pair: the median falls 3 and 8 percent, the start 1.1 to 1.3 s.)
+
+- The texture worker painted after the city, not beside it: in Chrome the first read of each
+  new canvas in a worker waits for the page's main thread. It now makes and reads its canvases
+  first (`textures.js readyCanvases`), and the city waits for that (at most 1.5 s).
+- Hidden parts at any depth are left out of the scene's matrix update (`markers.js
+  updateShownOnly`); before, only hidden children of the scene itself were.
+
+Tried and left out: the narrow-gap street net worked out by the build (47 KB for South Beach)
+and read by the phone in place of the flood, which is up to 65 ms a 60 m box on a desktop,
+the longest piece of a street tile. It drew the same meshes, but the flood also leaves its
+answers in the ground's caches (`ground.js netCache`), and the people on the sidewalks read
+them (`surfaceTry`): without the flood their answers come later, the traffic that waits for
+them queues elsewhere, and the South Beach street race (`seen d5 --only=race`, 89.65 s) ran
+out of time at 170 s. Handing the net's own cells to the cache passed (88.47 s, twice);
+handing over the cells the flood found off the net as well failed again, so the outcome
+turns on more than the cache's contents and no form of it was safe to ship. The flood can
+only be skipped once the people's road sense stops leaning on its side effects.
+
+Tried and left out: starting the shader warm-up after the first title picture (it moves over
+a second of compile work behind the title, past the Glitch Lab's 150 ms task limit).

@@ -3,7 +3,8 @@ name: Audio lab
 # lab"): the bank in node (silence, clipping, DC, loop seams, missing names,
 # engine pitch against rpm), the browser harness (scripts/audio-test.mjs)
 # and the long-running soak (switching, background and resume, leaks,
-# clipping at the output, render cost). Writes a compact report to the job
+# clipping at the output, render cost) and a recorded drive in the real game
+# (scripts/audio-drive.mjs: phone-speaker level of each moment). Writes a compact report to the job
 # summary and uploads short WAV samples for listening. A browser that fails
 # to start or crashes is retried once; a failed check is not retried.
 on:
@@ -73,7 +74,9 @@ jobs:
           name=audio-test; run node scripts/audio-test.mjs || status=1
           name=soak; run node scripts/audio-soak.mjs --out "$LAB" --seconds "$SOAK_S" || status=1
           name=latency; run node scripts/audio-latency.mjs --out "$LAB/latency.json" || status=1
-          grep -E '^FAIL' "$LAB/audio-test.log" "$LAB/soak.log" "$LAB/latency.log" || true
+          # the real game on the South Beach start: what a phone speaker plays at each moment of a drive
+          name=drive; run node scripts/audio-drive.mjs --out "$LAB" || status=1
+          grep -E '^FAIL' "$LAB/audio-test.log" "$LAB/soak.log" "$LAB/latency.log" "$LAB/drive.log" || true
           exit $status
       - name: Report
         if: always()
@@ -94,6 +97,8 @@ jobs:
             fi
             [ -f "$LAB/soak.md" ] && cat "$LAB/soak.md"
             echo
+            [ -f "$LAB/drive.md" ] && cat "$LAB/drive.md"
+            echo
             echo "## Audio latency (scripts/audio-latency.mjs, ms after the Start tap)"
             echo
             [ -f "$LAB/latency.json" ] && { echo '```'; cat "$LAB/latency.json"; echo '```'; }
@@ -110,6 +115,7 @@ jobs:
             ${{ env.LAB }}/*.json
             ${{ env.LAB }}/*.log
             ${{ env.LAB }}/samples/*.wav
+            ${{ env.LAB }}/drive.wav
           retention-days: 14
       - name: Fail on any failed check
         if: steps.node_lab.outcome == 'failure' || steps.browser.outcome == 'failure'

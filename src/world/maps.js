@@ -64,11 +64,12 @@ export function pickMap(search = '', stored = null, dev = false) {
 // from elsewhere): null for the island (createGame generates it), a
 // region's city for a region id, the whole box for 'miami' (not in the
 // production bundle). Throws for an id that is not a map.
-export async function loadMapCity(id) {
+// `gate`: a promise to wait for before the long build starts (main.js).
+export async function loadMapCity(id, gate = null) {
   if (id === 'island') return null;
   const region = regionFor(id);
   if (region) {
-    const [{ createMiamiCity }, data] = await Promise.all([import('./miami.js'), loadRegionData(id)]);
+    const [{ createMiamiCity }, data] = await Promise.all([import('./miami.js'), loadRegionData(id), gate]);
     return lockTravel(id, createMiamiCity(data, { region }));
   }
   // The whole box is for tests, benches and a development build only: the
