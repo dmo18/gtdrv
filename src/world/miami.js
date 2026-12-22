@@ -9,7 +9,7 @@
 import { createRng, TAU } from '../core/rng.js';
 import { DISTRICTS, STREET_W, lanePoint, laneOffset, SIGNAL } from './citygen.js';
 import { roadProfile, pairDivided, harmonizeStreets, divideOf, isLocalClass, PED_STREETS, SIDEWALK_WIDE, GUTTER, PARK_W } from './roadprofile.js';
-import { buildRoadGeo, onJunction, curbsAt } from './junctions.js';
+import { buildRoadGeo, onJunction, curbsAt, junctionsInBox } from './junctions.js';
 import { collapsePairs } from './pairmerge.js';
 import { MIAMI_CROP, MIAMI_CORE, LAND_MARGIN, MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
 import { makeBeachStrip, inStripBox } from './sbbeach.js';
@@ -24,6 +24,7 @@ import { placeRamps } from './stunts.js';
 import { settleStreetPropsLater } from './streetscape.js';
 import { applyStreetKit } from './sbkit.js';
 import { lazyField } from './lazy.js';
+import { createGround, adoptGround } from './ground.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_SEED } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
 
@@ -3490,6 +3491,36 @@ export function createMiamiCity(data, opts = {}) {
   // Shrinks rect r (x0, z0, x1, z1) away from road strips until it is
   // `margin` m clear of every curb. False when it gets below minSize.
   const TR = { x0: 0, z0: 0, x1: 0, z1: 0 };
+  // (trimPaved, by placeBox below.)
+  // Distance from a rect to the nearest curb of a strip where it is drawn
+  // (the center line moved by the edge's offset and its side shift,
+  // junctions.js eoff: a merged pair or a shifted side is drawn up to 7 m
+  // from the line through its nodes).
+  const drawnClearance = (x0, z0, x1, z1) => {
+    let best = Infinity;
+    const n = edgeIds(x0 - 20, z0 - 20, x1 + 20, z1 + 20);
+    for (let k = 0; k < n; k++) {
+      const e = edges[EIDS[k]];
+      const a = nodes[e.a], b = nodes[e.b], o = (e.off || 0) + (roadGeo.eoff ? roadGeo.eoff[e.id] : 0);
+      const d = segRectDist(a.x - e.uz * o, a.z + e.ux * o, b.x - e.uz * o, b.z + e.ux * o, x0, z0, x1, z1) - e.width / 2;
+      if (d < best) best = d;
+    }
+    return best;
+  };
+  // A box that can stand on paved ground: nearer a drawn curb than the
+  // sidewalk is wide, or by a junction (its flare and corner fans) within PAVED_JUNCTION m of one.
+  const nearPaved = (x0, z0, x1, z1) => {
+    if (roadClearance(x0, z0, x1, z1) >= PAVED_NEAR) return false;
+    const d = drawnClearance(x0, z0, x1, z1);
+    return d < WALK_CLEAR - 0.05 || (d < PAVED_JUNCTION && junctionsInBox(roadGeo, x0 - 2, z0 - 2, x1 + 2, z1 + 2));
+  };
+  const PAVED_NEAR = 8, PAVED_IN = 0.25, PAVED_STEP = 0.5, PAVED_LOOK = 3, PAVED_JUNCTION = 2.7;
+  let pavedG = null;
+  const paved = (x, z) => {
+    if (!pavedG) pavedG = createGround({ nodes, edges, edgesNear, roadGeo, shoreDist, bounds: { x0: land.x0, z0: land.z0, x1: land.x0 + W * CELL, z1: land.z0 + H * CELL } });
+    const k = pavedG.baseAt(x, z);
+    return k === 1 || k === 2;
+  };
   function trimRect(r, margin, minSize) {
     for (let k = 0; k < 12; k++) {
       let hit = null;
@@ -3845,6 +3876,64 @@ export function createMiamiCity(data, opts = {}) {
       }
     }
   })();
+  // The trims above measure against a street's nominal strip (its center
+  // line and width). The drawn road is wider where a junction flares, a
+  // turn lane starts or two streets meet at an angle: 3 South Beach boxes
+  // stood 1 to 2 m onto the asphalt and 17 covered a sidewalk (world
+  // integrity audit, 2026-12-22). trimPaved pulls a box's sides in, half a
+  // meter at a time, the side with the largest share of its line on paved
+  // ground first, until no point of its outline PAVED_IN m in from the wall
+  // is on a carriageway or a sidewalk (ground.js baseAt 1, 2). False when
+  // the box gets under 3 m. The ground is made from the streets alone, at
+  // the first box asked about, and only the boxes nearPaved names are
+  // (a ground cell costs more than the test: every street-side box asked
+  // doubled this stage of the build). What nearPaved leaves is a box up to
+  // 0.4 m onto a 2.2 m sidewalk on a plain block side.
+  function trimPaved(r) {
+    // Only the sides within PAVED_NEAR m of a street are looked at (a back
+    // wall's ground cells would be made for nothing).
+    const sLo = roadClearance(r.x0, r.z0, r.x1, r.z0) < PAVED_NEAR, sHi = roadClearance(r.x0, r.z1, r.x1, r.z1) < PAVED_NEAR;
+    const sLe = roadClearance(r.x0, r.z0, r.x0, r.z1) < PAVED_NEAR, sRi = roadClearance(r.x1, r.z0, r.x1, r.z1) < PAVED_NEAR;
+    for (let k = 0; k < 60; k++) {
+      // (The first look is a point every PAVED_LOOK m and the corners: nearly every box is clear.)
+      const sp = k ? 1 : PAVED_LOOK;
+      const nx = Math.max(1, Math.ceil((r.x1 - r.x0) / sp)), nz = Math.max(1, Math.ceil((r.z1 - r.z0) / sp));
+      let lo = 0, hi = 0, le = 0, ri = 0;
+      if (sLo || sHi) {
+        for (let i = 0; i <= nx; i++) {
+          const x = r.x0 + PAVED_IN + ((r.x1 - r.x0 - 2 * PAVED_IN) * i) / nx;
+          if (sLo && paved(x, r.z0 + PAVED_IN)) lo++;
+          if (sHi && paved(x, r.z1 - PAVED_IN)) hi++;
+        }
+      }
+      if (sLe || sRi) {
+        for (let j = 0; j <= nz; j++) {
+          const z = r.z0 + PAVED_IN + ((r.z1 - r.z0 - 2 * PAVED_IN) * j) / nz;
+          if (sLe && paved(r.x0 + PAVED_IN, z)) le++;
+          if (sRi && paved(r.x1 - PAVED_IN, z)) ri++;
+        }
+      }
+      if (!(lo || hi || le || ri)) return true;
+      const fLo = lo / (nx + 1), fHi = hi / (nx + 1), fLe = le / (nz + 1), fRi = ri / (nz + 1);
+      const m = Math.max(fLo, fHi, fLe, fRi);
+      // That side comes in until its own line is clear (only it is looked at again), then the whole outline once more.
+      const side = m === fLo ? 0 : m === fHi ? 1 : m === fLe ? 2 : 3;
+      for (let q = 0; q < 40; q++) {
+        if (side === 0) r.z0 += PAVED_STEP; else if (side === 1) r.z1 -= PAVED_STEP; else if (side === 2) r.x0 += PAVED_STEP; else r.x1 -= PAVED_STEP;
+        if (r.x1 - r.x0 < 3 || r.z1 - r.z0 < 3) return false;
+        let on = false;
+        if (side < 2) {
+          const z = side === 0 ? r.z0 + PAVED_IN : r.z1 - PAVED_IN;
+          for (let i = 0; i <= nx && !on; i++) on = paved(r.x0 + PAVED_IN + ((r.x1 - r.x0 - 2 * PAVED_IN) * i) / nx, z);
+        } else {
+          const x = side === 2 ? r.x0 + PAVED_IN : r.x1 - PAVED_IN;
+          for (let j = 0; j <= nz && !on; j++) on = paved(x, r.z0 + PAVED_IN + ((r.z1 - r.z0 - 2 * PAVED_IN) * j) / nz);
+        }
+        if (!on) break;
+      }
+    }
+    return false;
+  }
   function placeBox(x0, z0, x1, z1, h, tag, fp, tags = null, part = 0) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const blk = blockAt(cx, cz);
@@ -3859,6 +3948,13 @@ export function createMiamiCity(data, opts = {}) {
       x0 = TR.x0; z0 = TR.z0; x1 = TR.x1; z1 = TR.z1;
     }
     if (x1 - x0 < 3 || z1 - z0 < 3 || (x1 - x0) * (z1 - z0) < 12) return;
+    // And off the asphalt and sidewalk as drawn (trimPaved), where it can reach them.
+    if (nearPaved(x0, z0, x1, z1)) {
+      TR.x0 = x0; TR.z0 = z0; TR.x1 = x1; TR.z1 = z1;
+      if (!trimPaved(TR)) return;
+      x0 = TR.x0; z0 = TR.z0; x1 = TR.x1; z1 = TR.z1;
+      if (x1 - x0 < 3 || z1 - z0 < 3 || (x1 - x0) * (z1 - z0) < 12) return;
+    }
     if (mainShore((x0 + x1) / 2, (z0 + z1) / 2) < 1) return;
     const district = districtOf((x0 + x1) / 2, (z0 + z1) / 2);
     let kind = HOUSE.has(tag) ? 'house' : SHED.has(tag) ? 'warehouse' : 'building';
@@ -5422,6 +5518,8 @@ export function createMiamiCity(data, opts = {}) {
       spotDrops.push(r.x, r.z, r.r + 6, 0);
     }
   }
+  // The ground trimPaved made is the city's (the same streets: equal at every point, test/building-paved.test.js).
+  if (pavedG) adoptGround(city, pavedG);
   lap('places.ramps');
   if (S.secrets) {
     const sec = placeSecrets(city, S.secrets);

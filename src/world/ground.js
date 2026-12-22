@@ -1128,6 +1128,13 @@ export function groundOf(city) {
   return g;
 }
 
+// A ground made from a city's streets before the city object was (world/
+// miami.js trimPaved) becomes the city's own, so it is not made twice.
+export function adoptGround(city, g) {
+  if (city && g && !cache.has(city)) cache.set(city, g);
+  return g;
+}
+
 // city.groundAt(x, z) and city.surfaceAt(x, z), attached once (no-op when
 // the city has them).
 export function attachGround(city) {

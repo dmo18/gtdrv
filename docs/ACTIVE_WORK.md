@@ -48,10 +48,13 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `scripts/collision-sweep.mjs` (walker rule SOFT_Y). No version change.
 - Local audit on 0.58.71 (wall, solid, parked, building corners, 78 m/s Low stream drive): clean.
   Fixed: Tag Alley had a yard wall down its length and drive-through dumpster and crates.
-- Open, not fixed: three buildings stand 1 to 2 m onto drawn asphalt where a junction widens the
-  road past its nominal strip (boxes at 4805.5,-1057; 4639,273; 4846,-738), 17 more cover a
-  sidewalk; `placeBox` in `miami.js` trims against the nominal strip only. Truck at full throttle
-  in a concave building corner ends 0.55 m in (collision-sweep, 4 runs at 4394.7,634.1).
+- Fixed (second commit, same PR 324): buildings on drawn asphalt or a sidewalk. `miami.js` `trimPaved`
+  (after the nominal-strip trims in `placeBox`) pulls a box off `ground.js` baseAt 1 and 2; `nearPaved`
+  picks the few boxes to ask (drawn curb by `junctions.js` eoff, or a junction nearby). South Beach 6 on
+  road and 34 on sidewalk to 0 and 2; 8,932 boxes kept. Re-pinned `test/regions.test.js` (whole box,
+  Downtown, South, South Beach; nodes and edges unchanged). Build budget limits untouched.
+- Open: a truck at full throttle in a concave building corner ends 0.55 m in (collision-sweep, 4 runs
+  at 4394.7,634.1). Visual regression may flag scenes whose buildings moved: needs a baseline proposal.
 
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).
