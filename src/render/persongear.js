@@ -278,10 +278,11 @@ function add(bd, L, far, T) {
     T.blob(bd, H.x + 0.13, yS, 0, 0.11, 0.03, 0.078, (nx, ny) => (ny < -0.3 ? T.mul(hat, 0.6) : snout), B.head, { seg: 10, rows: 4, p: 2.8 });
     for (const sd of [-1, 1]) {
       T.blob(bd, H.x + 0.045, H.y + 0.15, sd * 0.045, 0.026, 0.026, 0.024, (nx) => (nx > 0.55 ? ink : nx > 0.2 ? lin(0xffe45c) : hat), B.head, { seg: 8, rows: 5 });
+      if (far) continue; // nostrils and teeth are close-up detail
       T.blob(bd, H.x + 0.225, yS + 0.02, sd * 0.03, 0.01, 0.008, 0.01, T.mul(hat, 0.6), B.head, { seg: 5, rows: 3 });
       for (let i = 0; i < 4; i++) T.blob(bd, H.x + 0.075 + i * 0.042, yS - 0.034, sd * 0.066, 0.011, 0.014, 0.008, lin(0xfff6e8), B.head, { seg: 4, rows: 2, p: 1.4 });
     }
-    for (let i = -1; i <= 1; i++) T.blob(bd, H.x + 0.232, yS - 0.034, i * 0.036, 0.008, 0.014, 0.011, lin(0xfff6e8), B.head, { seg: 4, rows: 2, p: 1.4 });
+    if (!far) for (let i = -1; i <= 1; i++) T.blob(bd, H.x + 0.232, yS - 0.034, i * 0.036, 0.008, 0.014, 0.011, lin(0xfff6e8), B.head, { seg: 4, rows: 2, p: 1.4 });
   } else if (set.hat === 'bucket') {
     // A bucket hat: a soft crown and a short brim that slopes down all round.
     T.shell(bd, (r) => (r === 1 ? trim : hat), 0.4, 0.3, 0.24, 0.15, { lift: 0.02, rows: 4, seg: 12 });

@@ -49,7 +49,8 @@ test('persongear: every outfit on every haircut and build adds few triangles and
       const extraFar = far.userData.triangles - buildPerson(bare, true).userData.triangles;
       assert.ok(extra >= 0 && extra < 2500, `${o.id} ${b.id}: ${extra} more triangles near`);
       assert.ok(extraFar >= 0 && extraFar < 400, `${o.id} ${b.id}: ${extraFar} more triangles far`);
-      assert.ok(near.userData.triangles < 8500, `${o.id} ${b.id}: ${near.userData.triangles}`);
+      assert.ok(far.userData.triangles <= 900, `${o.id} ${b.id} far: ${far.userData.triangles}`); // the hero budget of test/pedanim.test.js
+      assert.ok(near.userData.triangles <= 5700, `${o.id} ${b.id}: ${near.userData.triangles}`);
       const p = near.getAttribute('position');
       for (let i = 0; i < p.count * 3; i++) assert.ok(Number.isFinite(p.array[i]), o.id);
     }
