@@ -19,7 +19,9 @@ export const LEG_Z = 0.092;
 export const B = { body: 0, torso: 1, head: 2, legL: 3, kneeL: 4, legR: 5, kneeR: 6, armL: 7, elbowL: 8, armR: 9, elbowR: 10 };
 // Half the shoulder width (arm joint from the center line) for a build.
 /** How much larger than life the head is drawn (about the neck joint). */
-export const HEAD_SCALE = 1.08;
+export const HEAD_SCALE = 1.17;
+/** The enlarged head sits this much lower (meters): a shorter neck. */
+export const HEAD_DROP = 0.022;
 export const armZ = (build) => 0.174 + build * 0.014;
 
 // ---- color helpers ---------------------------------------------------------------
@@ -394,7 +396,6 @@ function heroHead(bd, re = null) {
 // brows and pupils, eye whites. A pedestrian's head keeps the shading and
 // swaps the tones: skin scaled by the look's skin, lips toward it, brows
 // toward the hair, a beard below the mouth.
-const HERO_SKIN = 0xc68e62; // the tone baked into the Blender head
 // One look's own face: stable numbers from its colors (no random source), so
 // the same look is the same person everywhere and no two looks share a face.
 function faceOf(L, soft) {
@@ -892,17 +893,17 @@ export function buildPerson(L, far = false, crowd = false) {
     if (nx > 0.55 && ny < -0.05 && ny > -0.45 && Math.abs(nz) > 0.3) return mix(skin, lin(0xc86a5a), 0.08);
     return skin;
   };
-  const sculpt = hero && !glassCol && !beard && (HEAD_STYLE.sculpt || globalThis.__pjSculptHead === true);
+  const sculpt = hero && (HEAD_STYLE.sculpt || globalThis.__pjSculptHead === true);
   // People v2: the Blender head for pedestrians too, in their own skin, with
   // a softer jaw on soft builds, their lips and beard (globalThis.__pjPeopleHead = 'blob' keeps the lofted one).
   const pedSculpt = v2 && globalThis.__pjPeopleHead !== 'blob';
-  if (sculpt) heroHead(bd, L.skin !== HERO_SKIN ? pedHead(L, skin, hair, null, false) : undefined);
+  if (sculpt) heroHead(bd, pedHead(L, skin, hair, beard, false));
   else if (pedSculpt) heroHead(bd, pedHead(L, skin, hair, beard, soft));
   else blob(bd, H.x, H.y, 0, H.rx, H.ry, H.rz, faceCol, B.head, { seg: v2 ? 18 : 13, rows: v2 ? 12 : 9, deform: headDeform, ao: 0.12 });
   const hs = L.hairStyle;
   shellPad = pedSculpt && hs !== 'cap' && hs !== 'sunhat' && hs !== 'beanie' ? 0.03 : 0;
   const longHair = hs === 'long' || (hs === 'sunhat' && L.hairLong);
-  if (pedSculpt) {
+  if (pedSculpt || sculpt) {
     const F = faceOf(L, soft);
     for (const s of [-1, 1]) {
       const ez = s * 0.032, ey = H.y + 0.0135;
@@ -918,10 +919,10 @@ export function buildPerson(L, far = false, crowd = false) {
         // Eyes that read at a glance: a clear white, this person's iris with a pupil,
         // a lash line (heavier on a soft build).
         const k = F.eye;
-        blob(bd, at - 0.0035, ey, ez, 0.006, 0.0068 * k, 0.0125 * k, lin(0xe8e2d8), B.head, { seg: 6, rows: 3, deform: (pt) => { pt.y += pt.z * s * 0.1; } });
-        blob(bd, at + 0.0012, ey - 0.0004, ez * 0.97, 0.0032, 0.0062 * k, 0.0062 * k, lin(F.iris), B.head, { seg: 8, rows: 3 });
+        blob(bd, at - 0.0035, ey, ez, 0.006, 0.0068 * k, 0.0125 * k, lin(0xe8e2d8), B.head, { seg: 6, rows: sculpt ? 2 : 3, deform: (pt) => { pt.y += pt.z * s * 0.1; } });
+        blob(bd, at + 0.0012, ey - 0.0004, ez * 0.97, 0.0032, 0.0062 * k, 0.0062 * k, lin(F.iris), B.head, { seg: 8, rows: sculpt ? 2 : 3 });
         blob(bd, at + 0.0036, ey - 0.0004, ez * 0.97, 0.0014, 0.003 * k, 0.003 * k, lin(0x0a0807), B.head, { seg: 6, rows: 2 });
-        blob(bd, at - 0.001, ey + 0.0066 * k, ez, 0.0062, soft ? 0.0024 : 0.0015, 0.0142 * k, mix(lin(0x120c0a), skin, soft ? 0.1 : 0.35), B.head, { seg: 6, rows: 2, deform: (pt) => { const u = pt.z / (0.0142 * k); pt.y += pt.z * s * 0.1 - u * u * 0.0028 + (soft && u * s > 0.6 ? 0.0016 : 0); } });
+        if (!sculpt) blob(bd, at - 0.001, ey + 0.0066 * k, ez, 0.0062, soft ? 0.0024 : 0.0015, 0.0142 * k, mix(lin(0x120c0a), skin, soft ? 0.1 : 0.35), B.head, { seg: 6, rows: 2, deform: (pt) => { const u = pt.z / (0.0142 * k); pt.y += pt.z * s * 0.1 - u * u * 0.0028 + (soft && u * s > 0.6 ? 0.0016 : 0); } });
       }
     }
     if (glassCol) blob(bd, headFront(H.y + 0.021, 0) + 0.0085, H.y + 0.021, 0, 0.0025, 0.003, 0.011, F.gold ? lin(0xc9a13c) : lin(0x18181c), B.head, { seg: 4, rows: 2 });
@@ -1165,7 +1166,7 @@ export function buildPerson(L, far = false, crowd = false) {
     if (w <= 0) continue;
     const k = 1 + (HEAD_SCALE - 1) * w;
     bd.p[v * 3] *= k;
-    bd.p[v * 3 + 1] = py + (bd.p[v * 3 + 1] - py) * k;
+    bd.p[v * 3 + 1] = py + (bd.p[v * 3 + 1] - py) * k - HEAD_DROP * w;
     bd.p[v * 3 + 2] *= k;
   }
   return bd.geometry();
