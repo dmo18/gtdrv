@@ -302,6 +302,22 @@ function buildingsIn(city, region) {
   return out.sort((p, q) => p.x0 - q.x0 || p.z0 - q.z0);
 }
 
+// What stands in the tag alley by its wall, in the tag's frame (a: m out
+// from the wall, b: m along it, h: m tall): the dumpster and the crate
+// stack. Drawn (render/secretsmesh.js buildAlley) and solid (world/
+// collision.js fillSecretCollision) from these numbers.
+export const ALLEY_PROPS = [
+  { a0: 0.2, a1: 1.5, b0: 3.2, b1: 5.4, h: 1.27 },
+  { a0: 0.3, a1: 1.1, b0: -4.6, b1: -3.2, h: 1.6 },
+];
+// World box of one of them at a spot's tag (the tag's normal is along x or z): [x0, z0, x1, z1].
+export function alleyPropBox(tag, p, out = [0, 0, 0, 0]) {
+  const xa = tag.x + p.a0 * tag.nx - p.b0 * tag.nz, xb = tag.x + p.a1 * tag.nx - p.b1 * tag.nz;
+  const za = tag.z + p.a0 * tag.nz + p.b0 * tag.nx, zb = tag.z + p.a1 * tag.nz + p.b1 * tag.nx;
+  out[0] = Math.min(xa, xb); out[1] = Math.min(za, zb); out[2] = Math.max(xa, xb); out[3] = Math.max(za, zb);
+  return out;
+}
+
 // The longest 3 to 8 m gap between two buildings of the region, with
 // nothing else in it (the tag-alley rule of findAlley, on a region).
 function alleyIn(city, region) {

@@ -42,6 +42,17 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
   Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
 
+## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
+- Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
+  `src/world/secrets.js` (ALLEY_PROPS), `src/world/collision.js` (fillSecretCollision),
+  `scripts/collision-sweep.mjs` (walker rule SOFT_Y). No version change.
+- Local audit on 0.58.71 (wall, solid, parked, building corners, 78 m/s Low stream drive): clean.
+  Fixed: Tag Alley had a yard wall down its length and drive-through dumpster and crates.
+- Open, not fixed: three buildings stand 1 to 2 m onto drawn asphalt where a junction widens the
+  road past its nominal strip (boxes at 4805.5,-1057; 4639,273; 4846,-738), 17 more cover a
+  sidewalk; `placeBox` in `miami.js` trims against the nominal strip only. Truck at full throttle
+  in a concave building corner ends 0.55 m in (collision-sweep, 4 runs at 4394.7,634.1).
+
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).
 Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow
