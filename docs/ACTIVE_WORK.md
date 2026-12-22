@@ -172,3 +172,14 @@ do not regenerate unchanged).
    Ocean Drive start, then cut shared materials and duplicate programs.
 4. Repo size: `docs/preview` (about 415 MB) out of the routine checkout,
    proposal to D before any deletion.
+
+## Curve cars: Avenel, taxi, Shoreline (thread claude/project-thread-5nund4, 2026-12-22 15:40 UTC)
+- D called the three redrawn bodies good (2026-12-22 15:23 UTC, "These are good."); interiors moved to
+  claude/project-thread-g5yd0g (owns `src/render/carinterior.js`).
+- Promoted on this branch: `src/render/models/{avenel,cab,shoreline}.gen.js` from
+  `scripts/blender-kit/design_<car>.py` via `curvecar.py` (builder `coupe.py`, shared with PR 310).
+  Approval sheets `docs/approvals/{avenel,cab,shoreline}-curve-650fed2.jpg`.
+- This thread owns `design_{avenel,cab,shoreline}.py`, `curvecar.py`, `cage.py`, `cage_designs.json`.
+  `coupe.py` edits go through the Kestrel thread (claude/project-thread-t84a3a).
+- Visual regression will differ for these three (intended): needs a baseline proposal.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
