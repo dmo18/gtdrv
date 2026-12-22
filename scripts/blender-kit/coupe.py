@@ -702,7 +702,9 @@ def small_parts(bvh):
     m = D['mirror']
     for s in (1, -1):
         hit = bvh.ray_cast((m['x'], s * 3, m['z'] - 0.05), (0, -s, 0))[0]
-        y = abs(hit.y) if hit else 0.8
+        if hit is None:
+            raise RuntimeError('mirror: no body at its root')
+        y = abs(hit.y)
         k = block('mirror', m.get('mat', 'paint'), (-0.055, 0.075, -0.055), (0.075, 0.265, 0.06), 0.045, 3)
         for v in k.data.vertices:                            # tapered, swept shell
             t = (v.co.y - 0.075) / 0.19
@@ -810,7 +812,12 @@ def main():
     body = SK.object('body', drop=['glass'] + lamp_m)
     glass = SK.object('glass', only=['glass'])
     lamps = SK.object('lamps', only=lamp_m)
-    bvh = BVHTree.FromObject(body, bpy.context.evaluated_depsgraph_get())
+    # body and glass together: a mirror root may sit on the side window
+    P, F = [], []
+    for o in (body, glass):
+        F += [tuple(i + len(P) for i in q.vertices) for q in o.data.polygons]
+        P += [v.co.copy() for v in o.data.vertices]
+    bvh = BVHTree.FromPolygons(P, F)
     rest = [body] + cabin() + small_parts(bvh)
     w = wheel()
     corners = []
