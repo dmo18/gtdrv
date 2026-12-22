@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 04:40 UTC, release record 0.58.67 by the integration owner,
+**Last updated:** 2026-12-22 08:05 UTC, release record 0.58.68 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-22 04:39 UTC) | **0.58.67**, Android code 233, merge `0f71c6e` (release PR 295 = PR 294 Tallgrass cage-lab model at 1.72 m with sportier feel, D's choice 02:28 UTC), every check green. Baselines: PR 296 updated exactly the 18 pictures showing the traffic Tallgrass (proposal run 50958327960, D approved 04:16 UTC); the other 39 unchanged. Previous: 0.58.66 Sandpiper and Brigham, 0.58.65 Coral Motors showroom, 0.58.64 lamp outlines and tuning screen. Pickup fails the Low level check (35.4 % / 46.8 %), open, unowned |
+| Live (verified on the site 2026-12-22 08:04 UTC) | **0.58.68**, Android code 234, merge `7914604` (release PR 298: taxi check band kept at Low and far as one band in the squares' average shade, only `dist/lod/taxi.js` changes), every check green (speed job and the merge-run smoke each passed on one re-run; smoke's 80 m/s stream check intermittently reports unrevealed tiles, not from this diff, unowned). Previous: 0.58.67 Tallgrass (baselines PR 296, 18 pictures, D approved 04:16 UTC), 0.58.66 Sandpiper and Brigham, 0.58.65 Coral Motors showroom. Pickup level check corrected: at true Low (quality 0.75) medium to far is 14.9 %, passing; the earlier 46.8 % was measured at Normal, where the far paint drops the clear coat (pickup 47 % vs about 31 % for other cars), optional follow-up |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -50,7 +50,7 @@ lower chase camera; Causeway XL keeps 1.92 m in `specialty.js`). Integration own
 and publishes PR 256; no version bump from this thread.
 Play Lab evidence came from lab-only branch `play-lab/cage-candidates`
 (deleted after; runs listed on the review page). Taxi checkers at medium and
-far levels: shared reduction in `src/render/lablod.js` (LOD owner).
+far levels: fixed in 0.58.68 (`decalBands` in `src/render/lablod.js`), covers the reworked Blender taxi too.
 
 ## Coral Motors: one car everywhere, new showroom (thread "Coral Motors revamp", 2026-12-21)
 - Branch `claude/project-thread-fiy5ad`, built on the Tuning branch above (merge that first).
