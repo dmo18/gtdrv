@@ -23,12 +23,12 @@ export function withTire(g) {
   const n = new THREE.BufferGeometry();
   tired.set(g, n);
   tired.set(n, n);
-  n.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
-  n.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3));
-  n.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
-  n.setAttribute('aCls', new THREE.Float32BufferAttribute(o.cls, 1));
-  if (o.uv) n.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
-  n.setIndex(o.idx);
+  n.setAttribute('position', new THREE.BufferAttribute(o.pos, 3));
+  n.setAttribute('normal', new THREE.BufferAttribute(o.nor, 3));
+  n.setAttribute('color', new THREE.BufferAttribute(o.col, 3));
+  n.setAttribute('aCls', new THREE.BufferAttribute(o.cls, 1));
+  if (o.uv) n.setAttribute('uv', new THREE.BufferAttribute(o.uv, 2));
+  n.setIndex(new THREE.BufferAttribute(o.idx, 1));
   n.boundingSphere = g.boundingSphere;
   n.boundingBox = g.boundingBox;
   return n;

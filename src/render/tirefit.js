@@ -18,41 +18,46 @@ export const TIRE_MIN_TRIS = 60; // a lighter tire (the mid distance wheel) is l
 
 /** The tire of a wheel: { tris (its triangle count), keep (index list without it), ri, ro, z0, z1, bz (the least z of the outer bead) }, or null. */
 export function findTire(w, rubber) {
-  const p = w.pos, c = w.cls, ix = w.idx;
+  const p = w.pos, c = w.cls, ix = w.idx, k = w.col, nv = c.length;
+  // (Each corner's radius and whether it is dark rubber, once: a wheel is made while the game runs.)
+  const R = new Float32Array(nv), D = new Uint8Array(nv);
   let ro = 0;
-  for (let i = 0; i < c.length; i++) if (c[i] === rubber) { const r = Math.hypot(p[i * 3], p[i * 3 + 1]); if (r > ro) ro = r; }
+  for (let i = 0; i < nv; i++) {
+    const r = Math.sqrt(p[i * 3] * p[i * 3] + p[i * 3 + 1] * p[i * 3 + 1]);
+    R[i] = r;
+    if (c[i] === rubber) {
+      if (r > ro) ro = r;
+      if (k[i * 3] + k[i * 3 + 1] + k[i * 3 + 2] < 0.3) D[i] = 1;
+    }
+  }
   if (!(ro > 0)) return null;
   // The tire is the dark rubber outside the rim: the rim is as far out as anything bright or not
   // rubber reaches (one model's bright rim lip carries the rubber class; a hub cap, a barrel or an
   // arch liner in dark rubber nearer the axle is no tire and stays).
-  const k = w.col;
-  const dark = (i) => c[i] === rubber && k[i * 3] + k[i * 3 + 1] + k[i * 3 + 2] < 0.3;
   let rim = 0;
-  for (let i = 0; i < c.length; i++) if (!dark(i)) { const r = Math.hypot(p[i * 3], p[i * 3 + 1]); if (r > rim && r < ro * 0.97) rim = r; }
+  for (let i = 0; i < nv; i++) if (!D[i] && R[i] > rim && R[i] < ro * 0.97) rim = R[i];
   if (rim < ro * 0.4) rim = ro * 0.62;
   const lim = rim - 0.004;
-  const rad = (i) => Math.hypot(p[i * 3], p[i * 3 + 1]);
-  const keep = [];
-  let tris = 0, ri = ro, z0 = Infinity, z1 = -Infinity;
+  const keep = new Uint32Array(ix.length);
+  let nk = 0, tris = 0, ri = ro, z0 = Infinity, z1 = -Infinity;
   for (let t = 0; t + 2 < ix.length; t += 3) {
-    const a = ix[t], b = ix[t + 1], d = ix[t + 2];
+    const a = ix[t], b = ix[t + 1], d = ix[t + 2], ra = R[a], rb = R[b], rd = R[d];
     // (By its middle: a sidewall strip may start in under the rim's lip. A reduced wheel's sidewall
     // ends on corners it shares with the rim, grayed by the mix: rubber that reaches out past the
     // rim from one dark corner is tire all the same, or its inner half stays behind as a ring of teeth.)
-    const all = dark(a) && dark(b) && dark(d);
-    const out = c[a] === rubber && c[b] === rubber && c[d] === rubber && (dark(a) || dark(b) || dark(d)) && Math.max(rad(a), rad(b), rad(d)) > rim + 0.01;
+    const all = D[a] && D[b] && D[d];
+    const out = !all && c[a] === rubber && c[b] === rubber && c[d] === rubber && (D[a] || D[b] || D[d]) && Math.max(ra, rb, rd) > rim + 0.01;
     // (A reduced sidewall is one strip of long triangles from well inside the rim's edge to the tread: all of it goes.)
-    const far = Math.max(rad(a), rad(b), rad(d)) > rim + 0.01 && Math.min(rad(a), rad(b), rad(d)) >= rim * 0.7;
-    if ((all || out) && ((rad(a) + rad(b) + rad(d)) / 3 >= lim || far)) {
+    if ((all || out) && ((ra + rb + rd) / 3 >= lim || (Math.max(ra, rb, rd) > rim + 0.01 && Math.min(ra, rb, rd) >= rim * 0.7))) {
       tris++;
-      for (const i of [a, b, d]) {
-        const r = rad(i), z = p[i * 3 + 2];
+      for (let j = 0; j < 3; j++) {
+        const i = ix[t + j], r = R[i], z = p[i * 3 + 2];
         if (r < ri) ri = r;
         if (r < lim) continue; // the part under the lip is not the tire's width
         if (z < z0) z0 = z;
         if (z > z1) z1 = z;
       }
-    } else keep.push(a, b, d);
+    } else { keep[nk++] = a; keep[nk++] = b; keep[nk++] = d; }
   }
   if (tris < TIRE_MIN_TRIS || ro - ri < 0.02 || z1 - z0 < 0.04) return null;
   ri = Math.min(rim, ro - 0.02);
@@ -60,22 +65,21 @@ export function findTire(w, rubber) {
   // A rim is a polygon (16 to 20 sides drawn, 30 to 48 modeled, an uneven ring once reduced) inside a
   // round tire, and the eye reads the wheel by that edge: retire() lays a round lip over it.
   let edge = 0, lip = -Infinity;
-  for (let t = 0; t < keep.length; t++) { const r = rad(keep[t]); if (r > edge && r <= ro) edge = r; }
-  const sum = [0, 0, 0], votes = new Map();
-  let n = 0;
-  for (let t = 0; t < keep.length; t++) {
+  for (let t = 0; t < nk; t++) { const r = R[keep[t]]; if (r > edge && r <= ro) edge = r; }
+  let s0 = 0, s1 = 0, s2 = 0, n = 0, lipCls = -1, most = 0;
+  const votes = new Uint32Array(16);
+  for (let t = 0; t < nk; t++) {
     const i = keep[t];
-    if (rad(i) < edge - 0.012) continue;
+    if (R[i] < edge - 0.012) continue;
     if (p[i * 3 + 2] > lip) lip = p[i * 3 + 2];
-    if (dark(i)) continue;
-    sum[0] += k[i * 3]; sum[1] += k[i * 3 + 1]; sum[2] += k[i * 3 + 2]; n++;
-    votes.set(c[i], (votes.get(c[i]) || 0) + 1);
+    if (D[i]) continue;
+    s0 += k[i * 3]; s1 += k[i * 3 + 1]; s2 += k[i * 3 + 2]; n++;
+    const cl = c[i] & 15;
+    if (++votes[cl] > most) { most = votes[cl]; lipCls = cl; }
   }
-  let lipCls = -1;
-  for (const [cl, v] of votes) if (lipCls < 0 || v > votes.get(lipCls)) lipCls = cl;
-  const rimLip = n && edge > ro * 0.4 && fin(lip) ? { r: Math.min(edge, ri), z: Math.min(lip + 0.003, z1), col: [sum[0] / n, sum[1] / n, sum[2] / n], cls: lipCls } : null;
+  const rimLip = n && edge > ro * 0.4 && fin(lip) ? { r: Math.min(edge, ri), z: Math.min(lip + 0.003, z1), col: [s0 / n, s1 / n, s2 / n], cls: lipCls } : null;
   const bz = rimLip ? rimLip.z : -Infinity;
-  return { tris, keep, ri, ro, z0, z1, bz, lip: rimLip };
+  return { tris, keep: keep.subarray(0, nk), ri, ro, z0, z1, bz, lip: rimLip };
 }
 
 /**
@@ -140,7 +144,6 @@ export function retire(w, rubber) {
   const cut = tireCut(t.tris, t.lip ? 1 : 0);
   if (!cut) return null;
   const { seg } = cut, sec = tireSection(cut.rows);
-  const pos = Array.from(w.pos), nor = Array.from(w.nor), col = Array.from(w.col), cls = Array.from(w.cls), idx = t.keep;
   const zc = (t.z0 + t.z1) / 2, h = (t.z1 - t.z0) / 2, sw = t.ro - t.ri;
   const P = sec.map(([r, z]) => [t.ri + sw * r, zc + h * z]);
   if (t.bz > P[0][1]) P[0][1] = t.bz;
@@ -158,6 +161,27 @@ export function retire(w, rubber) {
     const l = Math.hypot(nr, nz) || 1;
     return [nr / l, nz / l];
   });
+  // Typed arrays of the final size, filled in place (a wheel is made while the game runs: an
+  // authored one took 5 ms as plain arrays, a frame and more on a phone).
+  const strips = cut.rows + (t.lip ? 1 : 0), n0 = w.pos.length / 3, nv = n0 + strips * seg * 4, k0 = t.keep.length;
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), cls = new Float32Array(nv);
+  pos.set(w.pos); nor.set(w.nor); col.set(w.col); cls.set(w.cls);
+  const idx = new Uint32Array(k0 + strips * seg * 6);
+  idx.set(t.keep);
+  const cs = new Float64Array(seg + 1), sn = new Float64Array(seg + 1);
+  for (let i = 0; i <= seg; i++) { const a = ((i % seg) / seg) * Math.PI * 2; cs[i] = Math.cos(a); sn[i] = Math.sin(a); }
+  let v = n0, q = k0;
+  // One corner of a quad: radius r, height z, turn i; normal (nr, nz) in the section's plane.
+  const put = (r, z, i, nr, nz, c, cl) => {
+    pos[v * 3] = r * cs[i]; pos[v * 3 + 1] = r * sn[i]; pos[v * 3 + 2] = z;
+    nor[v * 3] = nr * cs[i]; nor[v * 3 + 1] = nr * sn[i]; nor[v * 3 + 2] = nz;
+    col[v * 3] = c[0]; col[v * 3 + 1] = c[1]; col[v * 3 + 2] = c[2];
+    cls[v++] = cl;
+  };
+  const quad = (base, flip) => {
+    if (flip) { idx[q++] = base; idx[q++] = base + 2; idx[q++] = base + 1; idx[q++] = base; idx[q++] = base + 3; idx[q++] = base + 2; }
+    else { idx[q++] = base; idx[q++] = base + 1; idx[q++] = base + 2; idx[q++] = base; idx[q++] = base + 2; idx[q++] = base + 3; }
+  };
   // The maker's name, twice round the wall: two short raised arcs opposite each other.
   const half = seg >> 1, arc = Math.max(1, Math.round(seg / 7));
   for (let k = 0; k + 1 < P.length; k++) {
@@ -167,36 +191,29 @@ export function retire(w, rubber) {
     const gx = e1[1] * e2[2] - e1[2] * e2[1], gz = e1[0] * e2[1] - e1[1] * e2[0];
     const flip = gx * (N[k][0] + N[k + 1][0]) + gz * (N[k][1] + N[k + 1][1]) < 0;
     for (let i = 0; i < seg; i++) {
-      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2;
       const c = band === 'groove' ? GROOVE : band === 'block' ? BLOCK[i % 2] : band === 'block2' ? BLOCK[(i + 1) % 2]
         : band === 'letter' ? (i % half < arc ? LETTER : WALL) : band === 'guard' ? GUARD : band === 'edge' ? EDGE : WALL;
-      const base = pos.length / 3;
-      for (const [a, j] of [[a0, k], [a1, k], [a1, k + 1], [a0, k + 1]]) {
-        const ca = Math.cos(a), sa = Math.sin(a);
-        pos.push(P[j][0] * ca, P[j][0] * sa, P[j][1]);
-        nor.push(N[j][0] * ca, N[j][0] * sa, N[j][1]);
-        col.push(c[0], c[1], c[2]);
-        cls.push(rubber);
-      }
-      if (flip) idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
-      else idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      const base = v;
+      put(P[k][0], P[k][1], i, N[k][0], N[k][1], c, rubber);
+      put(P[k][0], P[k][1], i + 1, N[k][0], N[k][1], c, rubber);
+      put(P[k + 1][0], P[k + 1][1], i + 1, N[k + 1][0], N[k + 1][1], c, rubber);
+      put(P[k + 1][0], P[k + 1][1], i, N[k + 1][0], N[k + 1][1], c, rubber);
+      quad(base, flip);
     }
   }
   if (t.lip) {
     // The rim's lip: a round band from just inside the rim's edge out to the bead, proud of the rim's face.
     const r0 = t.lip.r * 0.93, r1 = P[0][0], z = t.lip.z, zb = P[0][1];
     for (let i = 0; i < seg; i++) {
-      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2, base = pos.length / 3;
-      for (const [a, r, y] of [[a0, r0, z], [a1, r0, z], [a1, r1, zb], [a0, r1, zb]]) {
-        pos.push(r * Math.cos(a), r * Math.sin(a), y);
-        nor.push(0, 0, 1);
-        col.push(t.lip.col[0], t.lip.col[1], t.lip.col[2]);
-        cls.push(t.lip.cls);
-      }
-      idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      const base = v;
+      put(r0, z, i, 0, 1, t.lip.col, t.lip.cls);
+      put(r0, z, i + 1, 0, 1, t.lip.col, t.lip.cls);
+      put(r1, zb, i + 1, 0, 1, t.lip.col, t.lip.cls);
+      put(r1, zb, i, 0, 1, t.lip.col, t.lip.cls);
+      quad(base, true);
     }
   }
   const out = { pos, nor, col, cls, idx, tris: idx.length / 3, was: w.idx.length / 3, seg, rows: cut.rows };
-  if (w.uv) out.uv = Array.from(w.uv).concat(new Array((pos.length / 3 - w.uv.length / 2) * 2).fill(0));
+  if (w.uv) { out.uv = new Float32Array(nv * 2); out.uv.set(w.uv); }
   return out;
 }
