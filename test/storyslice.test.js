@@ -9,11 +9,12 @@ import { planFronts } from '../src/world/sbfronts.js';
 import { createEvents } from '../src/core/events.js';
 import { defaultProgress } from '../src/core/save.js';
 import { createRng } from '../src/core/rng.js';
+import { createRouter, createRoute } from '../src/core/route.js';
 import { createHeat } from '../src/core/heat.js';
 import { MAX_TEXT } from '../src/core/mission.js';
 import { MISSIONS } from '../src/world/sbstory.js';
 import { resolvePlace, frontDoor, STORY_PLACES, storyAlias } from '../src/world/storyplaces.js';
-import { sliceLines, homePlace, rampPlace, A2_DROPS, CAKE_HITS, ODA } from '../src/world/sbslice.js';
+import { sliceLines, homePlace, rampPlace, lapPlace, inZones, LAP_R, A2_DROPS, CAKE_HITS, ODA } from '../src/world/sbslice.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
 import { createJobs } from '../src/systems/jobs.js';
@@ -69,11 +70,12 @@ function fakeGame() {
   const events = createEvents();
   const sp = city.spawn;
   const toasts = [];
+  const out = { kept: undefined };
   const game = {
     city, events, time: 0, rng: createRng(5), progress: defaultProgress(),
     vehicles: [],
     hud: { toast: (t) => toasts.push(t), setEvent() {} },
-    traffic: { clearNear() {} },
+    traffic: { clearNear() {}, keepOff(fn) { out.kept = fn; } },
     map: { markers: [], addLayer: () => ({ remove() {} }) },
     police: { heat: createHeat(), cars: [], get stars() { return game.police.heat.level; } },
     flow: { passes: 0 },
@@ -90,7 +92,7 @@ function fakeGame() {
   const slice = createStorySlice(game);
   const got = {};
   for (const n of ['storyMiss', 'storyRetry', 'storyDone', 'storyNudge']) events.on(n, (e) => { (got[n] || (got[n] = [])).push(e); });
-  return { game, story, slice, toasts, got };
+  return Object.assign(out, { game, story, slice, toasts, got });
 }
 function step(f, n = 1) {
   for (let i = 0; i < n; i++) {
@@ -188,6 +190,7 @@ test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in h
   const f = fakeGame();
   const g = f.game;
   assert.ok(!g.progress.story.granted.includes('weapon-rattler'), 'no gun before the first drive');
+  g.quietUntil = 60;
   assert.ok(g.coldOpen.begin());
   assert.ok(g.progress.story.granted.includes('weapon-rattler'), 'the welcome gun comes with the first drive (FIRE works in the first car)');
   const home = f.slice.home, ramp = f.slice.rampSpot;
@@ -198,17 +201,32 @@ test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in h
   assert.equal(f.story.run.stage, 2);
   v.air = { on: true, spot: ramp }; step(f, 2);
   v.air.on = false; step(f, 2);
-  assert.equal(f.story.run.stage, 3, 'the jump');
+  assert.equal(f.story.stage.key, 'lap1', 'the jump starts the getaway lap');
   step(f, 2);
   assert.ok(g.police.heat.level === 0 && g.police.heat.points === 1, 'a star on its way');
+  assert.ok(!(g.quietUntil > g.time), 'the quiet start is over: the streets wake up');
   g.police.heat.level = 1; step(f, 2);
-  assert.equal(f.story.run.stage, 3);
+  // The lap: Collins Avenue, back onto Ocean Drive, the ramp again. The star stays up.
+  const lap = lapPlace(city);
+  assert.equal(f.story.objective.through, true, 'a gate is driven through: the GPS says no "You have arrived"');
+  place(g, lap.a.x, lap.a.z, 20); step(f, 2);
+  assert.equal(f.story.stage.key, 'lap2');
+  place(g, lap.b.x, lap.b.z, 20); step(f, 2);
+  assert.equal(f.story.stage.key, 'lap3');
+  place(g, lap.c.x, lap.c.z, 20); step(f, 2);
+  assert.equal(f.story.stage.key, 'again');
+  assert.ok(Math.hypot(f.story.objective.x - ramp.x, f.story.objective.z - ramp.z) < 0.01, 'the arrow is on the ramp again');
+  v.air = { on: true, spot: ramp }; step(f, 2);
+  v.air.on = false; step(f, 2);
+  assert.equal(f.story.stage.key, 'star');
+  assert.equal(g.police.heat.level, 1, 'the star is still up after the lap');
   place(g, home.bay.x, home.bay.z, 0); step(f, 3);
   assert.equal(g.police.heat.level, 0, 'the hideout takes the star');
   step(f, 3);
-  assert.equal(f.story.run.stage, 5, 'parked in the bay');
+  assert.equal(f.story.stage.key, 'map', 'parked in the bay');
+  assert.equal(f.story.objective ? f.story.objective.through : false, false);
   step(f, Math.ceil(8.1 / DT));
-  assert.equal(f.story.run.stage, 6, 'the map beat is given after 8 s');
+  assert.equal(f.story.stage.key, 'door', 'the map beat is given after 8 s');
   exitCar(g);
   place(g, home.door.x, home.door.z, 0); step(f, 3);
   assert.equal(f.story.active, null);
@@ -279,7 +297,7 @@ test('A1 stepping aside in the star stage takes back the star it raised', () => 
   g.flow.passes += 2; step(f, 2);
   v.air = { on: true, spot: f.slice.rampSpot }; step(f, 2);
   v.air.on = false; step(f, 4);
-  assert.equal(f.story.stage.key, 'star');
+  assert.equal(f.story.stage.key, 'lap1', 'the star comes with the lap');
   g.police.heat.level = 1;
   const st = f.story.placeOf('A1');
   place(g, st.x - 600, st.z - 400, 12);
@@ -293,7 +311,7 @@ test('A1 SKIP is always on: to the bay, then the end (bronze)', () => {
   assert.ok(f.game.coldOpen.begin());
   step(f, 2);
   assert.ok(f.story.skip());
-  assert.equal(f.story.run.stage, 4);
+  assert.equal(f.story.stage.key, 'park');
   assert.ok(f.story.skip());
   assert.equal(f.game.progress.story.done.A1, 'bronze');
 });
@@ -424,4 +442,41 @@ test('A3: a car that was moved from the club before the mission is put back at t
   const now = f.slice.sports;
   assert.ok(now && now !== car && Math.hypot(now.x - st.x, now.z - st.z) < 20, 'a car at the club');
   assert.ok(car.removed, 'the strayed one is gone');
+});
+
+test('getaway lap: three gates on the road, right turns only, about 1.8 km, and its one-lane streets are kept free of traffic', () => {
+  const lap = lapPlace(city), ramp = rampPlace(city), home = homePlace(city);
+  assert.ok(lap && lap.zones.length === 3);
+  for (const q of [lap.a, lap.b, lap.c]) assert.ok(inCrop(q) && city.onRoad(q.x, q.z) && !city.inBuilding(q.x, q.z), 'a gate on the road');
+  assert.ok(LAP_R >= 12, 'a gate is wide enough to drive through at speed');
+  // The GPS's own way round: from the landing to gate a, to gate b, to the ramp, to the bay.
+  const router = createRouter(city);
+  const legs = [];
+  let from = { x: ramp.x + Math.cos(ramp.heading) * 30, z: ramp.z + Math.sin(ramp.heading) * 30 }, heading = ramp.heading, total = 0;
+  for (const to of [lap.a, lap.b, lap.c, ramp, home.bay]) {
+    const r = createRoute();
+    router.search(from.x, from.z, heading, to.x, to.z, r);
+    assert.ok(r.ok && !r.partial, 'a way to every gate');
+    for (let i = 0; i < r.turnCount; i++) { const k = r.turns[i].kind; if (k !== 'depart' && k !== 'arrive') legs.push(k); }
+    heading = Math.atan2(r.z[r.n - 1] - r.z[r.n - 2], r.x[r.n - 1] - r.x[r.n - 2]);
+    total += r.length;
+    from = to;
+  }
+  assert.deepEqual(legs, ['right', 'right', 'right', 'right'], 'four right turns, nothing else: ' + legs.join(' '));
+  assert.ok(total > 1500 && total < 2200, 'about 1.8 km: ' + Math.round(total));
+  // Kept free: the ramp's lane, the bay's lane, the start; not Collins Avenue (the traffic to weave through).
+  const st = city.spawn;
+  assert.ok(inZones(ramp.x, ramp.z, lap.zones) && inZones(home.bay.x, home.bay.z, lap.zones) && inZones(st.x, st.z, lap.zones));
+  assert.ok(inZones(lap.a.x, lap.a.z, lap.zones) && inZones(lap.c.x, lap.c.z, lap.zones) && !inZones(lap.b.x, lap.b.z, lap.zones), 'Collins keeps its traffic');
+});
+
+test('traffic keepOff: no car is put down in a kept-off place, one that drives in goes while unseen, and the rule lifts', () => {
+  const f = fakeGame();
+  const g = f.game;
+  assert.ok(g.coldOpen.begin());
+  assert.equal(typeof f.kept, 'function', 'A1 sets the rule as it starts');
+  const ramp = rampPlace(city);
+  assert.ok(f.kept(ramp.x, ramp.z) && !f.kept(ramp.x - 400, ramp.z));
+  assert.ok(f.story.skip() && f.story.skip());
+  assert.equal(f.kept, null, 'and lifts it at the end');
 });

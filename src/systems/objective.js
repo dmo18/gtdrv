@@ -113,7 +113,7 @@ export function createObjective(game) {
   // h: the heading to arrive in (a street event gate), NaN any; direct: the arrow points straight at it, no route
   // (a gate straight ahead on the player's street: a route there could only call it "arrived" early)
   // quiet: the goal is not announced with a toast (the story says its own "Next" line)
-  const goal = { x: 0, z: 0, on: false, text: '', src: '', h: NaN, direct: false, quiet: false };
+  const goal = { x: 0, z: 0, on: false, text: '', src: '', h: NaN, direct: false, through: false, quiet: false };
   const city = game.city;
   const canRoute = !!(city && Array.isArray(city.nodes) && city.nodes.length > 1 && Array.isArray(city.edges) && city.edges.length);
   const router = canRoute ? createRouter(city) : null;
@@ -162,6 +162,7 @@ export function createObjective(game) {
     goal.on = false;
     goal.h = NaN;
     goal.direct = false;
+    goal.through = false;
     goal.quiet = false;
     const act = game.activities && game.activities.active;
     if (act && act.course && act.course.checkpoints) {
@@ -192,6 +193,7 @@ export function createObjective(game) {
       goal.src = 'mission';
       if (Number.isFinite(m.heading)) goal.h = m.heading;
       goal.direct = m.direct === true;
+      goal.through = m.through === true;
       return;
     }
     // A destination the player set on the map comes before a merely tracked
@@ -252,8 +254,12 @@ export function createObjective(game) {
       routed.on = true; routed.x = goal.x; routed.z = goal.z; routed.src = goal.src; routed.legal = legal; routed.h = goal.h;
       // The GPS keeps out of the other street event gates (a penalty).
       if (router.setAvoid && (goalChanged || !avoidSet)) {
+        // (Not while a story mission runs: it holds every gate shut, systems/events.js, so there is
+        // nothing to keep out of. The cold open's way down Ocean Drive was sent round the block at
+        // 8th Street, 30 m past the ramp's landing, to miss a gate on the next block.)
         const se = game.streetEvents;
-        router.setAvoid(se && se.list ? se.list : null, goal.x, goal.z);
+        const shut = !!(game.story && game.story.active);
+        router.setAvoid(!shut && se && se.list ? se.list : null, goal.x, goal.z);
         avoidSet = true;
       }
       tracker.setGoal(goal.x, goal.z, legal, goal.h);
@@ -271,7 +277,9 @@ export function createObjective(game) {
   function onArrive() {
     const p = game.player;
     arrivedAt.x = p.x; arrivedAt.z = p.z; arrivedAt.gx = goal.x; arrivedAt.gz = goal.z;
-    if (game.hud && game.hud.toast) game.hud.toast('You have arrived', 3, 'objective');
+    // (Not for a mission's gate that is driven through, objective.through: its next line is already
+    // on its way, and "You have arrived" in the middle of a chase reads as the end of it.)
+    if (!goal.through && game.hud && game.hud.toast) game.hud.toast('You have arrived', 3, 'objective');
     // The intro's garage beat ends here (its door may stand back from the road).
     if (game.events && game.events.emit) game.events.emit('gpsArrived', goal.src, goal.x, goal.z);
     if (goal.src === 'waypoint' && game.waypoint) {

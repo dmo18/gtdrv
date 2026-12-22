@@ -2300,6 +2300,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       }
     }
     if (be < 0 || !takeSpawn(game)) return null;
+    return putUnit(be, bf, bd, bl, role, unit);
+  }
+  // A unit put down on edge `be`, leaving node `bf`, `bd` m along, in lane `bl`.
+  function putUnit(be, bf, bd, bl, role, unit) {
+    const p = game.player;
     const e = city.edges[be];
     drawnLanePoint(city, e, bf, bd, bl, LP);
     const uspec = unit === 'swat' ? SWAT_SPEC : unit === 'military' ? MILITARY_SPEC : null;
@@ -2354,6 +2359,45 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     game.addVehicle(v);
     cars.push(v);
     return v;
+  }
+
+  // A chase car sent from a given street (a mission's own police: the cold
+  // open's getaway lap, systems/storyslice.js): on the edge nearest (x, z)
+  // within 30 m, facing the player where the street lets it. Only while the
+  // spot is out of the player's sight and clear, and within the spawn gate.
+  // Returns the car, or null (the ordinary dispatch still sends its own).
+  const sendIds = [];
+  function sendUnit(x, z) {
+    const p = game.player;
+    if (!p || typeof city.edgesNear !== 'function') return null;
+    const ids = city.edgesNear(x, z, 30, sendIds);
+    let be = -1, bd2 = 30 * 30, bt = 0;
+    for (let j = 0; j < ids.length; j++) {
+      const e = city.edges[ids[j]];
+      if (e.ped || e.length < 45) continue; // (a stub between two junctions has no room to start on)
+      const a = city.nodes[e.a];
+      const t = Math.max(0, Math.min(e.length, (x - a.x) * e.ux + (z - a.z) * e.uz));
+      const dx = a.x + e.ux * t - x, dz = a.z + e.uz * t - z;
+      if (dx * dx + dz * dz < bd2) { bd2 = dx * dx + dz * dz; be = e.id; bt = t; }
+    }
+    if (be < 0) return null;
+    const e = city.edges[be];
+    let from = e.a;
+    if (!canDrive(e, from)) from = e.b;
+    else if (canDrive(e, e.b)) {
+      const F = city.nodes[e.a], T = city.nodes[e.b];
+      if ((T.x - F.x) * (p.x - F.x) + (T.z - F.z) * (p.z - F.z) < 0) from = e.b;
+    }
+    const to = otherEnd(e, from);
+    const d0 = extAt(city.nodes[from], e) + 10, d1 = e.length - extAt(city.nodes[to], e) - 15;
+    if (d1 <= d0) return null;
+    const d = Math.max(d0, Math.min(d1, from === e.a ? bt : e.length - bt));
+    drawnLanePoint(city, e, from, d, 0, LP);
+    if (!spotClear(LP.x, LP.z, CLEARANCE)) return null;
+    const col = game.collision;
+    if (seenClear(game, LP.x, LP.z, col && col.lineClear ? col.lineClear : null, 3)) return null;
+    if (!takeSpawn(game)) return null;
+    return putUnit(be, from, d, 0, 'chase', 'police');
   }
 
   // Two stars and up: two cars parked across a road the player is heading for.
@@ -2600,6 +2644,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     },
     heat,
     cars,
+    sendUnit,
     // Start (core/quietstart.js): the patrol cars cruising at no heat go. Once at Start, never per step.
     clearPatrols() {
       let n = 0;
