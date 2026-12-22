@@ -116,6 +116,9 @@
     const info = g.renderer && g.renderer.info ? g.renderer.info.memory : {};
     let meshDx = null;
     if (v && v.mesh && v.mesh.position) meshDx = Math.hypot(v.mesh.position.x - v.x, v.mesh.position.z - v.z);
+    // The mesh follows the craft at draw time, and steps here are drawn only every few: after a respawn, a reload or a
+    // new car the last drawn place can be far away. Draw once and measure again, so only a mismatch a player would see is reported.
+    if (meshDx > 4) { draw(); meshDx = Math.hypot(v.mesh.position.x - v.x, v.mesh.position.z - v.z); }
     const ex = g.explore && g.explore.state;
     const gar = (ex && ex.garages && ex.garages.cars) || [];
     return {
