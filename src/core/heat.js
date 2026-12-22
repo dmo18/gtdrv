@@ -37,19 +37,26 @@ export const ESCAPE_REWARD_PER_LEVEL = 500; // score points (MISSIONS.md)
 // What each level brings.
 //   units, swat, military: ground units of each kind on the chase
 //   block: roadblocks of two cars ahead, one every blockEvery seconds at
-//   most; heli: the police helicopter;
+//   most, the first not before blockAfter seconds of the chase; heli: the police helicopter;
 //   tank: the police tank; cap: every active pursuer at most (chase cars,
 //   roadblock cars, vans, trucks, the helicopter and the tank: phone budget)
 //   every: seconds between spawn attempts; launch: m/s a new chase unit
 //   starts at; pace: top-speed multiplier of chase units.
+// Seconds a 2 star chase runs before its first roadblock (tuning value). At 0
+// a block stood about 10 s into every 2 star chase since 0.58.47 freed the
+// live cap for it: a short low chase should be outrun first. Higher levels
+// block at once.
+export const BLOCK_AFTER_2 = 40;
 export const LEVEL_RULES = [
   { units: 0, swat: 0, military: 0, block: false, blockEvery: 0, heli: false, tank: false, cap: 0, every: 1.2, launch: 12, pace: 1 },
   { units: 1, swat: 0, military: 0, block: false, blockEvery: 0, heli: false, tank: false, cap: 3, every: 1.2, launch: 12, pace: 1 },
-  { units: 2, swat: 0, military: 0, block: true, blockEvery: 40, heli: false, tank: false, cap: 5, every: 1.0, launch: 14, pace: 1.05 },
+  { units: 2, swat: 0, military: 0, block: true, blockAfter: BLOCK_AFTER_2, blockEvery: 40, heli: false, tank: false, cap: 5, every: 1.0, launch: 14, pace: 1.05 },
   { units: 3, swat: 0, military: 0, block: true, blockEvery: 30, heli: true, tank: false, cap: 6, every: 0.8, launch: 17, pace: 1.1 },
   { units: 3, swat: 2, military: 0, block: true, blockEvery: 20, heli: true, tank: false, cap: 8, every: 0.6, launch: 21, pace: 1.16 },
   { units: 2, swat: 2, military: 2, block: true, blockEvery: 20, heli: true, tank: true, cap: 10, every: 0.6, launch: 21, pace: 1.16 },
 ];
+/** May this chase have a roadblock yet? chase: seconds since the stars came on (heat.chase). */
+export const blockDue = (level, chase) => { const r = heatRules(level); return !!r.block && chase >= (r.blockAfter || 0); };
 export const heatRules = (level) => LEVEL_RULES[Math.max(0, Math.min(MAX_HEAT, level | 0))];
 // Patrol cars wanted on the chase at a level (`max`: the system's cap on them).
 export const unitsFor = (level, max = 3) => Math.min(heatRules(level).units, max);

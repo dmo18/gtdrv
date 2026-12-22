@@ -3,7 +3,7 @@ CLASSIC.unlimitedAmmo = false; // these tests check the classic rules
 CLASSIC.invulnerable = false;
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPolice, createHeat, updateHeat, COOLDOWN, MAX_HEAT, OFFICERS_MAX, VIOLENCE } from '../src/systems/police.js';
+import { createPolice, createHeat, updateHeat, COOLDOWN, MAX_HEAT, OFFICERS_MAX, VIOLENCE, BLOCK_AFTER_2 } from '../src/systems/police.js';
 import { createCrew, ATTACK_SLOTS, slotsInUse } from '../src/systems/crew.js';
 import { initActor, addActor, damage } from '../src/systems/combat.js';
 import { createVehicle, stepVehicle } from '../src/entities/vehicle.js';
@@ -187,6 +187,7 @@ test('heat 2: a roadblock of two cars appears across the road ahead', () => {
   const police = createPolice(game);
   police.heat.level = 2;
   police.heat.grace = 99;
+  police.heat.chase = BLOCK_AFTER_2; // a 2 star chase old enough for its first roadblock (core/heat.js)
   step(game, [police], 60 * 4, () => {
     police.heat.unseen = 0;
     car.x += car.vx * DT * 0.2; // creeping on, still heading the same way
