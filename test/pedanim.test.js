@@ -356,3 +356,43 @@ test('each walker has its own gait, the same every run, within natural limits', 
   const b = poseOf(Object.assign(makeAnim(0.6), { move: 1, phase: 1 }), makePose());
   assert.notEqual(a.armL.toFixed(3), b.armL.toFixed(3));
 });
+
+test('eye level: the hero\'s own body loses its head, turns with the look and its hands rise into view at a run', async () => {
+  const { eyeBody, EYE_BACK, updatePersonMesh } = await import('../src/render/personmesh.js');
+  const { makeAnim, stepAnim, poseOf, makePose } = await import('../src/core/pedanim.js');
+  const pose = (eye, speed) => {
+    const S = makeAnim(0.3);
+    S.hero = true;
+    S.eye = eye;
+    const w = { moving: speed > 0, speed, stride: 0, heading: 0, pheading: 0 };
+    for (let i = 0; i < 240; i++) { w.stride = (w.stride + (speed / 60 / 1.5) * Math.PI * 2) % (Math.PI * 2); stepAnim(S, w, 1 / 60); }
+    return poseOf(S, makePose());
+  };
+  // Standing: the arms as in the chase view (nothing waved in front of the eye), the head's own turns dropped.
+  const still = pose(true, 0), stillChase = pose(false, 0);
+  assert.equal(still.armL, stillChase.armL);
+  assert.equal(still.elbowR, stillChase.elbowR);
+  assert.equal(still.headYaw, 0);
+  // Running: the forearms carry higher than in the chase view, within a jog's range; the chest more upright.
+  const run = pose(true, 5), runChase = pose(false, 5);
+  assert.ok(run.armL + run.armR > runChase.armL + runChase.armR);
+  assert.ok(run.elbowL > 1.2 && run.elbowL < 2.2);
+  assert.ok(pose(true, 1.4).elbowL > pose(false, 1.4).elbowL, 'a walk bends the elbows more than in the chase view');
+  assert.ok(Math.abs(run.lean) < Math.abs(runChase.lean));
+  for (const k of POSE_KEYS) assert.ok(Number.isFinite(run[k]), k);
+
+  const m = createPersonMesh(PERSON_PALETTES[0]);
+  const P = m.userData.person;
+  const w = { x: 10, z: 5, px: 10, pz: 5, heading: 0, pheading: 0, moving: false, speed: 0, stride: 0 };
+  updatePersonMesh(m, w, 1);
+  eyeBody(m, true, Math.PI / 2); // looking toward +z while the body faced +x
+  assert.ok(P.head.scale.x < 0.01, 'the head is out of the view');
+  assert.ok(Math.abs(m.rotation.y + Math.PI / 2) < 1e-9, 'the body turns with the look');
+  assert.ok(Math.abs(m.position.x - 10) < 1e-9 && Math.abs(m.position.z - (5 - EYE_BACK)) < 1e-9, 'the body stands behind the eye');
+  assert.equal(P.anim.eye, true);
+  updatePersonMesh(m, w, 1);
+  eyeBody(m, false, 0);
+  assert.equal(P.head.scale.x, 1);
+  assert.equal(P.anim.eye, false);
+  assert.ok(Math.abs(m.position.z - 5) < 1e-9);
+});

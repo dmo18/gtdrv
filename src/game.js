@@ -105,7 +105,7 @@ import { createWalker, stepWalker, findEnterable, exitPosition } from './entitie
 import { stepTank, collideTank } from './entities/tank.js';
 import { createTankMesh, updateTankMesh } from './render/tankmesh.js';
 import { createArmor } from './systems/armor.js';
-import { createPersonMesh, updatePersonMesh, personGeometry } from './render/personmesh.js';
+import { eyeBody, createPersonMesh, updatePersonMesh, personGeometry } from './render/personmesh.js';
 import { outfitLook } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
 import { createSeatDriver } from './render/seatdriver.js';
@@ -1405,7 +1405,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       }
     }
     chase.update(camTarget, dt, input, camCol);
-    if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
+    if (!p.vehicle) {
+      // At eye level the player's own body is drawn without its head (render/personmesh.js eyeBody);
+      // knocked down, or as a replay's figure, it is as before (hidden at eye level).
+      const w = p.walker, first = chase.isFirstPerson();
+      const own = first && personMesh.visible && (!w.life || w.life === 'ok') && !(game.replay && game.replay.active);
+      eyeBody(personMesh, own, own ? chase.viewYaw() : 0);
+      personMesh.visible = personMesh.visible && (!first || own);
+    }
     seatDriver.update(p.vehicle, chase.isFirstPerson(), cityMesh.userData.tier === 0);
     occupants.update(camera);
     if (titleCam.active) titleCam.apply(game.time, dt);

@@ -348,6 +348,8 @@ export function makeAnim(seed = 0) {
     hero: false, turn: 0, fast: 0, slow: 0, landT: 9, landA: 0, lastY: 0, hasY: false, idleT: 0,
     // Social clips (people v2): the pair's chat clock, copied each step.
     social: false, chat0: 0, chatE: -1, chatRem: 0, chatRole: 0, chatMate: false,
+    // The player's own body seen from its eyes (render/personmesh.js eyeBody): eyeLayer.
+    eye: false,
   };
 }
 
@@ -622,5 +624,29 @@ function heroPoseOf(S, out) {
   if (S.sit > 0.01) blendPose(out, out, sitClip(S.t, S.seed, TMP), S.sit);
   if (S.getin > 0.01) blendPose(out, out, getinClip(S.t, S.seed, TMP), S.getin);
   heroLayer(S, out);
+  if (S.eye) eyeLayer(S, out);
   return out;
+}
+
+/**
+ * The hero's pose as its own eyes see it: the view is level and about 50
+ * degrees tall, so hands that swing at the hips never enter it. Moving, the
+ * forearms carry higher and further forward (a jog's guard), more at a run,
+ * so the hands pump at the bottom of the view; the chest stays upright (the
+ * eye does not lean) and the head's own turns are dropped (the look is the
+ * player's).
+ */
+export function eyeLayer(S, o) {
+  const m = S.move * (0.55 + 0.45 * S.run);
+  o.armL += 0.16 * m;
+  o.armR += 0.16 * m;
+  o.elbowL += (1.6 - o.elbowL) * 0.6 * m;
+  o.elbowR += (1.6 - o.elbowR) * 0.6 * m;
+  o.armOut += 0.05 * m;
+  o.lean *= 0.35;
+  o.twist *= 0.5;
+  o.bank *= 0.4;
+  o.head = 0;
+  o.headYaw = 0;
+  return o;
 }

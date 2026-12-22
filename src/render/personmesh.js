@@ -378,6 +378,26 @@ export function setPersonCheap(mesh, cheap) {
   P.lod.levels[1].distance = cheap ? 0 : PERSON_LOD_M;
 }
 
+// The player's own body at eye level (the Eye view on foot): the head, its
+// hair and glasses shrink away inside the neck so nothing blocks the view,
+// the body turns with the look and stands EYE_BACK behind the eye (the chest
+// stays clear of the near plane, and the arms, legs and a raised weapon are
+// seen below). Call after updatePersonMesh, every drawn frame; `on` false
+// puts the head back. The pose gets its eye-level layer (core/pedanim.js).
+export const EYE_BACK = 0.1;
+export function eyeBody(mesh, on, yaw) {
+  const P = mesh.userData.person;
+  if (P.eye !== on) {
+    P.eye = on;
+    P.anim.eye = on;
+    P.head.scale.setScalar(on ? 0.001 : 1);
+  }
+  if (!on) return;
+  mesh.rotation.y = -yaw;
+  mesh.position.x -= Math.cos(yaw) * EYE_BACK;
+  mesh.position.z -= Math.sin(yaw) * EYE_BACK;
+}
+
 // Place and animate. `w` is a walker (see entities/onfoot.js) or a
 // pedestrian; `w.act` (core/pedpose.js) picks the clip when it is set.
 export function updatePersonMesh(mesh, w, alpha = 1) {
