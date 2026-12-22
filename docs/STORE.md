@@ -175,47 +175,50 @@ Contact. Questions about this policy: play.google.com@solutionssquad.com
 | --- | --- | --- |
 | App icon | `store/icon-512.png` | 512 x 512 |
 | Feature graphic | `store/feature-graphic-1024x500.png` | 1024 x 500 |
-| Phone screenshots (8) | `store/screenshot-1.png` to `screenshot-8.png` | 1920 x 1080, landscape |
+| Phone screenshots (8) | `store/screenshot-1.png` to `screenshot-8.png`, or the same names in `store/captioned/` | 1920 x 1080, landscape |
 
 Play accepts screenshots from 320 to 3840 pixels on a side with the long side
-at most twice the short side, so 16:9 landscape is valid. Since 0.13.3 the
-files in `store/` come from `node scripts/store-shots.mjs` (960 x 540 phone-style
-viewport at 2x, the real game with the HUD, Miami regions: Beach 1, 3, 8; Downtown
-2, 7 (night, rain); North 4; West 5; South 6). They are driving scenes by day, dusk
-and night. The script fails if a PNG has EXIF, text or time chunks. The list below
-is the richer plan (boat, flight, tank, customize, pause tiles); retake those by
-hand if you want them in the listing. For tablet slots you may reuse the same
-screenshots, or leave those slots empty.
+at most twice the short side, so 16:9 landscape is valid. For tablet slots you
+may reuse the same screenshots, or leave those slots empty.
 
-### Screenshot list (8 shots, 1920 x 1080, landscape, HUD visible)
+### Screenshots (8 shots, 1920 x 1080, landscape, HUD visible)
 
-**Launch (South Beach only): outstanding.** The current `store/` set and the
-list below still use Downtown, North, West and South regions. Retake every
-shot in South Beach (for example with `?map=south-beach`) before the first
-listing; a screenshot of a hidden region would promise content players cannot
-reach.
+All eight show South Beach, the only launch region, and only things a player
+can do there today. Two sets of the same moments: `store/screenshot-N.png` is
+the game alone, `store/captioned/screenshot-N.png` has a brand caption bar on
+top (brand kit: Outfit ExtraBold, yellow on deep purple). Upload one set.
 
-Take each from a real run (phone screen capture scaled, or a desktop browser at
-1920 x 1080 with touch controls on). Keep the on-screen controls in view, show
-no personal details, and keep the in-game look honest: do not stage a scene
-that is calmer or more violent than normal play. Start from a new game or a save
-with a few medals. Setup tools: Pause (top corner), then Travel to change region;
-the Daily Three tile can set the weather or the hour for you ("rain", "midnight",
-"sunset" twists), otherwise wait for the time you want.
+| # | Scene id | Caption | Cars up close |
+| --- | --- | --- | --- |
+| 1 | `police-chase` | Outrun the police | vesper, police |
+| 2 | `helicopter` | Fly over South Beach | heli |
+| 3 | `stunt-jump` | Hit the stunt ramps | solstice |
+| 4 | `ocean-drive` | Cruise Ocean Drive | baywood-grand |
+| 5 | `speedboat` | Take a boat out to sea | speedboat |
+| 6 | `coral-motors` | Pick your next ride | crossover |
+| 7 | `tuning` | Tune it your way | baywood-grand |
+| 8 | `beach-on-foot` | Step out and explore | none |
 
-| # | Show | Exact setup |
-| --- | --- | --- |
-| 1 | Flow meter at speed, daytime, Downtown | Region "Downtown and the Bay", start street. Noon. Drive a sedan down an avenue with traffic, passing cars close until the meter bar under the score shows x3 or more, with a "Near miss" callout visible. Capture while the callout is on screen. |
-| 2 | A street event in progress, Miami Beach | Pause, Travel, "Miami Beach and the Islands" (starts on Ocean Drive). Dusk (sunset twist or about 6 pm game time). Drive through the blue gate ahead of the start. Capture while the prompt strip reads "Passes n/3" with the timer and the palms and parked cars in view. |
-| 3 | Boating | Any region with water, for example Downtown and the Bay. Daytime. Get into a speedboat at a dock, push the throttle until it planes, wake spray behind it, skyline in view. |
-| 4 | Flying | Downtown at Gullwing Airfield. Take the jet (Velloria) or a helicopter (Midgefly); capture in the air, 150 to 300 m up, the skyline and bay in view, flight stick and throttle controls visible. |
-| 5 | Tank and combat | Get into the tank (Rustback). Fire the cannon at a parked car or a wall so a blast shows. Daytime, controls and ammo readout in view. |
-| 6 | Police chase at night in rain | Any region. Rain twist from Daily Three, or wait. Drive fast past a police car to get two stars, so the wanted stars and the siren lights show. Wet streets, headlights on. |
-| 7 | Customize: paint and wheels | Pause, Customize. Pick a bright paint, the metallic finish and a bronze or red wheel, so the car on the right shows the change. The paint and wheel pickers must be readable. |
-| 8 | Pause menu with the loop tiles | Pause on a save with a few medals. The tile grid shows Records, Daily Three (with "n / 3 today"), Customize, Travel and Map. Optional spare: Settings, Controls, with Steering (Wheel, Buttons, Tilt, Slider) and Steering feel (Standard, Relaxed, Sharp) visible. |
+**Retaking them.** One command, about 3 minutes for all eight:
 
-After retaking: check each file is 1920 x 1080 and under 8 MB, and that no
-shot shows a real brand, a real number plate or any personal data.
+```
+node scripts/store-shots.mjs                      # all eight
+node scripts/store-shots.mjs --cars crossover     # only the pictures with a rebuilt car
+node scripts/store-shots.mjs --only police-chase,3
+node scripts/store-shots.mjs --draft --out /tmp/x # quick look at half size
+```
+
+Or run the `Store screenshots` workflow by hand and commit its artifact. The
+scenes are in `scripts/store-scenes.mjs`: each one loads the built game fresh,
+plays to its moment (the police, traffic, ramp and shops are the game's own)
+and fails if the moment does not come, the place is outside South Beach, a car
+is still on its stand-in body or the page raises an error. The files are
+checked for size, alpha, 8 MB and metadata. `store/screenshots.json` records
+the version and commit each picture was taken from. The scenes use High
+graphics, a save with some points, a held wanted level (picture 1) and craft
+moved to where the picture is taken. Look at every new picture before it is
+committed: no real brand, plate or personal data, and nothing calmer or more
+violent than normal play. The script uploads nothing to Google Play.
 
 ## Content rating (IARC questionnaire)
 
