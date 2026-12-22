@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 02:27 UTC, release record 0.58.66 by the integration owner,
+**Last updated:** 2026-12-22 04:40 UTC, release record 0.58.67 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-22 02:26 UTC) | **0.58.66**, Android code 232, merge `4da4d98` (release PR 292 = PR 256 Sandpiper crossover and Brigham sedan cage-lab models, approved by D 2026-12-22 00:48 UTC; Tallgrass held for D's handling answer), every check green. Previous: 0.58.65 (PR 288 Coral Motors showroom), 0.58.64 (PR 286 lamp outlines, PR 287 tuning screen). Pickup fails the Low level check before and after 0.58.64 (35.4 % / 46.8 %), open, unowned |
+| Live (verified on the site 2026-12-22 04:39 UTC) | **0.58.67**, Android code 233, merge `0f71c6e` (release PR 295 = PR 294 Tallgrass cage-lab model at 1.72 m with sportier feel, D's choice 02:28 UTC), every check green. Baselines: PR 296 updated exactly the 18 pictures showing the traffic Tallgrass (proposal run 50958327960, D approved 04:16 UTC); the other 39 unchanged. Previous: 0.58.66 Sandpiper and Brigham, 0.58.65 Coral Motors showroom, 0.58.64 lamp outlines and tuning screen. Pickup fails the Low level check (35.4 % / 46.8 %), open, unowned |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
