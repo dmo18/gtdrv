@@ -52,3 +52,19 @@ test('a palm or post in the passing lane: picks the lane with nothing standing i
 test('back on the route line once the car is passed', () => {
   assert.equal(pickLane(base(car(-8, 0), { off: -3.4, z: -3.4 })).off, 0);
 });
+
+test('stopped close behind a standing car: no way past at speed, a way past when squeezing by', () => {
+  // The car stands 6 m ahead and 1 m to the right; the driver has stopped behind it (speed 0).
+  const s = base(car(6, 1), { speed: 0 });
+  const wide = pickLane(s);
+  assert.ok(wide.clear < 8, 'at racing room every lane touches it: ' + wide.clear);
+  const tight = pickLane({ ...s, tight: true });
+  assert.equal(tight.clear, Infinity);
+  assert.equal(tight.off, -3.4, 'past on the free side, the left');
+});
+
+test('squeezing by still never leaves the road or goes through a car', () => {
+  const narrow = (x, z) => Math.abs(z) < 2;
+  const r = pickLane(base(car(6, 0), { speed: 0, onRoad: narrow, tight: true }));
+  assert.ok(r.clear < 8, 'blocked on a one lane road: ' + r.clear);
+});

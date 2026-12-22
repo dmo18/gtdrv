@@ -16,6 +16,9 @@
 //   onRoad(x, z)      true on a drivable road surface
 //   lineClear(x0, z0, x1, z1)  optional: true when no post, palm or wall stands between
 //   lanes             candidate offsets (default one and two lanes either side)
+//   tight             creeping past a car that stands for good (a queue, a car pulled over for a
+//                     siren): a player squeezes by at walking pace, so the room kept round other
+//                     cars is small and the car moves over within 6 m, not 12
 // }
 // Returns { off, clear }: the offset to steer for and the free meters ahead on it
 // (Infinity when the whole look-ahead is free; brake for a smaller number).
@@ -27,10 +30,11 @@ export function pickLane(s) {
   const look = 14 + sp * 2;
   const lanes = s.lanes || [0, -3.4, 3.4, -6.8, 6.8];
   const cars = s.cars;
+  const tight = !!s.tight, roomAlong = tight ? 0.9 : 2.6, roomSide = tight ? 0.45 : 1.3, reach = tight ? 6 : 12;
   const tryLane = (off) => {
     let qx = s.x, qz = s.z;
     for (let d = 2; d <= look; d += 2) {
-      const lat = lat0 + (off - lat0) * Math.min(1, d / 12);
+      const lat = lat0 + (off - lat0) * Math.min(1, d / reach);
       const along = along0 + d;
       const px = s.ax + s.ux * along + nx * lat, pz = s.az + s.uz * along + nz * lat;
       // Off the road, or a post in the way, only matters when leaving the route's own line.
@@ -44,7 +48,7 @@ export function pickLane(s) {
       for (let k = 0; k + 6 <= cars.length; k += 6) {
         const cx = cars[k] + cars[k + 2] * t - s.ax, cz = cars[k + 1] + cars[k + 3] * t - s.az;
         const ca = cx * s.ux + cz * s.uz, cl = cx * nx + cz * nz;
-        if (Math.abs(ca - along) < cars[k + 4] + 2.6 && Math.abs(cl - lat) < cars[k + 5] + 1.3) return d;
+        if (Math.abs(ca - along) < cars[k + 4] + roomAlong && Math.abs(cl - lat) < cars[k + 5] + roomSide) return d;
       }
     }
     return Infinity;
