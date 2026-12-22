@@ -37,7 +37,13 @@ kit.MATS['void'] = ('RUBBER', (0.008, 0.008, 0.009))
 kit.MATS['satin'] = ('RUBBER', (0.018, 0.018, 0.02))
 kit.MATS['arch'] = ('RUBBER', (0.008, 0.008, 0.009))
 kit.MATS['seat'] = ('CABIN', D.get('seat', (0.09, 0.05, 0.035)))
+kit.MATS.update(D.get('mats', {}))                       # a car's own materials: name -> (class, color)
 R_W, AX = D['wheelRadius'], D['wheelbase'] / 2
+# open car (convertible): 'open': {'pillar': greenhouse outline index where the A pillar ends,
+# 'frame': windshield frame thickness, 'inner'/'wall': materials, 'floor': z}. gh_base is then the
+# cabin opening; only the windshield band of the greenhouse is built and there is no roof.
+OPEN = D.get('open')
+WELL = D.get('well', 0.42)                               # wheel well depth into the body
 SH = 0.6            # surface coordinate b = t * SH (about metres up the side)
 
 
@@ -224,6 +230,11 @@ class Skin:
         self.p.append(P); self.n.append(N); self.t.append(T + self.k)
         self.m += [mat] * len(T)
         self.k += len(P)
+
+    def flip(self, k):
+        """Turn round everything added since len(self.t) was k (the back of a panel)."""
+        self.n[k:] = [-n for n in self.n[k:]]
+        self.t[k:] = [t[:, ::-1] for t in self.t[k:]]
 
     def object(self, name, only=None, drop=None):
         P, N, T = np.concatenate(self.p), np.concatenate(self.n), np.concatenate(self.t)
@@ -539,7 +550,7 @@ def build_skin():
     for q in arcs:                                            # rolled fender edge and the dark well
         P = W(q[:, 0], q[:, 1])
         c = np.array([(P[:, 0].max() + P[:, 0].min()) / 2, 0, R_W])
-        for (d0, d1, m) in ((0.0, 0.03, D.get('lip', 'paint')), (0.03, 0.42, 'arch')):
+        for (d0, d1, m) in ((0.0, 0.03, D.get('lip', 'paint')), (0.03, WELL, 'arch')):
             A, B = P - [0, d0, 0], P - [0, d1, 0]
             N = (c - P) * [1, 0, 1]
             N /= np.linalg.norm(N, axis=1, keepdims=True)
@@ -547,7 +558,7 @@ def build_skin():
             T = [(i, i + 1, k + i) for i in range(k - 1)] + [(i + 1, k + i + 1, k + i) for i in range(k - 1)]
             SK.add(np.concatenate([A, B]), np.concatenate([N, N]), T, m)
         # inner wall of the well
-        B = P - [0, 0.42, 0]
+        B = P - [0, WELL, 0]
         SK.add(np.concatenate([B, [c + [0, B[:, 1].mean(), 0]]]), np.tile([0, 1.0, 0], (len(B) + 1, 1)),
                [(i, i + 1, len(B)) for i in range(len(B) - 1)], 'arch')
 
@@ -569,30 +580,66 @@ def build_skin():
         mats = ['stripe' if D['stripe'](x, y) else 'paint' for x, y in c]
     # weld: the border vertices are the wrap's own
     put('H', v, f, 'paint', mats=mats)
+    if OPEN:
+        tub(base)
 
     # 5. greenhouse: painted pillars and rails around real window openings
+    # (an open car keeps the band up to its A pillar, as a frame with thickness)
+    ue, th = (OPEN['pillar'], OPEN.get('frame', 0.03)) if OPEN else (NGH, 0.008)
+    gg = np.append(gu[gu < ue - 0.05], ue) if OPEN else gu
     win = []
     for w in D['windows']:
         p = np.array(w['poly'], float) * [GSU, GSV]
         poly = dens(rounded(p, w.get('r', 0.03)), 0.06, skip=(0, NGH * GSU))   # centre line: long glass triangles, see glass_patch
         win.append(poly)
         fr = w.get('frame', 0.016)
-        walls('G', poly, 0, -0.008, 'gloss_black')
+        walls('G', poly, 0, -th, 'gloss_black')
         glass_patch(poly, w)
     rail = [(v * GSV) for v in (0.03, 0.89, 0.93, 0.97)]      # mesh rows on the centre line above and below the glass
-    outer = np.concatenate([np.stack([gu * GSU, 0 * gu], -1), [(NGH * GSU, v) for v in rail],
-                            np.stack([gu * GSU, 0 * gu + GSV], -1)[::-1], [(0, v) for v in rail[::-1]]])
-    gp = np.array([(u * GSU, v * GSV) for u in gu for v in (0.1, 0.25, 0.42, 0.6, 0.76, 0.88, 0.93, 0.97)])
+    outer = np.concatenate([np.stack([gg * GSU, 0 * gg], -1), [(ue * GSU, v) for v in rail],
+                            np.stack([gg * GSU, 0 * gg + GSV], -1)[::-1], [(0, v) for v in rail[::-1]]])
+    gp = np.array([(u * GSU, v * GSV) for u in gg for v in (0.1, 0.25, 0.42, 0.6, 0.76, 0.88, 0.93, 0.97)])
     v, f = cdt(outer, win, gp, 0.014, split['G'])
     c = v[f].mean(1) / [GSU, GSV]
     put('G', v, f, 'paint', mats=[D['gh_mat'](a, b) for a, b in c])
+    if OPEN:                                                 # the frame's inner face and its free edges; no roof
+        k = len(SK.t)
+        put('G', v, f, OPEN.get('inner', 'gloss_black'), -th)
+        walls('G', dens(outer, 0.08), 0, -th, OPEN.get('inner', 'gloss_black'))
+        SK.flip(k)
+        return
 
-    # 6. roof
+    # 6. roof (not reached by an open car)
     r = G(gu * GSU, np.full(len(gu), GSV))[:, :2]
     r[0, 1] = r[-1, 1] = 0
     poly = np.concatenate([r, cl(r[-1, 0], r[0, 0])])
     v, f = cdt(poly, [], grid(poly, 0.12), 0.04)
     put('R', v, f, D.get('roofMat', 'paint'))
+
+
+def tub(base):
+    """Open car: the top skin rolls over the edge of the cabin opening, a wall
+    drops from there to the floor, so nothing under the skin shows from above."""
+    d = np.gradient(base, axis=0)
+    d[0], d[-1] = (0, 1), (0, -1)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    n = np.stack([-d[:, 1], d[:, 0]], -1)                    # into the opening
+    z, zf, k = Hz(base[:, 0], base[:, 1]), OPEN.get('floor', 0.3), len(base)
+    T = [(i, i + 1, k + i) for i in range(k - 1)] + [(i + 1, k + i + 1, k + i) for i in range(k - 1)]
+    lip = [(0, 0), (0.011, -0.003), (0.020, -0.012), (0.024, -0.026), (0.024, -0.05)]   # (inward, down)
+    ring = lambda a, b: np.concatenate([base + n * a, (z + b)[:, None]], -1)
+    for j in range(len(lip) - 1):
+        (a0, b0), (a1, b1) = lip[j], lip[j + 1]
+        (ta, tb), (tc, td) = np.subtract(lip[j + 1], lip[max(j - 1, 0)]), np.subtract(lip[min(j + 2, len(lip) - 1)], lip[j])
+        N = [np.concatenate([n * -q, np.full((k, 1), p)], -1) / math.hypot(p, q) for p, q in ((ta, tb), (tc, td))]
+        SK.add(np.concatenate([ring(a0, b0), ring(a1, b1)]), np.concatenate(N), T, OPEN.get('lip', 'paint'))
+    a, b = lip[-1]
+    top, low = ring(a, b), ring(a, 0)
+    low[:, 2] = zf
+    N = np.concatenate([n, np.zeros((k, 1))], -1)
+    SK.add(np.concatenate([top, low]), np.concatenate([N, N]), T, OPEN.get('wall', 'cabin'))
+    v, f = cdt(low[:, :2], [], grid(low[:, :2], 0.3), 0.08)
+    SK.add(np.c_[v, np.full(len(v), zf)], np.tile([0, 0, 1.0], (len(v), 1)), f, OPEN.get('carpet', 'cabin'))
 
 
 def glass_patch(poly, w):
@@ -666,10 +713,11 @@ def wheel():
 def cabin():
     c = D['cabin']
     x0, x1, yw, zf, zb = c['x0'], c['x1'], c['w'], 0.3, c['belt']
-    out = [block('floor', 'cabin', (x0, -yw, zf - 0.02), (x1, yw, zf)),
+    out = [] if OPEN else [                                   # an open car has the tub instead
+           block('floor', 'cabin', (x0, -yw, zf - 0.02), (x1, yw, zf)),
            block('bulk', 'cabin', (x0 - 0.03, -yw, zf), (x0, yw, zb - 0.02)),
            block('fire', 'cabin', (x1, -yw, zf), (x1 + 0.03, yw, zb - 0.06))]
-    for s in (1, -1):
+    for s in () if OPEN else (1, -1):
         out.append(block('card', 'cabin', (x0, s * yw - 0.01, zf), (x1, s * yw + 0.01, zb - 0.03)))
     xd = c['dash']
     out.append(block('dash', 'dash', (xd - 0.22, -yw, zb - 0.2), (x1, yw, zb - 0.035), 0.05, 2))
