@@ -132,6 +132,13 @@ bump here. Not measured: phone frame time. Known: far-level fronts slightly ragg
 | Codex | independent review of shortlisted candidates and the directive's engine questions | on request |
 
 ## Vehicle candidates
+Coupe generator (PR 310, branch `claude/project-thread-t84a3a`, thread
+"Rebuild Kestrel, Redtail and Marlow cars"): D approved Kestrel and Redtail on
+2026-12-22 14:33 UTC ("Others approved"); both promoted on that branch
+(headers cite `docs/approvals/<car>-coupe-08e0123.jpg`). Marlow: first drawing
+rejected ("ugly"), redrawn as a fastback, approved on the card 15:21 UTC and
+promoted (`docs/approvals/marlow-coupe-6ea95a5.jpg`). Visual baselines for
+sports, muscle and compact need a proposal at release.
 Index and verdicts: `docs/VEHICLE_REVIEW.md` on PR 215's branch
 (`claude/project-thread-lylb80`). Approved and promoted 2026-12-20: Tern
 Roadster, Merlin RS, Cartway. Held: Brigham, Surfline 24, Wake Dart, Gator
