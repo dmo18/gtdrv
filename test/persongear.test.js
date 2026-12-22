@@ -20,13 +20,15 @@ test('persongear: every gear outfit names a known set, and the look carries it t
   assert.equal(resolveLook({ gear: 7 }).gear, null);
   assert.equal(gearOf('__proto__'), null);
   // Two outfits that differ only in gear are two bodies.
-  const a = { ...outfitLook('street') }, b = { ...a, gear: 'allstar' };
+  const a = { ...outfitLook('street') }, b = { ...a, gear: 'usa' };
   assert.notEqual(personGeometry(a, 0), personGeometry(b, 0));
 });
 
 test('persongear: block glyphs and where prints sit', () => {
-  assert.equal(glyphRects('8').length, 7);
-  assert.ok(glyphRects('18').every(([u0, v0, u1, v1]) => u1 > u0 && v1 === v0 + 1 && u1 <= 7 && v0 >= 0 && v1 <= 5));
+  assert.equal(glyphRects('1').length, 7);
+  assert.ok(glyphRects('18').every(([u0, v0, u1, v1]) => u1 > u0 && v1 === v0 + 1 && u1 <= 11 && v0 >= 0 && v1 <= 7));
+  // Every character a set prints has a glyph.
+  for (const id in GEAR_SETS) for (const g of [GEAR_SETS[id].front, GEAR_SETS[id].back]) if (g) for (const ch of g.text) assert.ok(glyphRects(ch).length > 0, id + ': ' + ch);
   assert.deepEqual(glyphRects('?'), []);
   const L = resolveLook(outfitLook('hoops'));
   const set = gearOf('hoops');
@@ -45,9 +47,9 @@ test('persongear: every outfit on every haircut and build adds few triangles and
       const bare = { ...look, gear: null };
       const extra = near.userData.triangles - buildPerson(bare, false).userData.triangles;
       const extraFar = far.userData.triangles - buildPerson(bare, true).userData.triangles;
-      assert.ok(extra >= 0 && extra < 600, `${o.id} ${b.id}: ${extra} more triangles near`);
-      assert.ok(extraFar >= 0 && extraFar < 150, `${o.id} ${b.id}: ${extraFar} more triangles far`);
-      assert.ok(near.userData.triangles < 6500, `${o.id} ${b.id}: ${near.userData.triangles}`);
+      assert.ok(extra >= 0 && extra < 2500, `${o.id} ${b.id}: ${extra} more triangles near`);
+      assert.ok(extraFar >= 0 && extraFar < 400, `${o.id} ${b.id}: ${extraFar} more triangles far`);
+      assert.ok(near.userData.triangles < 8500, `${o.id} ${b.id}: ${near.userData.triangles}`);
       const p = near.getAttribute('position');
       for (let i = 0; i < p.count * 3; i++) assert.ok(Number.isFinite(p.array[i]), o.id);
     }

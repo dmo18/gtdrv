@@ -13,48 +13,61 @@ const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 // The sets. Surface keys: side (trim panels down the torso's sides), rib
-// (trim at the hem), sleeve ('trim' | 'print' color), legStripe, dye (three
-// tie-dye colors), yoke, flames, loose/legLoose (extra cloth, meters).
-// Pieces: number, letter, smiley, stars, back (the print again on the back),
-// hat ('bucket' | 'backcap' | 'cowboy'), phones (headphones on the neck), buckle.
+// (trim at the hem), sleeve ('trim' | 'print' color, 'stripe'), legStripe,
+// dye (three tie-dye colors), yoke (a button line), flames, heather (a
+// flecked cloth), loose/legLoose (extra cloth, meters).
+// Pieces: front / back ({ text, cell (meters a cell), y, z, plain (no
+// outline) }), smiley, stars, piping (trim at the neck and arm holes),
+// shades (sunglasses worn), hat ('bucket' | 'backcap' | 'trucker' |
+// 'cowboy' | 'gator'), phones (headphones on the neck), buckle.
 export const GEAR_SETS = {
-  hoops: { side: true, number: '18', back: true, loose: 0.006, legLoose: 0.014, legStripe: true },
-  gameday: { number: '7', back: true, sleeve: 'print', loose: 0.012, legLoose: 0.012, hat: 'backcap' },
-  varsity: { sleeve: 'print', rib: true, letter: 'P', hat: 'backcap' },
-  bighoodie: { smiley: true, loose: 0.018, legLoose: 0.02, phones: true },
-  tiedye: { dye: [0x19c3c0, 0xff7aa2, 0xffd23f], hat: 'bucket' },
-  tracksuit: { sleeve: 'stripe', legStripe: true, loose: 0.006, legLoose: 0.01, hat: 'bucket' },
+  area305: { front: { text: '305', cell: 0.0135, y: 1.27 }, back: { text: 'MIAMI', cell: 0.0085, y: 1.36, plain: true }, loose: 0.006, hat: 'trucker', shades: true },
+  miami: { front: { text: 'MIAMI', cell: 0.0088, y: 1.3 }, heather: true, loose: 0.018, legLoose: 0.02, phones: true },
+  hoops: { side: true, front: { text: '18', cell: 0.014, y: 1.26 }, back: { text: '18', cell: 0.019, y: 1.26 }, piping: true, loose: 0.006, legLoose: 0.016, legStripe: true },
+  gameday: { front: { text: '7', cell: 0.02, y: 1.25 }, back: { text: '7', cell: 0.024, y: 1.25 }, sleeve: 'stripe', loose: 0.014, legLoose: 0.012, hat: 'backcap' },
+  varsity: { sleeve: 'print', rib: true, front: { text: 'P', cell: 0.011, y: 1.31, z: 0.088 }, back: { text: 'PALM', cell: 0.0095, y: 1.33 }, hat: 'backcap' },
+  usa: { front: { text: 'USA', cell: 0.0125, y: 1.24 }, stars: 'row', legStripe: true, legLoose: 0.01, shades: true },
+  tiedye: { dye: [0x19c3c0, 0xff7aa2, 0xffd23f], hat: 'bucket', shades: true },
+  tracksuit: { sleeve: 'stripe', legStripe: true, side: true, loose: 0.006, legLoose: 0.01, shades: true },
   rodeo: { yoke: true, hat: 'cowboy', buckle: true },
-  flames: { flames: true, legLoose: 0.012 },
-  allstar: { stars: true, legStripe: true, legLoose: 0.01 },
+  flames: { flames: true, legLoose: 0.012, shades: true },
+  gator: { hat: 'gator', loose: 0.014, legLoose: 0.014, belly: true },
+  bighoodie: { smiley: true, loose: 0.018, legLoose: 0.02, phones: true },
 };
 export const gearOf = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(GEAR_SETS, id) ? GEAR_SETS[id] : null);
 
-// ---- block glyphs on a 3 x 5 grid (rows top to bottom) -----------------------------
+// ---- block glyphs on a 5 x 7 grid (rows top to bottom) -----------------------------
 const GLYPHS = {
-  0: ['###', '# #', '# #', '# #', '###'], 1: [' # ', '## ', ' # ', ' # ', '###'], 2: ['###', '  #', '###', '#  ', '###'],
-  3: ['###', '  #', '###', '  #', '###'], 4: ['# #', '# #', '###', '  #', '  #'], 5: ['###', '#  ', '###', '  #', '###'],
-  6: ['###', '#  ', '###', '# #', '###'], 7: ['###', '  #', '  #', ' # ', ' # '], 8: ['###', '# #', '###', '# #', '###'],
-  9: ['###', '# #', '###', '  #', '###'], P: ['###', '# #', '###', '#  ', '#  '],
+  0: ['#####', '#####', '##.##', '##.##', '##.##', '#####', '#####'], 1: ['.###.', '.###.', '..##.', '..##.', '..##.', '.####', '.####'],
+  2: ['#####', '#####', '...##', '#####', '##...', '#####', '#####'], 3: ['#####', '#####', '...##', '.####', '...##', '#####', '#####'],
+  4: ['##.##', '##.##', '##.##', '#####', '#####', '...##', '...##'], 5: ['#####', '#####', '##...', '#####', '...##', '#####', '#####'],
+  6: ['#####', '#####', '##...', '#####', '##.##', '#####', '#####'], 7: ['#####', '#####', '...##', '..##.', '..##.', '.##..', '.##..'],
+  8: ['#####', '##.##', '##.##', '#####', '##.##', '##.##', '#####'], 9: ['#####', '#####', '##.##', '#####', '...##', '#####', '#####'],
+  A: ['.###.', '#####', '##.##', '##.##', '#####', '##.##', '##.##'], I: ['.###.', '.###.', '..#..', '..#..', '..#..', '.###.', '.###.'],
+  M: ['#...#', '##.##', '#####', '#####', '#.#.#', '#...#', '#...#'], U: ['##.##', '##.##', '##.##', '##.##', '##.##', '#####', '.###.'],
+  S: ['.####', '#####', '##...', '####.', '...##', '#####', '####.'], P: ['####.', '#####', '##.##', '#####', '####.', '##...', '##...'],
+  L: ['##...', '##...', '##...', '##...', '##...', '#####', '#####'],
 };
+export const GLYPH_W = 5, GLYPH_H = 7;
 /** The filled cells of a text as rectangles [u0, v0, u1, v1] in cells (u right, v up), runs merged along u. */
 export function glyphRects(text) {
   const out = [];
   let u = 0;
   for (const ch of String(text)) {
     const g = GLYPHS[ch];
-    if (!g) continue;
-    for (let r = 0; r < 5; r++) {
-      let c = 0;
-      while (c < 3) {
-        if (g[r][c] !== '#') { c++; continue; }
-        let e = c;
-        while (e < 3 && g[r][e] === '#') e++;
-        out.push([u + c, 4 - r, u + e, 5 - r]);
-        c = e;
+    if (g) {
+      for (let r = 0; r < GLYPH_H; r++) {
+        let c = 0;
+        while (c < GLYPH_W) {
+          if (g[r][c] !== '#') { c++; continue; }
+          let e = c;
+          while (e < GLYPH_W && g[r][e] === '#') e++;
+          out.push([u + c, GLYPH_H - 1 - r, u + e, GLYPH_H - r]);
+          c = e;
+        }
       }
     }
-    u += 4;
+    u += GLYPH_W + 1;
   }
   return out;
 }
@@ -107,15 +120,20 @@ function patch(bd, L, set, T, z0, y0, z1, y1, col, dir, lift = 0.004) {
     else bd.i.push(a, c, b, b, c, d);
   }
 }
-// Block text centered at (zc, yc): `cell` meters a cell wide, 1.25 cells tall. On the back it reads from behind.
-function text(bd, L, set, T, str, zc, yc, cell, col, dir) {
+// Block text centered at (zc, yc), `cell` meters a cell. With `edge` every stroke is drawn again, wider, behind
+// it (a jersey number's outline). On the back it reads from behind.
+function text(bd, L, set, T, str, zc, yc, cell, col, dir, edge = null) {
   const rects = glyphRects(str);
-  const wide = String(str).length * 4 - 1, ch = cell * 1.25;
-  for (const [u0, v0, u1, v1] of rects) {
-    const za = (u0 - wide / 2) * cell, zb = (u1 - wide / 2) * cell;
-    // Seen from the front, the figure's own +z is on the viewer's left: text runs toward -z there, +z on the back.
-    patch(bd, L, set, T, zc - dir * za, yc + (v0 - 2.5) * ch, zc - dir * zb, yc + (v1 - 2.5) * ch, col, dir);
-  }
+  const wide = String(str).length * (GLYPH_W + 1) - 1;
+  const put = (grow, c, lift) => {
+    for (const [u0, v0, u1, v1] of rects) {
+      const za = (u0 - grow - wide / 2) * cell, zb = (u1 + grow - wide / 2) * cell;
+      // Seen from the front, the figure's own +z is on the viewer's left: text runs toward -z there, +z on the back.
+      patch(bd, L, set, T, zc - dir * za, yc + (v0 - grow - GLYPH_H / 2) * cell, zc - dir * zb, yc + (v1 + grow - GLYPH_H / 2) * cell, c, dir, lift);
+    }
+  };
+  if (edge) put(0.42, edge, 0.0035);
+  put(0, col, 0.0055);
 }
 // A filled shape from a center and a rim of [z, y] points, as thin wedges of patches is costly: one fan, flat on the chest.
 function fan(bd, L, set, T, zc, yc, rim, col, dir, lift) {
@@ -154,7 +172,7 @@ function surface(L, far) {
   const shirt = lin(L.shirt), trim = lin(L.accent ?? 0xffffff), print = lin(L.accent2 ?? 0xffffff);
   const out = {};
   const dye = set.dye ? set.dye.map(lin) : null;
-  if (set.side || set.rib || dye || set.yoke || set.flames) {
+  if (set.side || set.rib || dye || set.yoke || set.flames || set.heather || set.belly) {
     out.torso = (c, ca, sa, y) => {
       if (!near3(c, shirt)) return c; // the trousers under the hem, a jacket's inner shirt, a pocket
       const ang = Math.atan2(sa, ca);
@@ -167,6 +185,8 @@ function surface(L, far) {
         return mix(dye[i], dye[(i + 1) % 3], t < 0.5 ? 0 : (t - 0.5) * 2);
       }
       if (set.yoke && ca > 0.985 && y < 1.4) return mul(c, 0.72); // a button line down the front
+      if (set.belly && ca > 0.7 && y < 1.4 && y > 1.0) return mix(c, lin(0xfff6c8), 0.72); // a gator's pale belly
+      if (set.heather) return mul(c, 0.93 + 0.12 * (((Math.sin(ang * 47.1 + y * 311.7) * 43758.5453) % 1 + 1) % 1));
       if (set.flames) {
         const h = 0.07 + 0.11 * Math.abs(Math.sin(ang * 4 + 0.6)), up = y - 0.965;
         return up < h * 0.45 ? print : up < h ? trim : c;
@@ -189,15 +209,17 @@ function add(bd, L, far, T) {
   if (!set) return;
   const trim = T.lin(L.accent ?? 0xffffff), print = T.lin(L.accent2 ?? 0xffffff), hat = T.lin(L.hat ?? 0x1a1c20);
   const H = T.HEAD, B = T.B;
+  const ink = lin(0x15161a);
   if (!far) {
-    if (set.number) {
-      text(bd, L, set, T, set.number, 0, 1.25, set.number.length > 1 ? 0.026 : 0.034, print, 1);
-      if (set.back) text(bd, L, set, T, set.number, 0, 1.27, set.number.length > 1 ? 0.03 : 0.04, print, -1);
+    for (const dir of [1, -1]) {
+      const g = dir > 0 ? set.front : set.back;
+      if (!g) continue;
+      // The print color on the cloth; on cloth as light as the print, the trim (and the print as its edge).
+      const onLight = near3(print, lin(L.shirt));
+      text(bd, L, set, T, g.text, g.z || 0, g.y, g.cell, onLight ? trim : print, dir, g.plain ? null : onLight ? ink : trim);
     }
-    if (set.letter) text(bd, L, set, T, set.letter, 0.088, 1.31, 0.02, trim, 1);
     if (set.smiley) {
       fan(bd, L, set, T, 0, 1.26, ring(14, 0.07), print, 1, 0.004);
-      const ink = T.lin(0x1b1b20);
       patch(bd, L, set, T, 0.034, 1.27, 0.016, 1.298, ink, 1, 0.006);
       patch(bd, L, set, T, -0.016, 1.27, -0.034, 1.298, ink, 1, 0.006);
       for (let i = 0; i < 5; i++) {
@@ -205,7 +227,28 @@ function add(bd, L, far, T) {
         patch(bd, L, set, T, z, 1.224 + lift, z - 0.016, 1.236 + lift, ink, 1, 0.006);
       }
     }
-    if (set.stars) for (const [z, y, r] of [[0, 1.27, 0.062], [0.085, 1.345, 0.026], [-0.085, 1.345, 0.026]]) fan(bd, L, set, T, z, y, ring(10, r, r * 0.42, Math.PI / 2), print, 1, 0.004);
+    if (set.stars === 'row') for (let i = -2; i <= 2; i++) fan(bd, L, set, T, i * 0.05, 1.345, ring(10, 0.02, 0.0085, Math.PI / 2), print, 1, 0.004);
+    else if (set.stars) for (const [z, y, r] of [[0, 1.27, 0.062], [0.085, 1.345, 0.026], [-0.085, 1.345, 0.026]]) fan(bd, L, set, T, z, y, ring(10, r, r * 0.42, Math.PI / 2), print, 1, 0.004);
+    if (set.piping) {
+      // A jersey's trim: a band round the neck and round each arm hole.
+      const neck = [], bw = 0.93 + L.build * 0.15;
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; neck.push([-0.008 + Math.cos(a) * 0.075, 1.462 - Math.max(0, Math.cos(a)) * 0.045, Math.sin(a) * 0.092]); }
+      T.loop(bd, neck, 0.008, trim, B.torso, 5);
+      for (const sd of [-1, 1]) {
+        const hole = [];
+        for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; hole.push([-0.002 + Math.cos(a) * 0.085, 1.36 + Math.sin(a) * 0.075, sd * (0.165 * bw + 0.006 + Math.sin(a) * 0.012)]); }
+        T.loop(bd, hole, 0.007, trim, B.torso, 5);
+      }
+    }
+    if (set.shades) {
+      // Sunglasses, worn: a dark lens over each eye, the bridge, an arm back to each ear.
+      const y = H.y + 0.017;
+      for (const sd of [-1, 1]) {
+        T.blob(bd, T.headFront(y, 0.034) + 0.006, y, sd * 0.034, 0.006, 0.0185, 0.027, ink, B.head, { seg: 8, rows: 4, p: 3.4 });
+        T.blob(bd, H.x + 0.035, y + 0.006, sd * (H.rz + 0.004), 0.05, 0.004, 0.004, ink, B.head, { seg: 4, rows: 2, p: 4 });
+      }
+      T.blob(bd, T.headFront(y, 0) + 0.006, y + 0.006, 0, 0.005, 0.005, 0.014, ink, B.head, { seg: 6, rows: 2, p: 3 });
+    }
     if (set.buckle) T.blob(bd, torsoX(L, set, 1.04, 0, 1) + 0.006, 1.04, 0, 0.008, 0.022, 0.03, T.lin(0xe0b040), B.body, { seg: 8, rows: 3, p: 4 });
     if (set.phones) {
       // Headphones round the neck: the band behind, a cup resting on each collarbone.
@@ -224,6 +267,21 @@ function add(bd, L, far, T) {
     T.shell(bd, (r, v, ca) => (r === 0 && ca > 0.75 ? T.mul(hat, 0.55) : hat), 0.5, 0.26, 0.1, 0.1, { lift: 0.04, rows: 4 });
     const xb = H.x - (T.headFront(H.y + 0.05, 0) - H.x) - 0.03;
     T.blob(bd, xb, H.y + 0.05, 0, 0.062, 0.012, 0.08, hat, B.head, { seg: 10, rows: 3, deform: (pt) => { pt.y -= Math.max(0, -pt.x) * 0.3; } });
+  } else if (set.hat === 'trucker') {
+    // A trucker cap: a tall foam front panel in the print color, mesh behind, a flat peak.
+    T.shell(bd, (r, v, ca) => (ca > 0.45 ? print : hat), 0.5, 0.26, 0.1, 0.13, { lift: 0.07, front: 0.05, rows: 4 });
+    T.blob(bd, T.headFront(H.y + 0.062, 0) + 0.04, H.y + 0.062, 0, 0.068, 0.01, 0.084, hat, B.head, { seg: 10, rows: 3, p: 2.6, deform: (pt) => { pt.y -= Math.max(0, pt.x) * 0.12; } });
+  } else if (set.hat === 'gator') {
+    // A gator hood: the hood itself, two eyes on top, a snout out over the brow with a row of teeth under it.
+    const snout = T.mul(hat, 0.92), yS = H.y + 0.085;
+    T.shell(bd, hat, 0.46, -0.3, -0.75, 0.16, { lift: 0.05, rows: 5, seg: 12 });
+    T.blob(bd, H.x + 0.13, yS, 0, 0.11, 0.03, 0.078, (nx, ny) => (ny < -0.3 ? T.mul(hat, 0.6) : snout), B.head, { seg: 10, rows: 4, p: 2.8 });
+    for (const sd of [-1, 1]) {
+      T.blob(bd, H.x + 0.045, H.y + 0.15, sd * 0.045, 0.026, 0.026, 0.024, (nx) => (nx > 0.55 ? ink : nx > 0.2 ? lin(0xffe45c) : hat), B.head, { seg: 8, rows: 5 });
+      T.blob(bd, H.x + 0.225, yS + 0.02, sd * 0.03, 0.01, 0.008, 0.01, T.mul(hat, 0.6), B.head, { seg: 5, rows: 3 });
+      for (let i = 0; i < 4; i++) T.blob(bd, H.x + 0.075 + i * 0.042, yS - 0.034, sd * 0.066, 0.011, 0.014, 0.008, lin(0xfff6e8), B.head, { seg: 4, rows: 2, p: 1.4 });
+    }
+    for (let i = -1; i <= 1; i++) T.blob(bd, H.x + 0.232, yS - 0.034, i * 0.036, 0.008, 0.014, 0.011, lin(0xfff6e8), B.head, { seg: 4, rows: 2, p: 1.4 });
   } else if (set.hat === 'bucket') {
     // A bucket hat: a soft crown and a short brim that slopes down all round.
     T.shell(bd, (r) => (r === 1 ? trim : hat), 0.4, 0.3, 0.24, 0.15, { lift: 0.02, rows: 4, seg: 12 });
