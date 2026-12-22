@@ -78,11 +78,16 @@ Evidence (run 50878303184; garage rerun pending in the latest run):
   (awaits D), taxi height including the roof sign.
 - Coral Motors (`showroom-shots.mjs --only`): tile and big picture drawn, the
   delivered car is the chosen spec, paint and finish, the garage keeps them.
-  Open failure: the repeated-browsing memory check fails on GitHub runners
-  for the current production cars too (run 50908470203: +4 to +5 geometries,
-  +2 textures), so it predates the candidates; with the candidates it is +8
-  geometries, +4 textures. Both pass locally. Not yet explained; under
-  investigation before any approval.
+  Known flaky check, not caused by the candidates: the repeated-browsing
+  memory check fails on GitHub runners for the current production cars as
+  well. Runs 50908470203 and 50922184529, production vs candidates, after
+  warm-up: production +4/+5 and +7/+4 geometries; candidates +8/+8 and 0/+4.
+  The growth comes in single steps of about 4 geometries and 2 textures, not
+  on every pass, and the test counts the whole renderer (the world keeps
+  loading behind the panel). Locally it passes for both, even at 4x CPU
+  throttling with a 3 s idle control showing no growth. Owner of
+  `scripts/showroom-shots.mjs` should make the check measure the panel
+  alone; the threshold stays as it is.
 - Android Play Lab, emulator only (lab-only branch with the six swapped in,
   D allowed 2026-12-21, deleted after): drive and garage suites pass on all
   six profiles (Android 11, 13, 15, compact and large), including collision
