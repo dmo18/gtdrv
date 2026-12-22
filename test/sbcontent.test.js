@@ -10,8 +10,10 @@ import { regionCity } from './regionfixture.js';
 import { regionFor, inRegion, REGIONS } from '../src/world/regions.js';
 import { SB_GARAGE_IDS, SB_ADVENTURE_IDS, SB_ROUTE_IDS, SB_ONLY, SB_SECRET_NOTES } from '../src/world/sbcontent.js';
 import { REWARD_CARS, KIND_SCORE, stepPlaceOk } from '../src/world/adventures.js';
-import { SECRET_IDS } from '../src/world/secrets.js';
+import { SECRET_IDS, ALLEY_PROPS, alleyPropBox } from '../src/world/secrets.js';
 import { spotsIn } from '../src/world/hiddenspots.js';
+import { dressLot, clearWalkways } from '../src/world/lots.js';
+import { createCollisionWorld, fillCollision, attachLotCollision } from '../src/world/collision.js';
 import { defaultExplore, deriveExplore, sanitizeExplore, counts, markGarageSeen } from '../src/core/explore.js';
 
 const ID = 'south-beach';
@@ -187,4 +189,54 @@ test('saves: a reward car from either adventure is one copy; old saves keep thei
   const old = sanitizeExplore({ version: 1, adventures: { seen: ['a-first-light', 'a-sb-pointe'], done: ['a-first-light', 'a-sb-pointe'] }, garages: { seen: ['g-downtown', 'g-sb-deco'], found: ['g-downtown', 'g-sb-deco'] } });
   const n = counts(old, 10, { garages: c.garages.map((g) => g.id), adventures: c.adventures.map((a) => a.id) });
   assert.deepEqual([n.garagesFound, n.garagesTotal, n.adventuresDone, n.adventuresTotal], [1, 3, 1, 6]);
+});
+
+// World integrity audit 2026-12-22: Tag Alley is the gap between two
+// buildings, which is also a yard's edge, so the yard's 2 m boundary wall
+// ran the length of the alley down its middle and a tree stood in its mouth.
+test('South Beach: Tag Alley is open from end to end (no lot wall, tree or bay in the gap)', () => {
+  const city = c;
+  const s = city.secretSpots.find((q) => q.id === 'tag-alley');
+  assert.ok(s && s.gap >= 3 && s.len >= 14, 'the alley is placed');
+  const ch = Math.cos(s.heading), sn = Math.sin(s.heading);
+  const lots = new Set();
+  for (let t = -s.len / 2; t <= s.len / 2; t += 2) { const l = city.lotAt(s.x + ch * t, s.z + sn * t); if (l) lots.add(l); }
+  assert.ok(lots.size > 0, 'the alley lies on lot ground');
+  let before = 0, after = 0;
+  const inGap = (q) => {
+    const hl = (q.l || 0) / 2, r = Math.max(q.r || 0, (q.w || 0) / 2), n = Math.max(1, Math.ceil(hl));
+    for (let j = -n; j <= n; j++) {
+      const x = q.x + Math.cos(q.heading || 0) * ((hl * j) / n) - s.x, z = q.z + Math.sin(q.heading || 0) * ((hl * j) / n) - s.z;
+      if (Math.abs(x * ch + z * sn) < s.len / 2 + r && Math.abs(z * ch - x * sn) < s.gap / 2 + r - 0.3) return true;
+    }
+    return false;
+  };
+  const standing = (q) => q.kind !== 'drive' && q.kind !== 'path';
+  for (const lot of lots) {
+    const raw = dressLot(city, lot, []);
+    before += raw.filter((q) => standing(q) && inGap(q)).length;
+    after += clearWalkways(city, lot, raw).filter((q) => standing(q) && inGap(q)).length;
+  }
+  assert.ok(before > 0, 'the lot dressing alone puts something in the gap (else this test checks nothing)');
+  assert.equal(after, 0, 'nothing stands in the alley');
+  // The dumpster and the crate stack by the tag wall are solid where they are drawn;
+  // a car drives the rest of the gap end to end and from 7 m outside each mouth.
+  const collision = createCollisionWorld();
+  fillCollision(city, collision);
+  attachLotCollision(city, collision, dressLot);
+  let reach = 0;
+  for (const p of ALLEY_PROPS) {
+    const b = alleyPropBox(s.tag, p);
+    assert.ok(collision.resolveCircle((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, 0.2, 0.3).hit, 'a drawn alley prop is solid');
+    assert.ok(collision.heightAt((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) >= p.h - 0.01);
+    reach = Math.max(reach, p.a1);
+  }
+  const lane = reach + (s.gap - reach) / 2, half = (s.gap - reach) / 2;
+  assert.ok(half >= 1.25, `the free lane is ${(2 * half).toFixed(1)} m wide: a car fits`);
+  const lx = s.tag.x + s.tag.nx * lane, lz = s.tag.z + s.tag.nz * lane;
+  for (let t = -s.len / 2 - 7; t <= s.len / 2 + 7; t += 0.5) {
+    // (Past a mouth only the lot's own ground is judged: the sidewalk keeps its street furniture.)
+    if (Math.abs(t) > s.len / 2 && !city.lotAt(lx + ch * t, lz + sn * t)) continue;
+    assert.equal(collision.resolveCircle(lx + ch * t, lz + sn * t, 1.2, 0.3).hit, false, `clear at ${t.toFixed(1)} m along the alley`);
+  }
 });

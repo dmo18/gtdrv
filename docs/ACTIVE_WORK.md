@@ -52,6 +52,21 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
   Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
 
+## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
+- Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
+  `src/world/secrets.js` (ALLEY_PROPS), `src/world/collision.js` (fillSecretCollision),
+  `scripts/collision-sweep.mjs` (walker rule SOFT_Y). No version change.
+- Local audit on 0.58.71 (wall, solid, parked, building corners, 78 m/s Low stream drive): clean.
+  Fixed: Tag Alley had a yard wall down its length and drive-through dumpster and crates.
+- Fixed (same PR 324): buildings on a carriageway or sidewalk where a strip is drawn off its node line
+  (`junctions.js` eoff). `miami.js` `placeBox` now also trims such a box against the strip as drawn
+  (`nearPaved`, `trimDrawn`; no ground lookups: a ground-based trim cost the whole-box build 6 percent
+  and failed the perf job on the runner, which sits at about 21 of the 22 limit already). South Beach:
+  6 on road and 34 on sidewalk to 0 and 5 grazes; 8,928 of 8,932 boxes kept. Re-pinned
+  `test/regions.test.js` (buildings of the whole box and Downtown, South Beach's three).
+- Open: a truck at full throttle in a concave building corner ends 0.55 m in (collision-sweep, 4 runs
+  at 4394.7,634.1). Visual regression may flag scenes whose buildings moved: needs a baseline proposal.
+
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).
 Generator `scripts/blender-kit/cage.py`, designs `cage_designs.json`, workflow

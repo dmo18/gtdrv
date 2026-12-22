@@ -254,8 +254,9 @@ test('buildings: no box on a road strip, inside the crop, on land; collision wor
       }
     }
   }
-  // fillCollision gives one box per building, and the boxes block.
-  assert.equal(collision.boxes.length, city.buildings.length);
+  // fillCollision gives one box per building (and the tag alley's dumpster and crates), and the boxes block.
+  assert.equal(collision.boxes.filter((q) => q.tag !== 'secret').length, city.buildings.length);
+  assert.equal(collision.boxes.filter((q) => q.tag === 'secret').length, 2);
   const big = city.buildings.find((b) => b.x1 - b.x0 > 20 && b.z1 - b.z0 > 20 && !b.depot);
   const bx = (big.x0 + big.x1) / 2, bz = (big.z0 + big.z1) / 2;
   assert.ok(collision.resolveCircle(bx, bz, 1, 0).hit);

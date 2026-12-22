@@ -20,7 +20,7 @@ import { createCollisionWorld, fillCollision, attachLotCollision, addLotSolids }
 import { dressLot } from '../src/world/lots.js';
 import { groundFn } from '../src/world/ground.js';
 import { isWallTag } from '../src/world/edgelines.js';
-import { PROP_SOLIDS } from '../src/world/propsolid.js';
+import { PROP_SOLIDS, SOFT_Y } from '../src/world/propsolid.js';
 import { createVehicle, stepVehicle, vehicleCorners } from '../src/entities/vehicle.js';
 import { createTank, stepTank } from '../src/entities/tank.js';
 import { createAircraft, stepAircraft } from '../src/entities/aircraft.js';
@@ -127,7 +127,10 @@ export const CRAFTS = {
   })(),
   foot: {
     land: true, len: 0.7, width: 0.7, speeds: [6],
-    yRule: () => 0,
+    // The walker's own rule (onfoot.js: static shapes from SOFT_Y up): a soft
+    // fence and the walk-through beach props (PROP_SOLIDS walk: umbrellas,
+    // loungers, coolers) are 1 cm of shape, passed on foot by the owner's rule.
+    yRule: () => SOFT_Y,
     make(x, z, hd, u) { const w = createWalker(x, z, hd); w.vx = Math.cos(hd) * u; w.vz = Math.sin(hd) * u; w.cam = hd; return w; },
     step(w, W) { stepWalker(w, CTL_FOOT, DT, W.world, w.cam); },
     body(c, x, z, hd, fn) { fn(x, z, 0.35); },
