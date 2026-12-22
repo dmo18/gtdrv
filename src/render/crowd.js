@@ -9,7 +9,7 @@
 // crosses the ring keeps their build, clothes and movement.
 // No allocation per frame: one scratch rig, numbers written into the texture.
 import * as THREE from 'three';
-import { buildPerson, HIP_Y, SHOULDER_Y, NECK_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
+import { buildPerson, HEAD_SCALE, HIP_Y, SHOULDER_Y, NECK_Y, KNEE_DY, ELBOW_DY, LEG_Z, armZ } from './personbody.js';
 import { poseBones, resolveLook } from './personmesh.js';
 
 // A page that starts on the Low setting (main.js) asked for coarser parts
@@ -197,6 +197,7 @@ if (pjA.w > ${REGIONS - 0.5}) {
   float cs = cos(h0.z), sn = sin(h0.z);
   vec3 q = position * vec3(h0.w, h1.x, h1.y);
   pjP = vec3(${HEAD_X.toFixed(4)} + h0.x + q.x * cs - q.y * sn, ${HEAD_Y.toFixed(4)} + h0.y + q.x * sn + q.y * cs, q.z);
+  pjP = vec3(pjP.x, pjP.y - ${(HIP_Y + NECK_Y).toFixed(4)}, pjP.z) * ${HEAD_SCALE.toFixed(3)} + vec3(0.0, ${(HIP_Y + NECK_Y).toFixed(4)}, 0.0);
   pjN = vec3(normal.x * cs - normal.y * sn, normal.x * sn + normal.y * cs, normal.z);
 }
 mat4 pjM0 = pjBone(pjA.x, pjRow), pjM1 = pjBone(pjA.y, pjRow);
