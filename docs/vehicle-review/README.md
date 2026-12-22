@@ -52,6 +52,9 @@ renders under `game/`.
   minivan, muscle car and van lost their category; they need category-specific
   construction (the V6 engine in `scripts/vehicle-lab-v6/` already has bed,
   box and category gates).
+- Fieldhand, Cartway and Homestead were rebuilt with the panel kit
+  (`scripts/panel-kit/`, one shape per category, no Blender). D approved all
+  three on 2026-12-22 (`docs/approvals/pickup-van-minivan-panel-ded4a2d.jpg`).
 
 ## Response to the second review (2026-12-21 evening)
 

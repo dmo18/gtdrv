@@ -1,0 +1,78 @@
+name: Panel kit lab
+# Pickup, cargo van and minivan candidates (scripts/panel-kit): builds each
+# one, checks its fit, shoots production vs candidate in the real game
+# (Normal day and night, every Low level) and runs the model tests with the
+# candidates swapped in. Evidence only: nothing is promoted without D.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: panel-kit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { design: fieldhand, spec: pickup, color: '0x8e1b1f' }
+          - { design: cartway, spec: van, color: '0xf0f0ee' }
+          - { design: homestead, spec: minivan, color: '0x1c2a44' }
+    env:
+      M: ${{ matrix.design }}
+      S: ${{ matrix.spec }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          npm ci --no-audit --no-fund
+          python3 -m pip install pillow
+          npx playwright install --with-deps chromium
+      - name: Build and fit check
+        run: |
+          mkdir -p lab
+          node --test test/panel-kit.test.js
+          node scripts/panel-kit/build.mjs "$M"
+          cp build/blender-kit/$M.* lab/
+          node scripts/blender-kit/fit-check.mjs "$S" "lab/$M.measure.json" "$M" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Game renders, Normal and Low
+        run: |
+          mkdir -p lab/game/normal lab/game/production lab/game/low
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --hours 13,22 --views f3q,side,r3q,front,rear --color ${{ matrix.color }}
+          cp build/kit-trial/shots/kit/*.jpg lab/game/normal/
+          cp build/kit-trial/shots/production/*.jpg lab/game/production/
+          cp build/kit-trial/shots.json lab/shots-normal.json
+          node scripts/blender-kit/trial.mjs $S=$M --no-v6 --no-cockpit --quality 0 --hours 13 --views close,medium,far,side2,sideclose,sidemedium,sidefar --color ${{ matrix.color }}
+          cp build/kit-trial/shots/kit/*.jpg lab/game/low/
+          for f in build/kit-trial/shots/production/*.jpg; do cp "$f" "lab/game/low/production-$(basename "$f")"; done
+          cp build/kit-trial/shots.json lab/shots-low.json
+          node scripts/blender-kit/perf-table.mjs $M lab/shots-normal.json lab/shots-low.json | tee lab/perf.md >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/blender-kit/card.py lab "$S" "${M^}  |  $S" "run $GITHUB_RUN_ID" lab/card.jpg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: panel-kit-${{ matrix.design }}
+          retention-days: 30
+          path: lab/
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests, build and smoke with the candidates in the game (throwaway tree)
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          node scripts/panel-kit/build.mjs
+          cp build/blender-kit/*.gen.js src/render/models/
+          npm run test:ci
+          npm run smoke
