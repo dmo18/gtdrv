@@ -87,6 +87,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   categories that need their own construction. Lamp housings stop where the
   nose turns away (`_clip`). D approved its Tallgrass, Sandpiper, Brigham
   (2026-12-22); spec height also drives handling (`tallK`), camera and dash.
+- [fact] Trimmed-surface generator (`scripts/blender-kit/coupe.py`, one dict
+  per car in `coupe_designs.py`, lab `coupe-lab.yml`): each car from its own
+  plan, section and roof curves; lamps and windows cut as outlines, no
+  booleans. D approved its Kestrel and Redtail (2026-12-22); Marlow sent back.
 - [fact] Emulator Play Lab cannot measure frame rate (software GPU, 250 ms
   frames for every build): use it for correctness, phones for performance.
 - Preserve identity, dimensions, paint and silhouette at every distance.
