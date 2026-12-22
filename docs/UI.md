@@ -168,6 +168,17 @@ showing): every target stays on screen or in a list that scrolls to it.
   stronger engine climbs sooner. Locked story paints show a lock, explained
   as "Story reward" where the balance stands. Lists scroll on screens too
   short for them. The HUD and its messages are hidden while it is open.
+- Look codes (2026-12-22): the Look code tile of Tuning shows this car's look as
+  a code (`PJ-XXXXX-XXXXX`) with copy and share, and a box for a friend's code
+  (typed, or a whole pasted message). The look is in the code itself
+  (`src/core/lookcode.js`: paint, finish, wheels, tint, decal, spoiler,
+  bumpers, the car it was made on and a check that notices a typing slip), so
+  it works offline. A good code is shown on the car at once and saved only by
+  Load look. Loading never unlocks, buys or spends: a paint, finish or wheel
+  not opened yet and a kit part not bought stay off, named with what they
+  need, and no vehicle or performance level is in a code. The look and kit
+  tables are append only, or old codes would change. `scripts/tune-shots.mjs`
+  types and loads one at each phone size.
 - Coral Motors (2026-12-21, D: "you see a different kind of car"): one car
   everywhere. The tile, the picture, the turntable, the car at the door and
   Tuning all take it from `showColorOf` and `dressOf` (`src/systems/interiors.js`);

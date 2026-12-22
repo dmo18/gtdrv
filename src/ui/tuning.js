@@ -1,4 +1,5 @@
 import { ensureUiTokens, uiIcon, backButton } from './tokens.js';
+import { copyText } from './feedback.js';
 // The Tuning screen (systems/tuning.js draws it from core/tuning.js): two
 // glass panes over the paused game with the car left in view between them.
 // Left: every part of the car as a tile with its level bar or its choice.
@@ -151,6 +152,22 @@ const CSS = `
 .rw-tune-paints .rw-tune-msg { display: none; }
 @media (max-width: 700px) { .rw-tune-sw { column-gap: 1px; } }
 @media (max-height: 399px) { .rw-tune-paints .rw-tune-say { display: none; } }
+/* the look code: this car's code with copy and share, a box for a friend's code, and what it would do */
+.rw-tune-code { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.rw-tune-code > div:not(.rw-tune-msg) { flex: none; display: flex; gap: 6px; }
+.rw-tune-code input { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 8px; border: 0; border-radius: 3px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1px var(--ui-line); color: var(--ui-text);
+  font: 700 16px/1 var(--ui-font); letter-spacing: 0.03em; text-transform: uppercase; touch-action: manipulation; user-select: text; -webkit-user-select: text; }
+.rw-tune-code input[readonly] { background: none; box-shadow: inset 0 0 0 1px var(--ui-teal-line); color: var(--ui-accent-hi); }
+.rw-tune-code input::placeholder { color: var(--ui-dim); opacity: 1; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.rw-tune-code input:focus { outline: 2px solid var(--ui-accent-hi); outline-offset: -2px; }
+.rw-tune-code .rw-ui-btn { flex: 0 0 48px; width: 48px; padding: 0; border-radius: 3px; }
+.rw-tune-code svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rw-tune-code .rw-tune-msg { flex: 1 1 0; min-height: 20px; display: block; white-space: normal; overflow-y: auto; touch-action: pan-y; scrollbar-width: none; }
+.rw-tune-code .rw-tune-msg.rw-warn { color: var(--ui-warn); }
+@media (max-height: 399px) { .rw-tune-coding .rw-tune-say { display: none; } }
+@media (max-height: 300px) { .rw-tune-coding .rw-tune-sub { display: none; } .rw-tune-code .rw-tune-msg:not(.rw-done) { display: block; } .rw-tune-code { gap: 3px; } }
+/* the phone's keyboard took the rest of the screen: the box being typed in stays on it */
+@media (max-height: 230px) { .rw-tune-coding:focus-within .rw-tune-head, .rw-tune-coding:focus-within .rw-tune-sub, .rw-tune-coding:focus-within .rw-tune-mine { display: none !important; } }
 /* the street's messages and gauges step aside while the screen is open */
 .rw-tuning-on .rw-hud, .rw-tuning-on .rw-touch { visibility: hidden !important; }
 /* between the panes, low: closer, further and hold to rev */
@@ -199,7 +216,10 @@ export const TUNE_ICON = {
   bumper: '<path d="M3 11h18v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M7 14h2M15 14h2M3 11l2-3h14l2 3"/>',
   paint: '<path d="M5 4h12v5H5z"/><path d="M17 6h2v5h-7v3"/><path d="M11 14h2v6h-2z"/>',
   wheels: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2"/><path d="M12 10V4M13.9 12.6l5.7 1.9M10.1 12.6l-5.7 1.9M13.2 13.6l3.5 4.9M10.8 13.6l-3.5 4.9"/>',
+  code: '<path d="M4 7h16v10H4zM8 10v4M11 10v4M14 10v4M17 10v4"/>',
 };
+const COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9h11v11H9zM5 15H4V4h11v1"/></svg>';
+const PASTE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v16h14V5h-4M9 3h6v4H9zM12 10v7M9 14l3 3 3-3"/></svg>';
 const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2"/></svg>';
 const REV_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8.5 8.5 0 1 1 16 0M12 15l4-6M5.5 11.5l1.5.6M12 6.5V8M18.5 11.5l-1.5.6"/></svg>';
 const tuneIcon = (id) => (TUNE_ICON[id] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + TUNE_ICON[id] + '</svg>' : '');
@@ -236,7 +256,7 @@ function turnSurface(el, h) {
 }
 
 /**
- * handlers: { onTurn(dx, dy), onZoom(ratio), onZoomStep(d), onRev(held), onPart(id), onStep(delta), onOption(i), onAction(), onClose() }.
+ * handlers: { onTurn(dx, dy), onZoom(ratio), onZoomStep(d), onRev(held), onPart(id), onStep(delta), onOption(i), onCode(text), onAction(), onClose() }.
  * Returns { show(view), hide(), isOpen(), el } or null without a DOM.
  */
 export function createTuningPanel(uiRoot, handlers) {
@@ -403,6 +423,69 @@ export function createTuningPanel(uiRoot, handlers) {
       if (o.locked) b.disabled = true;
     });
   }
+  // The look code's own rows. Built once per visit: typing only changes the lines under the box, so the keyboard stays up.
+  let codeUi = null;
+  function renderCode(d) {
+    const root = mk('div', 'rw-tune-code', detail);
+    const field = (parent, label, role) => {
+      const f = mk('input', '', parent);
+      f.type = 'text';
+      f.spellcheck = false;
+      f.autocomplete = 'off';
+      f.setAttribute('autocapitalize', 'characters');
+      f.setAttribute('aria-label', label);
+      f.dataset.role = role;
+      return f;
+    };
+    const mine = mk('div', 'rw-tune-mine', root);
+    const own = field(mine, 'The code of this look', 'tune-code');
+    own.readOnly = true;
+    const say = (text) => { codeUi.msg.textContent = text; codeUi.msg.className = 'rw-tune-msg'; };
+    const copy = btn('rw-ui-btn', mine, '', () => {
+      copyText(own.value, own).then((ok) => say(ok ? 'Copied. Send it to a friend.' : 'Hold the code to copy it.'));
+    }, 'Copy the code');
+    copy.innerHTML = COPY;
+    copy.dataset.role = 'tune-copy';
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      const share = btn('rw-ui-btn', mine, '', () => { navigator.share({ text: codeUi.shareText }).catch(() => { /* closed without sending */ }); }, 'Share the code');
+      share.innerHTML = uiIcon('share');
+      share.dataset.role = 'tune-share';
+    }
+    const load = mk('div', '', root);
+    const box = field(load, 'A look code to load', 'tune-code-in');
+    box.placeholder = 'Friend\'s code';
+    box.setAttribute('enterkeyhint', 'done');
+    box.value = d.text;
+    box.addEventListener('input', () => handlers.onCode(box.value));
+    // Letters typed here are not the game's keys (P is the phone, E a punch).
+    for (const t of ['keydown', 'keyup']) box.addEventListener(t, (e) => {
+      e.stopPropagation();
+      if (t === 'keydown' && (e.key === 'Enter' || e.key === 'Escape')) box.blur();
+    });
+    const paste = btn('rw-ui-btn', load, '', () => {
+      const byHand = () => { box.focus(); say('Hold the box, then tap Paste.'); };
+      if (typeof navigator === 'undefined' || !navigator.clipboard || !navigator.clipboard.readText) { byHand(); return; }
+      navigator.clipboard.readText().then((t) => { if (box.isConnected) handlers.onCode(t); }, byHand);
+    }, 'Paste a code');
+    paste.innerHTML = PASTE;
+    paste.dataset.role = 'tune-paste';
+    const msg = mk('div', 'rw-tune-msg', root);
+    msg.setAttribute('aria-live', 'polite');
+    msg.dataset.role = 'tune-message';
+    const act = btn('rw-ui-btn rw-ui-primary rw-tune-act', detail, d.action.label, () => handlers.onAction());
+    act.dataset.role = 'tune-action';
+    codeUi = { root, own, box, msg, act, shareText: '' };
+    updateCode(d);
+  }
+  function updateCode(d) {
+    const u = codeUi;
+    u.own.value = d.code;
+    u.shareText = d.shareText;
+    if (u.box.value !== d.text) u.box.value = d.text;
+    u.msg.textContent = d.message;
+    u.msg.className = 'rw-tune-msg' + (d.changed ? ' rw-done' : d.warn ? ' rw-warn' : '');
+    u.act.disabled = !d.action.enabled;
+  }
   let gapShift = 0;
   return {
     el,
@@ -426,6 +509,8 @@ export function createTuningPanel(uiRoot, handlers) {
       balEl.classList.toggle('rw-tune-lock', !!d.lockNote);
       if (d.lockNote) { balEl.innerHTML = LOCK; mk('span', '', balEl, d.lockNote); } else balEl.textContent = view.balanceText || '';
       right.classList.toggle('rw-tune-paints', !!d.swatch);
+      right.classList.toggle('rw-tune-coding', d.kind === 'code');
+      if (open && d.kind === 'code' && codeUi && codeUi.root.parentNode === detail) { updateCode(d); return; }
       detail.textContent = '';
       right.classList.toggle('rw-tune-justfit', !!d.changed); // on a short screen what changed takes the sentence's place
       // What it changes, in one plain sentence (and a tag when it is looks only).
@@ -436,13 +521,16 @@ export function createTuningPanel(uiRoot, handlers) {
         mk('span', '', say, d.say);
         if (d.looksOnly) mk('em', '', say, 'LOOKS');
       }
-      if (d.kind === 'level') renderLevel(d);
+      if (d.kind === 'code') renderCode(d);
+      else if (d.kind === 'level') renderLevel(d);
       else renderChoice(d);
       if (d.bar) renderBar(d.bar);
-      const msg = mk('div', 'rw-tune-msg' + (d.changed ? ' rw-done' : ''), detail, d.message || '');
-      msg.setAttribute('aria-live', 'polite');
-      msg.dataset.role = 'tune-message';
-      if (d.action) {
+      if (d.kind !== 'code') {
+        const msg = mk('div', 'rw-tune-msg' + (d.changed ? ' rw-done' : ''), detail, d.message || '');
+        msg.setAttribute('aria-live', 'polite');
+        msg.dataset.role = 'tune-message';
+      }
+      if (d.action && d.kind !== 'code') {
         const a = btn('rw-ui-btn rw-ui-primary rw-tune-act', detail, d.action.label, () => handlers.onAction());
         a.disabled = !d.action.enabled;
         a.dataset.role = 'tune-action';
