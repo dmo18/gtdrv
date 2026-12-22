@@ -359,23 +359,23 @@
     "spec": "midsize",
     "frame": {
       "ws": [
-        1.35,
-        0.15
+        1.05,
+        0.0
       ],
       "bl": [
-        -0.75,
-        -2.4
+        -1.1,
+        -2.0
       ],
       "roof": 1.68,
       "belt": [
-        1.08,
-        0.08
+        1.02,
+        0.03
       ],
-      "flare": 0.18,
-      "noseLift": 0.2,
-      "tailLift": 0.2,
-      "beltDrop": 0.09,
-      "hoodDroop": 0.05,
+      "flare": 0.2,
+      "noseLift": 0.12,
+      "tailLift": 0.1,
+      "beltDrop": 0.06,
+      "hoodDroop": 0.02,
       "stations": [
         -2.64,
         -2.6,
@@ -395,9 +395,10 @@
         1.35,
         1.7,
         2.05,
-        2.35,
-        2.52,
-        2.6,
+        2.3,
+        2.45,
+        2.56,
+        2.63,
         2.66
       ],
       "seams": [
@@ -416,7 +417,23 @@
       "roofPaint": false,
       "tips": [
         0.55
-      ]
+      ],
+      "smoothEnds": true,
+      "noseTaper": 0.2,
+      "noseTaperFrom": 2.1,
+      "tailTaper": 0.1,
+      "tailTaperFrom": -2.3,
+      "creaseFade": 1.9,
+      "capCrease": 0.0,
+      "rake": -0.04,
+      "fenderRun": 0.55,
+      "sweep": 0.06,
+      "shoulderCrease": 1.0,
+      "beltCrease": 0.9,
+      "dome": 0.0,
+      "tumble": 0.6,
+      "chinTuck": 0.24,
+      "tailTuck": 0.16
     },
     "final": {
       "length": 4.9,
@@ -608,8 +625,8 @@
     "spec": "convertible",
     "frame": {
       "ws": [
-        1.35,
-        0.2
+        1.05,
+        0.05
       ],
       "bl": [
         -1.0,
@@ -617,14 +634,14 @@
       ],
       "roof": 1.68,
       "belt": [
-        1.08,
-        0.08
+        1.02,
+        0.03
       ],
-      "flare": 0.18,
-      "noseLift": 0.2,
-      "tailLift": 0.2,
-      "beltDrop": 0.09,
-      "hoodDroop": 0.05,
+      "flare": 0.2,
+      "noseLift": 0.12,
+      "tailLift": 0.1,
+      "beltDrop": 0.06,
+      "hoodDroop": 0.02,
       "seams": [
         0.9,
         -0.7
@@ -665,9 +682,10 @@
         1.35,
         1.7,
         2.05,
-        2.35,
-        2.52,
-        2.6,
+        2.3,
+        2.45,
+        2.56,
+        2.63,
         2.66
       ],
       "tips": [
@@ -682,7 +700,23 @@
       "tonneau": [
         -0.62,
         -1.78
-      ]
+      ],
+      "smoothEnds": true,
+      "noseTaper": 0.2,
+      "noseTaperFrom": 2.1,
+      "tailTaper": 0.1,
+      "tailTaperFrom": -2.3,
+      "creaseFade": 1.9,
+      "capCrease": 0.0,
+      "rake": -0.04,
+      "fenderRun": 0.55,
+      "sweep": 0.06,
+      "shoulderCrease": 1.0,
+      "beltCrease": 0.9,
+      "dome": 0.0,
+      "tumble": 0.6,
+      "chinTuck": 0.24,
+      "tailTuck": 0.16
     },
     "final": {
       "length": 4.95,
@@ -780,23 +814,23 @@
     "spec": "taxi",
     "frame": {
       "ws": [
-        1.35,
-        0.15
+        1.05,
+        0.0
       ],
       "bl": [
-        -1.0,
-        -1.95
+        -1.1,
+        -2.0
       ],
       "roof": 1.68,
       "belt": [
-        1.06,
-        0.06
+        1.02,
+        0.03
       ],
-      "flare": 0.18,
-      "noseLift": 0.2,
-      "tailLift": 0.2,
-      "beltDrop": 0.09,
-      "hoodDroop": 0.05,
+      "flare": 0.2,
+      "noseLift": 0.12,
+      "tailLift": 0.1,
+      "beltDrop": 0.06,
+      "hoodDroop": 0.02,
       "stations": [
         -2.64,
         -2.6,
@@ -816,9 +850,10 @@
         1.35,
         1.7,
         2.05,
-        2.35,
-        2.52,
-        2.6,
+        2.3,
+        2.45,
+        2.56,
+        2.63,
         2.66
       ],
       "seams": [
@@ -832,13 +867,29 @@
         -1.6,
         0.6
       ],
-      "face": "grille",
+      "face": "wide",
       "tail": "twin",
       "roofSign": true,
       "checker": [
         0.9,
         -0.95
-      ]
+      ],
+      "smoothEnds": true,
+      "noseTaper": 0.2,
+      "noseTaperFrom": 2.1,
+      "tailTaper": 0.1,
+      "tailTaperFrom": -2.3,
+      "creaseFade": 1.9,
+      "capCrease": 0.0,
+      "rake": -0.04,
+      "fenderRun": 0.55,
+      "sweep": 0.06,
+      "shoulderCrease": 1.0,
+      "beltCrease": 0.9,
+      "dome": 0.0,
+      "tumble": 0.6,
+      "chinTuck": 0.24,
+      "tailTuck": 0.16
     },
     "final": {
       "length": 5.1,

@@ -76,6 +76,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [decision] D 2026-12-20: approved Cartway van, Tern Roadster and Merlin RS
   (promoted in PR 254, live from 0.58.56); Brigham declined. D's bar: candidates must be "wow",
   not merely better than production ("just ok, not wow").
+- [decision] D 2026-12-22: approved the panel-kit Fieldhand, Cartway and
+  Homestead (`scripts/panel-kit/`: own shape per category, plain JS;
+  `build.mjs`, `studio.mjs`, `promote.mjs`), replacing the V6 Cartway.
 - [decision] Review sequence: GitHub generates, validates and renders matched
   comparisons; Claude rejects first; Codex reviews the shortlist; D sees only
   clearly better cars in one package. Index `docs/VEHICLE_REVIEW.md`
@@ -90,6 +93,12 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   categories that need their own construction. Lamp housings stop where the
   nose turns away (`_clip`). D approved its Tallgrass, Sandpiper, Brigham
   (2026-12-22); spec height also drives handling (`tallK`), camera and dash.
+- [fact] Trimmed-surface generator (`scripts/blender-kit/coupe.py`, one dict
+  per car in `coupe_designs.py`, lab `coupe-lab.yml`): each car from its own
+  plan, section and roof curves; lamps and windows cut as outlines, no
+  booleans. D approved its Kestrel, Redtail and (second drawing, a rounder
+  fastback; the flat-nosed three-box was "ugly") Marlow, 2026-12-22. Keep bodies
+  widest at the shoulder line or the fender shadow goes blocky in the game.
 - [fact] Emulator Play Lab cannot measure frame rate (software GPU, 250 ms
   frames for every build): use it for correctness, phones for performance.
 - Preserve identity, dimensions, paint and silhouette at every distance.
