@@ -52,20 +52,20 @@ export function build() {
     inlay(['side'], xy(poly([[-2.5, 1.135], [-0.58, 1.135], [-0.58, 1.17], [-2.5, 1.17]], 0.012)), M.groove, 0.02, M.groove, 1),
     ...PRESS.map((f) => inlay(['side'], xy(f), M.paint, 0.013, M.paint, 1)),
     // rub strip and dark sill
-    inlay(['side'], xy(poly([[-2.72, 0.6], [2.62, 0.6], [2.62, 0.69], [-2.72, 0.69]], 0.02)), M.clad, -0.012),
+    inlay(['side'], xy(poly([[-2.72, 0.6], [2.52, 0.6], [2.52, 0.69], [-2.72, 0.69]], 0.02)), M.clad, -0.012),
     inlay(['side', 'sill'], (p) => p[1] - 0.4, M.clad, -0.006),
     // lamps: a light blade over two square lit cells in a dark housing
     inlay(N, wrap(poly([[0.6, 1.075], [1.1, 1.085], [1.1, 1.108], [0.6, 1.1]], 0.005), 2.5), M.lamp, 0.004, M.gloss, 2),
     inlay(N, wrap(poly([[0.615, 0.93], [0.715, 0.93], [0.715, 1.045], [0.615, 1.045]], 0.012), 2.5), M.lamp, 0.02, M.gloss, 2),
     inlay(N, wrap(poly([[0.74, 0.93], [0.84, 0.93], [0.84, 1.048], [0.74, 1.046]], 0.012), 2.5), M.lamp, 0.02, M.gloss, 2),
-    inlay(N, wrap(poly([[0.565, 0.88], [1.2, 0.9], [1.2, 1.125], [0.565, 1.12]], 0.02), 2.44), M.gloss, 0.012, M.gloss, 1),
-    inlay(N, zy(poly([[-0.57, 0.77], [0.57, 0.77], [0.57, 1.12], [-0.57, 1.12]], 0.02)), M.black, 0.05, M.black, 1),
+    inlay(N, wrap(poly([[0.565, 0.89], [1.2, 0.9], [1.2, 1.125], [0.565, 1.12]], 0.02), 2.44), M.gloss, 0.012, M.gloss, 1),
+    inlay(N, zy(poly([[-0.57, 0.83], [0.57, 0.83], [0.57, 1.12], [-0.57, 1.12]], 0.02)), M.black, 0.05, M.black, 1),
     seam(['top', 'edge', 'nosetop'], xz(poly([[2.115, -0.8], [3.2, -0.76], [3.2, 0.76], [2.115, 0.8]], 0.03)), 0.009),
     // moulded dark bumper with an intake
     onRaised(0.012, inlay(N, zy(poly([[-0.5, 0.42], [0.5, 0.42], [0.56, 0.54], [-0.56, 0.54]], 0.03)), M.black, 0.04, M.black, 1)),
     onRaised(0.012, inlay(N, zy(poly([[0.66, 0.46], [0.8, 0.46], [0.8, 0.54], [0.66, 0.54]], 0.02)), M.lamp, 0.006, M.black, 2)),
-    inlay(N, (p) => p[1] - 0.68, M.clad, -0.012),
-    inlay(['side', 'sill'], (p) => Math.max(p[1] - 0.68, 2.62 - p[0]), M.clad, -0.012),
+    inlay(N, (p) => p[1] - 0.6, M.clad, -0.012),
+    inlay(['side', 'sill'], (p) => Math.max(p[1] - 0.6, 2.62 - p[0]), M.clad, -0.012),
     // tail: tall lamps up the corner posts, dark bumper and step
     inlay(T, (p) => Math.max(zy(poly([[0.85, 1.0], [1.2, 1.0], [1.2, 1.09], [0.86, 1.09]], 0.008))(p), p[0] + 2.85), M.gloss, 0.008, M.gloss, 1),
     inlay(T, (p) => Math.max(zy(poly([[0.855, 0.82], [1.2, 0.82], [1.2, 1.46], [0.855, 1.46]], 0.02))(p), p[0] + 2.85), M.red, 0.004, M.gloss, 1),
@@ -78,7 +78,7 @@ export function build() {
   const lining = { ...van, xs: steps(-2.79, 2.78, 0.35, [0.93, 2.0]), rows: [van.rows[0], van.rows[5], van.rows[8], van.rows[11]], ks: steps(0, 1, 0.34), fan: 2 };
   emitShell(makeShell(lining), P, windows.filter((c) => !c.gap).map((c) => ({ ...c, mat: null, wall: null, fine: 0 })), M.dark, { inset: 0.035, flip: true, skip: ['sill', 'nose', 'nosesill', 'nosetop', 'nosecorner', 'tailsill'] });
   // grille bars
-  for (const [y, h] of [[1.05, 0.024], [0.965, 0.014], [0.9, 0.014], [0.835, 0.014]]) box(P, [2.885 - Math.max(0, y - 0.72) * 0.11, y, 0], [0.018, h, 0.56], 0.012, y > 1 ? M.satin : M.clad, 2);
+  for (const [y, h] of [[1.05, 0.024], [0.98, 0.014], [0.925, 0.014], [0.87, 0.014]]) box(P, [2.885 - Math.max(0, y - 0.72) * 0.11, y, 0], [0.018, h, 0.56], 0.012, y > 1 ? M.satin : M.clad, 2);
   box(P, [2.93, 0.48, 0], [0.01, 0.055, 0.17], 0.006, M.plate, 0);
   // wipers
   for (const z of [-0.55, 0.12]) box(P, [1.99, 1.365, z + 0.2], [0.008, 0.008, 0.32], 0.005, M.black, 0);

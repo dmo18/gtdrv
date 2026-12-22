@@ -68,7 +68,6 @@ export function build() {
     seam(['top', 'edge', 'nosetop'], xz(poly([[1.555, -0.77], [2.41, -0.66], [2.41, 0.66], [1.555, 0.77]], 0.05)), 0.008),
     inlay(N, zy(poly([[-0.5, 0.42], [0.5, 0.42], [0.68, 0.76], [-0.68, 0.76]], 0.04)), M.black, 0.045, M.black, 1),
     inlay(N, zy(poly([[0.74, 0.4], [0.8, 0.4], [0.86, 0.62], [0.8, 0.62]], 0.015)), M.gloss, 0.02, M.gloss, 2),
-    inlay(N, (p) => p[1] - 0.335, M.black, -0.004),
     // tail: full-width lamp, plate recess, dark lower valance
     inlay(T, rear(poly([[-0.1, 0.99], [1.2, 0.99], [1.2, 1.025], [-0.1, 1.025]], 0.004)), M.red, 0.004, M.gloss, 1),
     inlay(T, rear(poly([[0.6, 0.88], [1.2, 0.88], [1.2, 0.965], [0.63, 0.965]], 0.008)), M.red, 0.008, M.gloss, 1),
