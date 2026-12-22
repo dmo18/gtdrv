@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 09:47 UTC, release record 0.58.69 by the integration owner,
+**Last updated:** 2026-12-22 11:30 UTC, release record 0.58.70 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-22 09:47 UTC) | **0.58.69**, Android code 235, merge `f7cf7a9` (release PR 300): Coral Motors repeated-browsing memory check waits for car models still arriving (`game.debug.modelsPending()`), counting from the second pass, limit unchanged; not a leak (a late model's one-time load, about 4 geometries and 2 textures, counted as growth on slow runners; UI sweep run 51010090955 passes the memory check at all six sizes). Underglow plane shared per model (was a geometry per car, never freed). Every check green. Previous: 0.58.68 taxi check band, 0.58.67 Tallgrass. Open: smoke 80 m/s stream check fails at random when the runner is slow (CPU-bound: 12/12 local passes, fails at 3x throttle; the game runs at 60 fps vs the probe's 30); D asked whether to count work instead of the clock. UI sweep 568x320 clips the "Coral Motors" heading, unowned |
+| Live (verified on the site 2026-12-22 11:30 UTC) | **0.58.70**, Android code 236, merge `0c3f79b` (release PR 302): Coral Motors heading stays whole at 568x320 (Tune button puts the car name on a second line below 680 px); UI sweep run 51027762319 green at all six sizes. Every check green (the merge run's unit tests passed on one re-run: rewards.test.js "A3 finish ... does not allocate" saw heap +2.08 MB on the runner, 5/5 local passes, not touched by this diff). Previous: 0.58.69 Coral Motors memory check waits for models and shared underglow plane, 0.58.68 taxi check band. Open: smoke 80 m/s stream check fails at random on slow runners (CPU-bound, not a player defect on target phones); D asked whether to count work instead of the clock |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
