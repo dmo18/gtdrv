@@ -137,7 +137,7 @@ test('skinned person: sit lowers the body, the Low tier draws the coarse body up
   assert.equal(P.lod.levels[1].distance, PERSON_LOD_M);
 });
 
-test('crowd: forty people are one instanced mesh, 13 parts each, finite matrices', () => {
+test('crowd: forty people are one instanced mesh, at most 13 parts each, finite matrices', () => {
   const c = createCrowd(40);
   assert.ok(c.mesh.isInstancedMesh);
   assert.equal(c.mesh.geometry.index.count / 3, CROWD_PART_TRIANGLES);
@@ -151,7 +151,8 @@ test('crowd: forty people are one instanced mesh, 13 parts each, finite matrices
   assert.equal(c.add(0, 0, 0, 0, personPose(meshes[0], {}), meshes[0].userData.person.look), false);
   c.end();
   assert.equal(c.people, 40);
-  assert.equal(c.mesh.count, 40 * CROWD_PARTS);
+  // A sundress is 12 parts (a skirt for its two feet); everybody else 13.
+  assert.ok(c.mesh.count <= 40 * CROWD_PARTS && c.mesh.count >= 40 * (CROWD_PARTS - 1));
   assert.ok(c.mesh.count * CROWD_PART_TRIANGLES <= 40 * 500);
   const M = c.mesh.instanceMatrix.array;
   for (let i = 0; i < c.mesh.count * 16; i++) assert.ok(Number.isFinite(M[i]));
@@ -163,6 +164,46 @@ test('crowd: forty people are one instanced mesh, 13 parts each, finite matrices
   c.begin();
   c.end();
   assert.equal(c.mesh.count, 0);
+});
+
+test('crowd: the far figure keeps the near body\'s outline (shoulders, hips, hats, swimwear)', () => {
+  const c = createCrowd(4);
+  // A part is a sphere pushed toward a rounded cylinder: same triangles, wider toward its ends, unit normals.
+  const pos = c.mesh.geometry.attributes.position, nor = c.mesh.geometry.attributes.normal;
+  let ring = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const r = Math.hypot(pos.getX(i), pos.getZ(i)), y = Math.abs(pos.getY(i));
+    assert.ok(r <= 1 + 1e-9 && y <= 1 + 1e-9);
+    if (y > 0.5 && y < 0.99) ring = Math.max(ring, r);
+    assert.ok(Math.abs(Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)) - 1) < 1e-6);
+  }
+  assert.ok(ring > 0.85, 'the ring next to the end keeps most of the width: ' + ring);
+  const M = c.mesh.instanceMatrix.array, C = c.mesh.instanceColor.array;
+  const by = (test) => createPersonMesh(PERSON_PALETTES.find(test));
+  const stand = (m) => { c.begin(); c.add(0, 0, 0, 0, personPose(m, {}), m.userData.person.look); c.end(); return c.mesh.count; };
+  // Part k of the one person drawn: center height, half height (the y column's length), half width (the z column's).
+  const cy = (k) => M[k * 16 + 13], ry = (k) => Math.hypot(M[k * 16 + 4], M[k * 16 + 5], M[k * 16 + 6]), rz = (k) => Math.hypot(M[k * 16 + 8], M[k * 16 + 10]);
+  const col = (k) => [C[k * 3], C[k * 3 + 1], C[k * 3 + 2]];
+  // A tee: the chest ends near the shirt's hem and reaches the shoulders; the thighs rise into the hips.
+  const tee = by((p) => p.outfit === 'tee' && !p.legs && p.hairStyle === 'short');
+  assert.equal(stand(tee), CROWD_PARTS);
+  const h = tee.userData.person.look.height || 1;
+  assert.ok((cy(0) - ry(0)) / h > 0.9 && (cy(0) - ry(0)) / h < 1.02, 'chest bottom at the waist');
+  assert.ok((cy(0) + ry(0)) / h > 1.42, 'chest top over the shoulder joints');
+  assert.ok((cy(3) + ry(3)) / h > 0.98, 'a thigh reaches up into the hips');
+  assert.notDeepEqual(col(0), col(3));
+  // A sun hat is a wide brim; short hair is not.
+  const hairW = rz(2);
+  stand(by((p) => p.hairStyle === 'sunhat'));
+  assert.ok(rz(2) > hairW * 1.5);
+  // A two-piece: skin chest and thighs, its top and bottom as two bands; still 13 parts.
+  const bik = by((p) => p.outfit === 'bikini');
+  assert.equal(stand(bik), CROWD_PARTS);
+  assert.deepEqual(col(0), col(1), 'chest in skin, as the head');
+  assert.notDeepEqual(col(7), col(0));
+  assert.notDeepEqual(col(8), col(0));
+  // A sundress: a skirt over bare thighs, one part fewer.
+  assert.equal(stand(by((p) => p.outfit === 'sundress')), CROWD_PARTS - 1);
 });
 
 test('crowd: a page that starts on Low makes coarser parts, the default stays', async () => {

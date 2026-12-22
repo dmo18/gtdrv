@@ -1,7 +1,7 @@
 // The far crowd (docs/DESIGN_SB.md B2): every person past the near ring is
 // drawn from one InstancedMesh, so forty people cost one draw call. A figure
-// is thirteen stretched low spheres (chest, head, hair, two thighs, shins,
-// feet, upper arms and forearms), 36 triangles each, posed from the same
+// is thirteen stretched low spheres (chest, head, hair or hat, two thighs that
+// reach up into the hips, shins, feet, upper arms and forearms), 36 triangles each, posed from the same
 // clip pose as the skinned body (core/pedanim.js). No allocation per frame:
 // matrices and colors are written straight into the instance buffers.
 import * as THREE from 'three';
@@ -31,9 +31,9 @@ function colorsOf(L) {
   const bare = o === 'tank' || o === 'sundress' || o === 'swim' || o === 'bikini';
   const longSleeve = o !== 'tee' && !bare;
   // Swimwear: the chest is skin (a two-piece reads as its top color, the
-  // way it catches the eye from afar); a sundress colors the thighs.
+  // way it catches the eye from afar).
   put(0, o === 'swim' ? L.skin : L.shirt);
-  put(1, o === 'sundress' ? L.shirt : L.legs === 'bare' ? L.skin : L.trousers);
+  put(1, L.legs === 'bare' ? L.skin : L.trousers);
   put(2, L.legs === 'long' ? L.trousers : L.skin);
   put(3, L.skin);
   put(4, L.hairStyle === 'cap' || L.hairStyle === 'beanie' || L.hairStyle === 'sunhat' ? L.hat : L.hairStyle === 'bald' ? L.skin : L.hair);
@@ -52,16 +52,55 @@ function colorsOf(L) {
       for (let j = 0; j < 3; j++) c[i * 3 + j] = Math.min(1, c[i * 3 + j] * k + (k > 1 ? 0.02 : 0));
     }
   }
+  const hsT = L.hairStyle;
+  L.crowdHair = hsT === 'long' ? HAIR_LONG : hsT === 'cap' ? HAIR_CAP : hsT === 'sunhat' ? HAIR_SUNHAT : hsT === 'bun' || hsT === 'pony' ? HAIR_BUN : hsT === 'afro' ? HAIR_AFRO : HAIR_SHORT;
+  L.crowdTwo = o === 'bikini' ? 1 : o === 'sundress' ? 2 : 0;
   L.crowdCols = c;
   return c;
 }
 
 const THIGH = -KNEE_DY, SHIN = 0.4, UPPER = -ELBOW_DY, FORE = 0.32;
 const TORSO_UP = SHOULDER_Y - HIP_Y;
+// The chest's center above the hip joint and its half height: it spans the
+// shirt's hem (0.06 over the hips) to the base of the neck. The thighs reach
+// HIP_UP past the hip joint and stand in for the hips.
+const CHEST_D = 0.33, CHEST_RY = 0.27, HIP_UP = 0.1;
+// The hair part by kind, six numbers each: center forward and up of the
+// head's center (along the head's own tilt), extra tilt, radii forward, up
+// and sideways. The head is 0.098 x 0.12 x 0.082.
+const HAIR_SHORT = 0, HAIR_LONG = 1, HAIR_CAP = 2, HAIR_SUNHAT = 3, HAIR_BUN = 4, HAIR_AFRO = 5;
+const HAIR = new Float64Array([
+  -0.008, 0.062, -0.12, 0.104, 0.072, 0.09, // short, bald (skin colored) and a beanie: a cap of hair to the hairline
+  -0.03, 0.012, -0.1, 0.098, 0.135, 0.097, // long: down the back of the head to the shoulders
+  0.03, 0.07, 0.06, 0.135, 0.06, 0.09, // cap: the crown and its peak forward
+  0, 0.072, 0, 0.175, 0.04, 0.165, // sun hat: a wide brim
+  -0.03, 0.07, -0.3, 0.115, 0.075, 0.09, // bun, ponytail: the hair gathered behind the crown
+  -0.012, 0.06, -0.1, 0.122, 0.1, 0.112, // afro: a full round of hair
+]);
+
+// A sphere's rings pushed out toward a rounded cylinder (same triangles): a
+// stretched sphere tapers to a point at both ends, so a chest had no
+// shoulders and a limb no joint; this keeps most of its width to the ends.
+const PART_R = 0.25, PART_Y = 0.8; // ring radius cos^PART_R, height sin^PART_Y
+function roundPart(geo) {
+  const pos = geo.attributes.position, nor = geo.attributes.normal;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const c = Math.hypot(x, z), sn = Math.abs(y);
+    if (c < 1e-6 || sn < 1e-6) continue; // a pole or the equator: already in place
+    const r = Math.pow(c, PART_R), h = Math.pow(sn, PART_Y) * Math.sign(y);
+    pos.setXYZ(i, (x / c) * r, h, (z / c) * r);
+    // The profile's normal: (d height, -d radius) along the ring's direction.
+    const nr = PART_Y * Math.pow(sn, PART_Y - 1) * c, ny = PART_R * Math.pow(c, PART_R - 1) * sn;
+    const n = Math.hypot(nr, ny);
+    nor.setXYZ(i, (x / c) * nr / n, Math.sign(y) * ny / n, (z / c) * nr / n);
+  }
+  return geo;
+}
 
 export function createCrowd(maxPeople = 48) {
   const max = maxPeople * CROWD_PARTS;
-  const geo = coarse ? new THREE.SphereGeometry(1, 5, 3) : new THREE.SphereGeometry(1, 6, 4);
+  const geo = roundPart(coarse ? new THREE.SphereGeometry(1, 5, 3) : new THREE.SphereGeometry(1, 6, 4));
   // White vertex colors and a plain lit material with vertex colors: the same
   // shader program as the parked cars' instanced hulls (systems/parked.js), so
   // the crowd adds no program to the count.
@@ -115,11 +154,13 @@ export function createCrowd(maxPeople = 48) {
   // A limb of two segments hanging from (jx, jy, jz): angle a1 at the root, a2 more at the joint.
   // (Its numbers arrive in Q, as part's do in P: root x, y, z, the two angles,
   // the two lengths and the two radii.)
-  const Q = new Float64Array(9);
+  const Q = new Float64Array(10);
   function limb(c1, c2) {
     const jx = Q[0], jy = Q[1], jz = Q[2], a1 = Q[3], a2 = Q[4], l1 = Q[5], l2 = Q[6], r1 = Q[7], r2 = Q[8];
     const s1 = Math.sin(a1), c1a = Math.cos(a1);
-    P[0] = jx + s1 * l1 * 0.5; P[1] = jy - c1a * l1 * 0.5; P[2] = jz; P[3] = a1; P[4] = r1; P[5] = l1 * 0.56; P[6] = r1;
+    // `up` (Q[9]): the first segment reaches this far past its root (a thigh up into the hips).
+    const up = Q[9], m1 = (l1 - up) * 0.5;
+    P[0] = jx + s1 * m1; P[1] = jy - c1a * m1; P[2] = jz; P[3] = a1; P[4] = r1; P[5] = l1 * 0.56 + up * 0.5; P[6] = r1;
     part(c1);
     const kx = jx + s1 * l1, ky = jy - c1a * l1;
     const a = a1 + a2, s2 = Math.sin(a), c2a = Math.cos(a);
@@ -147,29 +188,52 @@ export function createCrowd(maxPeople = 48) {
       cols = colorsOf(L);
       const wide = 0.93 + L.build * 0.15, belly = L.belly || 0;
       const hx = o.shift, hy = HIP_Y + o.bob;
-      // Chest and hips as one shape leaning from the hips.
+      // The chest: from the shirt's hem at the waist to the base of the neck,
+      // widest under the shoulders so the arms hang from it. The hips are the
+      // tops of the thighs (limb below), in the trousers' color, as up close.
       const ls = -Math.sin(o.lean), lc = Math.cos(o.lean);
-      P[0] = hx + ls * 0.3 + belly * 0.02; P[1] = hy + lc * 0.3; P[2] = 0; P[3] = o.lean; P[4] = 0.115 + belly * 0.05; P[5] = 0.36; P[6] = 0.165 * wide + belly * 0.02;
-      part(0);
+      P[0] = hx + ls * CHEST_D + belly * 0.02; P[1] = hy + lc * CHEST_D; P[2] = 0; P[3] = o.lean; P[4] = 0.1 + belly * 0.05; P[5] = CHEST_RY; P[6] = 0.158 * wide + belly * 0.02;
+      part(L.crowdTwo === 1 ? 3 : 0);
       const nx = hx + ls * 0.62, ny = hy + lc * 0.62;
       P[0] = nx + 0.012; P[1] = ny + 0.12; P[2] = 0; P[3] = o.lean + o.head; P[4] = 0.098; P[5] = 0.12; P[6] = 0.082;
       part(3);
-      P[0] = nx - 0.004; P[1] = ny + 0.15; P[2] = 0; P[3] = o.lean + o.head - 0.25; P[4] = 0.102; P[5] = 0.1; P[6] = 0.088;
+      // Hair down to the hairline (or the hat that hides it): the look's
+      // own shape from HAIR, so a sun hat, a cap or long hair still reads.
+      const hk = L.crowdHair * 6, ha = o.lean + o.head;
+      const hs = Math.sin(ha), hc = Math.cos(ha), hu = HAIR[hk + 1], hf = HAIR[hk];
+      P[0] = nx + 0.012 + hc * hf - hs * hu; P[1] = ny + 0.12 + hs * hf + hc * hu; P[2] = 0; P[3] = ha + HAIR[hk + 2]; P[4] = HAIR[hk + 3]; P[5] = HAIR[hk + 4]; P[6] = HAIR[hk + 5];
       part(4);
-      // Legs, then a foot on the end of each shin.
-      Q[0] = hx; Q[1] = hy; Q[2] = -LEG_Z; Q[3] = o.legL; Q[4] = o.kneeL; Q[5] = THIGH; Q[6] = SHIN; Q[7] = 0.082; Q[8] = 0.062;
-      limb(1, 2);
-      P[0] = F[LX] + 0.05 * Math.cos(F[LA]); P[1] = F[LY] - 0.02; P[2] = -LEG_Z; P[3] = F[LA]; P[4] = 0.12; P[5] = 0.045; P[6] = 0.05;
-      part(5);
-      Q[0] = hx; Q[1] = hy; Q[2] = LEG_Z; Q[3] = o.legR; Q[4] = o.kneeR; Q[5] = THIGH; Q[6] = SHIN; Q[7] = 0.082; Q[8] = 0.062;
-      limb(1, 2);
-      P[0] = F[LX] + 0.05 * Math.cos(F[LA]); P[1] = F[LY] - 0.02; P[2] = LEG_Z; P[3] = F[LA]; P[4] = 0.12; P[5] = 0.045; P[6] = 0.05;
-      part(5);
+      // Legs, then a foot on the end of each shin. A two-piece (bare feet or
+      // sandals in skin color, nothing to see from afar) spends the two feet
+      // on its top and bottom instead, over a chest and thighs of skin.
+      const two = L.crowdTwo, lc1 = two ? 3 : 1; // 1 a two-piece, 2 a dress
+      Q[0] = hx; Q[1] = hy; Q[2] = -LEG_Z; Q[3] = o.legL; Q[4] = o.kneeL; Q[5] = THIGH; Q[6] = SHIN; Q[7] = 0.086; Q[8] = 0.062; Q[9] = HIP_UP;
+      limb(lc1, 2);
+      if (!two) {
+        P[0] = F[LX] + 0.05 * Math.cos(F[LA]); P[1] = F[LY] - 0.02; P[2] = -LEG_Z; P[3] = F[LA]; P[4] = 0.12; P[5] = 0.045; P[6] = 0.05;
+        part(5);
+      }
+      Q[0] = hx; Q[1] = hy; Q[2] = LEG_Z; Q[3] = o.legR; Q[4] = o.kneeR; Q[5] = THIGH; Q[6] = SHIN; Q[7] = 0.086; Q[8] = 0.062; Q[9] = HIP_UP;
+      limb(lc1, 2);
+      if (!two) {
+        P[0] = F[LX] + 0.05 * Math.cos(F[LA]); P[1] = F[LY] - 0.02; P[2] = LEG_Z; P[3] = F[LA]; P[4] = 0.12; P[5] = 0.045; P[6] = 0.05;
+        part(5);
+      } else if (two === 2) {
+        // The skirt: from the waist to over the knee, swinging with the thighs.
+        const sa = (o.legL + o.legR) * 0.5, sl = 0.13 + 0.05 * Math.abs(Math.sin(sa));
+        P[0] = hx + Math.sin(sa) * sl; P[1] = hy - Math.cos(sa) * sl; P[2] = 0; P[3] = sa; P[4] = 0.125; P[5] = 0.25; P[6] = 0.185;
+        part(0);
+      } else {
+        P[0] = hx + ls * 0.375; P[1] = hy + lc * 0.375; P[2] = 0; P[3] = o.lean; P[4] = 0.108; P[5] = 0.07; P[6] = 0.166 * wide;
+        part(0);
+        P[0] = hx + ls * 0.02; P[1] = hy + lc * 0.02; P[2] = 0; P[3] = o.lean * 0.5; P[4] = 0.106; P[5] = 0.075; P[6] = 0.172;
+        part(1);
+      }
       // Arms from the shoulders, which ride on the leaning chest.
-      const az = armZ(L.build) + 0.01, sx = hx + ls * TORSO_UP, sY = hy + lc * TORSO_UP;
-      Q[0] = sx; Q[1] = sY; Q[2] = -az; Q[3] = o.armL; Q[4] = o.elbowL; Q[5] = UPPER; Q[6] = FORE; Q[7] = 0.052; Q[8] = 0.042;
+      const az = armZ(L.build) - 0.012, sx = hx + ls * TORSO_UP, sY = hy + lc * TORSO_UP;
+      Q[0] = sx; Q[1] = sY; Q[2] = -az; Q[3] = o.armL; Q[4] = o.elbowL; Q[5] = UPPER; Q[6] = FORE; Q[7] = 0.052; Q[8] = 0.042; Q[9] = 0;
       limb(6, 7);
-      Q[0] = sx; Q[1] = sY; Q[2] = az; Q[3] = o.armR; Q[4] = o.elbowR; Q[5] = UPPER; Q[6] = FORE; Q[7] = 0.052; Q[8] = 0.042;
+      Q[0] = sx; Q[1] = sY; Q[2] = az; Q[3] = o.armR; Q[4] = o.elbowR; Q[5] = UPPER; Q[6] = FORE; Q[7] = 0.052; Q[8] = 0.042; Q[9] = 0;
       limb(6, 7);
       people++;
       return true;
