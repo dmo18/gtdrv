@@ -395,9 +395,10 @@
         1.35,
         1.7,
         2.05,
-        2.35,
-        2.52,
-        2.6,
+        2.3,
+        2.45,
+        2.56,
+        2.63,
         2.66
       ],
       "seams": [
@@ -416,7 +417,16 @@
       "roofPaint": false,
       "tips": [
         0.55
-      ]
+      ],
+      "smoothEnds": true,
+      "noseTaper": 0.2,
+      "noseTaperFrom": 2.1,
+      "tailTaper": 0.1,
+      "tailTaperFrom": -2.3,
+      "creaseFade": 1.9,
+      "capCrease": 0.0,
+      "rake": 0.22,
+      "fenderRun": 0.55
     },
     "final": {
       "length": 4.9,
@@ -665,9 +675,10 @@
         1.35,
         1.7,
         2.05,
-        2.35,
-        2.52,
-        2.6,
+        2.3,
+        2.45,
+        2.56,
+        2.63,
         2.66
       ],
       "tips": [
@@ -682,7 +693,16 @@
       "tonneau": [
         -0.62,
         -1.78
-      ]
+      ],
+      "smoothEnds": true,
+      "noseTaper": 0.2,
+      "noseTaperFrom": 2.1,
+      "tailTaper": 0.1,
+      "tailTaperFrom": -2.3,
+      "creaseFade": 1.9,
+      "capCrease": 0.0,
+      "rake": 0.22,
+      "fenderRun": 0.55
     },
     "final": {
       "length": 4.95,
@@ -816,9 +836,10 @@
         1.35,
         1.7,
         2.05,
-        2.35,
-        2.52,
-        2.6,
+        2.3,
+        2.45,
+        2.56,
+        2.63,
         2.66
       ],
       "seams": [
@@ -838,7 +859,16 @@
       "checker": [
         0.9,
         -0.95
-      ]
+      ],
+      "smoothEnds": true,
+      "noseTaper": 0.2,
+      "noseTaperFrom": 2.1,
+      "tailTaper": 0.1,
+      "tailTaperFrom": -2.3,
+      "creaseFade": 1.9,
+      "capCrease": 0.0,
+      "rake": 0.22,
+      "fenderRun": 0.55
     },
     "final": {
       "length": 5.1,
