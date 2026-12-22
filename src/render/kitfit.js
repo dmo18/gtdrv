@@ -12,7 +12,8 @@
 
 const CELL = 0.04;
 export const KIT_MIN_Y = 0.09; // nothing hangs lower (the suspension drop takes up to 5 cm more)
-const DARK = [0x17 / 255, 0x18 / 255, 0x1b / 255];
+// (Linear, as the body's own vertex colors are: 0x17181b.)
+const DARK = [0.0086, 0.0091, 0.0111];
 const PAINT_CLS = 0, TRIM_CLS = 1; // vehiclemats.js CLS.PAINT, CLS.TRIM (tunekit.js passes its own)
 
 function grid(u0, u1, v0, v1) {
@@ -291,7 +292,7 @@ export function kitShapes(m, info, spoiler, bumper) {
       });
     } else {
       const big = spoiler === 3;
-      const c = big ? 0.3 : 0.24, h = tall ? (big ? 0.14 : 0.07) : (big ? 0.28 : 0.14);
+      const c = big ? 0.3 : 0.24, h = tall ? (big ? 0.12 : 0.06) : (big ? 0.22 : 0.11);
       // The trailing edge: a roof spoiler reaches a little past the roof, a wing stays over the car.
       let xt = tall ? xe - 0.05 : Math.max(xe + 0.03, x0 + 0.14);
       let xs = 0, zs = 0, ty = NaN;
@@ -432,8 +433,8 @@ export function kitShapes(m, info, spoiler, bumper) {
         for (const s of [-1, 1]) {
           loft(o, line.map((q) => {
             const b = lowY(q.y - d);
-            return [[q.x, b, s * (q.z + 0.016)], [q.x, q.y + 0.012, s * (q.z + 0.02)], [q.x, q.y + 0.07, s * (q.z - 0.002)], [q.x, q.y + 0.07, s * (q.z - 0.07)], [q.x, b, s * (q.z - 0.07)]];
-          }), false);
+            return [[q.x, b, s * (q.z + 0.022)], [q.x, b + 0.014, s * (q.z + 0.026)], [q.x, q.y + 0.06, s * (q.z - 0.004)], [q.x, q.y + 0.06, s * (q.z - 0.07)], [q.x, b, s * (q.z - 0.07)]];
+          }), true);
         }
       });
     }

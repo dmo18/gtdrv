@@ -4,10 +4,35 @@
 // once and shared, and their transfer to and from the worker.
 import * as THREE from 'three';
 import { buildBike, buildBikeWheel, bikeAnchors } from './bikemesh.js';
+import { CLS } from './vehiclemats.js';
+import { retire } from './tirefit.js';
 import { buildCar, buildCarL1, buildCarL2, buildWheel, wheelLayout, wheelStyle, styleFor, isFleetModel, classOf } from './carbody.js';
 
 // ---- per-spec geometry cache ------------------------------------------------------
 const specCache = new Map();
+// A wheel geometry with a made tire in place of its own (render/tirefit.js); a wheel without one comes back as it is.
+// The same wheel always gives the same answer.
+const tired = new WeakMap();
+export function withTire(g) {
+  const A = g.attributes;
+  if (!g.index || !A.aCls || !A.normal || !A.color) return g;
+  const had = tired.get(g);
+  if (had) return had;
+  const o = retire({ pos: A.position.array, nor: A.normal.array, col: A.color.array, cls: A.aCls.array, idx: g.index.array, uv: A.uv ? A.uv.array : null }, CLS.RUBBER);
+  if (!o) { tired.set(g, g); return g; }
+  const n = new THREE.BufferGeometry();
+  tired.set(g, n);
+  tired.set(n, n);
+  n.setAttribute('position', new THREE.Float32BufferAttribute(o.pos, 3));
+  n.setAttribute('normal', new THREE.Float32BufferAttribute(o.nor, 3));
+  n.setAttribute('color', new THREE.Float32BufferAttribute(o.col, 3));
+  n.setAttribute('aCls', new THREE.Float32BufferAttribute(o.cls, 1));
+  if (o.uv) n.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
+  n.setIndex(o.idx);
+  n.boundingSphere = g.boundingSphere;
+  n.boundingBox = g.boundingBox;
+  return n;
+}
 const wheelCache = new Map();
 export const EMPTY = new THREE.BufferGeometry();
 EMPTY.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
@@ -29,6 +54,7 @@ function wheelGeo(spec, lite = false, trim = 0) {
   let g = wheelCache.get(key);
   if (!g) {
     g = buildWheel(wr, tw, ws.spokes, ws.rim, ws.kind, lite, seg, trim, lite ? seg : tireSeg);
+    if (!lite) g = withTire(g);
     wheelCache.set(key, g);
   }
   return g;

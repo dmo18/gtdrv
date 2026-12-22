@@ -171,7 +171,7 @@ if (rwC < 0.5) {
   roughnessFactor = 0.05; metalnessFactor = 0.0;
 } else if (rwC < 5.5) {
   roughnessFactor = 0.88; metalnessFactor = 0.0;
-  rwCol = max(rwCol, vec3(0.035, 0.035, 0.038));
+  rwCol = max(rwCol, vec3(0.014, 0.014, 0.016)); // black rubber, not charcoal (tirefit.js shades the tread and the sidewall above this)
 } else if (rwC < 6.5) {
   roughnessFactor = 0.3; metalnessFactor = 0.85;
   rwCol *= uRim;

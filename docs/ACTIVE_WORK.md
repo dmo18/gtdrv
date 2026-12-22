@@ -42,6 +42,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   cars left parked (`keepKits`). `test/kitfit.test.js` fits all 12 kits to all 33 bodies, driven and traffic level.
 - Tuning review: Window tint and Stripes were only in the pause menu (now in Tuning too); Pearl, Chrome and Gold
   wheels had a points price and no place to buy them (now a Buy button in Tuning, shown on the car first).
+- Round 2 after D's "Looks bad. Tires are horrible too.": kit parts other than the wing blade are black trim
+  (their dark was an sRGB value used as linear, so they drew gray). Tires: `src/render/tirefit.js` swaps every
+  wheel's plain tire band for a made one (tread, grooves, sidewall, same size, never more triangles) through
+  `withTire` in `carentry.js` (drawn, authored and lab near wheels); rubber floor in `vehiclemats.js` 0.035 to 0.014
+  so tires draw black. This changes every car's wheels: visual baselines need a proposal by the integration owner.
 - Open: Ghostwake has a wing of its own under the kit wing; the video route to those three looks
   (`wallet.videoUnlock`) still has no button (ads are off). Pictures: project files `kit-fit/`.
 - Touches `src/ui/tuning.js`, `src/systems/tuning.js`, `src/render/tunekit.js` (Tuning thread's files; that work shipped in 0.58.71).
