@@ -78,7 +78,7 @@ export function createJobs(game, uiRoot = null) {
   let offered = -1, blocked = -1;
   let result = null, resultTimer = 0;
   const CAR_SHIFT = [0, 6, -6, 12, -12]; // m along the guest car's line tried for a free place
-  let hitGap = 0, busted = false, down = false;
+  let hitGap = 0, busted = false, down = false, pulledOver = false;
   let heatBefore = -1; // the wanted level a heat job found when it forced its own (-1: none forced)
   let markersDirty = false, shownKey = 0;
   // ---- what the job shows: the package, the fare, the rival ----
@@ -292,6 +292,8 @@ export function createJobs(game, uiRoot = null) {
   const busyWith = () => {
     if (run) return def.name;
     if (storyHolds(game)) return 'the mission';
+    if (game.sidejobs && game.sidejobs.active) return 'the odd job';
+    if (game.streetEvents && game.streetEvents.active) return 'the event';
     const a = game.activities && game.activities.active;
     return a ? (a.course && a.course.name) || 'the race' : '';
   };
@@ -490,7 +492,7 @@ export function createJobs(game, uiRoot = null) {
   if (events && defs.length) {
     events.on('vehicleImpact', (v, impact) => hit(v, impact));
     events.on('vehicleCrash', (a, b, impact) => { hit(a, impact); hit(b, impact); });
-    events.on('busted', () => { if (run) busted = true; });
+    events.on('busted', (kind) => { if (run) { busted = true; pulledOver = kind === 'warning'; } });
     // Going down ends the job at its next step (Hard mode; any phase).
     events.on('playerDown', () => { if (run) down = true; });
     // A progress reset ends it at once, with no result card left behind.
@@ -580,7 +582,11 @@ export function createJobs(game, uiRoot = null) {
     if (what === 'arrived' && !begin()) return;
     if (what === 'go' && rival.state === 'grid') rival.state = 'run';
     if (what === 'done') { finish(); return; }
-    if (what === 'fail') { failed(); return; }
+    if (what === 'fail') {
+      if (run.msg === 'Busted' && pulledOver) run.msg = 'Pulled over'; // the police line said "Off with a warning"
+      failed();
+      return;
+    }
     if (what === 'stage' && run.stage !== was) {
       const prev = def.stages[was];
       if (prev.kind === 'board') boarded = true;

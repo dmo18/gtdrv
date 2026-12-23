@@ -209,8 +209,12 @@ export function createObjective(game) {
     }
     // The tracked adventure (systems/adventures.js): the arrow points at
     // the center of its fuzzy map ring, not the true spot.
+    // Not in the first minutes: until the first two missions are done the arrow agrees with "Next: ..." and
+    // points at the gold pin (an adventure overheard on the way tracks itself and would lead a new player off).
     const adv = game.adventures && game.adventures.objective;
-    if (adv && Number.isFinite(adv.x) && Number.isFinite(adv.z)) {
+    const st = game.story;
+    const early = !!(st && st.nextPin && typeof st.medal === 'function' && !(st.medal('A1') && st.medal('A2')));
+    if (!early && adv && Number.isFinite(adv.x) && Number.isFinite(adv.z)) {
       goal.x = adv.x;
       goal.z = adv.z;
       goal.on = true;

@@ -190,7 +190,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   let missT = 0;
   let shots = 0, shots0 = 0, wreck0 = 0, style = 0;
   let beatSum = -1, beatRun = 0;
-  let busted = false;
+  let busted = false, pulledOver = false; // pulledOver: the stop was a 1 or 2 star warning (the miss line says so)
   let target = null, group = null;
   let lineKey = -1;
   let playT = 0, nextShown = false;
@@ -328,6 +328,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
         }
         if (nv && game.addVehicle) {
           if (ps.color >= 0) nv.color = ps.color;
+          nv.storyCraft = true;
           game.addVehicle(nv);
           if (game.enterVehicle) game.enterVehicle(nv);
           else { nv.driver = 'player'; p.vehicle = nv; p.mode = nv.kind; }
@@ -542,6 +543,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       if (def.stages[run.stage].checkpoint) core.checkpoint();
       enterStage(run.stage, false);
     } else if (ev === EV_MISS) {
+      if (run.msg === 'Busted' && pulledOver) run.msg = 'Pulled over'; // the police line said "Off with a warning"
+      pulledOver = false;
       core.miss(run.cp);
       if (def.par && def.par.clean) run.style = 0; // no longer a clean run
       missT = game.time || 0;
@@ -591,7 +594,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       if (offerT + 1e-9 >= BRIEF_S) begin(offered);
       return;
     }
-    if (here === refused) return;
+    // Refused here once (stars up, say): the toast is not repeated, but the ring opens as soon as the reason is gone.
+    if (here === refused) { if (blockReason() !== null) return; refused = null; }
     const v = p.vehicle;
     const speed = v ? Math.abs(v.speed || 0) : p.walker ? Math.abs(p.walker.speed || 0) : 0;
     if (speed >= START_SPEED) return;
@@ -609,7 +613,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   // ---- events from the rest of the game ----
   const grantHandlers = [];
   if (events && events.on) {
-    events.on('busted', () => { busted = true; });
+    events.on('busted', (kind) => { busted = true; pulledOver = kind === 'warning'; });
     events.on('stunt', (e) => { if (run && e && e.ok && e.points > 0) style += e.points; });
     events.on('progressReset', () => { if (run) { core.abort(); clearRun(); } bind(); });
     events.on('granted', (e) => {
@@ -626,7 +630,14 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
         }
       }
     });
-    events.on('storyDone', () => { pinsDirty = true; });
+    events.on('storyDone', () => {
+      pinsDirty = true;
+      // The mission ended with a result: what it made and the player still has is theirs like any car taken on the
+      // street. After QUIT, or a reload in the middle, it stays the mission's: never saved, never stored
+      // (a mission's reward craft was kept that way without finishing the mission).
+      const vs = game.vehicles;
+      if (vs) for (let i = 0; i < vs.length; i++) if (vs[i].storyCraft) vs[i].storyCraft = false;
+    });
   }
 
   bind();
@@ -674,9 +685,10 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       const s = def.stages[run.stage];
       OBJ.direct = false; // a content's aim may set it (a goal straight ahead on the player's street)
       OBJ.through = s.kind === 'goto' && !s.stop; // a gate driven through, not a place to stop at (the GPS does not say "You have arrived")
-      if (cont && cont.objective && cont.objective(game, run, s, OBJ)) { OBJ.label = s.text; return OBJ; } // a content's moving target (it fills OBJ.x, OBJ.z)
+      if (cont && cont.objective && cont.objective(game, run, s, OBJ)) { OBJ.label = s.text; if (s.mode === 'foot') OBJ.direct = true; return OBJ; } // a content's moving target (it fills OBJ.x, OBJ.z)
       if (s.kind === 'goto' || s.kind === 'deliver') { OBJ.x = s.x; OBJ.z = s.z; } else if (s.kind === 'chase' && target) { OBJ.x = target.x; OBJ.z = target.z; } else if (!(cont && typeof cont.aim === 'function' && cont.aim(OBJ))) return null; // a content's own goal (a race's next gate, a car to steal)
       OBJ.label = s.text;
+      if (s.mode === 'foot') OBJ.direct = true; // a place walked to (a door a few steps away): the arrow only, no road route round the block
       return OBJ;
     },
     /** Start an open mission now (a test, the Jobs panel, a replay). True when it started. */

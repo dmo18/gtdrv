@@ -84,7 +84,8 @@ export function createSession(game, storage) {
       e.health = Math.max(0.05, Math.min(1, v.health / v.spec.health));
     }
     const craft = p.vehicle && savable(p.vehicle) ? p.vehicle : null;
-    const wrecked = !!(p.vehicle && !craft);
+    // A mission's car is not saved, but the player stands where it is (a mission's boat or aircraft: back at the start).
+    const wrecked = !!(p.vehicle && !craft) && !(p.vehicle.storyCraft && p.vehicle.kind === 'car' && !p.vehicle.wrecked);
     // SB:D2 a save made inside a shop stores the street door.
     const at = game.interiors && game.interiors.streetPlace ? game.interiors.streetPlace(p) : p;
     const s = buildSession(wrecked ? null : at, craft, garage, mapId);
