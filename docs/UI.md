@@ -95,6 +95,12 @@ the driving controls, and not with reduced motion or the calm setting.
 Where the sections below name orange or Art Deco shapes, the skin replaces
 them.
 
+Press feedback (2026-12-23, `src/ui/press.js`): every tap on a menu, store,
+Tuning, phone, map or prompt button gives a short buzz (6 ms, 12 ms for the
+main action) and a quiet tick (`audio.uiTap`), also while paused. Mute all
+and the master and sound effects levels apply. Disabled buttons and the
+driving controls give none (the driving controls buzz by themselves).
+
 ## Menus and panels: one look (2026-12-04, after 0.16.0)
 
 Every menu and panel (pause menu and all its screens, the Stores list, the

@@ -153,4 +153,26 @@ html .rw-ex-card[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #fff, 0 0 16
 html .rw-ex-tag { background: #B79BFF; color: #160A30; }
 html .rw-snapcam:active i { background: rgba(255, 255, 255, 0.92); }
 html #boot .rw-aboutclose, html #boot .rw-about-reset { background: #231A4A; box-shadow: inset 0 0 0 1.5px rgba(183, 155, 255, 0.6); }
+/* ---- stage 3: the full map, the phone, the readout boxes of the driving screen ---- */
+html .rw-map-root { background: #120C2C; }
+html .rw-map-root .rw-ui-btn { background: rgba(26, 18, 56, 0.94); box-shadow: 0 6px 18px rgba(8, 4, 28, 0.5); }
+html .rw-map-root .rw-ui-btn:active { background: #34286a; }
+html .rw-map-root .rw-ui-btn.rw-ui-primary { background: var(--ui-holo) 0 0 / 220% 100%; color: var(--ui-accent-ink); box-shadow: 0 8px 22px rgba(255, 138, 196, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.7); }
+html .rw-map-root .rw-ui-btn[aria-pressed="true"] { background: #fff; color: var(--ui-accent-ink); box-shadow: var(--ui-glow); }
+html .rw-map-root .rw-ui-btn[aria-pressed="true"]::before { display: none; }
+html .rw-map-card, html .rw-map-legend { border-radius: 22px; }
+html .rw-ph-frame { background: linear-gradient(160deg, #3A2C78, #160E33 60%); box-shadow: inset 0 0 0 1.5px rgba(183, 155, 255, 0.7), inset 0 0 0 4px #0D0822, 0 0 26px rgba(123, 63, 228, 0.4), var(--ui-shadow); }
+html .rw-ph-screen { background: linear-gradient(180deg, #241A52, #140D30 70%); }
+html .rw-ph-app, html .rw-ph-row { border-radius: 20px; box-shadow: inset 0 0 0 1.5px rgba(183, 155, 255, 0.26); }
+html .rw-ph-btn { border-radius: 999px; background: #231A4A; box-shadow: inset 0 0 0 1.5px rgba(183, 155, 255, 0.55); }
+html .rw-ph-btn:active { background: #34286a; }
+html .rw-ph-grid2 .rw-ph-btn { border-radius: 20px; }
+html .rw-ph-btn.rw-ph-on { background: #fff; color: var(--ui-accent-ink); box-shadow: var(--ui-glow); }
+html .rw-ph-btn.rw-ph-start, html .rw-ph-btn.rw-ph-route { background: var(--ui-holo) 0 0 / 220% 100%; color: var(--ui-accent-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 16px rgba(255, 138, 196, 0.35); }
+html .rw-ph-h { color: #8FF7F4; }
+html .rw-ph-thumb { border-radius: 12px; }
+html .rw-fuel { background: rgba(26, 18, 56, 0.62); box-shadow: inset 0 0 0 1px rgba(200, 180, 255, 0.3); }
+html .rw-fuel i b { background: linear-gradient(90deg, #5FF3EF, #B79BFF); }
+html .rw-minimap { background: rgba(26, 18, 56, 0.7); box-shadow: 0 0 0 1px rgba(8, 4, 28, 0.35), 0 0 12px rgba(183, 155, 255, 0.45), 0 2px 10px rgba(0, 0, 0, 0.4); }
+html .rw-hud .rw-pill { background: rgba(26, 18, 56, 0.6); box-shadow: inset 0 0 0 1px rgba(200, 180, 255, 0.28), 0 1px 8px rgba(8, 4, 28, 0.25); }
 `;

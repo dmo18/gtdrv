@@ -41,7 +41,14 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   Checked: lint, test:ci, smoke, tune-shots (271 ok), ui-sweep 915x412 and 568x320 (74 views,
   404 checks, 0 failed). Changes the title, `hud-drive` and pause-menu pictures on purpose:
   needs a baseline proposal with D's review. Not measured: phone frame time.
-- Left: full map chrome, phone, fuel gauge and points box, press sounds and haptics.
+- Second push (2026-12-23): full map buttons, phone, fuel gauge, minimap ring, HUD readout pills.
+  Lint, smoke, ui-sweep (74 views, 404 checks, 0 failed) pass. More HUD scenes change on purpose.
+- Third push (2026-12-23): press feedback, `src/ui/press.js` (new, one click listener for menus,
+  stores, Tuning, phone, map, prompts: a 6 or 12 ms buzz and a quiet tick). The tick is `uiTap` in
+  `src/systems/audio.js` (sound thread's file, about 25 lines added): straight to the output so it is
+  heard in the pause menu, scaled by master, sound effects and Mute all. No picture changes.
+  Not heard by anyone on a phone yet: level is `UI_TAP_LEVEL` (0.07) if D wants it louder or off.
+- Left: nothing planned. The map's drawn colors (canvas) are unchanged.
   Gallery of the ten options and before/after sheets: `/mnt/project-files/ui-styles/`.
 
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
