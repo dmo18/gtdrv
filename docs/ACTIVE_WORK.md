@@ -50,6 +50,14 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   Not heard by anyone on a phone yet: level is `UI_TAP_LEVEL` (0.07) if D wants it louder or off.
 - Left: nothing planned. The map's drawn colors (canvas) are unchanged.
   Gallery of the ten options and before/after sheets: `/mnt/project-files/ui-styles/`.
+## View button and cameras (thread "Rework view button and cameras", 2026-12-22)
+- Branch `claude/project-thread-2j77xx`. Touches `src/ui/touch.js` (the view ring block and the two VIEW
+  actions only), `src/ui/styles.js` (one `.rw-vw` rule), `src/render/chasecam.js`, `src/game.js` (the
+  camera input). The ring reuses the weapon wheel's `.rw-ww` parts, so the Holo Pop restyle covers it.
+- Hold VIEW for a ring of the views, tap still cycles (docs/UI.md "View ring"). Audit fixes: on foot Chase
+  and Close reframed, boat Bow and aircraft Cockpit placed by the craft's size (`nosePoint`).
+- Not seen in a picture: yacht, dinghy, heavy heli, jets, tank (none parked in reach of the audit run).
+  Integration owner publishes; no version change here.
 
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
 - Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,
