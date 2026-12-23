@@ -293,7 +293,7 @@ export function createJobs(game, uiRoot = null) {
     if (run) return def.name;
     if (storyHolds(game)) return 'the mission';
     if (game.sidejobs && game.sidejobs.active) return 'the odd job';
-    if (game.streetEvents && game.streetEvents.active) return 'the event';
+    // (A street event does not hold a job back: it starts by itself at a gate driven through, the job was asked for.)
     const a = game.activities && game.activities.active;
     return a ? (a.course && a.course.name) || 'the race' : '';
   };
