@@ -78,6 +78,8 @@ const FIRST_SLICE_MS = 8;
 // Default bus levels (the master is set separately). Engines sit under
 // the world so the city still reads.
 // (A1: music up 3 dB; it sat 6 dB under every effect in the phone check)
+// The menu press tick at full volume settings: quiet, well under the click and the chime of the ui bus.
+const UI_TAP_LEVEL = 0.07;
 const BUS = { engine: 0.42, tires: 0.5, world: 0.6, effects: 0.75, ui: 0.4, music: 0.28 };
 // Inside the car (the Cockpit view): engine, tires and the world outside
 // reach the ear through the body, so one shared low-pass closes over them
@@ -1203,6 +1205,32 @@ export function createAudio(game) {
       vc.add('doorClose', t + 0.75, 0.9, v && v.kind === 'boat' ? 1.3 : 1);
     });
   }
+  // A menu press (ui/press.js). The pause menu shuts the master gain, so this short tick goes
+  // straight to the output at the player's own levels (master, sound effects, mute all). It is
+  // made on the tap (two nodes, freed when it ends), never per frame. kind 1: the main action.
+  let tapAt = -1;
+  function uiTap(kind = 0) {
+    if (!ctx || hidden || ctx.state !== 'running') return false;
+    const L = categoryLevels(vol, muted);
+    const level = L.master * L.effects * vol.ui * UI_TAP_LEVEL;
+    const t = ctx.currentTime;
+    if (!(level > 0) || t - tapAt < 0.05) return false;
+    tapAt = t;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(kind === 1 ? 660 : 880, t);
+    o.frequency.exponentialRampToValueAtTime(kind === 1 ? 1320 : 1175, t + 0.045);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 1 ? 0.11 : 0.06));
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.13);
+    o.onended = () => { o.disconnect(); g.disconnect(); };
+    return true;
+  }
   function uiShot(name, g) {
     if (!ready) return;
     voices.play(bus.ui, g, 0, (v, t) => v.add(name, t, 1, 1));
@@ -2160,6 +2188,7 @@ export function createAudio(game) {
     onCaption: null, // (text | null, seconds): the talk station's captions
     setVolume,
     setMuted,
+    uiTap,
     dispose,
     get output() {
       return shaper;

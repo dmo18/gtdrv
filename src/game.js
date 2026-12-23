@@ -1,5 +1,6 @@
 // The game itself: owns the world, the vehicles, the player and the
 // list of systems, and runs them each step.
+import { installPress } from './ui/press.js';
 import * as THREE from 'three';
 import { generateCity } from './world/citygen.js';
 import { hudPlace } from './world/maps.js';
@@ -662,6 +663,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.parkedCars = game.addSystem(createParkedCars(game));
   game.map = game.addSystem(createMapUi(game, uiRoot));
   game.audio = game.addSystem(createAudio(game));
+  installPress(game); // menu taps: a short buzz and a quiet tick (ui/press.js)
   game.radio = game.addSystem(createRadio(game, uiRoot));
   game.peds = game.addSystem(createPeds(game));
   // Saved progress (score, medals, best times, settings) lives in the
