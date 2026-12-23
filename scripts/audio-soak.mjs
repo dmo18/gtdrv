@@ -295,12 +295,19 @@ try {
     crafts[0].throttle = 0.3;
     await run(30);
     const hits = [];
+    // Three hits of each strength, their mean: one hit's peak moves by a
+    // few dB with the random thud variant, its pitch and where the
+    // analyser's window falls on it.
     for (const s of [3, 10, 30]) {
-      await run(50);
-      events.emit('vehicleImpact', crafts[0], s);
-      let p = 0;
-      await run(20, () => { p = Math.max(p, rmsOf(fxan)[1]); });
-      hits.push(p);
+      let sum = 0;
+      for (let k = 0; k < 3; k++) {
+        await run(50);
+        events.emit('vehicleImpact', crafts[0], s);
+        let p = 0;
+        await run(20, () => { p = Math.max(p, rmsOf(fxan)[1]); });
+        sum += p;
+      }
+      hits.push(sum / 3);
     }
     info.impacts = hits;
     check('collision loudness grows with impact strength', hits[0] < hits[1] && hits[1] < hits[2], hits.map((v) => v.toFixed(3)).join(' < '));
