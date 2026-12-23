@@ -1123,7 +1123,10 @@ export function createAudio(game) {
       dipT = now;
     }
     voices.play(bus.effects, vg, sp.pan, (v, t) => {
-      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 1, 0.85 + 0.3 * rng.next());
+      // the body blow grows on past a medium hit (strength 9): a strength
+      // 30 crash was 2.3 dB over a strength 10 one, inside the spread of
+      // the random variant and pitch (the soak's order check failed on it)
+      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 1 + 0.7 * Math.max(0, s - 0.5), 0.85 + 0.3 * rng.next());
       if (strength > 2.5) {
         // metal: the crunch through a few resonances picked per hit
         const bands = [];
