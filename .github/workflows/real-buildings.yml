@@ -78,6 +78,11 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           node scripts/real-buildings/shots.mjs --hour 10 --out build/real-buildings/pictures
+      - name: Matched fronts beside their photos
+        if: github.event_name == 'pull_request' || inputs.pictures
+        run: |
+          node scripts/real-buildings/shots.mjs --hour 10 --out build/real-buildings/pictures --fronts matched
+          node scripts/real-buildings/compare.mjs --shots build/real-buildings/pictures --out build/real-buildings/pictures/compare
       - name: The data as a patch
         if: always()
         run: git diff --binary -- src/world/data src/world/sbsteps.gen.js > build/real-buildings/data.patch || true

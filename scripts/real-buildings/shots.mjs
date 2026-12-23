@@ -41,6 +41,10 @@ const SPOTS = {
   'mid-beach-homes-air': [4500, -3600, -1.3, 150, 280],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
+// --fronts 20855,20778 (or `matched`, or `all`): one picture a front, the
+// camera across the street from its door and the game's panels hidden, to
+// lay beside a photo of the real building (photos.mjs).
+const FRONTS = opt('--fronts', '');
 const want = args.filter((a) => !a.startsWith('-'));
 await buildGame({ minify: false });
 const server = await serve(0);
@@ -60,6 +64,44 @@ await page.waitForFunction(() => {
   return g && g.loop.running;
 }, null, { timeout: 120000, polling: 16 });
 await page.waitForTimeout(3000);
+if (FRONTS) {
+  await page.addStyleTag({ content: 'body *:not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; }' });
+  const list = await page.evaluate((sel) => window.__rw.city.fronts
+    .filter((f) => (sel === 'all' ? true : sel === 'matched' ? f.matched : sel.split(',').includes(String(f.fp))))
+    .map((f) => ({ fp: f.fp, x: f.door.x, z: f.door.z, nx: f.nx, nz: f.nz, w: f.w, h: f.h, gap: f.gap })), FRONTS);
+  for (const f of list) {
+    await page.evaluate(async ([f, hour]) => {
+      const g = window.__rw;
+      if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; g.resize(); }
+      if (g.teleportPlayer) g.teleportPlayer(f.x + f.nx * (f.gap + 5), f.z + f.nz * (f.gap + 5));
+      if (g.snapCam) g.snapCam();
+      g.daynight.setWeather('clear', true);
+      g.daynight.setHour(hour);
+      await new Promise((r) => setTimeout(r, Number(window.__shotWait || 4000)));
+      g.daynight.setHour(hour);
+      g.loop.stop();
+      g.graphics.refreshEnvironment();
+      g.draw(1, 0);
+      // Far enough to hold the whole face, a little south of square on.
+      const fov = g.camera.fov;
+      g.camera.fov = 34;
+      g.camera.updateProjectionMatrix();
+      const dist = Math.max(f.gap + 9, f.w * 0.8, (f.h + 7) * 1.55);
+      g.camera.position.set(f.x + f.nx * dist + 3, 3.2, f.z + f.nz * dist + 6);
+      g.camera.lookAt(f.x, (f.h + 4) * 0.5, f.z);
+      g.camera.updateMatrixWorld();
+      g.renderFrame(0);
+      g.camera.fov = fov;
+      g.camera.updateProjectionMatrix();
+    }, [f, HOUR]);
+    await page.screenshot({ path: `${OUT}/front-${f.fp}.png`, timeout: 180000 });
+    await page.evaluate(() => window.__rw.loop.start());
+    console.log('front', f.fp);
+  }
+  await browser.close();
+  server.close();
+  process.exit(0);
+}
 for (const [name, [x, z, heading, lift, look]] of Object.entries(SPOTS)) {
   if (want.length && !want.includes(name)) continue;
   const info = await page.evaluate(async ([x, z, heading, lift, look, hour]) => {
@@ -92,7 +134,7 @@ for (const [name, [x, z, heading, lift, look]] of Object.entries(SPOTS)) {
     const out = { x: Math.round(g.player.x), z: Math.round(g.player.z), calls: g.graphics.calls, triangles: g.graphics.triangles, trees };
     return out;
   }, [x, z, heading, lift, look, HOUR]);
-  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await page.screenshot({ path: `${OUT}/${name}.png`, timeout: 180000 }); // (a hosted runner draws High in software: slow)
   await page.evaluate(() => window.__rw.loop.start());
   console.log(name, JSON.stringify(info));
 }
