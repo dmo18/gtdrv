@@ -95,6 +95,12 @@ the driving controls, and not with reduced motion or the calm setting.
 Where the sections below name orange or Art Deco shapes, the skin replaces
 them.
 
+Press feedback (2026-12-23, `src/ui/press.js`): every tap on a menu, store,
+Tuning, phone, map or prompt button gives a short buzz (6 ms, 12 ms for the
+main action) and a quiet tick (`audio.uiTap`), also while paused. Mute all
+and the master and sound effects levels apply. Disabled buttons and the
+driving controls give none (the driving controls buzz by themselves).
+
 ## Menus and panels: one look (2026-12-04, after 0.16.0)
 
 Every menu and panel (pause menu and all its screens, the Stores list, the
@@ -550,6 +556,22 @@ the player owns placed charges. VIEW stays in the fan, and so does SIREN
 in a police helicopter, plane or tank; in a car SIREN is a primary. With
 thrown weapons FIRE aims on hold (arc preview) and throws on release;
 lifting the finger over the more button or SWAP cancels.
+
+## View ring
+
+Hold VIEW (about 250 ms, the weapon wheel's time) to open a ring of the
+camera views of the craft now (seven in a car, three elsewhere); a tap
+under that still goes to the next view. Drag to a slice and lift to pick
+it; the middle spells the name out, the view on now has an outline.
+Inside 24 px of the center or past 128 px the lift changes nothing. It is
+the weapon wheel's ring (`.rw-ww`, plus `.rw-vw` for its wider slices), so
+one restyle covers both. `touch.setViewPicker({ names, current, pick })`
+is its source; `game.js` hands it `chase.viewNames`, `chase.getView` and
+`chase.pickView`, and saves the pick like a cycled view (`settings.carView`,
+`settings.firstPerson`). Works on both VIEW buttons: the slot beside the
+steering wheel (car, boat) and the one in the fan (on foot, aircraft, tank).
+The first two taps of a session say "Hold VIEW to choose" in the toast.
+Tests: `test/viewpick.test.js`.
 
 ## Weapon wheel
 

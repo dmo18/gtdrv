@@ -298,9 +298,13 @@ try {
       for (let f = 0; f < frames; f++) {
         await run(6, () => {});
         fan.getFloatFrequencyData(spec);
-        for (let i = i0; i < top + 3; i++) avg[i] += 10 ** (spec[i] / 10) / frames;
+        for (let i = i0 - 1; i < top + 3; i++) avg[i] += 10 ** (spec[i] / 10) / frames;
       }
-      for (let i = i0; i < top + 3; i++) avg[i] = 10 * Math.log10(avg[i] + 1e-12);
+      // (from i0 - 1: near() reads one bin under the lowest candidate. That
+      // bin was left unfilled, a 0 read as 0 dB, 50 dB over any real line, so
+      // the lowest candidate, 24 Hz, came within 3 dB of the true note on
+      // every run and won some: "24 Hz at 0.2", a ratio of 7.89.)
+      for (let i = i0 - 1; i < top + 3; i++) avg[i] = 10 * Math.log10(avg[i] + 1e-12);
       const near = (i) => Math.max(avg[i - 1], avg[i], avg[i + 1]);
       let best = -Infinity, bestI = 0;
       for (let i = i0; i <= i1; i++) {
@@ -319,6 +323,30 @@ try {
     // ratio (3x) to within 25 percent, not an absolute peak position.
     const ratio = fHigh / (fLow || 1);
     check('engine pitch rises with rpm', fLow > 0 && ratio > 3 * 0.75 && ratio < 3 * 1.25, `${fLow.toFixed(0)} Hz at 0.2 -> ${fHigh.toFixed(0)} Hz at 0.6 (ratio ${ratio.toFixed(2)}, rpm ratio 3)`);
+    // Flat out in top gear the engine holds its note: top speed is the
+    // redline of the top gear, and the rev limiter chopped the engine 14
+    // times a second for as long as the gas was down (0.58.73, D: "at
+    // high speeds, sound cracks and freezes a bit"). In a low gear with
+    // the wheels spinning the limiter still cuts.
+    const limited = async (gear) => {
+      car.spec.gears = 5;
+      car.gear = gear;
+      car.rpm = 1;
+      car.speed = gear === 5 ? 45 : 6;
+      car.throttle = 1;
+      await run(20, () => {});
+      let n = 0, lo = 1, hi = 0;
+      await run(60, () => {
+        if (audio.debug.limiting) n++;
+        lo = Math.min(lo, audio.debug.rpm);
+        hi = Math.max(hi, audio.debug.rpm);
+      });
+      return { n, swing: hi - lo };
+    };
+    const top = await limited(5);
+    check('flat out in top gear: no limiter chop, steady revs', top.n === 0 && top.swing < 0.01, `${top.n} of 60 frames limiting, rpm swing ${top.swing.toFixed(3)}`);
+    const first = await limited(1);
+    check('redline in first gear still hits the limiter', first.n > 30, `${first.n} of 60 frames limiting`);
     delete car.rpm;
     delete car.gear;
     other.speed = otherSpeed;

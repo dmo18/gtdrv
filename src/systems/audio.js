@@ -78,6 +78,8 @@ const FIRST_SLICE_MS = 8;
 // Default bus levels (the master is set separately). Engines sit under
 // the world so the city still reads.
 // (A1: music up 3 dB; it sat 6 dB under every effect in the phone check)
+// The menu press tick at full volume settings: quiet, well under the click and the chime of the ui bus.
+const UI_TAP_LEVEL = 0.07;
 const BUS = { engine: 0.42, tires: 0.5, world: 0.6, effects: 0.75, ui: 0.4, music: 0.28 };
 // Inside the car (the Cockpit view): engine, tires and the world outside
 // reach the ear through the body, so one shared low-pass closes over them
@@ -369,6 +371,10 @@ export function createAudio(game) {
 
   // Simulated revs: from v.rpm/v.gear when the craft has them, else a
   // gearbox model from speed and throttle.
+  function inTopGear(st, c, e) {
+    const top = (c.spec && c.spec.gears) || e.gears || 5;
+    return st.gear >= top;
+  }
   // idleLoad: the load an idling engine holds (the player's car: IDLE_LOAD)
   function simRpm(st, c, ch, dt, idleLoad = 0) {
     const e = ENGINES[ch];
@@ -417,8 +423,13 @@ export function createAudio(game) {
     if (!Number.isFinite(st.rpm)) st.rpm = idle;
     st.rpm += (clamp(target, 0, 1.08) - st.rpm) * Math.min(1, rate * dt);
     let lt = th > 0.04 ? 0.35 + 0.65 * th : idleLoad * clamp(1 - (st.rpm - idle) / IDLE_BAND, 0, 1);
-    // rev limiter: the ignition cuts in and out about 14 times a second
-    if (c.kind === 'car' && st.rpm > 0.97 && th > 0.5) {
+    // rev limiter: the ignition cuts in and out about 14 times a second.
+    // Not in top gear: top speed is the redline of the top gear
+    // (entities/vehicle.js), so a car held flat out sat on the limiter for
+    // as long as the gas was down, its engine note chopped 14 times a
+    // second with a pitch step each time (D, 0.58.73: "at high speeds,
+    // sound cracks and freezes a bit"). There the engine holds its note.
+    if (c.kind === 'car' && st.rpm > 0.97 && th > 0.5 && !inTopGear(st, c, e)) {
       st.limT += dt;
       if ((st.limT * 14) % 1 < 0.45) {
         lt = 0;
@@ -1112,7 +1123,10 @@ export function createAudio(game) {
       dipT = now;
     }
     voices.play(bus.effects, vg, sp.pan, (v, t) => {
-      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 1, 0.85 + 0.3 * rng.next());
+      // the body blow grows on past a medium hit (strength 9): a strength
+      // 30 crash was 2.3 dB over a strength 10 one, inside the spread of
+      // the random variant and pitch (the soak's order check failed on it)
+      v.add(`thud${Math.floor(rng.next() * 3)}`, t, 1 + 0.7 * Math.max(0, s - 0.5), 0.85 + 0.3 * rng.next());
       if (strength > 2.5) {
         // metal: the crunch through a few resonances picked per hit
         const bands = [];
@@ -1202,6 +1216,32 @@ export function createAudio(game) {
       vc.add('doorOpen', t + 0.25, 0.8, 1);
       vc.add('doorClose', t + 0.75, 0.9, v && v.kind === 'boat' ? 1.3 : 1);
     });
+  }
+  // A menu press (ui/press.js). The pause menu shuts the master gain, so this short tick goes
+  // straight to the output at the player's own levels (master, sound effects, mute all). It is
+  // made on the tap (two nodes, freed when it ends), never per frame. kind 1: the main action.
+  let tapAt = -1;
+  function uiTap(kind = 0) {
+    if (!ctx || hidden || ctx.state !== 'running') return false;
+    const L = categoryLevels(vol, muted);
+    const level = L.master * L.effects * vol.ui * UI_TAP_LEVEL;
+    const t = ctx.currentTime;
+    if (!(level > 0) || t - tapAt < 0.05) return false;
+    tapAt = t;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(kind === 1 ? 660 : 880, t);
+    o.frequency.exponentialRampToValueAtTime(kind === 1 ? 1320 : 1175, t + 0.045);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (kind === 1 ? 0.11 : 0.06));
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(t);
+    o.stop(t + 0.13);
+    o.onended = () => { o.disconnect(); g.disconnect(); };
+    return true;
   }
   function uiShot(name, g) {
     if (!ready) return;
@@ -2160,6 +2200,7 @@ export function createAudio(game) {
     onCaption: null, // (text | null, seconds): the talk station's captions
     setVolume,
     setMuted,
+    uiTap,
     dispose,
     get output() {
       return shaper;
