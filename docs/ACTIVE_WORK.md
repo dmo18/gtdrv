@@ -50,7 +50,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   and measures each moment as a phone speaker plays it (docs/AUDIO.md, "Recorded drive").
 - In the PR: crashes heard over the engine (0.6 to 7 dB in the phone band), prop clatter, firing idle,
   ambience up on foot. Not heard by anyone yet: D's ear on a phone is the real check.
-- Coordinator chose to publish once checks pass (D can retune after hearing it); PR 323 goes to the integration owner.
+- PR 323 is live in 0.58.73. Follow-up PR (2026-12-23): the engine no longer chops at top speed (D: "at high speeds, sound cracks and freezes a bit"; the rev limiter never let go in top gear). If D still hears it, ask for a feedback report: its `audio:` line counts real underruns.
 - Next: idle level by ear (`IDLE_TICK`, `IDLE_LOAD`); music phone-band level; tire squeal in a clean slide.
   PR 231 (radio headroom) is still open and unowned.
 ## Opening run: the getaway lap (thread "Make opening minutes fast and gripping", 2026-12-22)

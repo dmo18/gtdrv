@@ -369,6 +369,10 @@ export function createAudio(game) {
 
   // Simulated revs: from v.rpm/v.gear when the craft has them, else a
   // gearbox model from speed and throttle.
+  function inTopGear(st, c, e) {
+    const top = (c.spec && c.spec.gears) || e.gears || 5;
+    return st.gear >= top;
+  }
   // idleLoad: the load an idling engine holds (the player's car: IDLE_LOAD)
   function simRpm(st, c, ch, dt, idleLoad = 0) {
     const e = ENGINES[ch];
@@ -417,8 +421,13 @@ export function createAudio(game) {
     if (!Number.isFinite(st.rpm)) st.rpm = idle;
     st.rpm += (clamp(target, 0, 1.08) - st.rpm) * Math.min(1, rate * dt);
     let lt = th > 0.04 ? 0.35 + 0.65 * th : idleLoad * clamp(1 - (st.rpm - idle) / IDLE_BAND, 0, 1);
-    // rev limiter: the ignition cuts in and out about 14 times a second
-    if (c.kind === 'car' && st.rpm > 0.97 && th > 0.5) {
+    // rev limiter: the ignition cuts in and out about 14 times a second.
+    // Not in top gear: top speed is the redline of the top gear
+    // (entities/vehicle.js), so a car held flat out sat on the limiter for
+    // as long as the gas was down, its engine note chopped 14 times a
+    // second with a pitch step each time (D, 0.58.73: "at high speeds,
+    // sound cracks and freezes a bit"). There the engine holds its note.
+    if (c.kind === 'car' && st.rpm > 0.97 && th > 0.5 && !inTopGear(st, c, e)) {
       st.limT += dt;
       if ((st.limT * 14) % 1 < 0.45) {
         lt = 0;
