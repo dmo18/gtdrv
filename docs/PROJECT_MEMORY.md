@@ -209,12 +209,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   cost needs a matching saving); Normal 210 calls, 295k; High 270, 425k.
 - [decision] Never raise budgets or move baselines to pass a check.
 - [decision] Two-hour memory growth target +10% (original conditions).
-  Last soak +9.86% (run 51063353421, 2026-12-22; +11.57% before). No
-  repeat soak without a new question.
-- [fact] South Beach's narrow-gap street net is a checked-in file
-  (`src/world/net/`, `ground.js usePack`): after any change to the ground
-  code or map data run `node scripts/bakenet.mjs` and commit it (the
-  `Street net pack` workflow fails otherwise). `docs/PERF.md` last section.
+  [open] Last soak +11.57% (run 50654245678, 2026-12-20); detail in
+  ENGINEERING_NOTES. No repeat soak without a new question.
 - [decision] Target at least 30 FPS sustained on lower-end supported phones,
   60 where practical.
 - [decision] Responsiveness first: measure frame pacing, input latency, sim

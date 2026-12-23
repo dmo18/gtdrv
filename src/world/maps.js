@@ -4,7 +4,6 @@
 // node tests.
 /* global __PROD__ */
 import { DISTRICTS } from './citygen.js';
-import { groundOf } from './ground.js';
 import { REGION_IDS, regionFor, loadRegionData, WHOLE_BOX, DEFAULT_REGION, isLaunchMap } from './regions.js';
 
 // The island's name for its coast (the economy's 'shore' flag).
@@ -60,18 +59,6 @@ export function pickMap(search = '', stored = null, dev = false) {
   return isLaunchMap(stored) ? stored : DEFAULT_MAP;
 }
 
-// The street net of a map worked out ahead (scripts/bakenet.mjs; world/
-// ground.js usePack): its own chunk beside the map's data, bytes or null.
-const NETS = {
-  'south-beach': () => import('./net/south-beach.js'),
-};
-async function loadNet(id) {
-  if (!Object.prototype.hasOwnProperty.call(NETS, id)) return null;
-  const s = atob((await NETS[id]()).default), u = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
-  return u;
-}
-
 // The city of a map id, built from its own data chunk (the data is
 // bundled with the game and fetched from the page's own origin, never
 // from elsewhere): null for the island (createGame generates it), a
@@ -82,10 +69,8 @@ export async function loadMapCity(id, gate = null) {
   if (id === 'island') return null;
   const region = regionFor(id);
   if (region) {
-    const [{ createMiamiCity }, data, net] = await Promise.all([import('./miami.js'), loadRegionData(id), loadNet(id), gate]);
-    const city = lockTravel(id, createMiamiCity(data, { region }));
-    if (net) groundOf(city).usePack(net);
-    return city;
+    const [{ createMiamiCity }, data] = await Promise.all([import('./miami.js'), loadRegionData(id), gate]);
+    return lockTravel(id, createMiamiCity(data, { region }));
   }
   // The whole box is for tests, benches and a development build only: the
   // production bundle (define __PROD__) never imports its data file.
