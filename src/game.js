@@ -1101,7 +1101,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // The full map takes the key first: Escape closes it (QA driver PR 138: it was ignored while the map was open).
     if (game.map && game.map.fullMap.isOpen() && input.consume('pause')) game.map.fullMap.close();
     else if (input.consume('pause') && !(game.interiors && game.interiors.pauseKey && game.interiors.pauseKey()) && !(game.tuning && game.tuning.isOpen && game.tuning.pauseKey())
-      && !(game.photoMode && game.photoMode.pauseKey()) && !(game.replay && game.replay.pauseKey())) {
+      && !(game.phone && game.phone.pauseKey && game.phone.pauseKey()) && !(game.photoMode && game.photoMode.pauseKey()) && !(game.replay && game.replay.pauseKey())) {
       game.paused = !game.paused;
       events.emit('pause', game.paused);
     }

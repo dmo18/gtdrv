@@ -38,3 +38,21 @@ test('the gate rule: title up means no pause emit; play pauses on portrait and r
   check(false);
   assert.deepEqual(emits, [true, false]);
 });
+
+test('title: PLAY starts on a long press too, once per press', async () => {
+  const { wirePress } = await import('../src/ui/title.js');
+  const on = {};
+  const btn = { addEventListener: (n, f) => { on[n] = f; } };
+  let runs = 0, prevented = 0;
+  wirePress(btn, () => { runs++; });
+  on.pointerdown(); on.click();
+  assert.equal(runs, 1, 'a tap');
+  on.pointerdown(); on.contextmenu({ preventDefault: () => { prevented++; } });
+  assert.equal(runs, 2, 'a long press with no click');
+  assert.equal(prevented, 1, 'no browser menu over the title');
+  on.contextmenu({ preventDefault() {} }); on.click();
+  assert.equal(runs, 2, 'the same press never runs twice');
+  on.pointerdown(); on.click();
+  assert.equal(runs, 3, 'the next tap works');
+  wirePress(null, () => {});
+});

@@ -39,7 +39,7 @@ import { tierFor } from '../core/tiers.js';
 import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
   createHeat, resetHeat, updateHeat, updateCatch, escapeReward, HEAVY_SPEEDING,
-  CORNER_DIST, CORNER_TIME, BUST_ARREST, CLOSE_R, BAIL_POINTS, REPRIEVE, canPayBail,
+  CORNER_DIST, CORNER_TIME, BUST_ARREST, CLOSE_R, BAIL_POINTS, REPRIEVE, canPayBail, blockDue,
 } from '../core/heat.js';
 import { createBustPrompt } from '../ui/bustprompt.js';
 import { findRespawnSpot, HOME_NEAR } from '../core/respawn.js';
@@ -3211,7 +3211,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       unitCount.military = nMilitary;
       unitCount.total = pursuers;
       const unit = heat.level > 0 && !facts.atSea && !facts.airborne ? nextUnit(heat.level, unitCount, max) : '';
-      const blockNow = R.block && !unit && blocks === 0 && chasing > 0 && blockCool <= 0 && !facts.atSea && !facts.airborne &&
+      const blockNow = blockDue(heat.level, heat.chase) && !unit && blocks === 0 && chasing > 0 && blockCool <= 0 && !facts.atSea && !facts.airborne &&
         pursuers + 2 <= R.cap && !!pv && pv.kind === 'car' && Math.hypot(pv.vx || 0, pv.vz || 0) >= 5;
       if (spawnTimer <= 0 && spawnsLeft(game) >= (blockNow ? 2 : 1)) {
         spawnTimer = R.every;

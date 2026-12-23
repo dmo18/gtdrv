@@ -251,10 +251,19 @@ export const COMBAT_SHOTS = {
   },
   *thud(rng) {
     const out = z(len(0.5));
-    thump(out, 95 + rng.next() * 40, 38, 0.05, 1, 0.08);
+    thump(out, 95 + rng.next() * 40, 38, 0.05, 0.55, 0.07);
     yield;
-    band(out, rng, 0, 0.025, 0.7, 'bp', 320, 0.9, 0.001); // panel knock
-    band(out, rng, 0, 0.004, 0.25, 'hp', 2000);
+    // The panel that was hit: a body note that falls through 150 to 250 Hz
+    // and knocks of noise at 320 and 850 Hz. The low thump alone held 85 %
+    // of the power under 100 Hz, which a phone speaker does not play: a
+    // hard crash raised the phone band by 0.2 dB over the engine (drive
+    // recording, scripts/audio-drive.mjs).
+    const k = 0.85 + 0.3 * rng.next();
+    thump(out, 290 * k, 160 * k, 0.02, 1, 0.045);
+    thump(out, 640 * k, 430 * k, 0.012, 1, 0.03);
+    band(out, rng, 0, 0.03, 3, 'bp', 320 * k, 0.9, 0.001);
+    band(out, rng, 0, 0.018, 8, 'bp', 850 * k, 0.8, 0.0008);
+    band(out, rng, 0, 0.004, 0.4, 'hp', 2000);
     yield;
     yield* harmonizeParts(out, 120, 1.4, { hi: 900 });
     warm(out, 1.8, 0.3);

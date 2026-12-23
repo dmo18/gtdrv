@@ -6,7 +6,38 @@ import { createRng } from '../core/rng.js';
 
 const TAU = Math.PI * 2;
 
+// Canvases made ready ahead of time by the texture worker, by size.
+const ready = new Map();
+let asked = null; // sizes asked for, while a test counts them
+export function countCanvases(on) {
+  const was = asked;
+  asked = on ? [] : null;
+  return was;
+}
+// In a worker the first read of every canvas waits for the page's main
+// thread (Chrome sets up its memory there), which is busy with the city for
+// seconds on a slow phone. The worker makes the canvases paintBase asks for
+// and reads each once before the city starts; blank again, they paint the
+// same pixels as new ones. One missing here only waits as before.
+// [width, height, how many] (test/texload.test.js counts what paintBase asks for).
+export const BASE_CANVASES = [[512, 512, 18], [256, 256, 11], [1024, 1024, 2], [128, 128, 4], [1024, 256, 2], [512, 128, 2]];
+export function readyCanvases(sizes = BASE_CANVASES) {
+  for (const [w, h, n] of sizes) {
+    const key = w + ',' + h, list = ready.get(key) || [];
+    for (let i = 0; i < n; i++) {
+      const c = canvas(w, h), g = c.getContext('2d');
+      g.fillRect(0, 0, 1, 1);
+      g.getImageData(0, 0, 1, 1);
+      g.clearRect(0, 0, 1, 1);
+      list.push(c);
+    }
+    ready.set(key, list);
+  }
+}
 function canvas(w, h = w) {
+  if (asked) asked.push(w + ',' + h);
+  const made = ready.get(w + ',' + h);
+  if (made && made.length) return made.pop();
   // (In the texture worker, render/texworker.js, there is no document:
   // an OffscreenCanvas paints the same pixels off the main thread.)
   const c = typeof document !== 'undefined' ? document.createElement('canvas') : new OffscreenCanvas(w, h);

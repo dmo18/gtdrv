@@ -182,6 +182,16 @@ test('phone system: stopped car keeps running, a moving car waits, putting it aw
   assert.equal(foot.phone.open(), false, 'no phone over a paused game');
 });
 
+test('jobs panel: the pause key closes it over a moving car and the game runs again', () => {
+  const g = world('car', 14).game;
+  assert.equal(g.phone.pauseKey(), false, 'a closed panel leaves the key to the game');
+  g.phone.open();
+  assert.equal(g.paused, true);
+  assert.equal(g.phone.pauseKey(), true);
+  assert.equal(g.phone.isOpen(), false);
+  assert.equal(g.paused, false);
+});
+
 test('jobs panel system: jobs and photos without a document', () => {
   const { game, started, marks } = world('car', 0);
   const ph = game.phone;

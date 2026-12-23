@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { createMarkers } from '../src/render/markers.js';
+import { createMarkers, updateShownOnly } from '../src/render/markers.js';
 
 const pos = (o) => new THREE.Vector3().setFromMatrixPosition(o.matrixWorld);
 
@@ -27,4 +27,33 @@ test('a hidden marker is skipped, and in place again the frame it shows', () => 
   assert.deepEqual(pos(g0).toArray(), [105, 0, 5]);
   const icon = g0.children[g0.children.length - 1];
   assert.ok(Math.abs(pos(icon).x - 105) < 1e-9 && Math.abs(pos(icon).y - 9) < 1e-9);
+});
+
+test('hidden parts deep inside a shown thing are skipped, and in place the frame they show', () => {
+  const scene = new THREE.Scene();
+  scene.updateMatrixWorld = updateShownOnly;
+  const car = new THREE.Group(), body = new THREE.Group(), far = new THREE.Group(), lamp = new THREE.Object3D();
+  scene.add(car);
+  car.add(body, far);
+  far.add(lamp);
+  lamp.position.y = 1;
+  scene.updateMatrixWorld();
+  far.visible = false;
+  car.position.x = 50;
+  scene.updateMatrixWorld();
+  assert.equal(pos(body).x, 50);
+  assert.equal(pos(lamp).x, 0, 'hidden: left where it was');
+  // Shown while the car stands still.
+  far.visible = true;
+  scene.updateMatrixWorld();
+  assert.deepEqual(pos(lamp).toArray(), [50, 1, 0]);
+  // A part with its own update keeps it, and a direct call updates all.
+  let own = 0;
+  body.updateMatrixWorld = function (force) { own++; THREE.Object3D.prototype.updateMatrixWorld.call(this, force); };
+  scene.updateMatrixWorld();
+  assert.equal(own, 1);
+  far.visible = false;
+  car.position.x = 80;
+  car.updateMatrixWorld(true);
+  assert.equal(pos(lamp).x, 80);
 });
