@@ -533,3 +533,33 @@ only be skipped once the people's road sense stops leaning on its side effects.
 
 Tried and left out: starting the shader warm-up after the first title picture (it moves over
 a second of compile work behind the title, past the Glitch Lab's 150 ms task limit).
+
+## The street net worked out ahead (after 0.58.74)
+
+The narrow-gap net of the launch map is now a checked-in file (`src/world/net/south-beach.js`,
+89 KB, its own chunk; `scripts/bakenet.mjs` makes it in about 2 minutes on 4 cores) that the
+ground reads in place of working each point out (`ground.js usePack`). It holds every lattice
+point off the roads whose answer is not 0, for the whole map, so nothing is ever "not worked
+out yet": the flood for the drawn net, the cars' ground and the people's road sense
+(`surfaceTry`) all have the answer at once. That is what the first try above lacked. It only
+fed the drawn net, and the people's answers then came later than with the flood.
+
+- The same ground: `test/netpack.test.js` compares 2.8 million points of 49 boxes with and
+  without the file, the flood's quads and the boxes' own bytes; the `Street net pack` workflow
+  works the whole map out again whenever `src/world/**` or the script change and fails when
+  the file is not what the code gives. After such a change: `node scripts/bakenet.mjs`, commit.
+- The play is not the same as before, and no longer turns on what the stream had flooded: a
+  person's answer used to come at once only where a street tile had already been flooded.
+  The South Beach race (`seen d5 --only=race`) needed its driver to get past standing traffic
+  (0.58.74, `scripts/seen/avoid.mjs`) before it finished on this timing.
+- Other maps have no file and work the net out as before, with the same answers.
+
+Measured in this container (headless Chromium, 4x CPU slowdown, not a phone), Low from the
+saved setting, South Beach, 0.58.73 and this change side by side, second pass of two runs:
+
+| measure (4x), two runs | 0.58.73 | this change |
+|---|---|---|
+| drive: median frame, ms | 14.5, 13.6 | 13.4, 12.4 |
+| drive: draw, mean, ms | 10.3, 9.6 | 9.7, 8.8 |
+| drive: allocated a frame | 314, 311 KB | 261, 252 KB |
+| first pass: p99 frame, ms | 108, 88 | 58, 64 |
