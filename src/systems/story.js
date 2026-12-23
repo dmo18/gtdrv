@@ -531,10 +531,12 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       const c = cont.clock();
       if (c >= 0) lim = Math.max(0, Math.ceil(c));
     }
-    const key = run.stage * 100000 + (run.phase === 'retry' ? 50000 : 0) + (lim + 1);
+    // A content's own words for the stage as things stand (the opening's lap once the police are lost), else the stage's.
+    const alt = run.phase === 'run' && cont && typeof cont.line === 'function' ? cont.line(s) || '' : '';
+    const key = run.stage * 100000 + (run.phase === 'retry' ? 50000 : 0) + (alt ? 25000 : 0) + (lim + 1);
     if (key === lineKey) return;
     lineKey = key;
-    const t = objectiveText(run);
+    const t = alt || objectiveText(run);
     hud.setEvent(lim >= 0 ? t + ' · ' + clockText(lim).slice(0, -2) : t);
     if (run.phase === 'retry' && s && hud.eventPop) hud.eventPop();
   }

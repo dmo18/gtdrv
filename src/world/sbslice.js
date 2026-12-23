@@ -21,6 +21,7 @@ export const ODA = {
   ramp: 'Ramp ahead. Hit it fast.',
   star: 'Anchors called the cops. Rude.',
   lap: 'Round the block. Lose them.',
+  clear: 'They lost you. Finish the lap.',
   weave: 'Use the other lane. Dare you.',
   again: 'Same ramp. They cannot fly.',
   hideout: 'Cops? Never saw you. Room 6.',
