@@ -14,6 +14,7 @@ import { WEAPON_IDS } from './weapons.js';
 import { PAINTS, FINISHES, paintCode } from './custom.js';
 import { statRows, showColor } from './carcard.js';
 import { ADVENTURE_DEFS } from '../world/adventures.js';
+import { storyGift } from './story.js';
 import { dressedLook } from './charlook.js';
 import {
   PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
@@ -306,12 +307,16 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
       action.enabled = true;
       message = cur.name + paintName + ' for ' + fmt(cur.price) + ' points';
     }
+    // A car the story hands over: said before anyone pays for it (buying it early stays possible).
+    const gift = cars && !cur.owned && cur.status !== ST_LOCKED ? storyGift(carKey(cur.id)) : '';
+    if (gift) message = 'Free as the reward of ' + gift + ', or ' + fmt(cur.price) + ' points now';
   }
   // The showroom's detail of the picked car: its picture (drawn by the panel), price, status and plain bars.
   const card = cars && cur ? {
     id: cur.id, name: cur.name, owned: cur.owned, status: cur.status, short: cur.short, lock: cur.lock,
     priceText: cur.owned ? 'Yours' : cur.status === ST_LOCKED ? 'Reward' : fmt(cur.price) + ' pts',
     topText: 'Top ' + topMph(cur.id) + ' mph',
+    gift: !cur.owned && cur.status !== ST_LOCKED ? storyGift(carKey(cur.id)) : '', // the mission that gives it for free
     stats: statRows(cur.id),
     // An earned car not yet earned: its goal and the player's progress, shown in its own stock color.
     earn: !cur.owned && EARNED_CARS.includes(cur.id) ? earnedGoal(cur.id, ex, offerProgress(offer, cur.id)) : null,

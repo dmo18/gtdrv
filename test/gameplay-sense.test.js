@@ -11,6 +11,13 @@ import { createHeat, resetHeat } from '../src/core/heat.js';
 import { createVehicle, VEHICLE_SPECS } from '../src/entities/vehicle.js';
 import { MISSION_IDS } from '../src/world/sbstory.js';
 import { createStorySystem } from '../src/systems/story.js';
+import { createStorySlice } from '../src/systems/storyslice.js';
+import { createStoryPinks } from '../src/systems/storypinks.js';
+import { createStoryChainC } from '../src/systems/storychainc.js';
+import { createStoryChainD } from '../src/systems/storychaind.js';
+import { createStoryChainE } from '../src/systems/storychaine.js';
+import { createStoryChainF } from '../src/systems/storychainf.js';
+import { createStoryFinale } from '../src/systems/storyfinale.js';
 import { createJobs } from '../src/systems/jobs.js';
 import { createDaily } from '../src/systems/daily.js';
 import { createStreetEvents } from '../src/systems/events.js';
@@ -46,6 +53,7 @@ function fakeGame() {
   g.score = { add: (p) => p, bankFlow() {} };
   g.wallet = createWallet(g, null);
   g.story = createStorySystem(g, null);
+  for (const make of [createStorySlice, createStoryPinks, createStoryChainC, createStoryChainD, createStoryChainE, createStoryChainF, createStoryFinale]) make(g);
   return g;
 }
 
@@ -122,4 +130,53 @@ test("A mission's craft is the mission's until the mission is finished", () => {
   g.vehicles.push(v);
   g.events.emit('storyDone', { id: 'A3', medal: 'gold' });
   assert.equal(savable(v), true); // finished: it is a car like any taken on the street
+});
+
+test('RESPAWN while wanted costs what paying the police off costs; too poor keeps the stars', async () => {
+  const { respawnToll, BAIL_POINTS } = await import('../src/core/heat.js');
+  let pts = BAIL_POINTS + 10;
+  const wallet = { spendPoints: (n) => (n <= pts ? ((pts -= n), true) : false) };
+  assert.equal(respawnToll(0, wallet), 'free');
+  assert.equal(pts, BAIL_POINTS + 10);
+  assert.equal(respawnToll(3, wallet, true), 'free'); // the testing profile
+  assert.equal(respawnToll(3, wallet), 'paid');
+  assert.equal(pts, 10);
+  assert.equal(respawnToll(1, wallet), 'keep');
+  assert.equal(pts, 10);
+});
+
+test('A car the story gives says so in the showroom and after its loan', async () => {
+  const { storyGift } = await import('../src/core/story.js');
+  assert.equal(storyGift('car-sports'), 'Valet Roulette');
+  assert.equal(storyGift('car-compact'), '');
+  assert.equal(storyGift('car-sunchaser'), ''); // an earned car is no wallet key: never "free"
+  const g = { progress: defaultProgress(), explore: { state: defaultExplore() } };
+  const wallet = createWallet(g, null);
+  const v = panelView('showroom', g.progress.wallet, 0, 'sports', 0, 0, wallet.offer, g.explore.state);
+  assert.equal(v.card.gift, 'Valet Roulette');
+  assert.match(v.message, /Free as the reward of Valet Roulette/);
+});
+
+test('A finished mission below gold can be asked for again: its start ring is back', () => {
+  const g = fakeGame(); // every mission done with bronze
+  const st = g.story;
+  const list = st.replayable();
+  assert.ok(list.length > 5 && list.every((m) => m.medal === 'bronze' && m.id !== 'A1'));
+  assert.equal(st.replay('A1'), false); // the opening is not replayed
+  let way = null;
+  g.map.setWaypoint = (w) => { way = w; };
+  assert.equal(st.replay('A2'), true);
+  assert.equal(st.replaying, 'A2');
+  const pl = st.placeOf('A2');
+  assert.ok(way && way.x === pl.x && way.z === pl.z, 'the GPS leads to its start');
+  void st.pin; // reading the gold pin rebuilds stale pins
+  assert.ok(st.pins.some((p) => p.id === 'A2'), 'its pin is on the map again');
+  // Standing in the ring starts it like any mission; the better medal replaces the bronze, no reward twice.
+  const car = g.player.vehicle;
+  car.x = g.player.x = pl.x; car.z = g.player.z = pl.z; car.speed = 0;
+  for (let i = 0; i < 60 * 6 && !st.active; i++) { g.time += DT; st.fixedUpdate(DT); }
+  assert.ok(st.active, 'the mission started from its ring');
+  assert.equal(st.replaying, null);
+  g.progress.story.done.A2 = 'gold';
+  assert.ok(!st.replayable().some((m) => m.id === 'A2'), 'gold: nothing left to replay');
 });

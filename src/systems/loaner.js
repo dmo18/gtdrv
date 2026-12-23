@@ -11,6 +11,7 @@
 // Runs with a fake game in node: no DOM, no scene needed.
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
 import { STARTER_SPEC, carKey, priceOf } from '../core/wallet.js';
+import { storyGift } from '../core/story.js';
 import { garageAdd, craftRecord, kindOfSpec, specOf } from '../core/garage.js';
 import { createNoAds, createRewardLedger, watchForReward, AD_REWARDED, AD_OFF } from '../core/rewarded.js';
 import { adOpts, adLeft, videosOn } from './adctx.js';
@@ -154,7 +155,9 @@ export function createLoaner(game) {
     }
     // Two short lines (a long one is cut off on a phone): what happened, then where the car can be had.
     toast((kind === LOAN_OPENING ? 'Loan over. ' : 'Test drive over. ') + (own ? 'Your car is here' : 'Take any car you like'), 4, 'hint');
-    later = 'Earn the ' + v.spec.label + ' at Coral Motors';
+    // A car the story gives says so (nobody saves 30,000 points for a gift three missions away).
+    const gift = storyGift(carKey(v.spec.id));
+    later = gift ? 'Win the ' + v.spec.label + ' in ' + gift : 'Earn the ' + v.spec.label + ' at Coral Motors';
     laterT = 4.2;
     if (own && game.map && game.map.setWaypoint && Math.hypot(own.x - p.x, own.z - p.z) > 15) game.map.setWaypoint({ x: own.x, z: own.z, label: 'Your ' + own.spec.label });
     if (game.snapshotSession) game.snapshotSession();
