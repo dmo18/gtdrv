@@ -44,6 +44,11 @@ export function createDaily(game, opts = {}) {
     if (!p || !se) return 'No daily here';
     if ((game.police ? game.police.stars : game.player.wanted) > 0) return 'Lose the police first';
     if (storyHolds(game)) return 'Finish or quit the mission first';
+    // Going to the gate would strand whatever runs (a job's car, a fare aboard, a race).
+    if (game.jobs && game.jobs.active) return 'Finish or quit the job first';
+    if (game.sidejobs && game.sidejobs.active) return 'Finish the odd job first';
+    if (game.activities && game.activities.active) return 'Finish the race first';
+    if (se && se.active) return 'Finish the event first';
     const t = p.twist;
     if (!se.stage(p.ev, t.kind === 'class' ? t.value : null)) return 'Get in a car first';
     if (t.kind === 'weather' && game.daynight && game.daynight.setWeather) game.daynight.setWeather(t.value, true);

@@ -238,6 +238,20 @@ export const FIGURES = {
   weight: [['Weight', 'lb', ' lb', true], ['0 to 60', 't60', ' s', true], ['Top speed', 'top', ' mph', false]],
 };
 
+/**
+ * The highest level of `stat` that still changes this car, with the other parts as fitted in `lv`
+ * (the cap: levels past it would be paid for and change nothing). 0 when no level changes it.
+ */
+const GAIN_KEYS = ['power', 'maxSpeed', 'mass', 'grip', 'gripLong', 'brake', 'rollDeg', 'ride'];
+const GV = {};
+export function usefulMax(base, lv, stat) {
+  const a = Object.assign({}, lv);
+  const sig = (L) => { a[stat] = L; tunedValues(base, a, GV); let k = ''; for (const g of GAIN_KEYS) k += (typeof GV[g] === 'number' ? GV[g].toFixed(6) : '') + '|'; return k; };
+  let best = 0, prev = sig(0);
+  for (let L = 1; L <= MAX_LEVEL; L++) { const cur = sig(L); if (cur !== prev) best = L; prev = cur; }
+  return best;
+}
+
 // ---- Buying -----------------------------------------------------------------------
 /** Points to go from the fitted level to `to` (levels bought before are free). */
 export function levelPrice(t, stat, to) {
@@ -306,7 +320,14 @@ export function statView(base, t, stat, draft, balancePts) {
     else { action.label = price > 0 ? 'Buy ' + fmt(price) : 'Fit'; action.enabled = true; message = price > 0 ? 'Level ' + draft + ' for ' + fmt(price) + ' points' : 'Level ' + draft + ': already yours'; }
   }
   if (capped && draft > 0) message = 'Capped: no quicker than the best stock car';
-  return { stat, name: STAT_INFO[stat].name, now, draft, top: t.top[stat], max: MAX_LEVEL, rows, price, action, message, capped, spec };
+  // A level past what this car can use is never sold (it would change nothing).
+  const useful = usefulMax(base, t.lv, stat);
+  if (draft !== now && price > 0 && draft > useful) {
+    action.label = 'No gain';
+    action.enabled = false;
+    message = useful > t.top[stat] ? 'Level ' + useful + ' is the most this car can use' : 'Already at its best: nothing to gain here';
+  }
+  return { stat, useful, name: STAT_INFO[stat].name, now, draft, top: t.top[stat], max: MAX_LEVEL, rows, price, action, message, capped, spec };
 }
 
 /** The detail pane of a body kit part. */

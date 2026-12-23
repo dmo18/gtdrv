@@ -151,3 +151,24 @@ test('a map pin reached by boat, plane or helicopter arrives once and clears; a 
     assert.equal(toasts.length, 1, mode);
   }
 });
+
+test('in the first minutes the arrow points at the next mission, not at an adventure that tracked itself', async () => {
+  const { regionCity } = await import('./regionfixture.js');
+  const c = regionCity('miami-beach');
+  const e = c.edges.find((x) => x.length > 150 && !x.bridge && !x.oneway);
+  const a = c.nodes[e.a];
+  const done = {};
+  const game = {
+    city: c, paused: false, camHeading: 0, waypoint: null,
+    player: { x: a.x, z: a.z, mode: 'car', vehicle: { heading: 0, speed: 10 } },
+    adventures: { objective: { x: a.x + 400, z: a.z + 400, label: 'Pointe to Park' } },
+    story: { nextPin: { x: a.x + 50, z: a.z }, medal: (id) => done[id] || null },
+  };
+  const o = createObjective(game);
+  o.refresh();
+  assert.equal(o.goalLabel(), 'Next mission');
+  done.A1 = 'gold';
+  done.A2 = 'bronze';
+  o.refresh();
+  assert.equal(o.goalLabel(), 'Pointe to Park', 'later the tracked adventure leads again');
+});

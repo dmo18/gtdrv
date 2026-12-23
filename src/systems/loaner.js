@@ -153,7 +153,7 @@ export function createLoaner(game) {
       if (game.snapCam) game.snapCam();
     }
     // Two short lines (a long one is cut off on a phone): what happened, then where the car can be had.
-    toast((kind === LOAN_OPENING ? 'Loan over: ' : 'Test drive over: ') + (own ? 'your ' + own.spec.label + ' is here' : 'take any car you like'), 4, 'hint');
+    toast((kind === LOAN_OPENING ? 'Loan over. ' : 'Test drive over. ') + (own ? 'Your car is here' : 'Take any car you like'), 4, 'hint');
     later = 'Earn the ' + v.spec.label + ' at Coral Motors';
     laterT = 4.2;
     if (own && game.map && game.map.setWaypoint && Math.hypot(own.x - p.x, own.z - p.z) > 15) game.map.setWaypoint({ x: own.x, z: own.z, label: 'Your ' + own.spec.label });
@@ -197,6 +197,17 @@ export function createLoaner(game) {
       car = v;
       if (done === v) done = null;
       startLoan(loan, LOAN_OPENING, LOANER_SPEC, Infinity);
+      return true;
+    },
+
+    /**
+     * The car handed back goes now (the player walked back into Coral Motors, or a new drive starts):
+     * it stood locked at the curb until the player was far away, in the way of the next car.
+     */
+    takeBack() {
+      if (!done) return false;
+      if (!done.removed && !done.driver && game.removeVehicle) game.removeVehicle(done);
+      done = null;
       return true;
     },
 

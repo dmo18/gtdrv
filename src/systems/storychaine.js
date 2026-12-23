@@ -132,6 +132,7 @@ export function createStoryChainE(game) {
     try { v = createBoat(spec, x, z, heading, game.rng || null); } catch { return null; }
     if (color >= 0) v.color = color;
     v.home = { craft: v }; // not swept away
+    v.storyCraft = true; // the mission's, not the player's to keep (core/garage.js savable)
     game.addVehicle(v);
     return v;
   }

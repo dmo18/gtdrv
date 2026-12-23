@@ -138,6 +138,7 @@ export function createStoryChainC(game) {
     try { v = createVehicle(spec, x, z, heading, game.rng || null); } catch { return null; }
     if (color >= 0) v.color = color;
     v.home = { craft: v }; // not swept away
+    v.storyCraft = true; // the mission's, not the player's to keep (core/garage.js savable)
     game.addVehicle(v);
     return v;
   }
@@ -323,7 +324,7 @@ export function createStoryChainC(game) {
     if (!boat || boat.removed) {
       boatAt(L4, 0, boatPos);
       try { boat = createBoat(C4_BOAT.spec, boatPos.x, boatPos.z, boatPos.heading, null); } catch { boat = null; }
-      if (boat && game.addVehicle) { boat.color = BRINE_GREEN; boat.home = { craft: boat }; game.addVehicle(boat); } else boat = null;
+      if (boat && game.addVehicle) { boat.color = BRINE_GREEN; boat.home = { craft: boat }; boat.storyCraft = true; game.addVehicle(boat); } else boat = null;
     }
     c4T = 0;
   }

@@ -175,7 +175,7 @@ test('the opening: the loaned car replaces the starter, is never saved, and goes
   assert.equal(own.spec.id, STARTER_SPEC);
   assert.ok(Math.hypot(own.x - car.x, own.z - car.z) < 13);
   assert.ok(!own.loan);
-  assert.equal(game.toasts.at(-1), 'Loan over: your Baywood Grand is here');
+  assert.equal(game.toasts.at(-1), 'Loan over. Your car is here');
   run(game, sys, 5);
   assert.equal(game.toasts.at(-1), 'Earn the Kestrel at Coral Motors');
   // The car handed back stays shut, and leaves the map once the player is away.
@@ -276,7 +276,13 @@ test('test drives: the first is free, then points, and the player own car is bro
   assert.ok(Math.hypot(mine.x - 300, mine.z - 300) < 13); // brought round
   assert.equal(game.garage[0].x, mine.x);
   assert.equal(game.garage.length, 1);
-  assert.equal(game.toasts.at(-1), 'Test drive over: your Marlow is here');
+  assert.equal(game.toasts.at(-1), 'Test drive over. Your car is here');
+  // Walking back into Coral Motors takes the returned car off the curb at once (it blocked the next test drive).
+  assert.equal(sys.done, car);
+  assert.equal(sys.takeBack(), true);
+  assert.equal(car.removed, true);
+  assert.equal(sys.done, null);
+  assert.equal(sys.takeBack(), false);
   // The second one costs points: refused without them, charged once with them.
   assert.deepEqual({ ...sys.offer('sports') }, { mode: TEST_POINTS, price: 900 });
   assert.equal(await sys.pay('sports'), TEST_POOR);
