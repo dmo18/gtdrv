@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 08:00 UTC, release record 0.58.75 by the integration owner,
+**Last updated:** 2026-12-23 12:25 UTC, release record 0.58.76 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-23 07:57 UTC) | **0.58.75**, Android code 241, merge `18054bff` (release PR 334): top speed sound fix and crash dynamics (333 at 1a3971d), hold VIEW camera ring and on-foot cameras (331 at dd902cc), rest of Holo Pop with tap feedback (329 at d8f0f99), close-up people polish (325 at cc2e91b, D's own review pending), loaned car's engine prepared first at the title (main.js). Baselines PR 337 under D's overnight rule (2026-12-23 02:54 UTC); sheets in project files `release-0.58.75/`. Before it: 0.58.74 (code 240, merge `e53cfd7a`, PR 330). |
+| Live (verified on the site 2026-12-23 10:07 UTC) | **0.58.76**, Android code 242, merge `5904d8ed` (release PR 338): gameplay fixes found by playing 0.58.74 (335 at 78ef00e0). PR 336 (street net pack) was merged and reverted inside it (89c108d); D approved it and its three pictures 2026-12-23 12:18 UTC, so it returns in 0.58.77. Baselines: PR 337 (0.58.75, overnight rule), PR 339 merged in error and undone by PR 340. Before it: 0.58.75 (code 241, merge `18054bff`, PR 334). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
