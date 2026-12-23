@@ -328,7 +328,7 @@ const frondCol = (rng, k = 1) => hexShade(FROND_COLS[(rng.next() * FROND_COLS.le
 
 // A palm's crown: fronds round the top (tx, ty, tz) in tiers, the upper
 // ones rising, the lower arching out and down, plus browned old ones
-// hanging. kind: 'coco', 'royal' or 'fan'. S: pieces per frond.
+// hanging. kind: 'coco', 'royal', 'date' or 'fan'. S: pieces per frond.
 // rec (optional) takes every living frond as [x, y, z, a, elev, len,
 // droop, wide, color] (wide 0: a fan leaf): the far shapes (farPalm) draw a share of the same fronds,
 // so a palm keeps its crown when it changes shape.
@@ -352,6 +352,22 @@ function palmCrown(c, R, rng, kind, tx, ty, tz, nF, S, len, dead = 2, rec = null
   // rings of fronds (rising, arching out, hanging), every other frond of a
   // ring set a little higher or lower, each long and slender (about three
   // times as long as wide) and bending over to a hanging tip.
+  if (kind === 'date') {
+    // A date palm's dense ball: many stiff, slim fronds on every side from
+    // straight up to hanging against the trunk, so no sky shows through
+    // the head (D 2026-12-23: fullness, no empty space).
+    for (let i = 0; i < nF; i++) {
+      const a = i * 2.39996 + rng.range(-0.15, 0.15);
+      const up = (i + 0.5) / nF;
+      const elev = 1.3 - up * 1.95 + rng.range(-0.08, 0.08);
+      const l = len * rng.range(0.92, 1.06) * (0.8 + 0.2 * Math.sin(Math.PI * Math.min(1, up * 1.3)));
+      const droop = rng.range(0.55, 0.95);
+      const col = frondCol(rng, 0.9 + 0.1 * (1 - up));
+      frond(c, R.frond, tx, ty + 0.012 - up * 0.03, tz, a, elev, l, droop, col, S, 0.7);
+      if (rec) rec.push([tx, ty + 0.012 - up * 0.03, tz, a, elev, l, droop, 0.7, col]);
+    }
+    return;
+  }
   const tiers = kind === 'royal' ? [0.9, 0.4, -0.08] : [0.95, 0.44, -0.06];
   const wide = kind === 'royal' ? 0.8 : 0.86;
   for (let i = 0; i < nF; i++) {
@@ -377,10 +393,10 @@ function coconuts(t, rng, tx, ty, tz, rr) {
   }
 }
 // Palm kinds by variant: the street palms (four) and the lot palms (three).
-const PALM_KIND = ['coco', 'coco', 'royal', 'fan'];
+const PALM_KIND = ['coco', 'coco', 'royal', 'date'];
 // Bench paint tints (multipliers on the bench's own colors): coral, turquoise, sunset yellow, purple.
 const BENCH_TINT = [[1.5, 0.82, 0.72], [0.62, 1.25, 1.3], [1.45, 1.22, 0.55], [1.05, 0.8, 1.35]];
-const LOT_PALM_KIND = ['coco', 'royal', 'fan'];
+const LOT_PALM_KIND = ['coco', 'royal', 'date'];
 // One palm: trunk builder t (with the bark picture), crown builder c.
 // light: the lot palms' cheaper build. Sets t.palm = { kind, top, r }.
 function buildPalm(t, c, R, rng, kind, light) {
@@ -392,6 +408,12 @@ function buildPalm(t, c, R, rng, kind, light) {
     top = palmTrunk(t, bark, { H: 0.86, lean: rng.range(0, 0.025), la: rng.range(0, TAU), r0: 0.028, r1: 0.021, flare: 0.35, bulge: 0.12, seg: light ? 4 : 7, sides: light ? 5 : 7, color: hexShade(0xc4c0b4, rng.range(0.92, 1.05)), shaft: 0.14, shaftCol: 0x7a9a50, rng });
     t.blob(top[0], top[1], top[2], 0.03, 0.02, 0.03, 0x6a8a46, 5, 2, 0.8, 1);
     palmCrown(c, R, rng, kind, top[0], top[1] + 0.006, top[2], light ? 12 : 20, 3, rng.range(0.43, 0.48), light ? 0 : 1, fronds);
+  } else if (kind === 'date') {
+    // A date palm (in place of the fan palm, whose open head D turned down):
+    // a stout straight trunk, a boss of old leaf bases, a dense ball of fronds.
+    top = palmTrunk(t, bark, { H: 0.8, lean: rng.range(0.0, 0.03), la: rng.range(0, TAU), curve: 0.3, r0: 0.034, r1: 0.03, flare: 0.2, seg: light ? 4 : 6, sides: light ? 5 : 7, color: hexShade(0x8e7c62, rng.range(0.9, 1.1)), rng });
+    t.blob(top[0], top[1] - 0.005, top[2], 0.05, 0.055, 0.05, 0x7a6a44, 6, 3, 0.75, 1);
+    palmCrown(c, R, rng, kind, top[0], top[1] + 0.03, top[2], light ? 18 : 32, 2, rng.range(0.4, 0.45), 0, fronds);
   } else if (kind === 'fan') {
     // A sturdy straight trunk, darker and rougher, a round head of fans.
     top = palmTrunk(t, bark, { H: 0.8, lean: rng.range(0.01, 0.05), la: rng.range(0, TAU), curve: 0.3, r0: 0.03, r1: 0.027, flare: 0.25, seg: light ? 4 : 6, sides: light ? 5 : 7, color: hexShade(0x8a7a62, rng.range(0.9, 1.1)), rng });
@@ -509,7 +531,7 @@ function makeMiamiTemplates(rng, R) {
     T.foliage.push(f);
   }
   for (let v = 0; v < 4; v++) {
-    // Palms: coconut style (two), royal, fan; a smooth ringed trunk
+    // Palms: coconut style (two), royal, date; a smooth ringed trunk
     // (bark picture) and a crown of arching leafy fronds (see-through).
     const t = new MeshBuilder(true), c = new MeshBuilder(true);
     buildPalm(t, c, R, rng, PALM_KIND[v], false);
@@ -848,7 +870,7 @@ export function lotStamps(C) {
       const s = 0.85 + hash2(x + 3, z) * 0.3;
       if (MT) {
         const i = (v * MT.palmTrunks.length) | 0;
-        if (i === 2) h *= 0.66; // the fan palm: shorter
+        if (i === 2) h *= 0.66; // the date palm: shorter
         const w = h * (0.9 + hash2(z, x) * 0.2) * (i === 2 ? 1.15 : 1);
         if (C.treeSink) C.treeSink(SP_LOT_PALM + i, x, y - 0.04, z, v * TAU * 7, w, h, w, s);
         else {

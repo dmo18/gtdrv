@@ -127,7 +127,9 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   rib. Fix: a faint green film under the leaflets (solid feather far off), fuller crowns (24 coconut, 20 royal
   fronds, longer and slimmer), far shapes drawn from the near crown's own fronds. Triangles: Low 113k (was 115k),
   Normal 268k (269k). Pictures: project files `palms/`. Every world scene's baseline changes: needs a `mode:
-  propose` baseline round and D's approval of the look before release. Fan palm leaves not reworked.
+  propose` baseline round and D's approval of the look before release. Round 2 (D 19:08 UTC: the fan palm's
+  head had empty space, use a different breed): the fan palm is replaced by a date palm (32 slim fronds, a dense
+  ball; `fan` code kept, unused). Low 115k (as before the PR), Normal 271k (269k), budgets 120k and 295k.
 
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
 - Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
