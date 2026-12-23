@@ -36,7 +36,7 @@ function figure(r, fem, old) {
 function hairColor(r, old) {
   if (old) return r.pick(HAIR_GREY);
   const t = r.next();
-  return t < 0.6 ? r.pick(HAIR_DARK) : t < 0.94 ? r.pick(HAIR_LIGHT) : r.pick(HAIR_DYED);
+  return t < 0.5 ? r.pick(HAIR_DARK) : t < 0.9 ? r.pick(HAIR_LIGHT) : r.pick(HAIR_DYED);
 }
 
 function headFor(r, fem, old, kind) {
@@ -63,8 +63,9 @@ function makeLook(r, kind) {
     L.accent = r.pick(BRIGHT);
     L.hairLong = fem;
   }
-  if (!fem && !old && r.chance(0.28)) L.beard = r.chance(0.5) ? 'full' : 'stubble';
-  if (!fem && old && r.chance(0.3)) L.beard = 'full';
+  // (Mostly clean shaven or stubble: a beach city's young crowd.)
+  if (!fem && !old && r.chance(0.16)) L.beard = r.chance(0.25) ? 'full' : 'stubble';
+  if (!fem && old && r.chance(0.25)) L.beard = r.chance(0.5) ? 'full' : 'stubble';
   switch (kind) {
     case 'trunks':
       Object.assign(L, { outfit: 'swim', legs: 'trunks', trousers: r.pick(SHORTS), shirt: 0xffffff, shoeStyle: 'sandal', shoes: r.pick(BRIGHT), zone: 'beach' });
@@ -120,13 +121,14 @@ function makeLook(r, kind) {
       if (L.outfit === 'tee' && r.chance(0.3)) { L.pattern = 'stripes'; L.accent = r.pick(PASTEL); }
       break;
     case 'senior':
-      Object.assign(L, { outfit: r.pick(['long', 'tee', 'dress']), legs: r.chance(0.5) ? 'shorts' : 'long', shirt: r.pick([...PASTEL, 0x7ad3f0, 0xa8e6cf]), trousers: r.pick([0xe6dfd0, 0xc9b48a, 0x6a6f78, 0xf2f0e6]), shoes: r.pick([0xf4f2ec, 0x5a3a22]), zone: 'any' });
+      Object.assign(L, { outfit: r.pick(['tee', 'tee', 'dress']), legs: r.chance(0.6) ? 'shorts' : 'long', shirt: r.pick([...PASTEL, 0x7ad3f0, 0xa8e6cf]), trousers: r.pick([0xe6dfd0, 0xc9b48a, 0x6a6f78, 0xf2f0e6]), shoes: r.pick([0xf4f2ec, 0x5a3a22]), zone: 'any' });
       if (L.outfit === 'tee' && r.chance(0.5)) { L.pattern = 'floral'; L.accent = r.pick(BRIGHT); L.accent2 = 0xfff6e8; }
       if (r.chance(0.4)) L.glasses = r.pick(SHADES);
       break;
     default:
       // Casual street wear.
-      Object.assign(L, { outfit: r.pick(['tee', 'tee', 'tank', 'long', 'hoodie']), legs: r.chance(0.45) ? 'shorts' : 'long', shirt: r.pick([...BRIGHT, ...PASTEL, ...DEEP]), trousers: r.pick(NEUTRAL_LEGS), shoes: r.pick([0xf4f2ec, 0x1b1b20, 0x5a3a22, 0xff5e5b]), zone: 'any' });
+      // (Beach city: tees and tanks, mostly shorts, bright colors.)
+      Object.assign(L, { outfit: r.pick(['tee', 'tee', 'tee', 'tank', 'tank', 'hoodie']), legs: r.chance(0.65) ? 'shorts' : 'long', shirt: r.pick([...BRIGHT, ...BRIGHT, ...PASTEL, ...DEEP.slice(0, 3)]), trousers: r.pick(NEUTRAL_LEGS), shoes: r.pick([0xf4f2ec, 0x1b1b20, 0x5a3a22, 0xff5e5b]), zone: 'any' });
       if (r.chance(0.25) && L.outfit !== 'hoodie') { L.pattern = r.chance(0.5) ? 'stripes' : 'floral'; L.accent = r.pick(BRIGHT); L.accent2 = r.pick(PASTEL); }
       if (r.chance(0.3)) L.glasses = r.pick(SHADES);
       if (r.chance(0.2)) { L.bag = 'hand'; L.bagCol = r.pick([...BRIGHT, 0x3a2418]); L.accent2 = L.accent2 ?? 0xfff6e8; }
@@ -136,8 +138,9 @@ function makeLook(r, kind) {
 
 // The mix: how many looks of each archetype the generated set holds.
 const MIX = [
-  ['trunks', 3], ['bikini', 3], ['sundress', 3], ['beach', 3],
-  ['tourist', 3], ['jog', 3], ['biz', 3], ['office', 3], ['student', 2], ['senior', 3], ['casual', 5],
+  // (South Beach first: beach and street wear lead, business wear is the exception.)
+  ['trunks', 3], ['bikini', 3], ['sundress', 3], ['beach', 4],
+  ['tourist', 2], ['jog', 4], ['biz', 2], ['office', 2], ['student', 3], ['senior', 2], ['casual', 6],
 ];
 
 export function generateLooks(seed = 0x5eaf00d) {
