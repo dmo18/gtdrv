@@ -1,11 +1,11 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/338
-Reason: Restores the approved look of hud-drive, on-foot and overhead-shadows. PR 339 updated them for the street net pack (PR 336) in error: that side effect waits for D, and PR 336 is out of release 0.58.76. No look change against live 0.58.75.
+Review: https://github.com/dmo18/gtdrv/pull/342
+Reason: Release 0.58.77: the street net pack (PR 336) moves people to other spots and changes one parked car model in hud-drive, on-foot and overhead-shadows. D approved the change and these three pictures on 2026-12-23 12:18 UTC.
 By: dmo18
-From: v0.58.76 63b48cb
+From: v0.58.77 7b6a166
 
-Pictures (36):
+Pictures (35):
 - low/cockpit.png
 - low/hud-drive.png
 - low/menu-pause.png
@@ -23,7 +23,6 @@ Pictures (36):
 - normal/overhead-shadows.png
 - normal/police-night-fq.png
 - normal/starter-day-fq.png
-- normal/starter-level-distant.png
 - normal/starter-level-medium.png
 - normal/starter-level-near.png
 - normal/starter-night-rq.png
@@ -37,7 +36,7 @@ Pictures (36):
 - high/overhead-shadows.png
 - high/starter-day-fq.png
 - high/starter-level-distant.png
-- high/starter-level-medium.png
+- high/starter-level-near.png
 - high/starter-night-rq.png
 - high/street-day.png
 - high/street-night.png
