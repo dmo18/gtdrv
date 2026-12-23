@@ -129,6 +129,8 @@ export function lookReady(palette) {
 }
 
 let MAT = null;
+/** The one material of every person, near or in the far crowd (one shader program). */
+export const personMaterial = () => sharedMaterial();
 function sharedMaterial() {
   if (!MAT) {
     MAT = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.82, metalness: 0 });
