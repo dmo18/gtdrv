@@ -573,10 +573,15 @@ current, pick })` is its source; `game.js` hands it `chase.viewNames`,
 `settings.firstPerson`). The first two taps of a session say "Hold VIEW for
 all views" in the toast.
 
-Where: in a car or boat VIEW is on the pedal side, beside MORE and a row
-above HAND (owner 2026-12-23: beside the steering wheel a thumb coming back
-to the wheel landed on it). It takes the fan's first cell, so the fan opens
-one column further out there (`--c0` in `styles.js`). On foot, in aircraft
+Where (D's place, 2026-12-23): in a car or boat VIEW stands under the photo
+button, in an arc with the photo and glitch-mark buttons, about 40 px above
+the drawn wheel. It was the rect above HORN, right beside the wheel, where a
+thumb coming back to the wheel landed on it. While the ring is open the
+photo button, the mark button and the radio line hide (`.rw-vw-on`).
+Where that spot is taken VIEW goes elsewhere: left-handed, and on screens up
+to 380 px tall, it sits on the pedal side beside MORE, a row above HAND, and
+the fan opens one column further out (`--c0` in `styles.js`); left-handed on
+such a small screen it keeps the old rect above HORN. On foot, in aircraft
 and the tank it stays in the fan. Tests: `test/viewpick.test.js`.
 
 ## Weapon wheel
