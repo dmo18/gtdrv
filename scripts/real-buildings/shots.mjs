@@ -95,6 +95,22 @@ if (FRONTS) {
       g.camera.updateProjectionMatrix();
     }, [f, HOUR]);
     await page.screenshot({ path: `${OUT}/front-${f.fp}.png`, timeout: 180000 });
+    // The street level: from the far sidewalk, south of the lot, at eye height.
+    await page.evaluate((f) => {
+      const g = window.__rw, fov = g.camera.fov;
+      g.camera.fov = 50;
+      g.camera.updateProjectionMatrix();
+      const d = f.gap + 6, s = Math.min(f.w * 0.5 + 5, 13);
+      g.camera.fov = 58;
+      g.camera.updateProjectionMatrix();
+      g.camera.position.set(f.x + f.nx * d - f.nz * s, 2.6, f.z + f.nz * d + f.nx * s);
+      g.camera.lookAt(f.x + f.nx * f.gap * 0.3, 2.6, f.z + f.nz * f.gap * 0.3);
+      g.camera.updateMatrixWorld();
+      g.renderFrame(0);
+      g.camera.fov = fov;
+      g.camera.updateProjectionMatrix();
+    }, f);
+    await page.screenshot({ path: `${OUT}/street-${f.fp}.png`, timeout: 180000 });
     await page.evaluate(() => window.__rw.loop.start());
     console.log('front', f.fp);
   }

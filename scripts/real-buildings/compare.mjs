@@ -39,6 +39,13 @@ for (const r of rows) {
     '(', photo, '-resize', '760x560', '-background', 'white', '-gravity', 'center', '-extent', '760x560', ...label(`REAL: ${r.at} Ocean Drive. Photo: ${r.author}, ${r.license}, Wikimedia Commons`), '-append', ')',
     '(', shot, '-resize', '760x560', '-background', 'white', '-gravity', 'center', '-extent', '760x560', ...label(`GAME: the same lot (invented name on the sign)`), '-append', ')',
     '+append', '-bordercolor', 'white', '-border', '6', '-quality', '86', out]);
+  // The street level (shots.mjs street-<fp>.png) goes under the pair.
+  const street = `${SHOTS}/street-${r.fp}.png`;
+  if (await exists(street)) {
+    execFileSync('convert', [out,
+      '(', street, '-resize', '1100x', '-background', 'white', '-gravity', 'center', '-extent', '1532x', ...label('GAME: its street level, from the far sidewalk').map((v) => (v === '760x40' ? '1532x40' : v)), '-append', ')',
+      '-append', '-quality', '86', out]);
+  }
   made.push(out);
 }
 // Index sheets, four fronts a page.

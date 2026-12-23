@@ -181,3 +181,18 @@ need a reviewed baseline proposal (`docs/VISUAL_REGRESSION.md`).
 4. Custom shapes (a corner tower, a curved facade) need landmark recipes
    (`world/landmarkshapes.js`), one building at a time.
 5. Mid-rise roofs the model shows pitched are tiled only under 20 m.
+
+Street level added 2026-12-23 (owner: "I expect you to pick up details like
+how there is a store next to it, with an arched concrete fence. I expect this
+throughout."). A matched row may carry `court`: what stands beside and in
+front of the building in its photo. The shared pieces are a low wall along the
+sidewalk (`plain`, `pierced`, `arches`, `rail`, `lattice`, with a round
+opening or ball piers), a one storey glass fronted store with a roof terrace
+beside the building, wide steps, a hedge, one long canopy on posts, and the
+umbrella color and size. `frontSolids` gives the store and the walls to the
+collision world, so what is drawn is what a car meets. They count inside the
+same 900 triangle cap a front; nothing was raised. `shots.mjs --fronts` also
+takes `street-<fp>.png` from the far sidewalk and `compare.mjs` puts it under
+the photo. 26 of the 29 rows have a `court`; the other photos show nothing at
+street level that can be read. Cafe umbrellas only appear where the lot has
+room for tables.
