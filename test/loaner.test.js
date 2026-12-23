@@ -177,7 +177,7 @@ test('the opening: the loaned car replaces the starter, is never saved, and goes
   assert.ok(!own.loan);
   assert.equal(game.toasts.at(-1), 'Loan over. Your car is here');
   run(game, sys, 5);
-  assert.equal(game.toasts.at(-1), 'Earn the Kestrel at Coral Motors');
+  assert.equal(game.toasts.at(-1), 'Win the Kestrel in Valet Roulette');
   // The car handed back stays shut, and leaves the map once the player is away.
   assert.equal(game.tryEnterVehicle(car), false);
   assert.equal(game.player.vehicle, null);

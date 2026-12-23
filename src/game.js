@@ -52,6 +52,7 @@ import { planPlaces, walkReach, markShopFronts } from './world/sbplaces.js';
 import { DAY_MINUTES } from './core/realfeel.js'; // SB:A1
 import { createActivities } from './systems/activities.js';
 import { createPolice, resetHeat, SWAT_SPEC } from './systems/police.js';
+import { respawnToll, BAIL_POINTS } from './core/heat.js';
 import { createCombat, layDown, warmCombat } from './systems/combat.js';
 import { createCrew } from './systems/crew.js';
 import { createMissions } from './systems/missions.js';
@@ -821,10 +822,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     const st = cityMesh.userData.stream;
     if (st && st.propBreak) st.propBreak(b.x, b.z);
   });
+  let respawnKeepsHeat = false; // the RESPAWN button pressed while wanted, with too few points to pay the police off
   events.on('respawn', () => {
+    snapCam = true;
+    if (respawnKeepsHeat) { respawnKeepsHeat = false; return; }
     if (game.police && game.police.heat) resetHeat(game.police.heat, 3);
     game.player.wanted = 0;
-    snapCam = true;
   });
   // RESPAWN button (H4): back to the nearest legal spot near where you are.
   // On foot: a road or sidewalk spot clear of buildings and water. In a
@@ -879,6 +882,13 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.respawnPlayer = () => {
     const p = game.player;
     const w = p.walker;
+    // While wanted the button is no free way out (D 2026-12-23): it costs what paying the police off costs.
+    // Too few points: the move still happens (nobody is left stuck), the stars stay.
+    respawnKeepsHeat = false;
+    if (respawnToll(game.police ? game.police.stars : p.wanted, game.wallet, !!game.testMode) === 'keep') {
+      respawnKeepsHeat = true;
+      hud.toast('Respawned. Clearing the stars costs ' + BAIL_POINTS + ' points', 3);
+    }
     if (game.carjack && game.carjack.cancel) game.carjack.cancel();
     // In a shop: out through the door first, so the spot search starts on the
     // street. From inside, the nearest legal spot was the sidewalk in front of
