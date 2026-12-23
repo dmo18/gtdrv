@@ -22,6 +22,27 @@ test('a phone holding 60 fps keeps full resolution (Normal)', () => {
 test('a phone far short of 60 fps drops to Low', () => {
   assert.equal(run(undefined, 40).quality, LOW);
 });
+test('stutter alone is not slowness: one frame in ten held up behind the title stays Normal', () => {
+  // The owner's Galaxy S24 Ultra was put on Low (720 lines) by a slow 95th percentile alone.
+  const r = run(undefined, (i) => (i % 10 === 0 ? 90 : 8.3));
+  assert.ok(r.p95 > 45 && r.median < 9.5);
+  assert.equal(r.quality, NORMAL);
+  assert.equal(pickQuality(16.7, 200), NORMAL);
+  assert.equal(pickQuality(25, 30), LOW);
+});
+test('a Low an older benchmark left on a strong phone is not believed; a chosen or a weak phone\'s Low is', async () => {
+  const { distrustLow, bootQuality } = await import('../src/core/qualitybench.js');
+  const strong = { memory: 8, cores: 8, width: 915, height: 412, dpr: 3.5 };
+  const mid = { memory: 4, cores: 8, width: 915, height: 412, dpr: 2.6 };
+  assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true }, strong), true);
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, strong), NORMAL);
+  assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true, qualityChosen: true }, strong), false);
+  assert.equal(distrustLow({ quality: LOW, qualityChosen: true }, strong), false);
+  assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true }, mid), false);
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, mid), LOW);
+  assert.equal(distrustLow({ quality: NORMAL }, strong), false);
+  assert.equal(distrustLow(null, null), false);
+});
 test('a display well ahead of 60 fps is offered High', () => {
   assert.equal(run(undefined, 8.3).quality, HIGH);
 });
@@ -148,8 +169,10 @@ test('bootQuality: the quality a page starts on, before the game is built', asyn
   assert.equal(bootQuality({}, weak), LOW);
   assert.equal(bootQuality({}, strong), NORMAL);
   assert.equal(bootQuality(null, null), NORMAL);
-  // An earlier benchmark's Low is what the page starts on.
-  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, strong), LOW);
+  // An earlier benchmark's Low is what the page starts on, except on a device whose
+  // signals allow High (owner 2026-12-23: the S24 Ultra kept starting on Low; distrustLow).
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, { memory: 4, cores: 8, width: 915, height: 412, dpr: 3 }), LOW);
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, strong), NORMAL);
   // Anything that is not a tier reads as Normal.
   assert.equal(bootQuality({ quality: 3, qualityChosen: true }, strong), NORMAL);
 });

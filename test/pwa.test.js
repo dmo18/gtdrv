@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import vm from 'node:vm';
-import { shouldRegister } from '../src/pwa.js';
+import { shouldRegister, watchForUpdate } from '../src/pwa.js';
 import { buildGame } from '../scripts/build.mjs';
 
 const pub = new URL('../public/', import.meta.url).pathname;
@@ -121,4 +121,120 @@ test('the build writes a valid service worker with the file list filled in', asy
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
+});
+
+// A stand-in for navigator.serviceWorker: one registration, events by hand.
+function fakeWorkers({ controller = true, waiting = null, updateFails = false } = {}) {
+  const listeners = { swc: {}, reg: {} };
+  const reg = {
+    waiting, installing: null,
+    addEventListener: (t, f) => { listeners.reg[t] = f; },
+    update: () => (updateFails ? Promise.reject(new Error('offline')) : Promise.resolve()),
+  };
+  const swc = {
+    controller: controller ? {} : null,
+    register: () => Promise.resolve(reg),
+    addEventListener: (t, f) => { listeners.swc[t] = f; },
+  };
+  const worker = () => {
+    const w = { state: 'installing', posted: [], postMessage: (m) => w.posted.push(m), addEventListener: (t, f) => { w.on = f; } };
+    return w;
+  };
+  return { swc, reg, listeners, worker };
+}
+const tick = () => new Promise((r) => setImmediate(r));
+const timers = () => {
+  const list = [];
+  return { setTimeout: (f, ms) => list.push({ f, ms }), fire: (ms) => list.filter((t) => t.ms === ms).forEach((t) => t.f()) };
+};
+
+test('no newer version: the game is shown at once and nothing reloads', async () => {
+  const f = fakeWorkers(), t = timers();
+  let reloads = 0;
+  const u = watchForUpdate(f.swc, () => reloads++, { setTimeout: t.setTimeout });
+  await u.beforeShow();
+  assert.equal(u.state, 'none');
+  assert.equal(reloads, 0);
+});
+
+test('a newer version found while loading is fetched and taken before the game shows', async () => {
+  const f = fakeWorkers(), t = timers();
+  let reloads = 0, waited = 0, shown = false;
+  const u = watchForUpdate(f.swc, () => reloads++, { setTimeout: t.setTimeout });
+  await tick();
+  const w = f.worker();
+  f.reg.installing = w;
+  f.listeners.reg.updatefound();
+  u.beforeShow(() => waited++).then(() => { shown = true; });
+  await tick();
+  assert.equal(waited, 1, 'the loading bar says a new version is coming');
+  assert.equal(shown, false, 'the game is held back while the files arrive');
+  w.state = 'installed';
+  w.on();
+  await tick();
+  assert.deepEqual(w.posted, ['skip-waiting']);
+  assert.equal(shown, false);
+  f.listeners.swc.controllerchange();
+  assert.equal(reloads, 1);
+});
+
+test('a version already waiting from the last visit is taken at once', async () => {
+  const w = { posted: [], postMessage(m) { this.posted.push(m); } };
+  const f = fakeWorkers({ waiting: w }), t = timers();
+  let reloads = 0;
+  watchForUpdate(f.swc, () => reloads++, { setTimeout: t.setTimeout });
+  await tick();
+  assert.deepEqual(w.posted, ['skip-waiting']);
+  f.listeners.swc.controllerchange();
+  assert.equal(reloads, 1);
+});
+
+test('a version that turns up after the game is shown never reloads the page', async () => {
+  const f = fakeWorkers(), t = timers();
+  let reloads = 0;
+  const u = watchForUpdate(f.swc, () => reloads++, { setTimeout: t.setTimeout });
+  await u.beforeShow();
+  const w = f.worker();
+  f.reg.installing = w;
+  f.listeners.reg.updatefound();
+  w.state = 'installed';
+  w.on();
+  assert.deepEqual(w.posted, [], 'it waits for the next launch');
+  assert.equal(reloads, 0);
+});
+
+test('offline, a first visit, a slow look and a slow fetch all let the game start', async () => {
+  let reloads = 0;
+  const a = watchForUpdate(fakeWorkers({ updateFails: true }).swc, () => reloads++, { setTimeout: timers().setTimeout });
+  await a.beforeShow();
+  const b = watchForUpdate(fakeWorkers({ controller: false }).swc, () => reloads++, { setTimeout: timers().setTimeout });
+  await b.beforeShow();
+  // The look never answers: shown after findMs.
+  const f = fakeWorkers(), t = timers();
+  f.reg.update = () => new Promise(() => {});
+  const c = watchForUpdate(f.swc, () => reloads++, { setTimeout: t.setTimeout, findMs: 111 });
+  let shown = false;
+  c.beforeShow().then(() => { shown = true; });
+  await tick();
+  assert.equal(shown, false);
+  t.fire(111);
+  await tick();
+  assert.equal(shown, true);
+  // The fetch never ends: shown after installMs, and a late finish does not reload.
+  const g = fakeWorkers(), t2 = timers();
+  const d = watchForUpdate(g.swc, () => reloads++, { setTimeout: t2.setTimeout, installMs: 222 });
+  await tick();
+  const w = g.worker();
+  g.reg.installing = w;
+  g.listeners.reg.updatefound();
+  let shown2 = false;
+  d.beforeShow().then(() => { shown2 = true; });
+  await tick();
+  t2.fire(222);
+  await tick();
+  assert.equal(shown2, true);
+  w.state = 'installed';
+  w.on();
+  assert.deepEqual(w.posted, []);
+  assert.equal(reloads, 0);
 });
