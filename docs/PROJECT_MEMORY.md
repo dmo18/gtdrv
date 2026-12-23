@@ -2,7 +2,7 @@
 
 Shared, durable memory for Claude, Codex and every agent. Short-term
 coordination: `docs/ACTIVE_WORK.md`; code rules: `CLAUDE.md`; detail:
-`docs/ENGINEERING_NOTES.md`. Last reviewed 2026-12-20 (0.58.58 live).
+`docs/ENGINEERING_NOTES.md`. Last reviewed 2026-12-23 (0.58.73 live).
 Labels: **[fact]** verified, **[decision]** approved by D, **[proposed]**,
 **[open]**. Source of truth: owner decision > repo > deploy records and live
 site > ACTIVE_WORK > instructions and tests > this file. Never confuse
@@ -87,18 +87,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   category from another. Comparisons record branch and generator commit.
 - [fact] Blender Lab: `blender-lab.yml`, `scripts/blender-lab/` (Blender only in
   GitHub Actions; keep lablod.js for reduction). Detail in ENGINEERING_NOTES.
-- [fact] Cage generator (Blender, `scripts/blender-kit/cage.py`, designs in
-  `cage_designs.json`, lab `tallgrass-lab.yml`): one SUV section template per
-  car; good for SUV, crossover, sedan, midsize, convertible, taxi, not for
-  categories that need their own construction. Lamp housings stop where the
-  nose turns away (`_clip`). D approved its Tallgrass, Sandpiper, Brigham
-  (2026-12-22); spec height also drives handling (`tallK`), camera and dash.
-- [fact] Trimmed-surface generator (`scripts/blender-kit/coupe.py`, one dict
-  per car in `coupe_designs.py`, lab `coupe-lab.yml`): each car from its own
-  plan, section and roof curves; lamps and windows cut as outlines, no
-  booleans. D approved its Kestrel, Redtail and (second drawing, a rounder
-  fastback; the flat-nosed three-box was "ugly") Marlow, 2026-12-22. Keep bodies
-  widest at the shoulder line or the fender shadow goes blocky in the game.
+- [fact] Cage generator (`scripts/blender-kit/cage.py`, lab `tallgrass-lab.yml`; D approved Tallgrass,
+  Sandpiper, Brigham 2026-12-22) and trimmed-surface generator (`coupe.py`, lab `coupe-lab.yml`; D approved
+  Kestrel, Redtail and the second, rounder Marlow 2026-12-22): what each suits and its traps are in
+  ENGINEERING_NOTES ("Moved from project memory").
 - [fact] Emulator Play Lab cannot measure frame rate (software GPU, 250 ms
   frames for every build): use it for correctness, phones for performance.
 - Preserve identity, dimensions, paint and silhouette at every distance.
@@ -113,13 +105,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   from collision stress tests; do not rely only on ghost drivers.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only
   for an unbuilt tile under the car (PR 262); Stream audit workflow.
-- [fact] Smoke's 80 m/s street check (`scripts/play-lab/graphics.mjs`) counts
-  work, not time, and starts each of its four drives cold (`stream.cold()`,
-  four start tiles, the car standing 0, 20, 30, 60 frames first): the same
-  numbers on every machine. Its old one-in-three failure was a half-built
-  side tile finished before the street ahead; the streamer now sets that
-  tile aside (`parked`, `test/streamroad.test.js`). Passes at 0.01 ms a
-  clock reading, fails from 0.015: little headroom, so a real slowdown shows.
+- [fact] Smoke's 80 m/s street check counts work, not time, and starts each drive cold: the same numbers on
+  every machine, little headroom (detail in ENGINEERING_NOTES).
 
 ## 7. Audio
 - [fact] Synthesized sound in `src/audio/`; Audio Lab workflow renders
@@ -142,11 +129,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [decision] Sunchaser, Tidewinder and Night Heron are earned by achievement
   only (`src/core/rewardcars.js`): never points, purchases or videos. Show
   locked previews and progress.
-- [fact] Player looks (2026-12-22, D: "change/skin ur character (more videos/ads)"): `core/charlook.js`
-  (hair, build, skin as `wallet.body`; free), `core/wardrobe.js` + `ui/wardrobe.js` (the Seagrape Threads
-  screen). Every sold outfit and dyed hair color is in `VIDEO_KEYS`; story outfits never. Skin tone is
-  on (`BODY_SKIN_READY`, 8 tones; the hero head follows `look.skin`). Streetwear outfits are drawn by
-  `render/persongear.js` through `setPersonGear` (prints, hats, shades; near body only, far budget 900).
+- [fact] Player looks and the Seagrape Threads wardrobe (D 2026-12-22): `core/charlook.js`, `core/wardrobe.js`,
+  `render/persongear.js`; sold outfits are in `VIDEO_KEYS`, story outfits never (ENGINEERING_NOTES).
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
 - [decision] Best car first (D 2026-12-22): a new game drives Check-In in a
@@ -199,9 +183,7 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [decision] Every required check must run; a missing check fails the
   summary. Keep thresholds; do not loosen a test to get green.
 - [fact] `test/us-english.test.js` enforces US spelling in `docs/*.md`.
-- [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`): title pacing,
-  starter paint and glass, level-switch pop and shade, road pop; its title
-  limit is 150 ms at 4x CPU. Detail, Low car glass and bank-sound jobs:
+- [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`): title pacing, paint, glass, pops; detail in
   ENGINEERING_NOTES.
 
 - [fact] Visual regression (`scripts/visual-regress/`, `visual-regress.yml`,
@@ -247,6 +229,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   all pending cars; when a release needs the Android emulator test, dispatch
   it beside the other checks, not after. Reference picture changes still
   need D (reviewed proposal, merged only on D's approval).
+- [decision] D 2026-12-23 02:54 UTC, overnight only: the release owner may approve a reference picture
+  proposal without D's card when every difference is exactly an intended change; anything unexpected
+  still waits for D, and every before and after sheet is saved for D's morning review. Looks published
+  this way are "published, owner review pending", not approved.
 - [decision] No Google Play upload without D's explicit authorization.
 - [fact] `pages.yml` ignores Markdown-only pushes (memory edits never
   republish). After each deploy its `record` job commits `release/last.json`;
@@ -257,9 +243,8 @@ Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compac
 geometry, traffic LOD packs, Android pause, Low look pass, pop-free road
 detail, start time and window glass, car shadows).
 
-- Body kits (2026-12-22): a car's body geometry also holds its road contact shadow (`CLS.SHADOW`) and changes
-  while driven (traffic level, full model). Anything fitted to a body must skip the shadow and refit per
-  geometry: `src/render/kitfit.js` (outline maps, parts cut to the body), `test/kitfit.test.js`.
+- Body kits: anything fitted to a car body must skip its contact shadow and refit per geometry
+  (`src/render/kitfit.js`; ENGINEERING_NOTES).
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
