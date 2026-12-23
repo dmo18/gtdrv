@@ -26,6 +26,8 @@ import { testModeOn, setTestMode, profileStorage, unlimitedMoneyOn, setUnlimited
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 // Building heights OSM lacks (docs/MAP.md "Heights from open data").
 export const HEIGHT_CREDIT = 'Building heights and missing outlines: Miami-Dade County (Building Footprint 2D 2017, public record) and Overture Maps Foundation (USGS 3DEP lidar, public domain; Microsoft ML Buildings, ODbL).';
+// Real buildings (docs/REAL_BUILDINGS.md): use, year built, floors, roof forms and height steps.
+export const RECORD_CREDIT = 'Building types, years, roofs and shapes: Miami-Dade County property records and 3D building model (public records, provided as is).';
 export const PRIVACY_PAGE = 'privacy.html';
 
 export function fillAbout(doc, parent, opts = {}) {
@@ -50,6 +52,7 @@ export function fillAbout(doc, parent, opts = {}) {
   add('p', 'rw-about-p', MAP_CREDIT, 'about-map');
   add('p', 'rw-about-p rw-about-dim', 'The map is built from OpenStreetMap data, used under the Open Database License (ODbL).');
   add('p', 'rw-about-p rw-about-dim', HEIGHT_CREDIT, 'about-heights');
+  add('p', 'rw-about-p rw-about-dim', RECORD_CREDIT, 'about-records');
   add('div', 'rw-about-h', 'Names');
   add('p', 'rw-about-p', 'Streets and neighborhoods carry their real names from the map. Landmark, hotel and business names are invented. Palmjacked is not affiliated with any place shown.', 'about-names');
   add('div', 'rw-about-h', 'Privacy');
