@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 17:50 UTC, release record 0.58.78 by the integration owner,
+**Last updated:** 2026-12-23 19:15 UTC, release record 0.58.79 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-23 17:22 UTC) | **0.58.78**, Android code 244, merge `9d17c066` (release PR 347): street net pack (336, D approved 12:18 UTC) with the Android double start fix and lab changes (345 at d9011c0, applied as a patch). Six Android profiles green first attempt. Baselines PR 348 (D's approval). D's feedback 17:22 UTC: people's look rejected, start builds and blanks (likely the service worker update reload at the title, src/main.js registerServiceWorker), gameplay choppy; with the people thread and the weaker-Androids thread. Before it: 0.58.77 (code 243, merge `67a5aaaa`, PR 342: D's four choices, 343). |
+| Live (publishing 2026-12-23 19:10 UTC) | **0.58.79**, Android code 245, merge `4738df42` (release PR 351): start fixes (349 at e38a0e8: a new version is taken behind the loading bar or at the next launch, never once the title is up; adaptive resolution ignores title frames; first-run probe picks Low only on a slow median) and VIEW beside MORE (350 at 83e2a3e1). Baselines PR 353 (D's card, 18:33 UTC). D answered keep on the 0.58.75 cloud pictures (18:24 UTC). Before it: 0.58.78 (code 244, merge `9d17c066`, PR 347: street net pack 336 with the Android double start fix 345). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -53,9 +53,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## View button place and tap logic (thread "Rework view button and cameras", 2026-12-23)
 - Branch `claude/project-thread-2j77xx` (restarted from 0.58.78). Touches `src/ui/styles.js` (the VIEW slot
   rules and `--c0` in the four fan formulas), `src/render/chasecam.js` (`swapView`), `src/game.js` (camera input).
-- D 2026-12-23: VIEW beside the steering wheel got hit by accident, and its logic needed work. VIEW is now
-  beside MORE on the pedal side; a tap swaps between the last two views, hold opens the ring (docs/UI.md).
-- Known: left-handed on a 568 px wide phone VIEW stands close to the photo button. No version change here.
+- D 2026-12-23: VIEW beside the steering wheel got hit by accident, and its logic needed work. D then
+  pinned the place: under the photo button, in an arc with the photo and mark buttons (PR 350). Left-handed
+  and on screens up to 380 px tall it is beside MORE on the pedal side instead (docs/UI.md).
+- A tap swaps between the last two views; hold opens the ring. Also touches `src/ui/touch.js` (`rw-vw-on`).
+- Known: left-handed on a screen up to 380 px tall VIEW keeps its old rect above HORN. No version change here.
 
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
 - Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,
