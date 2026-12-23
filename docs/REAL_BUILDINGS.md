@@ -74,6 +74,11 @@ ground floor (`ground`), ribbon windows, one rounded corner. The keys are
 listed at the top of the file and drawn by `emitFront` of
 `src/world/sbfronts.js`; a front without a row is drawn exactly as before.
 
+Shapes added 2026-12-23 (second pass): a rounded front (`roundR`) stands its radius in front of its boxes so
+the curve shows, and its band ledges wrap the corner; `center.steps` steps blocks up over a raised middle bay;
+`base` with `MATCH_STEPS` draws a tower over a lower wing where the county model's own steps miss it (1144:
+the slab's narrow end on the street, read off the model's roof heights on a 2 m grid).
+
 Why `deck`: the map's height is the highest point of the county scan, a
 sign pylon or a stair head, which made three storey hotels five storeys
 tall. `model3d.py` now writes `mid`, the median roof height over the

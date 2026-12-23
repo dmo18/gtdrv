@@ -171,12 +171,17 @@ export function planFronts(city, opts = {}) {
         t0 = Math.min(t0, t); t1 = Math.max(t1, t);
       }
     }
-    const plane = maxN + 0.15;
     const roadN = dot2(rx, rz, nx, nz);
     const curb = roadN - (e.width / 2 + Math.abs(e.off || 0)); // n of the curb line on this side
+    // A matched front with a big rounded corner stands that radius in
+    // front of its boxes (their square corner must stay behind the
+    // curve), where the forecourt has the room.
+    const mm = frontMatch(fp);
+    const push = mm && mm.rounded && mm.roundR ? Math.max(0, Math.min(mm.roundR, curb - maxN - 0.15 - 3.5)) : 0;
+    const plane = maxN + 0.15 + push;
     const gap = curb - plane;
     if (gap > MAX_GAP || gap < 0.4 || t1 - t0 < MIN_W || h < MIN_H) continue;
-    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels: levels || floorsRec, year, use, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
+    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels: levels || floorsRec, year, use, depth: Math.max(1.2, maxN - minReach + 1.2) + push, push, sidewalk: e.sidewalk || 1.8 });
   }
   // Nearest to the street first; a front hidden behind another footprint is dropped.
   raw.sort((p, q) => p.gap - q.gap || p.fp - q.fp);
@@ -236,6 +241,7 @@ export function planFronts(city, opts = {}) {
     const ox = f.t0 * f.tx + f.plane * f.nx, oz = f.t0 * f.tz + f.plane * f.nz;
     const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar, f.year, frontMatch(f.fp));
     f.h = recipe.h;
+    if (recipe.roundR) recipe.roundR = f.push >= 0.6 ? f.push : 0; // the curve is as deep as the face stands out
     const front = {
       id: id++, fp: f.fp, name, real, kind, year: f.year, matched: !!frontMatch(f.fp), ox, oz, tx: f.tx, tz: f.tz, nx: f.nx, nz: f.nz, w, h: f.h, gap: f.gap, depth: f.depth,
       sidewalk: f.sidewalk, boxes: f.boxes, recipe, tables: [],
@@ -595,10 +601,30 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       if (R.eyebrows === 'band' && !far) {
         // One eyebrow ledge across the floor, wrapping to the corners.
         const y = y1 + 0.1;
-        for (const [e0, e1] of R.fin ? [[crL * 0.4, finA0], [finA1, w - crR * 0.4]] : [[crL * 0.4, w - crR * 0.4]]) {
+        const wl = R.roundR ? crL : crL * 0.4, wr = R.roundR ? crR : crR * 0.4;
+        for (const [e0, e1] of R.fin ? [[wl, finA0], [finA1, w - wr]] : [[wl, w - wr]]) {
           face(B, e0, e1, y, y + 0.14, 0.7, BR);
           top(B, e0, e1, 0, 0.7, y + 0.14, BR, 1.05);
           under(B, e0, e1, 0, 0.7, y, BR, 0.55);
+          // The ledge follows a rounded corner back to the side wall (a matched front).
+          if (R.roundR && cr > 0) {
+            for (const side of [0, 1]) {
+              if ((side === 0 ? crL : crR) === 0 || (side === 0 ? e0 > crL : e1 < w - crR)) continue;
+              const n = detail === 0 ? 2 : 4, ro = cr + 0.7;
+              for (let k = 0; k < n; k++) {
+                const p0 = (k / n) * Math.PI / 2, p1 = ((k + 1) / n) * Math.PI / 2;
+                const a0 = cr - Math.sin(p0) * ro, o0 = -cr + Math.cos(p0) * ro, a1 = cr - Math.sin(p1) * ro, o1 = -cr + Math.cos(p1) * ro;
+                const i0 = cr - Math.sin(p0) * cr, j0 = -cr + Math.cos(p0) * cr, i1 = cr - Math.sin(p1) * cr, j1 = -cr + Math.cos(p1) * cr;
+                if (side === 0) {
+                  lq(B, a1, o1, y, a0, o0, y, a0, o0, y + 0.14, a1, o1, y + 0.14, BR, 0.9);
+                  lq(B, a1, o1, y + 0.14, a0, o0, y + 0.14, i0, j0, y + 0.14, i1, j1, y + 0.14, BR, 1.05);
+                } else {
+                  lq(B, w - a0, o0, y, w - a1, o1, y, w - a1, o1, y + 0.14, w - a0, o0, y + 0.14, BR, 0.95);
+                  lq(B, w - a0, o0, y + 0.14, w - a1, o1, y + 0.14, w - i1, j1, y + 0.14, w - i0, j0, y + 0.14, BR, 1.05);
+                }
+              }
+            }
+          }
           if (detail > 0) {
             // A second, shallower ledge under it in the accent color (layered eyebrows).
             face(B, e0 + 0.15, e1 - 0.15, y - 0.16, y, 0.4, R.accent);
@@ -622,6 +648,11 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       if (up > 0) {
         box(B, c0, c1, -Math.min(d, 2.5), 0.1, top0 - 0.22, top0 + up, R.center.color);
         if (!far) box(B, c0 - 0.1, c1 + 0.1, 0, 0.2, top0 + up - 0.12, top0 + up + 0.06, R.trim, true);
+        // A stepped top: narrower blocks over the raised bay (1 to 3).
+        for (let k = 1; k <= (R.center.steps || 0); k++) {
+          const hw = ((c1 - c0) / 2) * (1 - k * 0.24), y = top0 + up + (k - 1) * 0.7;
+          box(B, mid - hw, mid + hw, -Math.min(d, 2), 0.1, y, y + 0.7, R.center.color);
+        }
       }
       // Vertical stripes up the middle bay (2 to 4), in the accent color.
       for (let k = 0; k < (far ? 0 : R.center.stripes || 0); k++) {

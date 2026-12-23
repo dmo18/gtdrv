@@ -24,13 +24,16 @@
 //              here (the map's height is the highest point of the county
 //              scan, a sign pylon or a stair head; the deck is the scan's
 //              median roof height, checked against the storeys)
+//   base       m, with `deck`: the lower wing's height when the deck is a
+//              tower's (MATCH_STEPS holds the tower's box)
 //   bays       windows across
 //   fin, finW, finUp, finAt, finBody, finEdge, finCap
 //              the sign pylon: width and rise over the parapet in m, place
 //              along the face (0 south end, 1 north end), its color, the
 //              color of a lower pylon either side, false for no cap
-//   center     { w, color, up, stripes }: the middle bay in its own color,
-//              `up` m over the parapet, with vertical stripes
+//   center     { w, color, up, stripes, steps }: the middle bay in its own
+//              color, `up` m over the parapet, with vertical stripes and
+//              `steps` narrower blocks stepping up over it
 //   tower      { side: 'left' | 'right', w, color, up }: the end bay as a
 //              corner tower ('left' is the south end, seen from the park)
 //   brow       the color of the eyebrow ledges
@@ -43,38 +46,51 @@
 const WHITE = 0xf6f5f0, CREAM = 0xf3eccf;
 
 export const OCEAN_DRIVE_MATCH = new Map([
-  [20733, { at: 640, conf: 'high', style: 'streamline', floors: 7, deck: 23, body: WHITE, trim: 0xffffff, accent: 0x4f7fd0, accent2: 0xa9b1e0, neon: 0x4a9cff, neon2: 0xb46aff, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 0, tint: false, pilasters: false, center: { w: 7.4, color: 0xa9b1e0, up: 0.6, stripes: 4 } }],
+  [20733, { at: 640, conf: 'high', style: 'streamline', floors: 7, deck: 23, body: WHITE, trim: 0xffffff, accent: 0x4f7fd0, accent2: 0xa9b1e0, neon: 0x4a9cff, neon2: 0xb46aff, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 0, tint: false, pilasters: false, center: { w: 7.4, color: 0xa9b1e0, up: 0.8, stripes: 4, steps: 1 } }],
   [20719, { at: 650, conf: 'high', style: 'streamline', floors: 3, deck: 12, body: 0xf0eef4, trim: 0xffffff, accent: 0x7fd0b0, accent2: 0xc9c4e6, neon: 0x4a9cff, neon2: 0x59ff9a, fin: false, rounded: false, eyebrows: 'each', brow: 0x5fae96, portholes: false, stripes: 0, pilasters: false, center: { w: 6.6, color: 0x4a63c8, up: 0.5, stripes: 2 } }],
-  [20704, { at: 660, conf: 'medium', style: 'streamline', floors: 3, deck: 12, body: 0xf5efe6, trim: 0xffffff, accent: 0xe0b45a, accent2: 0xe8a0a0, neon: 0x59ff9a, neon2: 0xffb02e, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 0, tint: 0xeccf8a, center: { w: 4.2, color: 0xf7f2ea, up: 1.2, stripes: 3 }, awning: 0x4f8f6a }],
+  [20704, { at: 660, conf: 'medium', style: 'streamline', floors: 3, deck: 12, body: 0xf5efe6, trim: 0xffffff, accent: 0xe0b45a, accent2: 0xe8a0a0, neon: 0x59ff9a, neon2: 0xffb02e, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 0, tint: 0xeccf8a, center: { w: 4.2, color: 0xf7f2ea, up: 1.0, stripes: 3, steps: 2 }, awning: 0x4f8f6a }],
   [20778, { at: 700, conf: 'high', style: 'streamline', floors: 3, deck: 11.5, body: WHITE, trim: 0xffffff, accent: 0xe8b4b8, accent2: 0xa8d8c4, neon: 0x59ff9a, neon2: 0xff3a8c, fin: false, rounded: false, eyebrows: 'band', brow: 0xa8d8c4, portholes: false, stripes: 0, tint: false, pilasters: false, tower: { side: 'left', w: 3.8, color: 0xf2dc9a, up: 2.6 } }],
   [20779, { at: 720, conf: 'high', style: 'streamline', floors: 5, deck: 16, body: 0xf7f5ee, trim: 0xffffff, accent: 0x4f7fc8, accent2: 0xe6d29a, neon: 0x4a9cff, neon2: 0xfff06a, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 2, tint: false, pilasters: false, center: { w: 6.4, color: 0xf7f5ee, up: 1.4, stripes: 2 } }],
   [20855, { at: 736, conf: 'high', style: 'streamline', floors: 3, deck: 11, body: 0xf4f3ee, trim: 0xffffff, accent: 0x4a78c8, accent2: 0x8fb0e8, neon: 0x4a9cff, neon2: 0x2ee6ff, fin: true, finW: 1.7, finUp: 3.2, finBody: 0xd9c7e6, finCap: false, rounded: false, eyebrows: 'band', brow: 0x3fa79a, panel: 0xbcd3ea, portholes: false, glassBlock: false, stripes: 0, tint: false, pilasters: false, crown: false }],
-  [20780, { at: 740, conf: 'high', style: 'streamline', floors: 3, deck: 10.5, body: 0xf3ecd2, trim: 0xfbf6ea, accent: 0xd6e0a8, accent2: 0xe8c040, neon: 0xff5a3a, neon2: 0xffb02e, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 0, pilasters: false, center: { w: 3.6, color: 0xd6e0a8, up: 1.5 } }],
+  [20780, { at: 740, conf: 'high', style: 'streamline', floors: 3, deck: 10.5, body: 0xf3ecd2, trim: 0xfbf6ea, accent: 0xd6e0a8, accent2: 0xe8c040, neon: 0xff5a3a, neon2: 0xffb02e, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 0, pilasters: false, center: { w: 3.6, color: 0xd6e0a8, up: 1.2, steps: 2 } }],
   [20794, { at: 750, conf: 'medium', style: 'streamline', floors: 3, deck: 12, body: WHITE, trim: 0xffffff, accent: 0xf08a70, accent2: 0x5fc4b8, neon: 0x2ee6ff, neon2: 0xff5a3a, fin: false, rounded: false, eyebrows: 'band', brow: 0x5fc4b8, portholes: false, stripes: 0, pilasters: false, center: { w: 3.4, color: 0xc9bfe6, up: 0 } }],
   [20788, { at: 826, conf: 'medium', style: 'streamline', floors: 4, deck: 14, body: 0xf3ecd6, trim: 0xfbf6ea, accent: 0x2f6b4f, accent2: 0x38b08a, neon: 0x59ff9a, neon2: 0x59ff9a, fin: false, rounded: false, ribbon: true, eyebrows: 'band', brow: 0x2f6b4f, portholes: false, stripes: 0, tint: false, pilasters: false }],
   [20793, { at: 860, conf: 'high', style: 'streamline', floors: 3, deck: 12, body: WHITE, trim: 0xffffff, accent: 0xf2a04a, accent2: 0xf4c08a, neon: 0xffb02e, neon2: 0xff5a3a, fin: false, rounded: true, roundSide: 'right', roundR: 3, eyebrows: 'band', brow: 0xf2a04a, portholes: false, stripes: 0, tint: false, tower: { side: 'right', w: 3.6, color: 0xf4c08a, up: 3.4 } }],
   [20752, { at: 918, conf: 'high', style: 'mediterranean', floors: 3, deck: 13, body: 0xedd3c4, trim: 0xf6f0e8, accent: 0xd9b0a0, accent2: 0xc8a878, neon: 0x4a9cff }],
   [20798, { at: 940, conf: 'high', style: 'streamline', floors: 3, deck: 12.5, body: CREAM, trim: 0xfbf6ea, accent: 0x3559a8, accent2: 0xe8d27a, neon: 0x4a9cff, neon2: 0xfff06a, fin: true, finW: 2.4, finUp: 6, finBody: 0x3559a8, finEdge: 0xf0e2a0, finCap: false, rounded: false, ribbon: true, eyebrows: 'band', brow: 0x3559a8, portholes: false, glassBlock: false, stripes: 3, tint: false, pilasters: false, crown: false }],
   [21303, { at: 960, conf: 'high', style: 'mediterranean', floors: 5, deck: 17, body: 0xf1efe9, trim: 0x8f9bb8, accent: 0xd9863c, accent2: 0xe9c98a, neon: 0xff5a3a, ground: 0xe9c98a }],
-  [22368, { at: 1020, conf: 'high', style: 'stepped', floors: 5, deck: 17.5, bays: 3, body: 0xf4f3ef, trim: 0xffffff, accent: 0xe4e2da, accent2: 0xd8d6ce, neon: 0x2ee6ff, neon2: 0x59ff9a, fin: false, eyebrows: 'each', brow: 0xf4f3ef, portholes: false, stripes: 0, tint: false, pilasters: false, crown: true }],
-  [21297, { at: 1052, conf: 'medium', style: 'stepped', floors: 3, deck: 11.5, body: 0xf7f6f1, trim: 0xffffff, accent: 0x9cc4e4, accent2: 0xcfe0ee, neon: 0x4a9cff, neon2: 0x2ee6ff, fin: true, finW: 2.6, finUp: 1.6, finBody: 0xf7f6f1, finCap: false, eyebrows: 'each', brow: 0xf7f6f1, portholes: false, glassBlock: false, stripes: 0, tint: false, pilasters: false, crown: true }],
+  [22368, { at: 1020, conf: 'high', style: 'stepped', floors: 5, deck: 17.5, bays: 3, body: 0xf4f3ef, trim: 0xffffff, accent: 0xe4e2da, accent2: 0xd8d6ce, neon: 0x2ee6ff, neon2: 0x59ff9a, fin: false, eyebrows: 'each', brow: 0xf4f3ef, portholes: false, stripes: 0, tint: false, pilasters: false, crown: false, center: { w: 3.4, color: 0xf4f3ef, up: 0.5, steps: 2 } }],
+  [21297, { at: 1052, conf: 'medium', style: 'stepped', floors: 3, deck: 11.5, body: 0xf7f6f1, trim: 0xffffff, accent: 0x9cc4e4, accent2: 0xcfe0ee, neon: 0x4a9cff, neon2: 0x2ee6ff, fin: true, finW: 2.6, finUp: 2.4, finBody: 0xf7f6f1, finCap: false, eyebrows: 'each', brow: 0xf7f6f1, portholes: false, glassBlock: false, stripes: 0, tint: false, pilasters: false, crown: false, center: { w: 4.4, color: 0xf7f6f1, up: 1.2, steps: 2 } }],
   [21296, { at: 1116, conf: 'high', style: 'mediterranean', floors: 3, deck: 11, body: 0xf0e9d8, trim: 0xf3ede0, accent: 0xb4583c, accent2: 0xc8a878, neon: 0xffb02e, porch: false, awnings: false, tables: 0 }],
-  [21269, { at: 1144, conf: 'high', style: 'streamline', floors: 8, deck: 27, body: 0xf4f4f0, trim: 0xffffff, accent: 0x6fc0c0, accent2: 0x9fd8d4, neon: 0x2ee6ff, neon2: 0x59ff9a, fin: true, finAt: 0.08, finW: 1.8, finUp: 3, finBody: 0xf4f4f0, finCap: false, rounded: false, ribbon: true, eyebrows: 'band', brow: 0xf4f4f0, portholes: false, glassBlock: false, stripes: 0, tint: false, pilasters: false, crown: false }],
-  [21491, { at: 1220, conf: 'high', style: 'streamline', body: 0xf2efe6, trim: 0xf7f2e6, accent: 0xd9d2c0, accent2: 0xc8b890, neon: 0xffb02e, fin: false, rounded: false, portholes: true, eyebrows: 'none', stripes: 0, tint: false, awnings: false, center: { w: 9, color: 0xe9e4d6, up: 0, stripes: 4 } }],
+  [21269, { at: 1144, conf: 'high', style: 'streamline', floors: 8, deck: 26, base: 16, body: 0xf4f4f0, trim: 0xffffff, accent: 0x6fc0c0, accent2: 0x9fd8d4, neon: 0x2ee6ff, neon2: 0x59ff9a, fin: true, finAt: 0.08, finW: 1.8, finUp: 3, finBody: 0xf4f4f0, finCap: false, rounded: false, ribbon: true, eyebrows: 'band', brow: 0xf4f4f0, portholes: false, glassBlock: false, stripes: 0, tint: false, pilasters: false, crown: false }],
+  [21491, { at: 1220, conf: 'high', style: 'streamline', body: 0xf2efe6, trim: 0xf7f2e6, accent: 0xd9d2c0, accent2: 0xc8b890, neon: 0xffb02e, fin: false, ribbon: false, bays: 7, rounded: false, portholes: true, eyebrows: 'none', stripes: 0, tint: false, awnings: false, center: { w: 9, color: 0xe9e4d6, up: 1.5, stripes: 4, steps: 1 } }],
   [21290, { at: 1244, conf: 'high', style: 'streamline', floors: 3, deck: 12, body: 0xf7f5ee, trim: 0xffffff, accent: 0xf2d94a, accent2: 0xf6e27a, neon: 0xfff06a, neon2: 0xffb02e, fin: false, rounded: false, eyebrows: 'each', brow: 0xf2d94a, portholes: false, stripes: 0, pilasters: false, porch: true, center: { w: 4.4, color: 0xf7f5ee, up: 1.1, stripes: 3 } }],
-  [21294, { at: 1250, conf: 'high', style: 'streamline', floors: 3, deck: 12.5, body: WHITE, trim: 0xffffff, accent: 0xdfe6d6, accent2: 0xcfe0c0, neon: 0xff3a8c, neon2: 0x59ff9a, fin: false, rounded: true, eyebrows: 'band', brow: 0xf6f5f0, portholes: false, stripes: 0, tint: false, center: { w: 6, color: WHITE, up: 1.7, stripes: 3 } }],
-  [21284, { at: 1300, conf: 'high', style: 'streamline', floors: 3, deck: 11, body: 0xf1ede2, trim: 0xfbf6ea, accent: 0xe8d9b0, accent2: 0xd9c9a8, neon: 0xffb02e, fin: false, rounded: true, roundSide: 'left', roundR: 3.6, eyebrows: 'each', brow: 0xf1ede2, portholes: false, stripes: 0, pilasters: false, center: { w: 3, color: 0xcdbcae, up: 0.4 } }],
+  [21294, { at: 1250, conf: 'high', style: 'streamline', floors: 3, deck: 12.5, body: WHITE, trim: 0xffffff, accent: 0xdfe6d6, accent2: 0xcfe0c0, neon: 0xff3a8c, neon2: 0x59ff9a, fin: false, rounded: true, roundR: 2.8, eyebrows: 'band', brow: 0xdfe6d6, portholes: false, stripes: 0, tint: false, center: { w: 6, color: WHITE, up: 1.7, stripes: 3, steps: 1 } }],
+  [21284, { at: 1300, conf: 'high', style: 'streamline', floors: 3, deck: 11, body: 0xf1ede2, trim: 0xfbf6ea, accent: 0xe8d9b0, accent2: 0xd9c9a8, neon: 0xffb02e, fin: false, rounded: true, roundSide: 'left', roundR: 3.6, eyebrows: 'band', brow: 0xe6dcc4, portholes: false, stripes: 0, pilasters: false, center: { w: 3, color: 0xcdbcae, up: 0.4 } }],
   [21047, { at: 1320, conf: 'high', style: 'streamline', floors: 3, deck: 12, body: 0xeef2f4, trim: 0xffffff, accent: 0xd8a85a, accent2: 0x5fb0a8, neon: 0xffb02e, neon2: 0x2ee6ff, fin: false, rounded: false, eyebrows: 'none', portholes: false, stripes: 0, tint: false, center: { w: 4.6, color: 0xf6f5f0, up: 0.6, stripes: 2 } }],
-  [21295, { at: 1400, conf: 'high', style: 'streamline', floors: 6, deck: 19.5, body: WHITE, trim: 0xffffff, accent: 0xf0b89a, accent2: 0xf6ecb0, neon: 0xffb02e, neon2: 0xfff06a, fin: false, rounded: true, roundSide: 'left', roundR: 1.6, eyebrows: 'band', brow: 0xf6f5f0, panel: 0xf6ecb0, portholes: false, stripes: 0, tint: false, center: { w: 2.8, color: WHITE, up: 1.6, stripes: 3 } }],
+  [21295, { at: 1400, conf: 'high', style: 'streamline', floors: 6, deck: 19.5, body: WHITE, trim: 0xffffff, accent: 0xf0b89a, accent2: 0xf6ecb0, neon: 0xffb02e, neon2: 0xfff06a, fin: false, rounded: true, roundSide: 'left', roundR: 2.6, eyebrows: 'band', brow: 0xf6f5f0, panel: 0xf6ecb0, portholes: false, stripes: 0, tint: false, center: { w: 2.8, color: WHITE, up: 1.6, stripes: 3 } }],
   [21286, { at: 1410, conf: 'medium', style: 'mediterranean', floors: 3, deck: 13.5, body: 0xf4f1ea, trim: 0xfbf6ea, accent: 0xb4583c, accent2: 0xd9c9a8, neon: 0xb46aff }],
   [21285, { at: 1418, conf: 'high', style: 'streamline', floors: 3, deck: 10.5, body: WHITE, trim: 0xffffff, accent: 0x8fd6d6, accent2: 0xbfe6e6, neon: 0x2ee6ff, neon2: 0x2ee6ff, fin: false, rounded: false, ribbon: true, eyebrows: 'band', brow: 0x8fd6d6, portholes: false, stripes: 0, tint: false, pilasters: false, porch: true }],
   [21291, { at: 1420, conf: 'high', style: 'streamline', floors: 3, deck: 11.5, body: 0xf6f4ec, trim: 0xffffff, accent: 0xbfdde6, accent2: 0xf3e3a0, neon: 0xff3a8c, neon2: 0x2ee6ff, fin: true, finAt: 0.64, finW: 1.3, finUp: 0.9, finBody: 0xf3e3a0, finCap: false, rounded: false, eyebrows: 'band', brow: 0xbfdde6, panel: 0xf3e3a0, portholes: false, glassBlock: false, stripes: 0, tint: false, pilasters: false, crown: false, porch: true }],
   [21288, { at: 1424, conf: 'high', style: 'streamline', floors: 3, deck: 11.5, body: 0xf6eef0, trim: 0xffffff, accent: 0xe8907a, accent2: 0x8fd0b0, neon: 0x59ff9a, neon2: 0xff5a3a, fin: true, finW: 1.1, finUp: 4, finBody: 0x8fd0b0, finCap: false, rounded: false, eyebrows: 'each', brow: 0xe8907a, portholes: false, glassBlock: false, stripes: 3, tint: false, pilasters: false, crown: false, porch: true }],
-  [21292, { at: 1430, conf: 'high', style: 'streamline', floors: 3, deck: 12, body: WHITE, trim: 0xffffff, accent: 0x8fb89c, accent2: 0xb8c0b4, neon: 0x59ff9a, neon2: 0x2ee6ff, fin: false, rounded: false, ribbon: true, eyebrows: 'band', brow: 0x8fb89c, portholes: false, stripes: 0, tint: false, pilasters: false, porch: true, center: { w: 4.6, color: 0xb8c0b4, up: 2.2 } }],
+  [21292, { at: 1430, conf: 'high', style: 'streamline', floors: 3, deck: 12, body: WHITE, trim: 0xffffff, accent: 0x8fb89c, accent2: 0xb8c0b4, neon: 0x59ff9a, neon2: 0x2ee6ff, fin: false, rounded: false, ribbon: true, eyebrows: 'band', brow: 0x8fb89c, portholes: false, stripes: 0, tint: false, pilasters: false, porch: true, center: { w: 4.6, color: 0xb8c0b4, up: 1.4, steps: 2 } }],
   [21279, { at: 1440, conf: 'medium', style: 'mediterranean', floors: 3, deck: 12, body: 0xf7f6f1, trim: 0xffffff, accent: 0x5a6a7a, accent2: 0x8fb0e8, neon: 0x4a9cff, porch: true, awnings: false }],
 ]);
 
 /** The hand-matched row of a footprint, or null. */
 export const frontMatch = (fp) => OCEAN_DRIVE_MATCH.get(fp) || null;
-/** The roof deck height (m) a matched footprint is drawn to, or 0. */
-export const deckOf = (fp) => { const m = OCEAN_DRIVE_MATCH.get(fp); return m && m.deck ? m.deck : 0; };
+/**
+ * The height (m) a matched footprint's outline is drawn to, or 0: its roof
+ * deck, or its `base` when the building is a tower over a lower wing
+ * (MATCH_STEPS holds the tower).
+ */
+export const deckOf = (fp) => { const m = OCEAN_DRIVE_MATCH.get(fp); return m && m.deck ? m.base || m.deck : 0; };
+
+// Height steps of matched buildings the county model's own steps miss (an
+// L-shaped tower over a wing), as the rows of world/sbsteps.gen.js: base
+// height, then height, x0, z0, x1, z1 per box, in decimeters. Read off the
+// model's roof heights on a 2 m grid.
+export const MATCH_STEPS = new Map([
+  // 1144: an eight storey slab along the north side, its narrow end on the street, over a wing round a court.
+  [21269, [160, 260, 49367, -2835, 49747, -2635]],
+]);
