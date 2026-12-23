@@ -269,7 +269,7 @@ const CSS = `
 /* the fan: up to 6 secondary buttons, 3 columns by 2 rows, growing up and
    away from MORE (--r row, --c column; 56 squares, 8 apart) */
 .rw-sec {
-  --x: calc(var(--mx) + 64px + var(--c, 0) * 64px); --y: calc(var(--my) + var(--r, 0) * 64px);
+  --x: calc(var(--mx) + 64px + (var(--c, 0) + var(--c0, 0)) * 64px); --y: calc(var(--my) + var(--r, 0) * 64px);
   width: var(--ew); height: var(--ew);
   transform: translate(calc(var(--dir) * (var(--c, 0) + 1) * 64px), calc(var(--r, 0) * 64px)) scale(0.3);
   opacity: 0; visibility: hidden;
@@ -296,7 +296,7 @@ const CSS = `
   .rw-slot-det { --x: 288px; --y: 80px; }
   /* the fan at 780x360 (docs/REVAMP.md 6.12): 48 px cells, 8 apart, columns at x 660, 604, 548, rows at y 156 and 100 */
   .rw-sec {
-    --x: calc(var(--mx) + 64px + var(--c, 0) * 56px); --y: calc(var(--my) + 4px + var(--r, 0) * 56px);
+    --x: calc(var(--mx) + 64px + (var(--c, 0) + var(--c0, 0)) * 56px); --y: calc(var(--my) + 4px + var(--r, 0) * 56px);
     width: 48px; height: 48px;
     transform: translate(calc(var(--dir) * (var(--c, 0) + 1) * 56px), calc(var(--r, 0) * 56px)) scale(0.3);
   }
@@ -317,7 +317,7 @@ const CSS = `
   .rw-more, .rw-extra, .rw-slot-boost { width: 48px; height: 48px; }
   .rw-extra, .rw-slot-boost { --y: calc(var(--my) + 56px); }
   .rw-sec {
-    --x: calc(var(--mx) + 56px + var(--c, 0) * 56px); --y: calc(var(--my) + var(--r, 0) * 56px);
+    --x: calc(var(--mx) + 56px + (var(--c, 0) + var(--c0, 0)) * 56px); --y: calc(var(--my) + var(--r, 0) * 56px);
   }
 }
 /* Short screens (300 px high or less: Chrome with its bars showing, 748x285 and 690x280 on the owner's
@@ -339,7 +339,7 @@ const CSS = `
   .rw-slot-msl, .rw-slot-coax { --x: 200px; --y: 8px; width: 48px; height: 48px; }
   .rw-more, .rw-extra, .rw-slot-boost { width: 48px; height: 48px; }
   .rw-extra, .rw-slot-boost { --x: 200px; --y: 72px; }
-  .rw-sec { --x: calc(var(--mx) + 56px + var(--c, 0) * 56px); --y: calc(var(--my) + var(--r, 0) * 56px); }
+  .rw-sec { --x: calc(var(--mx) + 56px + (var(--c, 0) + var(--c0, 0)) * 56px); --y: calc(var(--my) + var(--r, 0) * 56px); }
   /* left-handed: the top left holds the minimap, speed and street label, so MORE and its fan stay at the
      top right (the rest of the cluster mirrors) */
   .rw-lefty .rw-more, .rw-lefty .rw-sec { left: auto; right: calc(var(--rw-sr) + var(--x)); }
@@ -348,14 +348,24 @@ const CSS = `
   .rw-lefty.rw-extra-on .rw-slot-cswap { display: none; }
 }
 
-/* HORN and VIEW in a car or boat (Tier 2, one tap): the SIREN rect beside the steering slot and the rect
-   64 px above it, mirrored with the slot. In a service vehicle SIREN and the moved SWAP hold those two,
-   so HORN and VIEW step one column further toward the center. 8 px more keeps them off the drawn wheel. */
-.rw-btn.rw-slot-horn, .rw-btn.rw-slot-view { right: auto; left: calc(var(--rw-sl) + var(--sx) + var(--hvx, 8px)); width: var(--ew); height: var(--ew); }
-.rw-btn.rw-slot-horn { bottom: calc(var(--rw-sb) + var(--sy)); }
-.rw-btn.rw-slot-view { bottom: calc(var(--rw-sb) + var(--sy) + 64px); }
-.rw-lefty .rw-btn.rw-slot-horn, .rw-lefty .rw-btn.rw-slot-view { left: auto; right: calc(var(--rw-sr) + var(--sx) + var(--hvx, 8px)); }
+/* HORN in a car or boat (Tier 2, one tap): the SIREN rect beside the steering slot, mirrored with the
+   slot. In a service vehicle SIREN holds it, so HORN steps one column further toward the center. 8 px
+   more keeps it off the drawn wheel. */
+.rw-btn.rw-slot-horn { right: auto; left: calc(var(--rw-sl) + var(--sx) + var(--hvx, 8px)); width: var(--ew); height: var(--ew); bottom: calc(var(--rw-sb) + var(--sy)); }
+.rw-lefty .rw-btn.rw-slot-horn { left: auto; right: calc(var(--rw-sr) + var(--sx) + var(--hvx, 8px)); }
 .rw-extra-on { --hvx: 72px; }
+/* VIEW in a car or boat (owner 2026-12-23): it was the rect above HORN, in the steering thumb's zone,
+   and a thumb coming back to the wheel landed on it. Now on the pedal side, beside MORE: one tap for
+   the right thumb, a row above HAND. It takes the fan's first cell there, so in a car or boat the fan
+   opens one column further out (--c0). (The row above, beside BOOST, ran under the mission chip on
+   small screens and under the radio line when left-handed.) */
+.rw-slot-view { --x: calc(var(--mx) + var(--vdx, 64px)); --y: calc(var(--my) + var(--vdy, 0px)); width: var(--ew); height: var(--ew); }
+.rw-mode-car, .rw-mode-boat { --c0: 1; }
+/* Small screens: HAND and EXIT stand taller against the fan's row there, so VIEW sits 10 px higher and
+   keeps the cluster's 12 px from them. */
+@media (max-height: 380px) { .rw-touch { --vdy: 14px; } .rw-slot-view { width: 48px; height: 48px; } }
+@media (max-height: 380px) and (max-width: 779px) { .rw-touch { --vdx: 56px; --vdy: 10px; } }
+@media (max-height: 300px) { .rw-touch { --vdx: 56px; --vdy: 10px; } }
 
 /* Button opacity (Settings > Controls): untouched faces and the steering widget; a held button shows in full. */
 .rw-touch .rw-btn:not(.rw-down) .rw-face, .rw-touch .rw-wheel-rot, .rw-touch .rw-stick, .rw-touch .rw-pad { filter: opacity(var(--rw-ctl-op, 1)); }

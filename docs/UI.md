@@ -557,21 +557,27 @@ in a police helicopter, plane or tank; in a car SIREN is a primary. With
 thrown weapons FIRE aims on hold (arc preview) and throws on release;
 lifting the finger over the more button or SWAP cancels.
 
-## View ring
+## View button and ring
 
-Hold VIEW (about 250 ms, the weapon wheel's time) to open a ring of the
-camera views of the craft now (seven in a car, three elsewhere); a tap
-under that still goes to the next view. Drag to a slice and lift to pick
-it; the middle spells the name out, the view on now has an outline.
-Inside 24 px of the center or past 128 px the lift changes nothing. It is
-the weapon wheel's ring (`.rw-ww`, plus `.rw-vw` for its wider slices), so
-one restyle covers both. `touch.setViewPicker({ names, current, pick })`
-is its source; `game.js` hands it `chase.viewNames`, `chase.getView` and
-`chase.pickView`, and saves the pick like a cycled view (`settings.carView`,
-`settings.firstPerson`). Works on both VIEW buttons: the slot beside the
-steering wheel (car, boat) and the one in the fan (on foot, aircraft, tank).
-The first two taps of a session say "Hold VIEW to choose" in the toast.
-Tests: `test/viewpick.test.js`.
+Tap VIEW: back to the view you were on before this one, so a tap goes back
+and forth between your last two views (`chase.swapView`; with none before,
+Chase and the first-person view). It was a seven-step cycle in a car.
+Hold VIEW (about 250 ms, the weapon wheel's time) to open a ring of all the
+camera views of the craft now (seven in a car, three elsewhere). Drag to a
+slice and lift to pick it; the middle spells the name out, the view on now
+has an outline. Inside 24 px of the center or past 128 px the lift changes
+nothing. It is the weapon wheel's ring (`.rw-ww`, plus `.rw-vw` for its
+wider slices), so one restyle covers both. `touch.setViewPicker({ names,
+current, pick })` is its source; `game.js` hands it `chase.viewNames`,
+`chase.getView` and `chase.pickView`, and saves the pick (`settings.carView`,
+`settings.firstPerson`). The first two taps of a session say "Hold VIEW for
+all views" in the toast.
+
+Where: in a car or boat VIEW is on the pedal side, beside MORE and a row
+above HAND (owner 2026-12-23: beside the steering wheel a thumb coming back
+to the wheel landed on it). It takes the fan's first cell, so the fan opens
+one column further out there (`--c0` in `styles.js`). On foot, in aircraft
+and the tank it stays in the fan. Tests: `test/viewpick.test.js`.
 
 ## Weapon wheel
 

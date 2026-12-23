@@ -50,14 +50,12 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   Not heard by anyone on a phone yet: level is `UI_TAP_LEVEL` (0.07) if D wants it louder or off.
 - Left: nothing planned. The map's drawn colors (canvas) are unchanged.
   Gallery of the ten options and before/after sheets: `/mnt/project-files/ui-styles/`.
-## View button and cameras (thread "Rework view button and cameras", 2026-12-22)
-- Branch `claude/project-thread-2j77xx`. Touches `src/ui/touch.js` (the view ring block and the two VIEW
-  actions only), `src/ui/styles.js` (one `.rw-vw` rule), `src/render/chasecam.js`, `src/game.js` (the
-  camera input). The ring reuses the weapon wheel's `.rw-ww` parts, so the Holo Pop restyle covers it.
-- Hold VIEW for a ring of the views, tap still cycles (docs/UI.md "View ring"). Audit fixes: on foot Chase
-  and Close reframed, boat Bow and aircraft Cockpit placed by the craft's size (`nosePoint`).
-- Not seen in a picture: yacht, dinghy, heavy heli, jets, tank (none parked in reach of the audit run).
-  Integration owner publishes; no version change here.
+## View button place and tap logic (thread "Rework view button and cameras", 2026-12-23)
+- Branch `claude/project-thread-2j77xx` (restarted from 0.58.78). Touches `src/ui/styles.js` (the VIEW slot
+  rules and `--c0` in the four fan formulas), `src/render/chasecam.js` (`swapView`), `src/game.js` (camera input).
+- D 2026-12-23: VIEW beside the steering wheel got hit by accident, and its logic needed work. VIEW is now
+  beside MORE on the pedal side; a tap swaps between the last two views, hold opens the ring (docs/UI.md).
+- Known: left-handed on a 568 px wide phone VIEW stands close to the photo button. No version change here.
 
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
 - Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,
