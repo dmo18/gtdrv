@@ -613,148 +613,12 @@ export function createGround(city) {
     blX[slot] = kx; blZ[slot] = kz; blV[slot] = v;
     return v;
   }
-  // The net worked out ahead (scripts/bakenet.mjs, world/net/<map>.js):
-  // every lattice point off the roads whose answer is not 0, for the whole
-  // map, in boxes of PACK_BOX points a side. With it a point's answer is
-  // one look in a short sorted list and nothing is ever "not worked out
-  // yet": the flood for the drawn net, the cars' ground and the people's
-  // road sense (surfaceTry) all have it at once, whatever was asked before
-  // (without it the people's answers came sooner where the street stream
-  // had flooded already: the play turned on the stream's timing). The
-  // answers are the same ones (test/netpack.test.js; `bakenet --check`
-  // over the whole map), so a map without a pack has the same ground,
-  // only slower.
-  // Bytes: 1 (version), PACK_BOX, the first box's first point (x, z,
-  // signed), boxes across and down, then each box's byte length, then the
-  // boxes: runs in reading order, each a varint
-  //   (points skipped since the last run) * 4 + (answer - 1) * 2 + more
-  // and, when more, a varint of the run's length - 2.
-  const PACK_BOX = 240;
-  let pack = null;
-  function usePack(bytes) {
-    pack = null;
-    if (!bytes || !geo) return false;
-    let p = 0;
-    const varint = () => { let v = 0, m = 1, b; do { b = bytes[p++]; v += (b & 127) * m; m *= 128; } while (b > 127); return v; };
-    const signed = () => { const v = varint(); return v % 2 ? -(v + 1) / 2 : v / 2; };
-    if (varint() !== 1 || varint() !== PACK_BOX) throw new Error('net pack: not this version');
-    const qx0 = signed(), qz0 = signed(), nx = varint(), nz = varint();
-    const at = new Uint32Array(nx * nz + 1);
-    let sum = 0;
-    for (let b = 0; b < nx * nz; b++) { at[b] = sum; sum += varint(); }
-    at[nx * nz] = sum;
-    if (p + sum !== bytes.length) throw new Error('net pack: cut short');
-    for (let b = 0; b <= nx * nz; b++) at[b] += p;
-    pack = { bytes, qx0, qz0, nx, nz, at, runs: new Array(nx * nz).fill(null) };
-    return true;
-  }
-  const NO_RUNS = new Uint32Array(0);
-  // A box's runs, each first point << 10 | (length - 1) << 2 | answer.
-  function packRuns(b) {
-    const bytes = pack.bytes, end = pack.at[b + 1];
-    if (pack.at[b] === end) return (pack.runs[b] = NO_RUNS);
-    let n = 0;
-    for (let p = pack.at[b]; p < end; p++) if (bytes[p] < 128) n++;
-    const out = new Uint32Array(n); // (an upper count: a length varint is one too)
-    let p = pack.at[b], at = 0, k = 0;
-    while (p < end) {
-      let t = 0, m = 1, c;
-      do { c = bytes[p++]; t += (c & 127) * m; m *= 128; } while (c > 127);
-      let l = 1;
-      if (t & 1) { l = 0; m = 1; do { c = bytes[p++]; l += (c & 127) * m; m *= 128; } while (c > 127); l += 2; }
-      at += Math.floor(t / 4);
-      out[k++] = at * 1024 + (l - 1) * 4 + ((t >> 1) & 1) + 1;
-      at += l;
-    }
-    return (pack.runs[b] = out.subarray(0, k));
-  }
-  // The pack's answer at a lattice point off the roads: 0, 1 or 2; -1
-  // outside the pack (worked out as ever).
-  function packAt(qx, qz) {
-    const i = qx - pack.qx0, j = qz - pack.qz0;
-    if (i < 0 || j < 0) return -1;
-    const bi = Math.floor(i / PACK_BOX), bj = Math.floor(j / PACK_BOX);
-    if (bi >= pack.nx || bj >= pack.nz) return -1;
-    const b = bj * pack.nx + bi;
-    const runs = pack.runs[b] || packRuns(b);
-    const at = (j - bj * PACK_BOX) * PACK_BOX + (i - bi * PACK_BOX);
-    let lo = 0, hi = runs.length - 1;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1, r = runs[mid], s0 = Math.floor(r / 1024);
-      if (at < s0) hi = mid - 1;
-      else if (at > s0 + ((r >> 2) & 255)) lo = mid + 1;
-      else return r & 3;
-    }
-    return 0;
-  }
-  // For the pack's maker: the answers of one box of the lattice, first
-  // point (qx0, qz0), as the bytes above. Every point that can have one
-  // is asked: an answer needs road ground within 2 * NET_MAX m (a pair of
-  // round one's fills NET_MAX apart, each with road NET_MAX from it), so
-  // only 4 m squares farther than that from every strip's reach and every
-  // junction's box are left out.
-  function netScan(qx0, qz0) {
-    const out = [];
-    const varint = (v) => { while (v > 127) { out.push((v % 128) | 128); v = Math.floor(v / 128); } out.push(v); };
-    const SQ = 16, R = 2 * NET_MAX + SQ * NET_STEP * 0.7072 + 0.01, live = new Uint8Array((PACK_BOX / SQ) ** 2);
-    const bx0 = qx0 * NET_STEP, bz0 = qz0 * NET_STEP, side = PACK_BOX * NET_STEP;
-    scratch.length = 0;
-    const far = side * 0.7072 + R + maxReach * 1.4143;
-    if (city.edgesNear && NE > 400) city.edgesNear(bx0 + side / 2, bz0 + side / 2, far + 100, scratch); // (and the edges of any junction that near)
-    else for (let k = 0; k < NE; k++) scratch.push(k);
-    const near = Array.from(scratch);
-    const js = new Set();
-    for (const k of near) for (const id of [edges[k].a, edges[k].b]) if (geo.nodeJ[id] >= 0) js.add(geo.nodeJ[id]);
-    for (let a = 0; a < live.length; a++) {
-      const mx = bx0 + ((a % (PACK_BOX / SQ)) + 0.5) * SQ * NET_STEP, mz = bz0 + (Math.floor(a / (PACK_BOX / SQ)) + 0.5) * SQ * NET_STEP;
-      for (const k of near) {
-        // (The reach box of a strip, ends and all, is within reach * sqrt 2 of its line.)
-        const ox = mx - ax[k], oz = mz - az[k], d = Math.max(0, Math.min(len[k], ox * ux[k] + oz * uz[k]));
-        const r = reach[k] * 1.4143 + R;
-        if ((ox - ux[k] * d) ** 2 + (oz - uz[k] * d) ** 2 <= r * r) { live[a] = 1; break; }
-      }
-      if (!live[a]) for (const id of js) {
-        const J = geo.junctions[id];
-        if (J && mx >= J.x0 - R && mx <= J.x1 + R && mz >= J.z0 - R && mz <= J.z1 + R) { live[a] = 1; break; }
-      }
-    }
-    let end = 0;
-    for (let r = 0; r < PACK_BOX; r++) {
-      for (let c = 0; c < PACK_BOX; c++) {
-        if (!live[Math.floor(r / SQ) * (PACK_BOX / SQ) + Math.floor(c / SQ)]) continue;
-        const z = (qz0 + r) * NET_STEP;
-        const v = baseLat((qx0 + c) * NET_STEP, z) ? 0 : netWork((qx0 + c) * NET_STEP, z);
-        if (!v) continue;
-        let e = c + 1;
-        while (e < PACK_BOX && !baseLat((qx0 + e) * NET_STEP, z) && netWork((qx0 + e) * NET_STEP, z) === v) e++;
-        varint((r * PACK_BOX + c - end) * 4 + (v - 1) * 2 + (e - c > 1 ? 1 : 0));
-        if (e - c > 1) varint(e - c - 2);
-        end = r * PACK_BOX + e;
-        c = e - 1;
-      }
-    }
-    return out;
-  }
   // Two rounds: the second sees what the first filled, so a fill never
   // leaves a new narrow strip beside itself.
   function net1(x, z) {
     return baseLat(x, z) || netRound(x, z, netCache1, 0);
   }
-  // The net's answer at a lattice point from the pack (road ground at the
-  // point itself is the answer, as netRound has it), -1 without one.
-  function packNet(qx, qz) {
-    if (!pack) return -1;
-    return baseLat(qx * NET_STEP, qz * NET_STEP) || packAt(qx, qz);
-  }
   function netAt(x, z) {
-    if (pack) {
-      const k = packNet(Math.round(x / NET_STEP), Math.round(z / NET_STEP));
-      if (k >= 0) return k;
-    }
-    return netRound(x, z, netCache, 1);
-  }
-  // (The answer worked out, pack or none: the pack's maker and its check.)
-  function netWork(x, z) {
     return netRound(x, z, netCache, 1);
   }
   // (Round `second` probes with net1, the first with baseSurface; the
@@ -866,7 +730,6 @@ export function createGround(city) {
   function nqIsTry(qx, qz, kind) {
     const x = qx * NET_STEP, z = qz * NET_STEP;
     if (baseSurface(x, z) !== 0 || baseAt(x, z) !== 0) return 0;
-    if (pack) { const k = packNet(qx, qz); if (k >= 0) return k === kind ? 1 : 0; }
     if ((qx | 0) !== qx || (qz | 0) !== qz) return -1;
     const c = netCache;
     const slot = (Math.imul(qx, 0x9e3779b1) ^ Math.imul(qz, 0x7feb352d)) >>> (32 - NET_BITS);
@@ -875,7 +738,6 @@ export function createGround(city) {
   function* nqIsJob(qx, qz, kind, over) {
     const x = qx * NET_STEP, z = qz * NET_STEP;
     if (baseSurface(x, z) !== 0 || baseAt(x, z) !== 0) return false;
-    if (pack) { const k = packNet(qx, qz); if (k >= 0) return k === kind; }
     const c = netCache;
     const keyed = (qx | 0) === qx && (qz | 0) === qz;
     const slot = keyed ? (Math.imul(qx, 0x9e3779b1) ^ Math.imul(qz, 0x7feb352d)) >>> (32 - NET_BITS) : 0;
@@ -955,7 +817,6 @@ export function createGround(city) {
   function* netAtJob(x, z, over) {
     const c = netCache;
     const qx = Math.round(x / NET_STEP), qz = Math.round(z / NET_STEP);
-    if (pack) { const k = packNet(qx, qz); if (k >= 0) return k; }
     const keyed = (qx | 0) === qx && (qz | 0) === qz;
     const slot = keyed ? (Math.imul(qx, 0x9e3779b1) ^ Math.imul(qz, 0x7feb352d)) >>> (32 - NET_BITS) : 0;
     if (keyed && c.v[slot] >= 0 && c.qx[slot] === qx && c.qz[slot] === qz) return c.v[slot];
@@ -997,7 +858,6 @@ export function createGround(city) {
     const r = geoSurface(x, z, c);
     if (r !== 0 || nearEdges < 1) return r;
     const qx = Math.round(x / NET_STEP), qz = Math.round(z / NET_STEP);
-    if (pack) { const k = packNet(qx, qz); if (k >= 0) return k; }
     if ((qx | 0) !== qx || (qz | 0) !== qz) return -1;
     const slot = (Math.imul(qx, 0x9e3779b1) ^ Math.imul(qz, 0x7feb352d)) >>> (32 - NET_BITS);
     return netCache.v[slot] >= 0 && netCache.qx[slot] === qx && netCache.qz[slot] === qz ? netCache.v[slot] : -1;
@@ -1263,10 +1123,9 @@ export function createGround(city) {
     blV.fill(-1);
     fillCache.fill(null);
     gapCache.fill(null);
-    if (pack) pack.runs.fill(null); // (a pack's boxes are read again)
     probes = 0; // (the sliced net's count to its next stop)
   }
-  return { forget, groundAt, baseGroundAt, surfaceAt, surfaceTry, surfaceAtJob, baseAt, roadAt, netQuads, netQuadsJob, usePack, netScan, PACK_BOX, fillOf: geo ? fillOf : () => NOFILL_ALL, gapOf: geo ? gapOf : () => NOFILL_ALL, gapAt: geo ? gapAt : () => 0, stats: () => ({ cells: cellE.filter(Boolean).length, W, H }) };
+  return { forget, groundAt, baseGroundAt, surfaceAt, surfaceTry, surfaceAtJob, baseAt, roadAt, netQuads, netQuadsJob, fillOf: geo ? fillOf : () => NOFILL_ALL, gapOf: geo ? gapOf : () => NOFILL_ALL, gapAt: geo ? gapAt : () => 0, stats: () => ({ cells: cellE.filter(Boolean).length, W, H }) };
 }
 
 // The ground of a city, made once and kept (city.groundAt when the city
