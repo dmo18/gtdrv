@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CLIPS, POSE_KEYS, makePose, makeAnim, stepAnim, poseOf, clipFor, cycleLength, walkClip, runClip, idleClip, sitClip, getinClip, blendPose } from '../src/core/pedanim.js';
 import { createPersonMesh, updatePersonMesh, personPose, setPersonCheap, personGeometry, resolveLook, PERSON_PALETTES, PERSON_LOD_M } from '../src/render/personmesh.js';
-import { createCrowd, CROWD_TRIANGLES, CROWD_TEXELS, CROWD_REGION, CROWD_PALETTE, CROWD_HAIR_SHAPE } from '../src/render/crowd.js';
+import { createCrowd, crowdFigure, CROWD_TRIANGLES, CROWD_BONES, CROWD_REGION } from '../src/render/crowd.js';
 
 const TAU = Math.PI * 2;
 const finite = (o) => POSE_KEYS.every((k) => Number.isFinite(o[k]));
@@ -137,13 +137,20 @@ test('skinned person: sit lowers the body, the Low tier draws the coarse body up
   assert.equal(P.lod.levels[1].distance, PERSON_LOD_M);
 });
 
-test('crowd: forty people are one draw of one shared skinned figure, at most 500 triangles each, finite data', () => {
+test('crowd: forty people are one draw of one shared skinned figure on the near bodies\' material, at most 500 triangles each', () => {
   const c = createCrowd(40);
-  assert.ok(c.mesh.isMesh && !c.mesh.isInstancedMesh && c.mesh.geometry.isInstancedBufferGeometry, 'one mesh, drawn once per person');
+  const near = createPersonMesh(PERSON_PALETTES[0]).userData.person.skin;
+  assert.ok(c.mesh.isSkinnedMesh && !c.mesh.isInstancedMesh, 'one skinned mesh');
+  assert.equal(c.mesh.material, near.material, 'the crowd adds no shader program: it draws with the near bodies\' material');
+  // (The program also follows these: the same attributes as a near body's.)
+  for (const a of ['position', 'normal', 'color', 'skinIndex', 'skinWeight']) assert.equal(c.mesh.geometry.attributes[a].itemSize, near.geometry.attributes[a].itemSize, a);
+  assert.deepEqual(Object.keys(c.mesh.geometry.attributes).sort(), Object.keys(near.geometry.attributes).sort());
+  assert.equal(c.mesh.castShadow, near.castShadow);
+  assert.equal(c.mesh.receiveShadow, near.receiveShadow);
   assert.ok(CROWD_TRIANGLES > 300 && CROWD_TRIANGLES <= 500, 'triangles per person: ' + CROWD_TRIANGLES);
-  assert.equal(c.mesh.geometry.attributes.position.count, CROWD_TRIANGLES * 3);
-  assert.equal(c.texture.image.width, CROWD_TEXELS);
-  assert.equal(c.texture.image.height, 40);
+  assert.equal(c.mesh.geometry.attributes.position.count, CROWD_TRIANGLES * 3 * 40);
+  assert.equal(crowdFigure().count, CROWD_TRIANGLES * 3);
+  assert.ok(c.bones.length >= 40 * CROWD_BONES * 16);
   c.begin();
   const meshes = PERSON_PALETTES.map((p) => createPersonMesh(p));
   for (let i = 0; i < 40; i++) {
@@ -154,48 +161,64 @@ test('crowd: forty people are one draw of one shared skinned figure, at most 500
   assert.equal(c.add(0, 0, 0, 0, personPose(meshes[0], {}), meshes[0].userData.person.look), false);
   c.end();
   assert.equal(c.people, 40);
-  assert.equal(c.mesh.geometry.instanceCount, 40);
+  assert.equal(c.mesh.geometry.drawRange.count, 40 * CROWD_TRIANGLES * 3, 'only the people there are drawn');
   assert.ok(c.mesh.visible);
-  const D = c.texture.image.data;
-  for (let i = 0; i < D.length; i++) assert.ok(Number.isFinite(D[i]));
+  for (let i = 0; i < 40 * CROWD_BONES * 16; i++) assert.ok(Number.isFinite(c.bones[i]));
+  // Every corner hangs on its own person's bones, weights summing to one.
+  const si = c.mesh.geometry.attributes.skinIndex, sw = c.mesh.geometry.attributes.skinWeight, V = CROWD_TRIANGLES * 3;
+  for (let i = 0; i < si.count; i += 7) {
+    const p = Math.floor(i / V);
+    assert.ok(si.getX(i) >= p * CROWD_BONES && si.getX(i) < (p + 1) * CROWD_BONES && si.getY(i) >= p * CROWD_BONES && si.getY(i) < (p + 1) * CROWD_BONES);
+    assert.ok(Math.abs(sw.getX(i) + sw.getY(i) + sw.getZ(i) + sw.getW(i) - 1) < 1e-6);
+  }
   c.begin();
   c.end();
-  assert.equal(c.mesh.geometry.instanceCount, 0);
+  assert.equal(c.mesh.geometry.drawRange.count, 0);
   assert.equal(c.mesh.visible, false);
 });
 
 test('crowd: the far figure is the near body (same bones, same pose, one smooth surface)', () => {
   const c = createCrowd(4);
-  const g = c.mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal, A = g.attributes.pjA;
+  const F = crowdFigure();
+  const g = c.mesh.geometry, pos = g.attributes.position, nor = g.attributes.normal, C = g.attributes.color;
   // The rest figure: a standing person's box, unit normals, every bone and region in range.
   let top = 0, wide = 0;
   const regions = new Set();
-  for (let i = 0; i < pos.count; i++) {
-    const hairPiece = A.getW(i) > 11.5;
-    if (!hairPiece) {
+  for (let i = 0; i < F.count; i++) {
+    if (i < F.hair) {
       top = Math.max(top, pos.getY(i));
       wide = Math.max(wide, Math.abs(pos.getZ(i)));
       assert.ok(pos.getY(i) > -0.02 && Math.abs(pos.getX(i)) < 0.4);
-      regions.add(A.getW(i));
+      regions.add(F.region(i));
     }
-    assert.ok(Math.abs(Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)) - 1) < 1e-3);
-    assert.ok(A.getX(i) >= 0 && A.getX(i) <= 10 && A.getY(i) >= 0 && A.getY(i) <= 10 && A.getZ(i) >= 0 && A.getZ(i) <= 1);
+    assert.ok(Math.abs(Math.hypot(nor.getX(i), nor.getY(i), nor.getZ(i)) - 1) < 2e-3);
+    assert.ok(F.bone(i) >= 0 && F.bone(i) <= 10 && F.bone2(i) >= 0 && F.bone2(i) <= 10 && F.weight2(i) >= 0 && F.weight2(i) <= 1);
   }
   assert.ok(top > 1.6 && top < 1.9, 'head height ' + top);
   assert.ok(wide > 0.2 && wide < 0.45, 'shoulder half width ' + wide);
   for (const r of Object.values(CROWD_REGION)) if (r !== CROWD_REGION.hair) assert.ok(regions.has(r), 'region ' + r + ' has triangles');
   // A triangle is one region: a hem is a clean line.
-  for (let t = 0; t < pos.count; t += 3) assert.ok(A.getW(t) === A.getW(t + 1) && A.getW(t) === A.getW(t + 2));
+  for (let t = 0; t < F.count; t += 3) assert.ok(F.region(t) === F.region(t + 1) && F.region(t) === F.region(t + 2));
 
-  const D = c.texture.image.data;
+  const D = c.bones;
   const by = (test) => createPersonMesh(PERSON_PALETTES.find(test));
   const stand = (m, w = {}) => { c.begin(); c.add(3, 0, -2, 0, personPose(m, w), m.userData.person.look); c.end(); };
-  const col = (name) => { const k = (CROWD_PALETTE + CROWD_REGION[name]) * 4; return [D[k], D[k + 1], D[k + 2]]; };
-  // The bones are the near body's own (personmesh.js poseBones): the root bone's row holds the place.
+  // A region's color on the first person: its hue (the brightest corner's, whatever the baked shade).
+  const col = (name) => {
+    let best = -1, out = null;
+    for (let v = 0; v < F.count; v++) {
+      if (F.region(v) !== CROWD_REGION[name]) continue;
+      const s = C.getX(v) + C.getY(v) + C.getZ(v);
+      if (s > best) { best = s; out = [C.getX(v), C.getY(v), C.getZ(v)]; }
+    }
+    const m = Math.max(out[0], out[1], out[2], 1e-9);
+    return out.map((x) => Math.round((x / m) * 200));
+  };
+  // The bones are the near body's own (personmesh.js poseBones): the root bone's matrix holds the place.
   const tee = by((p) => p.outfit === 'tee' && !p.legs && p.hairStyle === 'short');
   stand(tee);
-  assert.ok(Math.abs(D[3] - 3) < 1e-6 && Math.abs(D[11] + 2) < 1e-6, 'the body bone carries the person to its place');
-  const still = Array.from(D.subarray(0, 11 * 12));
+  assert.ok(Math.abs(D[12] - 3) < 1e-6 && Math.abs(D[14] + 2) < 1e-6, 'the body bone carries the person to its place');
+  const still = Array.from(D.subarray(0, CROWD_BONES * 16));
   stand(tee, { moving: true, speed: 1.4, stride: 1.1 });
   let moved = 0;
   for (let i = 0; i < still.length; i++) moved = Math.max(moved, Math.abs(still[i] - D[i]));
@@ -207,9 +230,12 @@ test('crowd: the far figure is the near body (same bones, same pose, one smooth 
   assert.deepEqual(col('thigh'), col('shin'));
   assert.notDeepEqual(col('chest'), col('thigh'));
   // A sun hat is a wide brim; short hair is not.
-  const hairW = D[(CROWD_HAIR_SHAPE + 1) * 4 + 1];
+  const hairW = () => { let w = 0; for (let v = F.hair; v < F.count; v++) w = Math.max(w, Math.abs(pos.getZ(v))); return w; };
+  const shortW = hairW();
   stand(by((p) => p.hairStyle === 'sunhat'));
-  assert.ok(D[(CROWD_HAIR_SHAPE + 1) * 4 + 1] > hairW * 1.5);
+  assert.ok(hairW() > shortW * 1.5);
+  stand(tee);
+  assert.ok(Math.abs(hairW() - shortW) < 1e-9, 'the place goes back to short hair with its next person');
   // A two-piece: its top on the chest, skin belly and legs, its bottom on the hips.
   stand(by((p) => p.outfit === 'bikini'));
   assert.deepEqual(col('belly'), col('head'));
