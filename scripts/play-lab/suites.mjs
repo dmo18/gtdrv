@@ -688,6 +688,41 @@ export const CHECKS = {
     return { ok, data: { before, after, samePid: r.samePid, pausedOnReturn: after.paused } };
   },
 
+  // Owner decision 2026-12-23: a screen Android makes again mid-game comes back in the saved
+  // place, paused, not at the title (src/core/resumenote.js, MainActivity.java).
+  async 'a screen Android makes again mid-game comes back in place, paused'({ page, host }) {
+    if (!host.remake) return { skip: 'host cannot remake the screen' };
+    // On foot: a place the game saves (the loaned car of the opening and a mission's craft are not saved).
+    await page.evaluate(() => { const g = window.__rw; if (g.menu.isOpen()) g.menu.close(); g.paused = false; if (g.player.vehicle) g.exitVehicle(); });
+    await page.waitForTimeout(1500);
+    const before = await page.evaluate(() => {
+      const g = window.__rw;
+      return { x: g.player.x, z: g.player.z, mode: g.player.mode, boot: window.__rwStartMs, balance: g.wallet.balance, total: g.progress.score.total };
+    });
+    const r = await host.remake();
+    const p = r.page;
+    if (!r.killed) return { ok: false, data: { before, why: 'the lab could not make Android take the app back (am kill left the process alive)' } };
+    await p.waitForFunction(() => window.__rw && window.__rw.resumedAfterRemake && window.__rw.paused, null, { timeout: 60000, polling: 500 }).catch(() => {});
+    await p.waitForTimeout(2500); // the veil lifts
+    const after = await p.evaluate(() => {
+      const g = window.__rw, boot = document.getElementById('boot');
+      return { x: g.player.x, z: g.player.z, mode: g.player.mode, resumed: !!g.resumedAfterRemake, paused: !!g.paused, menuOpen: g.menu.isOpen(),
+        titleShown: !!boot && boot.style.display !== 'none', titleCam: !!(g.titleCam && g.titleCam.active), balance: g.wallet.balance, total: g.progress.score.total,
+        errors: g.errors && g.errors.count ? g.errors.count : 0 };
+    });
+    const ok = after.resumed && after.paused && !after.titleShown && !after.titleCam && before.mode === 'foot' && after.mode === 'foot' &&
+      Math.hypot(after.x - before.x, after.z - before.z) < 5 && after.balance === before.balance && after.total === before.total;
+    // The checks that follow start from driving (from the title too, if the game came back there).
+    await p.evaluate(() => {
+      const g = window.__rw, boot = document.getElementById('boot');
+      if (boot && boot.style.display !== 'none') (document.querySelector('#continue:not([hidden])') || document.getElementById('play')).click();
+      if (g.menu.isOpen()) g.menu.close();
+      g.paused = false;
+    });
+    await p.waitForFunction(() => (window.__rw.player.vehicle || window.__rw.player.mode === 'foot') && !window.__rw.titleCam.active, null, { timeout: 60000, polling: 500 }).catch(() => {});
+    return { ok, data: { before, after, native: r.native !== false } };
+  },
+
   async 'portrait rotation keeps the landscape game'({ page, host }) {
     if (!host.rotate) return { skip: 'host cannot rotate' };
     const r = await host.rotate('portrait');

@@ -25,6 +25,12 @@ public class MainActivity extends BridgeActivity {
         // SHARE and SAVE for photos and clips (the WebView has neither): src/ui/fileout.js.
         registerPlugin(ClipFilesPlugin.class);
         registerPlugin(PlayGamesSavesPlugin.class); // cloud saves: src/systems/cloudsave.js
+        // Made again after the player saw the game (a theme or wallpaper color change, memory
+        // taken in the background): the page carries on from its saved place, not the title
+        // (src/core/resumenote.js). A screen thrown away at launch, never shown, does not count.
+        registerPlugin(AppLifePlugin.class);
+        shown = savedInstanceState != null && savedInstanceState.getBoolean(STATE_SHOWN, false);
+        AppLifePlugin.setRemade(shown);
         // Optional rewarded videos: only in a build made with test ads (docs/ADS.md).
         if (AdsModule.plugin() != null) registerPlugin(AdsModule.plugin());
         super.onCreate(savedInstanceState);
@@ -54,6 +60,17 @@ public class MainActivity extends BridgeActivity {
                     });
             }
         });
+    }
+
+    // Whether the player ever saw this screen: kept in the state Android hands to the
+    // screen it makes in this one's place.
+    private static final String STATE_SHOWN = "palmjacked.shown";
+    private boolean shown;
+
+    @Override
+    public void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_SHOWN, shown);
     }
 
     // The WebView keeps reporting "visible" when the app goes to the
@@ -97,7 +114,10 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemBars();
+        if (hasFocus) {
+            shown = true;
+            hideSystemBars();
+        }
     }
 
     private void hideSystemBars() {
