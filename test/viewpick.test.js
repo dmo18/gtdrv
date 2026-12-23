@@ -109,3 +109,33 @@ test('Bow on the 9 m fisher sits ahead of its stem (it was 2.4 m ahead of the mi
   run(b.chase, t2);
   assert.ok(Math.abs(b.cam.position.x - 2.4) < 0.05);
 });
+
+test('swapView (a tap on VIEW): back and forth between the last two views; with none before, Chase and the first-person view', () => {
+  const { chase } = make('car');
+  assert.equal(chase.swapName(), 'Cockpit');
+  assert.equal(chase.swapView(), 'Cockpit', 'a new session: from Chase to the cockpit');
+  assert.equal(chase.getCarView(), 'Cockpit');
+  assert.equal(chase.swapView(), 'Chase');
+  assert.equal(chase.swapView(), 'Cockpit');
+  // A pick from the ring: the tap then goes between it and the view before it.
+  chase.pickView('Overhead');
+  assert.equal(chase.swapName(), 'Cockpit');
+  assert.equal(chase.swapView(), 'Cockpit');
+  assert.equal(chase.swapView(), 'Overhead');
+  assert.equal(chase.swapView(), 'Cockpit');
+  assert.equal(chase.getPreferFirst(), true);
+  // Picking the view already on changes nothing: the tap still goes back.
+  chase.pickView('Cockpit');
+  assert.equal(chase.swapView(), 'Overhead');
+  // Each kind keeps its own pair; a kind without first person (tank) goes to its last view and back.
+  for (const [kind, other] of [['foot', 'Eye'], ['boat', 'Bow'], ['plane', 'Cockpit'], ['heli', 'Cockpit'], ['tank', 'Gunner']]) {
+    const c = make(kind).chase;
+    c.pickView('Chase');
+    assert.equal(c.swapView(), other, kind);
+    assert.equal(c.swapView(), 'Chase', kind);
+  }
+  // From another view with nothing before it (a saved Far chase): the tap goes to Chase.
+  const b = make('car').chase;
+  b.setView('Far chase');
+  assert.equal(b.swapView(), 'Chase');
+});
