@@ -1,17 +1,16 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/334
-Reason: Release 0.58.75: on-foot Close camera (PR 331), Holo Pop HUD pills, fuel gauge and minimap ring (PR 329), close-up people polish (PR 325, owner review pending); sky and distant palm sway in six vehicle scenes because the on-foot scene shifts the shared random sequence (traced in PR 331, cars identical). Approved by the release owner under D overnight rule of 2026-12-23 02:54 UTC.
+Review: https://github.com/dmo18/gtdrv/pull/338
+Reason: Release 0.58.76: the street net pack (PR 336) changes pedestrian timing by design, so people stand at other spots (hud-drive, on-foot, minimap dots) and one parked car is another model (on-foot, overhead-shadows). Nothing else differs. Approved by the release owner under D overnight rule of 2026-12-23 02:54 UTC; sheets saved for D.
 By: dmo18
-From: v0.58.75 e73d490
+From: v0.58.76 9bd788c
 
-Pictures (39):
+Pictures (36):
 - low/cockpit.png
 - low/hud-drive.png
 - low/menu-pause.png
 - low/on-foot.png
 - low/overhead-shadows.png
-- low/police-night-fq.png
 - low/starter-day-fq.png
 - low/starter-night-rq.png
 - low/street-day.png
@@ -36,10 +35,8 @@ Pictures (39):
 - high/menu-pause.png
 - high/on-foot.png
 - high/overhead-shadows.png
-- high/police-night-fq.png
 - high/starter-day-fq.png
 - high/starter-level-distant.png
-- high/starter-level-medium.png
 - high/starter-level-near.png
 - high/starter-night-rq.png
 - high/street-day.png
