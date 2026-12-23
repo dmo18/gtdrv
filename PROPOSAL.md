@@ -1,9 +1,9 @@
 # Baseline proposal
 
 Review: https://github.com/dmo18/gtdrv/pull/338
-Reason: Release 0.58.76: the street net pack (PR 336) changes pedestrian timing by design, so people stand at other spots (hud-drive, on-foot, minimap dots) and one parked car is another model (on-foot, overhead-shadows). Nothing else differs. Approved by the release owner under D overnight rule of 2026-12-23 02:54 UTC; sheets saved for D.
+Reason: Restores the approved look of hud-drive, on-foot and overhead-shadows. PR 339 updated them for the street net pack (PR 336) in error: that side effect waits for D, and PR 336 is out of release 0.58.76. No look change against live 0.58.75.
 By: dmo18
-From: v0.58.76 9bd788c
+From: v0.58.76 63b48cb
 
 Pictures (36):
 - low/cockpit.png
@@ -37,7 +37,7 @@ Pictures (36):
 - high/overhead-shadows.png
 - high/starter-day-fq.png
 - high/starter-level-distant.png
-- high/starter-level-near.png
+- high/starter-level-medium.png
 - high/starter-night-rq.png
 - high/street-day.png
 - high/street-night.png
