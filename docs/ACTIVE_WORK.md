@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 19:15 UTC, release record 0.58.79 by the integration owner,
+**Last updated:** 2026-12-23 21:25 UTC, release record 0.58.80 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (publishing 2026-12-23 19:10 UTC) | **0.58.79**, Android code 245, merge `4738df42` (release PR 351): start fixes (349 at e38a0e8: a new version is taken behind the loading bar or at the next launch, never once the title is up; adaptive resolution ignores title frames; first-run probe picks Low only on a slow median) and VIEW beside MORE (350 at 83e2a3e1). Baselines PR 353 (D's card, 18:33 UTC). D answered keep on the 0.58.75 cloud pictures (18:24 UTC). Before it: 0.58.78 (code 244, merge `9d17c066`, PR 347: street net pack 336 with the Android double start fix 345). |
+| Live (merged 2026-12-23 21:22 UTC, publishing) | **0.58.80**, Android code 246, merge `03b20422` (release PR 357): people with expressions (352 at ab97cd6, D: "its good, publish" 18:48 UTC) and VIEW under the photo button (350 at fbe868aa, D's pin 18:44 UTC). Baselines PR 359. Before it: 0.58.79 (code 245, merge `4738df42`, PR 351, live 19:47 UTC: start fixes 349 at e38a0e8, no reload once the title is up; first VIEW move; baselines PR 353). D answered keep on the 0.58.75 cloud pictures (18:24 UTC). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
