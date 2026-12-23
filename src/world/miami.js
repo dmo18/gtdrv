@@ -27,6 +27,7 @@ import { lazyField } from './lazy.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_SEED } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
 import { REAL_STEPS } from './sbsteps.gen.js';
+import { deckOf } from './sbmatch.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -3766,7 +3767,8 @@ export function createMiamiCity(data, opts = {}) {
       const id = srcIds ? srcIds[fp] : fp;
       const kindTag = b.kind || '';
       const tags = b.t || null;
-      const h = footprintHeight(b);
+      // (A front matched to its photo stops at its roof deck, world/sbmatch.js.)
+      const h = deckOf(id) || footprintHeight(b);
       // The map's own building parts, else the real height steps of the
       // county's 3D model (world/sbsteps.gen.js): the outline at the base
       // height and a box a taller step, as parts.

@@ -57,21 +57,46 @@ in the map file. Do not move them into the map file.
 
 `src/world/sbmatch.js`, one row per real building on Ocean Drive between
 5th and 15th Street, keyed by footprint id, with the street number and a
-confidence (`high`, `medium`, `low`). A row sets style, wall, trim and
-accent colors, neon colors (from the district's list) and features (fin,
-rounded corners, eyebrows, portholes, glass block, porch, awnings). Sizes
-stay the map's.
+confidence. Since 2026-12-23 every row is written from openly licensed
+photos of that building on Wikimedia Commons (`docs/REAL_BUILDINGS_PHOTOS.md`
+lists the photo, its author and license per row); the first rows, from
+general knowledge, were wrong often enough (a white hotel painted yellow,
+fins on fronts that have none) that a building without a usable photo now
+has no row and keeps the look of its recorded era.
+
+A row sets the look (style, wall, trim, accent and neon colors, eyebrows,
+porch) and the shape: `floors` (storeys counted in the photo), `deck` (the
+roof deck in meters: the building's boxes and the face stop there), the
+sign pylon (`fin`, its width, rise, place along the face and color), a
+raised middle bay (`center`), a corner tower (`tower`), the color of the
+eyebrow ledges (`brow`), of the wall between windows (`panel`) and of the
+ground floor (`ground`), ribbon windows, one rounded corner. The keys are
+listed at the top of the file and drawn by `emitFront` of
+`src/world/sbfronts.js`; a front without a row is drawn exactly as before.
+
+Why `deck`: the map's height is the highest point of the county scan, a
+sign pylon or a stair head, which made three storey hotels five storeys
+tall. `model3d.py` now writes `mid`, the median roof height over the
+outline; a row's deck is that number checked against the storeys in the
+photo (where a roof pavilion or a low wing skews the median, the storeys
+decide). `test/realbuildings.test.js` holds every deck to storeys of 2.8
+to 4.6 m.
+
+To check or add a row: `node scripts/real-buildings/shots.mjs --fronts
+matched --out <dir>` takes one picture a front from across the street,
+`node scripts/real-buildings/compare.mjs --shots <dir>` lays each beside
+its photo (`scripts/real-buildings/photos.json`), with the photo's credit
+on the sheet. The workflow does both and uploads the sheets.
 
 Rules:
 - Likeness only. Signs keep the game's invented names. No logos, murals or
   real business signs. `test/realbuildings.test.js` fails on a name key and
   on a real hotel name on a sign.
-- The rows are from general knowledge of the district, not from photos.
-  They are to be checked against licensed references (Wikimedia Commons,
-  public historic surveys, photos taken for the project) or D's eye. Never
-  trace or copy from Google Street View or any unlicensed photo.
-- A wrong row is one line to fix. Add rows the same way for Collins Avenue,
-  Washington Avenue, Lincoln Road and Espanola Way when they get fronts.
+- The photos are references only: fetched into `build/`, never committed
+  and never shipped. A sheet that shows one carries its author and license.
+- No Google Street View, no 3D tiles, no unlicensed photos, as data or as
+  something to copy from.
+- A passing test is not D's approval of a likeness.
 
 ## The tools (`scripts/real-buildings/`)
 

@@ -105,7 +105,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   height, shape and placement match the real one (not an exact copy). System: `docs/REAL_BUILDINGS.md`,
   `scripts/real-buildings/`, the `Real buildings` workflow. County property records give use, year and
   floors (tag `r`, one packed number), the county 3D model pitched roofs and height steps
-  (`src/world/sbsteps.gen.js`), `src/world/sbmatch.js` hand-matches Ocean Drive fronts.
+  (`src/world/sbsteps.gen.js`), `src/world/sbmatch.js` hand-matches Ocean Drive fronts, each row from
+  Commons photos (`docs/REAL_BUILDINGS_PHOTOS.md`; rows from memory proved wrong) with a roof `deck` height;
+  `compare.mjs` lays photo beside game. Photos are references only, never committed or shipped.
 - [fact] Region files sit at their 1,050,000 byte limit (`miami-beach.json` about 1.8 KB spare): new
   per-building data goes in `r` or a generated module, never as new keys or `parts` in the map file.
 - [decision] No Google Street View, 3D tiles or unlicensed photos as data or as a source to copy from.

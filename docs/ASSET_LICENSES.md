@@ -101,3 +101,8 @@ and building area are requested: no owner, address, folio or value is ever
 fetched or stored. A copy of the model clipped to Miami Beach and hosted by
 a university library carries an education-only Esri license and is not
 used. Credited in About (src/ui/title.js RECORD_CREDIT, src/ui/menu.js).
+
+Reference photos (not assets): the hand-matched Ocean Drive fronts were written while looking at openly
+licensed photos on Wikimedia Commons, listed with author and license in `docs/REAL_BUILDINGS_PHOTOS.md`. No
+photo, or part of one, is in the repository or the game; the fronts are original geometry in the game's own
+style, with invented names. Review sheets that show a photo carry its credit.

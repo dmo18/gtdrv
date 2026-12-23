@@ -129,8 +129,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   buildings; 27 of 61 Ocean Drive fronts hand-matched. test:ci, lint, smoke pass; Low boot 106 of 130 calls, 114k of
   120k triangles, 46 of 48 programs; street net pack unchanged. Re-pinned `test/regions.test.js` on purpose
   (buildings, lots, lot grids of South Beach, the Beach and the whole box; nodes and edges unchanged).
+- Follow-up, same branch (2026-12-23 evening): the Ocean Drive rows rewritten from Commons photos (28 fronts,
+  `docs/REAL_BUILDINGS_PHOTOS.md`), new shape keys in `sbfronts.js` emitFront, roof `deck` heights applied in
+  `miami.js` (one lookup, `deckOf`), `compare.mjs` sheets (photo beside game). Buildings pins re-pinned again.
 - Needs: a visual baseline proposal for the scenes that show South Beach buildings (D's review), D's eye on the
-  Ocean Drive rows (9 high confidence, the rest medium or low, none from photos).
+  Ocean Drive likeness (the comparison sheets).
 - Next: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
   county's 2021 lidar for newer buildings and finer steps. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)

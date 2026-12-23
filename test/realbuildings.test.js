@@ -135,6 +135,8 @@ test('Ocean Drive: hand-matched rows are valid and their fronts wear them', () =
     assert.ok(D.neon.includes(m.neon) && (m.neon2 === undefined || D.neon.includes(m.neon2)), `${fp} neon from the district row`);
     assert.ok(m.body > 0x808080, `${fp} a light wall`);
     assert.ok(!('name' in m) && !('sign' in m), 'no names in the table: signs stay invented');
+    // The roof deck: storeys of 2.8 to 4.6 m under it.
+    if (m.deck) assert.ok(m.floors >= 2 && m.deck / m.floors > 2.8 && m.deck / m.floors < 4.6, `${fp} deck ${m.deck} over ${m.floors} floors`);
   }
   const city = regionCity('south-beach');
   const fronts = planFronts(city);
@@ -144,6 +146,8 @@ test('Ocean Drive: hand-matched rows are valid and their fronts wear them', () =
     const m = frontMatch(f.fp);
     assert.equal(f.recipe.style, m.style, f.name);
     assert.equal(f.recipe.body, m.body, f.name);
+    if (m.floors && m.deck) assert.equal(f.recipe.floors, m.floors - 1, `${f.name} floors`);
+    if (m.deck) assert.ok(f.boxes.every((b) => b.h <= m.deck + 1e-9), `${f.name} stops at its deck`);
     if (m.fin !== undefined && m.style !== 'mediterranean') assert.equal(f.recipe.fin, m.fin, f.name);
     const storey = (f.h - f.recipe.gf) / f.recipe.floors;
     assert.ok(f.recipe.floors >= 12 || (storey > 2.2 && storey < 4.8), `${f.name} storey ${storey.toFixed(2)}`);

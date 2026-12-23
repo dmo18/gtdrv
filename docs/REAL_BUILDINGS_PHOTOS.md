@@ -1,0 +1,42 @@
+# Photos behind the hand-matched Ocean Drive fronts
+
+Each row of `src/world/sbmatch.js` was written from openly licensed photos
+of the real building on Wikimedia Commons. This is the photo laid beside
+the game's picture by `scripts/real-buildings/compare.mjs` (other photos of
+the same Commons category were read too). The photos are references only:
+not in the repository, not in the game.
+
+| Ocean Drive | Footprint | Photo (Wikimedia Commons) | Author | License |
+|---|---|---|---|---|
+| 640 | 20733 | [1) Park Central (1937) 2.jpg](https://commons.wikimedia.org/wiki/File:1%29_Park_Central_%281937%29_2.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 650 | 20719 | [2) Imperial (1939) 2.jpg](https://commons.wikimedia.org/wiki/File:2%29_Imperial_%281939%29_2.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 660 | 20704 | [Miami Beach - Majestic Hotel (2020).jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Majestic_Hotel_%282020%29.jpg) | P. Hughes | CC BY-SA 4.0 |
+| 700 | 20778 | [4) Avalon (1941).jpg](https://commons.wikimedia.org/wiki/File:4%29_Avalon_%281941%29.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 720 | 20779 | [5) Beacon (1936).jpg](https://commons.wikimedia.org/wiki/File:5%29_Beacon_%281936%29.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 736 | 20855 | [6) Colony (1935).jpg](https://commons.wikimedia.org/wiki/File:6%29_Colony_%281935%29.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 740 | 20780 | [Boulevard and Starlite.jpg](https://commons.wikimedia.org/wiki/File:Boulevard_and_Starlite.jpg) | Visitor7 | CC BY-SA 3.0 |
+| 750 | 20794 | [6) Colony (1935) 3.jpg](https://commons.wikimedia.org/wiki/File:6%29_Colony_%281935%29_3.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 826 | 20788 | [500px photo (201681505).jpeg](https://commons.wikimedia.org/wiki/File:500px_photo_%28201681505%29.jpeg) | Patrick Danowski | CC BY 3.0 |
+| 860 | 20793 | [7) Waldorf Towers (1937) 3.jpg](https://commons.wikimedia.org/wiki/File:7%29_Waldorf_Towers_%281937%29_3.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 918 | 20752 | [918 building (South Beach, Florida) 001.jpg](https://commons.wikimedia.org/wiki/File:918_building_%28South_Beach%2C_Florida%29_001.jpg) | Leonard J. DeFrancisci | CC BY-SA 3.0 |
+| 940 | 20798 | [8) Breakwater (1939) 3.jpg](https://commons.wikimedia.org/wiki/File:8%29_Breakwater_%281939%29_3.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 960 | 21303 | [9) Edison (1935) 2.jpg](https://commons.wikimedia.org/wiki/File:9%29_Edison_%281935%29_2.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 1020 | 22368 | [10) Clevelander (1939).jpg](https://commons.wikimedia.org/wiki/File:10%29_Clevelander_%281939%29.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 1052 | 21297 | [Congress Hotel South Beach (34378614392).jpg](https://commons.wikimedia.org/wiki/File:Congress_Hotel_South_Beach_%2834378614392%29.jpg) | Phillip Pessar from Miami, USA | CC BY 2.0 |
+| 1116 | 21296 | [Casa Casuarina 2019.jpg](https://commons.wikimedia.org/wiki/File:Casa_Casuarina_2019.jpg) | Vadelmavene | CC BY-SA 4.0 |
+| 1144 | 21269 | [Miami Beach - Hotel Victor 2.jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Hotel_Victor_2.jpg) | P. Hughes | CC BY-SA 4.0 |
+| 1220 | 21491 | [Miami Beach - South Beach buildings - The Tides Hotel.jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_South_Beach_buildings_-_The_Tides_Hotel.jpg) | Daniel Di Palma | CC BY-SA 4.0 |
+| 1244 | 21290 | [12) Leslie (1937).jpg](https://commons.wikimedia.org/wiki/File:12%29_Leslie_%281937%29.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 1250 | 21294 | [13) Carlyle (1941) 2.jpg](https://commons.wikimedia.org/wiki/File:13%29_Carlyle_%281941%29_2.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 1300 | 21284 | [14) Cardozo (1939) 2.jpg](https://commons.wikimedia.org/wiki/File:14%29_Cardozo_%281939%29_2.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 1400 | 21295 | [Miami Beach - Winter Haven Hotel (2011).jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Winter_Haven_Hotel_%282011%29.jpg) | P. Hughes | CC BY-SA 4.0 |
+| 1410 | 21286 | [Edgewater Hotel South Beach.jpg](https://commons.wikimedia.org/wiki/File:Edgewater_Hotel_South_Beach.jpg) | DowntownMiamiNews | CC BY-SA 3.0 |
+| 1418 | 21285 | [Penguin and Crescent.jpg](https://commons.wikimedia.org/wiki/File:Penguin_and_Crescent.jpg) | Visitor7 | CC BY-SA 3.0 |
+| 1420 | 21291 | [Art Deco Crescent Hotel South Beach - 54695247863.jpg](https://commons.wikimedia.org/wiki/File:Art_Deco_Crescent_Hotel_South_Beach_-_54695247863.jpg) | Phillip Pessar | CC BY 4.0 |
+| 1424 | 21288 | [McAlpin-Ocean Plaza.jpg](https://commons.wikimedia.org/wiki/File:McAlpin-Ocean_Plaza.jpg) | Gzzz | CC BY-SA 4.0 |
+| 1430 | 21292 | [Art Deco Hotels South Beach (8393617582).jpg](https://commons.wikimedia.org/wiki/File:Art_Deco_Hotels_South_Beach_%288393617582%29.jpg) | Phillip Pessar from Miami, USA | CC BY 2.0 |
+
+1440 Ocean Drive (footprint 21279) is seen at the right edge of the 1430
+photo. Not matched, for want of a usable photo or a sure lot: the fronts
+of the 500, 600 south, 800 south, 900 and 1000 to 1100 blocks not listed
+here, 1320, 1330 (an old postcard only) and the buildings past 1440.

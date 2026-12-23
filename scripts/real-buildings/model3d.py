@@ -266,6 +266,10 @@ def shape_of(b, grid, cell):
         out['roof'] = 3 if one > 0.8 else 2
         return out
     out['roof'] = 1
+    # The roof deck: the median height over the outline (a sign pylon, a
+    # stair head or a tank raises the top, not the deck).
+    mids = sorted(cells.values())
+    out['mid'] = round(mids[len(mids) // 2] * 2) / 2
     # Steps, tallest first: a height within 15 % of a step's top joins it.
     hs = sorted(cells.values(), reverse=True)
     tops = []
