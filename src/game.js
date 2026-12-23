@@ -1156,8 +1156,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (input.consume('respawn')) game.respawnPlayer();
     if (input.consume('radio') && game.radio) game.radio.press(); // opens the station picker (systems/radio.js)
     if (input.consume('camera')) {
-      const name = chase.cycleView(); // every view of the kind in turn (Chase, Far chase, Cinematic, Overhead, Bumper, Hood, Cockpit in a car)
-      viewChosen(name, viewTaps < 2 && touch.setViewPicker ? '. Hold VIEW to choose' : '');
+      // A tap on VIEW (or C): back to the view before this one; the ring (hold) has them all.
+      const name = chase.swapView();
+      viewChosen(name, viewTaps < 2 && touch.setViewPicker ? '. Hold VIEW for all views' : '');
       viewTaps++;
     }
     const p = game.player;

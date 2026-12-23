@@ -45,12 +45,15 @@ try {
     });
     const names = await pg.evaluate(() => window.__rw.chase.viewNames());
     for (let i = 0; i < names.length; i++) {
-      const r = await pg.evaluate(() => {
+      // Each view by name, as the ring picks it (a tap on VIEW only swaps the last two views since 2026-12-23).
+      const r = await pg.evaluate((name) => {
         const g = window.__rw;
-        g.input.press('camera'); g.__tick(2); g.input.release('camera'); g.__tick(70);
+        const got = g.chase.pickView(name);
+        if (got) g.hud.toast('Camera: ' + got, 1.2);
+        g.__tick(72);
         const t = [...document.querySelectorAll('.rw-msg, .rw-toast')].find((n) => /Camera:/.test(n.textContent) && n.getBoundingClientRect().width > 0);
         return { view: g.chase.getView(), toast: t ? t.textContent : null, fps: g.chase.isFirstPerson(), calls: g.renderer.info.render.calls, tris: g.renderer.info.render.triangles };
-      });
+      }, names[(i + 1) % names.length]);
       console.log(w, JSON.stringify(r));
       await pg.waitForTimeout(100);
       await pg.screenshot({ path: path.join(shots, `${i + 1}-${r.view.toLowerCase().replace(/ /g, '-')}-${w}x${h}.png`) });
