@@ -557,7 +557,7 @@ export function createAudio(game) {
         pv.started = !(fresh && enterCrank);
       }
     }
-    if (pv.pending && engineReady(pv.ch)) {
+    if (pv.pending && engineReady(pv.ch, true)) {
       pv.pending = false;
       pv.rig = buildPlayerRig(c);
       if (now > pv.startT) pv.startT = now;
@@ -1794,10 +1794,10 @@ export function createAudio(game) {
     }
   }
   // An engine character's loops, generating them on first use.
-  function engineReady(ch) {
+  function engineReady(ch, urgent = false) {
     if (!ch) return true;
     if (buf(`eng:${ch}:0:off`)) return true;
-    if (bank && bank.request(ch)) ensurePump();
+    if (bank && bank.request(ch, urgent)) ensurePump();
     return false;
   }
 
@@ -1829,6 +1829,16 @@ export function createAudio(game) {
     });
     ensurePump();
     return !!bank;
+  }
+
+  // The car the player is about to drive changed while the bank is being built (the opening's loaned
+  // car replaces the starter behind the title): its engine is made next, so play does not start silent.
+  function prefer(c) {
+    if (disposed || !bank || !c) return false;
+    const ch = engineFor(c);
+    if (!ch || buf(`eng:${ch}:0:off`)) return false;
+    if (bank.request(ch, true)) ensurePump();
+    return true;
   }
 
   function pump() {
@@ -2143,6 +2153,7 @@ export function createAudio(game) {
     name: 'audio',
     unlock,
     prewarm,
+    prefer,
     render,
     setStation,
     // For the feedback report: the output buffer and, where the browser

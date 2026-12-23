@@ -1291,10 +1291,14 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
       return next >= jobs.length && !waiting;
     },
     // Queue an engine character; returns true if it was newly queued.
-    request(ch) {
+    // `urgent` (the engine of the car the player sits in): its jobs run next, ahead of the radio and
+    // the rest of the queue, so a car other than the one the bank started for is not silent for long.
+    request(ch, urgent = false) {
       if (!ch || !ENGINES[ch] || requested.has(ch)) return false;
       requested.add(ch);
+      const at = jobs.length;
       batch(engineMakers(ch))();
+      if (urgent && at > next) jobs.splice(next, 0, ...jobs.splice(at));
       return true;
     },
     // Run jobs for about budgetMs. Returns true when everything is done,
