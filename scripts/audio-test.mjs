@@ -298,9 +298,13 @@ try {
       for (let f = 0; f < frames; f++) {
         await run(6, () => {});
         fan.getFloatFrequencyData(spec);
-        for (let i = i0; i < top + 3; i++) avg[i] += 10 ** (spec[i] / 10) / frames;
+        for (let i = i0 - 1; i < top + 3; i++) avg[i] += 10 ** (spec[i] / 10) / frames;
       }
-      for (let i = i0; i < top + 3; i++) avg[i] = 10 * Math.log10(avg[i] + 1e-12);
+      // (from i0 - 1: near() reads one bin under the lowest candidate. That
+      // bin was left unfilled, a 0 read as 0 dB, 50 dB over any real line, so
+      // the lowest candidate, 24 Hz, came within 3 dB of the true note on
+      // every run and won some: "24 Hz at 0.2", a ratio of 7.89.)
+      for (let i = i0 - 1; i < top + 3; i++) avg[i] = 10 * Math.log10(avg[i] + 1e-12);
       const near = (i) => Math.max(avg[i - 1], avg[i], avg[i + 1]);
       let best = -Infinity, bestI = 0;
       for (let i = i0; i <= i1; i++) {
