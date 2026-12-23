@@ -216,6 +216,8 @@ export function createChaseCamera(camera) {
   let mode = MODES.car;
   let modeKey = 'car';
   const viewIdx = { car: 0, foot: 0, boat: 0, plane: 0, heli: 0, tank: 0 }; // remembered per kind
+  // The view each kind was on before its view now (swapView: a tap on VIEW goes back to it); -1 = none yet.
+  const backIdx = { car: -1, foot: -1, boat: -1, plane: -1, heli: -1, tank: -1 };
   let viewName = 'Chase';
   // Build the active mode from the base mode plus the chosen view.
   function applyMode() {
@@ -983,6 +985,7 @@ export function createChaseCamera(camera) {
     cycleView() {
       const list = VIEWS[modeKey] || VIEWS.car;
       if (heldView >= 0 && heldKey === modeKey) { viewIdx[modeKey] = heldView; heldView = -1; }
+      backIdx[modeKey] = viewIdx[modeKey];
       viewIdx[modeKey] = (viewIdx[modeKey] + 1) % list.length;
       const v = list[viewIdx[modeKey]];
       preferFirst = !!v.first;
@@ -1001,6 +1004,7 @@ export function createChaseCamera(camera) {
       if (i < 0) return '';
       if (heldView >= 0 && heldKey === modeKey) heldView = -1;
       if (i === viewIdx[modeKey] && viewName === name) return viewName;
+      backIdx[modeKey] = viewIdx[modeKey];
       viewIdx[modeKey] = i;
       preferFirst = !!list[i].first;
       if (modeKey === 'car') carView = name;
@@ -1009,6 +1013,41 @@ export function createChaseCamera(camera) {
       orbitYaw = 0;
       orbitPitch = 0;
       return viewName;
+    },
+    // VIEW tapped (owner 2026-12-23: seven taps round a car's views was no way to get one back): the
+    // view the kind was on before this one, so a tap goes back and forth between the player's last two.
+    // With none before (a new session), from Chase to the kind's first-person view (the tank: its
+    // Gunner), from any other view to Chase. The ring (pickView) reaches the rest. Returns the name.
+    swapView() {
+      const list = VIEWS[modeKey] || VIEWS.car;
+      if (heldView >= 0 && heldKey === modeKey) { viewIdx[modeKey] = heldView; heldView = -1; }
+      const cur = viewIdx[modeKey] % list.length;
+      let to = backIdx[modeKey];
+      if (!(to >= 0 && to < list.length) || to === cur) {
+        const fi = list.findIndex((v) => v.first);
+        to = cur !== 0 ? 0 : fi > 0 ? fi : list.length - 1;
+      }
+      if (to === cur) return viewName;
+      backIdx[modeKey] = cur;
+      viewIdx[modeKey] = to;
+      preferFirst = !!list[to].first;
+      if (modeKey === 'car') carView = list[to].name;
+      eye.init = false;
+      applyMode();
+      orbitYaw = 0;
+      orbitPitch = 0;
+      return viewName;
+    },
+    // The view a tap on VIEW would go to now (the ring's middle names it), '' when it would stay.
+    swapName() {
+      const list = VIEWS[modeKey] || VIEWS.car;
+      const cur = viewIdx[modeKey] % list.length;
+      let to = backIdx[modeKey];
+      if (!(to >= 0 && to < list.length) || to === cur) {
+        const fi = list.findIndex((v) => v.first);
+        to = cur !== 0 ? 0 : fi > 0 ? fi : list.length - 1;
+      }
+      return to === cur ? '' : list[to].name;
     },
     // The one VIEW button: Chase and the kind's first-person view. Kinds
     // without one (tank) stay on Chase. Returns the view's name.

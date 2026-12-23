@@ -6,9 +6,9 @@ import { VEHICLE_SPECS, setGripCornering } from './entities/vehicle.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
-import { migrateMapChoice, loadProgress } from './core/save.js';
+import { migrateMapChoice, loadProgress, saveProgress } from './core/save.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
-import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, NORMAL } from './core/qualitybench.js';
+import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, distrustLow, NORMAL } from './core/qualitybench.js';
 import { setPaintQuality } from './render/vehiclemats.js';
 import { setTextureCap } from './render/textures.js';
 import { startBaseTextures } from './render/texload.js';
@@ -258,6 +258,15 @@ function runQualityBench(game) {
   // Stored before any frame only when the device alone decides; otherwise
   // nothing is marked until the probe has a measurement (an early Play
   // stops it, and the next start measures again).
+  // A Low that an older benchmark left on a strong phone is not believed
+  // (qualitybench.js distrustLow): back to Normal, unmeasured, and the
+  // probe below decides again.
+  if (distrustLow(st, dev)) {
+    st.quality = NORMAL;
+    delete st.qualityBenchmarked;
+    if (game.economy && game.economy.applySettings) game.economy.applySettings();
+    game.events.emit('progress');
+  }
   const held = preProbeTier(dev, st.quality);
   if (held !== null) apply(held);
   let last = 0;
@@ -292,14 +301,28 @@ function runQualityBench(game) {
   requestAnimationFrame(tick);
 }
 
+// Offline support, and the look for a newer version, which begins now and is
+// settled before anything of the game is shown (pwa.js watchForUpdate).
+const update = registerServiceWorker();
+
 async function startUp() {
   title.setProgress('Loading the map', 1);
   // The base textures of a real map are painted in a worker while the
   // city loads and builds (render/texload.js); Low caps them at half size.
   let lowBoot = false;
   try {
-    const st0 = loadProgress(window.localStorage).settings;
-    lowBoot = bootQuality(st0, readDevice(typeof navigator !== 'undefined' ? navigator : null, window)) < NORMAL;
+    const p0 = loadProgress(window.localStorage);
+    const st0 = p0.settings;
+    const dev0 = readDevice(typeof navigator !== 'undefined' ? navigator : null, window);
+    // A Low that an older benchmark left on a strong phone is taken back
+    // before anything is built (qualitybench.js distrustLow), so this very
+    // start is already drawn at Normal and then measured again.
+    if (distrustLow(st0, dev0)) {
+      st0.quality = NORMAL;
+      delete st0.qualityBenchmarked;
+      saveProgress(window.localStorage, p0);
+    }
+    lowBoot = bootQuality(st0, dev0) < NORMAL;
   } catch {
     /* blocked storage: the default */
   }
@@ -310,6 +333,9 @@ async function startUp() {
   // the main thread for a moment (render/texworker.js): that comes first,
   // so the two run side by side. Never more than a short wait.
   const city = await loadCity(baseTextures && Promise.race([baseTextures.ready, new Promise((r) => setTimeout(r, 1500))]));
+  // A newer version is taken here, behind the loading bar, or not until the
+  // next launch: the built scene is never thrown away in front of the player.
+  await update.beforeShow(() => title.setProgress('Getting the new version', 30));
   const mapId = (city && city.mapId) || 'island';
   // A page that starts on Low paints its cars without the clear coat (one
   // shader program less, and a cheaper pixel) and makes the far crowd from
@@ -518,12 +544,6 @@ startUp().catch((err) => {
   if (toShell) window.__rwFail(failureKind(err), why.slice(2, -1));
   else msg.textContent = failureMessage(failureKind(err)) + why;
   if (!toShell) showBoot();
-});
-
-// Offline support. A new version is applied right away only while the
-// title screen is showing; otherwise it waits until the next launch.
-registerServiceWorker((apply) => {
-  if (title.isShown()) apply();
 });
 
 // Called by the Android wrapper when the system Back button is pressed.

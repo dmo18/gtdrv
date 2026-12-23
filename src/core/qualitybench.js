@@ -31,9 +31,16 @@ export function neverChosen(settings) {
 // median and 95th percentile (ms) to a quality. A phone holding 60 fps keeps
 // full resolution (Normal); only a phone clearly short of it drops to Low,
 // and only a display that is far ahead of 60 fps is offered High.
+// Low needs the typical frame to be slow (the median). Until 0.58.78 a slow
+// 95th percentile alone (over 45 ms) also gave Low: one frame in twenty held
+// up by the work that still runs behind the title (the sound bank, the map
+// picture, the loaned car) put the owner's Galaxy S24 Ultra on Low, drawn at
+// 720 lines. Stutter is not slowness, and fewer pixels do not cure it; a
+// phone whose pixels really are too many is handled while it plays
+// (render/adaptres.js), and that can be taken back.
 export function pickQuality(medianMs, p95Ms) {
   if (!(medianMs > 0) || !(p95Ms > 0)) return NORMAL;
-  if (medianMs > 24 || p95Ms > 45) return LOW;
+  if (medianMs > 24) return LOW;
   if (medianMs < 9.5 && p95Ms < 13) return HIGH;
   return NORMAL;
 }
@@ -122,12 +129,23 @@ export function preProbeTier(dev, quality) {
   return null;
 }
 
+// A Low that an earlier benchmark stored on a device whose signals allow
+// High (8 GB, 8 cores, a dense screen) and that the player never chose: it
+// came from the stutter rule above far more likely than from a slow phone.
+// Such a page starts on Normal again and is measured afresh; a weaker
+// device keeps its Low until its own new measurement says otherwise.
+export function distrustLow(settings, dev) {
+  const st = settings && typeof settings === 'object' ? settings : {};
+  return st.quality === LOW && st.qualityBenchmarked === true && st.qualityChosen !== true && deviceCeiling(dev) === HIGH;
+}
+
 // The quality a page starts on, known before the game is built: the stored
 // setting, or what the device signals alone store at once (preProbeTier).
 // main.js uses it for what is fixed when a mesh is made (the car paint's
 // material kind), so a phone that starts on Low never compiles the others.
 export function bootQuality(settings, dev) {
   const st = settings && typeof settings === 'object' ? settings : {};
+  if (distrustLow(st, dev)) return NORMAL;
   const q = st.quality === LOW || st.quality === HIGH ? st.quality : NORMAL;
   if (neverChosen(st)) {
     const held = preProbeTier(dev, st.quality);
