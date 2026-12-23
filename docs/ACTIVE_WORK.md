@@ -119,6 +119,16 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
   Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
 
+## Palms (thread "Fix palm trees and their fronds", 2026-12-23)
+
+- Branch `claude/project-thread-egxq5n`: `src/render/props.js` (palmCrown, farPalm), `src/render/textures.js`
+  ('frond'). D 2026-12-23 18:24 UTC: palms start as bare branches and suddenly get fronds; fronds not right for
+  South Florida. Cause: the leaflets (a texel or two wide) fell under the alpha cut a few meters off, leaving the
+  rib. Fix: a faint green film under the leaflets (solid feather far off), fuller crowns (24 coconut, 20 royal
+  fronds, longer and slimmer), far shapes drawn from the near crown's own fronds. Triangles: Low 113k (was 115k),
+  Normal 268k (269k). Pictures: project files `palms/`. Every world scene's baseline changes: needs a `mode:
+  propose` baseline round and D's approval of the look before release. Fan palm leaves not reworked.
+
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
 - Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
   `src/world/secrets.js` (ALLEY_PROPS), `src/world/collision.js` (fillSecretCollision),

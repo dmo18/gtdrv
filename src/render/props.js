@@ -206,7 +206,8 @@ function frond(B, r, x, y, z, a, elev, len, droop, color, S = 4, wide = 1) {
     // One piece: a broad strip tapering a little (the curve's middle
     // width, not its pointed ends).
     const w = len * 0.2 * wide * (S === 1 ? (t ? 0.6 : 0.95) : Math.sin(Math.PI * Math.min(1, t * 0.95 + 0.12))) + 0.004;
-    const fold = w * (0.3 + 0.5 * t);
+    // The leaflets hang from the rib, more toward the tip.
+    const fold = w * (0.4 + 0.6 * t);
     const cur = [px, py, pz, w, fold, r.u0 + (r.u1 - r.u0) * t];
     if (prev) {
       const [ax, ay, az, aw, af, au] = prev;
@@ -328,7 +329,10 @@ const frondCol = (rng, k = 1) => hexShade(FROND_COLS[(rng.next() * FROND_COLS.le
 // A palm's crown: fronds round the top (tx, ty, tz) in tiers, the upper
 // ones rising, the lower arching out and down, plus browned old ones
 // hanging. kind: 'coco', 'royal' or 'fan'. S: pieces per frond.
-function palmCrown(c, R, rng, kind, tx, ty, tz, nF, S, len, dead = 2) {
+// rec (optional) takes every living frond as [x, y, z, a, elev, len,
+// droop, wide, color] (wide 0: a fan leaf): the far shapes (farPalm) draw a share of the same fronds,
+// so a palm keeps its crown when it changes shape.
+function palmCrown(c, R, rng, kind, tx, ty, tz, nF, S, len, dead = 2, rec = null) {
   if (kind === 'fan') {
     // A dense round head: leaves on every side and up.
     for (let i = 0; i < nF; i++) {
@@ -336,19 +340,29 @@ function palmCrown(c, R, rng, kind, tx, ty, tz, nF, S, len, dead = 2) {
       const up = (i + 0.5) / nF;
       const elev = 1.25 - up * 1.55 + rng.range(-0.12, 0.12);
       const l = len * rng.range(0.85, 1.05);
-      fanLeaf(c, R.fanleaf, tx, ty + 0.01 - up * 0.04, tz, a, elev, l, rng.range(0.35, 0.7), frondCol(rng, 0.94));
+      const droop = rng.range(0.35, 0.7);
+      const col = frondCol(rng, 0.94);
+      fanLeaf(c, R.fanleaf, tx, ty + 0.01 - up * 0.04, tz, a, elev, l, droop, col);
+      if (rec) rec.push([tx, ty + 0.01 - up * 0.04, tz, a, elev, l, droop, 0, col]);
     }
     for (let i = 0; i < dead; i++) fanLeaf(c, R.fanleaf, tx, ty - 0.03, tz, rng.range(0, TAU), -1.25, len * 0.7, 0.1, 0xc89a62);
     return;
   }
-  const tiers = kind === 'royal' ? [0.85, 0.35, -0.05] : [0.95, 0.42, 0.0];
+  // A full round head, as on a South Florida coconut or royal palm: three
+  // rings of fronds (rising, arching out, hanging), every other frond of a
+  // ring set a little higher or lower, each long and slender (about three
+  // times as long as wide) and bending over to a hanging tip.
+  const tiers = kind === 'royal' ? [0.9, 0.4, -0.08] : [0.95, 0.44, -0.06];
+  const wide = kind === 'royal' ? 0.8 : 0.86;
   for (let i = 0; i < nF; i++) {
     const a = i * 2.39996 + rng.range(-0.15, 0.15);
     const tier = i % 3;
-    const elev = tiers[tier] + rng.range(-0.12, 0.12);
-    const l = len * rng.range(0.88, 1.08) * (tier === 0 ? 0.82 : 1);
-    const droop = (kind === 'royal' ? rng.range(1.3, 1.9) : rng.range(1.5, 2.2)) * (tier === 0 ? 0.75 : 1);
-    frond(c, R.frond, tx, ty + 0.012, tz, a, elev, l, droop, frondCol(rng, tier === 2 ? 0.92 : 1), S, kind === 'royal' ? 1.15 : 1.25);
+    const elev = tiers[tier] + (((i / 3) | 0) % 2 ? 0.17 : -0.17) + rng.range(-0.1, 0.1);
+    const l = len * rng.range(0.9, 1.08) * (tier === 0 ? 0.84 : 1);
+    const droop = (kind === 'royal' ? rng.range(1.3, 1.8) : rng.range(1.5, 2.1)) * (tier === 0 ? 0.75 : 1);
+    const col = frondCol(rng, tier === 2 ? 0.92 : 1);
+    frond(c, R.frond, tx, ty + 0.012, tz, a, elev, l, droop, col, S, wide);
+    if (rec) rec.push([tx, ty + 0.012, tz, a, elev, l, droop, wide, col]);
   }
   // Old fronds hanging down the trunk, browned.
   for (let i = 0; i < dead; i++) {
@@ -371,26 +385,27 @@ const LOT_PALM_KIND = ['coco', 'royal', 'fan'];
 // light: the lot palms' cheaper build. Sets t.palm = { kind, top, r }.
 function buildPalm(t, c, R, rng, kind, light) {
   const bark = R.palmbark || null;
+  const fronds = [];
   let top;
   if (kind === 'royal') {
     // A tall smooth pale-gray column, a little swollen, a long green crown shaft.
     top = palmTrunk(t, bark, { H: 0.86, lean: rng.range(0, 0.025), la: rng.range(0, TAU), r0: 0.028, r1: 0.021, flare: 0.35, bulge: 0.12, seg: light ? 4 : 7, sides: light ? 5 : 7, color: hexShade(0xc4c0b4, rng.range(0.92, 1.05)), shaft: 0.14, shaftCol: 0x7a9a50, rng });
     t.blob(top[0], top[1], top[2], 0.03, 0.02, 0.03, 0x6a8a46, 5, 2, 0.8, 1);
-    palmCrown(c, R, rng, kind, top[0], top[1] + 0.006, top[2], light ? 9 : 15, light ? 3 : 4, rng.range(0.36, 0.42), light ? 0 : 1);
+    palmCrown(c, R, rng, kind, top[0], top[1] + 0.006, top[2], light ? 12 : 20, 3, rng.range(0.43, 0.48), light ? 0 : 1, fronds);
   } else if (kind === 'fan') {
     // A sturdy straight trunk, darker and rougher, a round head of fans.
     top = palmTrunk(t, bark, { H: 0.8, lean: rng.range(0.01, 0.05), la: rng.range(0, TAU), curve: 0.3, r0: 0.03, r1: 0.027, flare: 0.25, seg: light ? 4 : 6, sides: light ? 5 : 7, color: hexShade(0x8a7a62, rng.range(0.9, 1.1)), rng });
     t.blob(top[0], top[1], top[2], 0.045, 0.05, 0.045, 0x6a6040, 5, 3, 0.75, 1);
-    palmCrown(c, R, rng, kind, top[0], top[1] + 0.03, top[2], light ? 12 : 20, 0, rng.range(0.42, 0.48), light ? 1 : 3);
+    palmCrown(c, R, rng, kind, top[0], top[1] + 0.03, top[2], light ? 12 : 20, 0, rng.range(0.42, 0.48), light ? 1 : 3, fronds);
   } else {
     // Coconut style: slender, ringed, leaning out and curving back up.
     const lean = rng.range(0.07, 0.2);
     top = palmTrunk(t, bark, { H: 0.93, lean, la: rng.range(0, TAU), curve: rng.range(0.4, 0.9), r0: 0.022, r1: 0.015, flare: 0.7, seg: light ? 4 : 8, sides: light ? 5 : 6, color: hexShade(rng.next() < 0.5 ? 0xb0a28a : 0x9e9078, rng.range(0.94, 1.08)), rng });
     t.blob(top[0], top[1] + 0.008, top[2], 0.026, 0.024, 0.026, 0x5a6a34, 5, 2, 0.7, 1);
     if (!light) coconuts(t, rng, top[0], top[1], top[2], 0.016);
-    palmCrown(c, R, rng, kind, top[0], top[1] + 0.02, top[2], light ? 9 : 16, light ? 3 : 4, rng.range(0.38, 0.44), light ? 1 : 2);
+    palmCrown(c, R, rng, kind, top[0], top[1] + 0.02, top[2], light ? 13 : 24, 3, rng.range(0.47, 0.53), light ? 1 : 2, fronds);
   }
-  t.palm = { kind, top };
+  t.palm = { kind, top, fronds };
 }
 
 // A canopy cluster with the foliage picture wrapped round it.
@@ -624,9 +639,10 @@ function farCanopy(trunk, crown, tint, R, rng, distant = false) {
   roundCanopy(B, n0, c.c[0], c.c[1], c.c[2], 0.8);
   return B;
 }
-// The far shape of a palm: a bowed four-sided trunk in two pieces and a
-// crown of eight wide two-piece arching fronds (80 triangles, against
-// 160 to 400 near); distant: one post and six one-piece fronds (32).
+// The far shape of a palm: a bowed four-sided trunk in two pieces and
+// every second frond of the near crown in two pieces (64 to 112
+// triangles, against 250 to 400 near); distant: one post and every
+// fourth frond as one solid piece (20 to 32).
 function farPalm(trunk, crown, R, rng, distant = false, frondAvg = null) {
   const B = new MeshBuilder(true);
   const c = boundsOf(crown), t = boundsOf(trunk);
@@ -649,11 +665,35 @@ function farPalm(trunk, crown, R, rng, distant = false, frondAvg = null) {
   const reach = Math.max(c.r[0], c.r[2]) * (meta.kind === 'fan' ? 0.9 : 1);
   const n = distant ? 6 : 8;
   const fan = meta.kind === 'fan';
+  const F = meta.fronds;
+  // (The same draws as ever from the shared stream: the other species' far
+  // shapes stay as they were.)
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + rng.range(-0.2, 0.2);
+    if (F && F.length) continue;
     if (distant) frond(B, R.white, lx, H + 0.03, lz, a, fan ? (i % 2 ? 0.1 : 0.6) : i % 2 ? 0.0 : 0.45, reach * 0.95, fan ? 0.5 : 1.2, fc, 1, fan ? 1.3 : 0.9);
     else frond(B, R.white, lx, H + 0.03, lz, a, fan ? [0.9, 0.4, -0.1][i % 3] : [0.85, 0.4, 0.05][i % 3], reach * (i % 3 ? 1.05 : 0.9), fan ? 0.7 : 2.0, fc, 2, fan ? 1.25 : 0.75);
   }
+  if (!F || !F.length) return B;
+  // The near crown's own fronds, from the same directions, so nothing
+  // appears or jumps when the shape changes. Far: every second one, a
+  // little wider, in two pieces with the leaflet picture and its own
+  // color (far off the picture is a solid feather: textures.js 'frond').
+  // Distant: every fourth, one solid piece along its mean direction.
+  if (distant) {
+    for (let i = 0; i < F.length; i += 4) {
+      const [x, y, z, a, elev, l, droop, wide] = F[i];
+      frond(B, R.white, x, y, z, a, elev - droop * 0.4, l * 0.88, 0, fc, 1, (wide || 1.5) * 1.7);
+    }
+    return B;
+  }
+  const C = new MeshBuilder(true);
+  for (let i = 0; i < F.length; i += 2) {
+    const [x, y, z, a, elev, l, droop, wide, color] = F[i];
+    if (wide) frond(C, R.frond, x, y, z, a, elev, l, droop, color, 2, wide * 1.3);
+    else fanLeaf(C, R.fanleaf, x, y, z, a, elev, l * 1.15, droop, color);
+  }
+  B.add(C, 0, 0, 0, 0, 1, 1, 1, FROND_TINT[0], FROND_TINT[1], FROND_TINT[2]);
   return B;
 }
 const speciesCache = new WeakMap();
