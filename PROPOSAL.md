@@ -1,11 +1,11 @@
 # Baseline proposal
 
 Review: https://github.com/dmo18/gtdrv/pull/342
-Reason: Release 0.58.77: the street net pack (PR 336) moves people to other spots and changes one parked car model in hud-drive, on-foot and overhead-shadows. D approved the change and these three pictures on 2026-12-23 12:18 UTC.
+Reason: Puts hud-drive, on-foot and overhead-shadows back to the game without the street net pack (PR 336), which is out of release 0.58.77 until Android is green. The pictures D approved on 2026-12-23 12:18 UTC return with PR 336. No look change against live 0.58.76.
 By: dmo18
-From: v0.58.77 7b6a166
+From: v0.58.77 dd89f1e
 
-Pictures (35):
+Pictures (37):
 - low/cockpit.png
 - low/hud-drive.png
 - low/menu-pause.png
@@ -23,6 +23,7 @@ Pictures (35):
 - normal/overhead-shadows.png
 - normal/police-night-fq.png
 - normal/starter-day-fq.png
+- normal/starter-level-distant.png
 - normal/starter-level-medium.png
 - normal/starter-level-near.png
 - normal/starter-night-rq.png
@@ -36,6 +37,7 @@ Pictures (35):
 - high/overhead-shadows.png
 - high/starter-day-fq.png
 - high/starter-level-distant.png
+- high/starter-level-medium.png
 - high/starter-level-near.png
 - high/starter-night-rq.png
 - high/street-day.png
