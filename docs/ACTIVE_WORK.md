@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 21:25 UTC, release record 0.58.80 by the integration owner,
+**Last updated:** 2026-12-23 22:55 UTC, release record 0.58.81 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (merged 2026-12-23 21:22 UTC, publishing) | **0.58.80**, Android code 246, merge `03b20422` (release PR 357): people with expressions (352 at ab97cd6, D: "its good, publish" 18:48 UTC) and VIEW under the photo button (350 at fbe868aa, D's pin 18:44 UTC). Baselines PR 359. Before it: 0.58.79 (code 245, merge `4738df42`, PR 351, live 19:47 UTC: start fixes 349 at e38a0e8, no reload once the title is up; first VIEW move; baselines PR 353). D answered keep on the 0.58.75 cloud pictures (18:24 UTC). |
+| Live (merged 2026-12-23 22:50 UTC, publishing) | **0.58.81**, Android code 247, merge `2001bed6` (release PR 361): kept paid test drive and opening lap line (356 at 245e5b7d), resume in place after Android remakes the activity (354 at efdf904a, D yes 18:21 UTC; required lifecycle check green on six profiles). Before it: 0.58.80 (code 246, merge `03b20422`, PR 357, live 21:30 UTC: people with expressions 352, VIEW under the photo button 350, baselines PR 359) and 0.58.79 (code 245, merge `4738df42`, PR 351, live 19:47 UTC: start fixes 349, baselines PR 353). D answered keep on the 0.58.75 cloud pictures (18:24 UTC). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -128,6 +128,36 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
   Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
 
+## Palms (thread "Fix palm trees and their fronds", 2026-12-23)
+
+- Branch `claude/project-thread-egxq5n`: `src/render/props.js` (palmCrown, farPalm), `src/render/textures.js`
+  ('frond'). D 2026-12-23 18:24 UTC: palms start as bare branches and suddenly get fronds; fronds not right for
+  South Florida. Cause: the leaflets (a texel or two wide) fell under the alpha cut a few meters off, leaving the
+  rib. Fix: a faint green film under the leaflets (solid feather far off), fuller crowns (24 coconut, 20 royal
+  fronds, longer and slimmer), far shapes drawn from the near crown's own fronds. Triangles: Low 113k (was 115k),
+  Normal 268k (269k). Pictures: project files `palms/`. Every world scene's baseline changes: needs a `mode:
+  propose` baseline round and D's approval of the look before release. Round 2 (D 19:08 UTC: the fan palm's
+  head had empty space, use a different breed): the fan palm is replaced by a date palm (32 slim fronds, a dense
+  ball; `fan` code kept, unused). Low 115k (as before the PR), Normal 271k (269k), budgets 120k and 295k.
+
+
+## Real buildings (thread "Match South Beach buildings to real ones", 2026-12-23)
+- Branch `claude/project-thread-1avacw`. D 2026-12-23: recognize where you are by the buildings; GitHub does the work.
+  Read `docs/REAL_BUILDINGS.md` first. Owns `scripts/real-buildings/`, `real-buildings.yml`, `src/world/sbmatch.js`,
+  `src/world/sbsteps.gen.js` (generated), `test/realbuildings.test.js`. Touches `src/world/buildlook.js`, `sbfronts.js`,
+  `miami.js` (stepParts, one lookup in the parts pass), `src/render/miamilook.js`, `buildings.js` (realFloorH),
+  `src/ui/title.js` and `menu.js` (one credit line each), the map data files. No version change.
+- Done and tested locally: use, year, floors for 95 % of South Beach buildings; 1,590 pitched roofs; 106 stepped
+  buildings; 27 of 61 Ocean Drive fronts hand-matched. test:ci, lint, smoke pass; Low boot 106 of 130 calls, 114k of
+  120k triangles, 46 of 48 programs; street net pack unchanged. Re-pinned `test/regions.test.js` on purpose
+  (buildings, lots, lot grids of South Beach, the Beach and the whole box; nodes and edges unchanged).
+- Follow-up, same branch (2026-12-23 evening): the Ocean Drive rows rewritten from Commons photos (28 fronts,
+  `docs/REAL_BUILDINGS_PHOTOS.md`), new shape keys in `sbfronts.js` emitFront, roof `deck` heights applied in
+  `miami.js` (one lookup, `deckOf`), `compare.mjs` sheets (photo beside game). Buildings pins re-pinned again.
+- Needs: a visual baseline proposal for the scenes that show South Beach buildings (D's review), D's eye on the
+  Ocean Drive likeness (the comparison sheets).
+- Next: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
+  county's 2021 lidar for newer buildings and finer steps. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
 - Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
   `src/world/secrets.js` (ALLEY_PROPS), `src/world/collision.js` (fillSecretCollision),

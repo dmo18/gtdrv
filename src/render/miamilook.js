@@ -9,7 +9,11 @@
 // The procedural island (city.map unset) keeps its own look: lookOf
 // returns null there.
 
-import { archOf, tagWall, tagRoof, ARCH_DECO, ARCH_MIMO, ARCH_MED } from '../world/buildlook.js';
+import { landmarkLook } from '../world/sblandmarks.js';
+import {
+  archOf, tagWall, tagRoof, yearOf, useOf, roofOf, ARCH_DECO, ARCH_MIMO, ARCH_MED, ARCH_MODERN,
+  USE_HOUSE, USE_OFFICE, USE_CIVIC, USE_HOTEL, USE_CONDO, USE_PARKING, USE_SERVICE,
+} from '../world/buildlook.js';
 
 // Neighborhoods by character.
 const TOWERS = new Set(['Downtown Miami', 'Brickell', 'Brickell Key', 'Park West', 'Edgewater', 'Margaret Pace Park', 'Bayfront Park', 'Museum Park', 'Midtown', 'Miami']);
@@ -46,6 +50,18 @@ const DECO_TRIM = [0x8fdcda, 0xffa9a6, 0xffc08e, 0xffe08a, 0xc4b0e6, 0xfff6e8];
 // Miami Modern: white, cream and the palest aqua, pink and sea green.
 const MIMO = [0xfbfaf6, 0xf6f3ea, 0xf3efe4, 0xe6f3f1, 0xf7e8e6, 0xe9f1ea, 0xeef2f4];
 const SHED = [0xd8d8d2, 0xc4ccd0, 0xb8c4c8, 0xd6cfc0, 0x9eb0b8];
+// By the real building's use and era (county property records, tag r,
+// docs/REAL_BUILDINGS.md). Homes: Mediterranean Revival and Deco
+// era houses in warm stucco under clay tile; postwar ranch houses pale
+// under a low gray or white tile roof; modern houses white and flat.
+const HOME_OLD = [0xf2dea4, 0xf6cfb0, 0xf3ede0, 0xead8b4, 0xf0c8a8, 0xf7efe0, 0xe9c9a0];
+const HOME_MID = [0xf7f4ec, 0xf2f0e6, 0xfbe9d0, 0xdfeaf0, 0xf4d3e2, 0xe6f3e6, 0xfdf3c8];
+const HOME_NEW = [0xfbfaf6, 0xf6f6f2, 0xf2f0ea, 0xe9e7e0, 0xdcdad4];
+const ROOF_CLAY = [0xb4583c, 0xa8603e, 0xc07050, 0x9a5a48];
+const ROOF_RANCH = [0xe6e4de, 0xd8d6d0, 0xbfc2c4, 0xc8b8a8];
+// Civic buildings (city halls, schools, churches) and modern shops.
+const CIVIC = [0xf3ede0, 0xe9e2d0, 0xe6dcc6, 0xdcd6cc, 0xf7f4ec];
+const MODERN_LOW = [0xf7f4ec, 0xf2f0e6, 0xe9e7e0, 0xdfe6ea, 0xe9e2d0, 0xfbf8f0];
 
 export function hash32(n) {
   let h = n | 0;
@@ -136,6 +152,19 @@ export function lookOf(city, b) {
   let L = cache.get(b);
   if (L) return L;
   L = computeLook(city, b);
+  // A well known building: the real one's colors and facade type over
+  // the seeded look (world/sblandmarks.js).
+  const lm = b.fp >= 0 ? landmarkLook(b.fp) : null;
+  if (lm) {
+    if (lm.style) L.style = lm.style;
+    if (lm.wall !== undefined) { L.wall = lm.wall; L.tint = lm.wall; }
+    if (lm.trim !== undefined) L.trim = lm.trim;
+    if (lm.roof !== undefined) L.roof = lm.roof;
+    if (lm.tile !== undefined) L.tile = lm.tile;
+    if (lm.fins !== undefined) L.fins = lm.fins;
+    if (lm.balconies !== undefined) L.balconies = lm.balconies;
+    L.landmark = true;
+  }
   cache.set(b, L);
   return L;
 }
@@ -164,6 +193,20 @@ function computeLook(city, b) {
   // so (world/buildlook.js archOf); elsewhere on Miami Beach a low
   // building gets the plain low-rise look below.
   const arch = archOf(b);
+  const use = useOf(b.tags), year = yearOf(b.tags);
+  if (use === USE_HOUSE && b.h <= 14 && DECO.has(place)) {
+    // A real house (county record): by its era, never a hotel kit.
+    const old = year > 0 && year <= 1945, mid = year > 1945 && year <= 1989;
+    L.style = old ? 'havana' : 'stucco';
+    L.tint = vary(pick(old ? HOME_OLD : mid ? HOME_MID : HOME_NEW, u(5)), u(6));
+    L.trim = old ? 0xf8f6f0 : 0xffffff;
+    // (Its real roof: pitched under tile when the county model says so, else flat.)
+    L.tile = roofOf(b.tags) >= 2;
+    L.wall = L.tint;
+    L.roof = old ? pick(ROOF_CLAY, u(10)) : mid ? pick(ROOF_RANCH, u(10)) : 0xe8e6e0;
+    L.home = true;
+    return applyTags(L, b);
+  }
   if (TOWERS.has(place) && tall) {
     // Downtown and Brickell towers: one look for every box of a
     // footprint (a tower cut into several boxes must not change style
@@ -237,22 +280,37 @@ function computeLook(city, b) {
     // concrete with a balcony on every floor (glass rails), some in pale
     // blue-green glass. (In the Deco district and on the MiMo stretch: no
     // glass curtain walls.)
+    // (By the real building: an office tower is glass or concrete with
+    // no balconies; a hotel or condominium of this century is glass more
+    // often than one of the last, and one built before 1990 never is.)
     const beach = DECO.has(place);
-    L.style = u(4) < (beach ? 0.8 : 0.75) || arch === ARCH_DECO || arch === ARCH_MIMO ? 'stucco' : 'glass';
+    const glassOdds = !beach ? 0.25 : use === USE_OFFICE ? 0.7 : year >= 2000 ? 0.45 : year > 0 && year < 1990 ? 0 : 0.2;
+    L.style = u(4) >= glassOdds || arch === ARCH_DECO || arch === ARCH_MIMO ? 'stucco' : 'glass';
+    if (beach && (use === USE_OFFICE || use === USE_CIVIC || use === USE_PARKING) && L.style === 'stucco') L.style = 'office';
     L.tint = L.style === 'glass' ? vary(pick(beach ? GLASS_RESI : GLASS, u(5)), u(6)) : vary(pick(CONDO, u(5)), u(6));
     L.trim = 0xffffff;
-    L.balconies = L.style === 'stucco' ? (beach && b.h >= 30 ? 2 : 1) : beach ? 1 : 0;
-    L.fins = L.style === 'glass' && !beach ? 2 : 0;
+    L.balconies = L.style === 'stucco' ? (beach && b.h >= 30 ? 2 : 1) : L.style === 'office' ? 0 : beach ? 1 : 0;
+    L.fins = (L.style === 'glass' && !beach) || (L.style !== 'stucco' && use === USE_OFFICE) ? 2 : 0;
+    if (L.style === 'office') L.tint = vary(pick(use === USE_PARKING ? CONCRETE : CIVIC, u(5)), u(6));
   } else if (PORT.has(place)) {
     L.style = 'office';
     L.tint = vary(pick(CONCRETE, u(5)), u(6));
   } else if (place === 'Wynwood' && st === 'brick') {
     L.tint = vary(pick(WARM_BRICK, u(5)), u(6));
     L.trim = 0xe8e0d0;
+  } else if (DECO.has(place) && (arch === ARCH_MODERN || use === USE_OFFICE || use === USE_CIVIC || use === USE_PARKING || use === USE_SERVICE) && arch !== ARCH_MED) {
+    // Miami Beach low-rise by the real building's use and era: a modern
+    // shop, office, garage or civic building is a plain flat-roofed box in
+    // white, cream or concrete, never a clay tile cottage.
+    const plain = use === USE_OFFICE || use === USE_CIVIC || use === USE_PARKING || use === USE_SERVICE;
+    L.style = plain ? 'office' : 'stucco';
+    L.tint = vary(pick(use === USE_PARKING || use === USE_SERVICE ? CONCRETE : plain ? CIVIC : MODERN_LOW, u(5)), u(6));
+    L.trim = 0xf8f6f0;
+    if (!plain && (use === USE_CONDO || use === USE_HOTEL) && b.h >= 9) L.balconies = 1;
   } else {
     // Low-rise stucco: Little Havana, Shenandoah and the like.
     const r = u(4);
-    L.style = b.h <= 16 && r < 0.62 ? 'havana' : r < 0.95 ? 'stucco' : 'office';
+    L.style = b.h <= 16 && (r < 0.62 || arch === ARCH_MED) ? 'havana' : r < 0.95 ? 'stucco' : 'office';
     L.tint = L.style === 'office' ? vary(pick(CONCRETE, u(5)), u(6)) : vary(pick(STUCCO, u(5)), u(6));
     L.trim = u(7) < 0.75 ? 0xf8f6f0 : mix(L.tint, 0xffffff, 0.55);
     L.tile = L.style === 'havana' && u(8) < 0.7;
@@ -281,6 +339,9 @@ function applyTags(L, b) {
     L.fins = 0;
     L.balconies = 0;
   }
+  // A building with a county record: clay tile where the county's 3D
+  // model shows a pitched roof and nowhere else (a flat roof stays flat).
+  if (t.r && !L.tower && !L.deco && !L.mimo && L.style !== 'glass' && b.h < 20) L.tile = roofOf(t) >= 2;
   const w = tagWall(t);
   if (w >= 0) { L.wall = w; L.tint = w; }
   const r = tagRoof(t);

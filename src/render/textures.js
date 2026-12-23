@@ -1732,22 +1732,47 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
     const rnd = () => ((q = (Math.imul(q, 1103515245) + 12345) >>> 0) / 4294967296);
     // (2026-12-20, D's reference videos: fine, dark feathery leaflets with
     // sky between them, not broad lime fans.)
-    const N = 38, cy = h / 2;
+    // (2026-12-23: a living green, a coconut palm's long feather; and a
+    // faint green film under the leaflets, out to their tips. Alone, the
+    // leaflets are a texel or two wide: a few meters off their smaller
+    // copies of the picture fell under the alpha cut and the whole feather
+    // went, leaving a bare rib that grew its leaflets as the camera came
+    // up to it. With the film the gaps stay under the cut up close (sky
+    // between the leaflets) and the averaged picture stays over it far off
+    // (a solid feather): a frond never loses its leaflets.)
+    const N = 44, cy = h / 2;
+    const reach = (t) => (cy - 1.5) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06 + 0.05)), 0.65);
+    // The whole cell in the leaf green, all but clear: the smaller copies
+    // average green with green, not with black (no dark far fronds).
+    g.fillStyle = 'rgba(52,104,38,0.04)';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(52,104,38,0.41)';
+    for (const sgn of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(0, cy);
+      for (let i = 0; i <= 32; i++) {
+        const t = i / 32, len = reach(t) * 0.9;
+        g.lineTo(3 + t * (w - 6) + len * (0.75 + t * 0.35) * 0.9, cy + sgn * len);
+      }
+      g.lineTo(w, cy);
+      g.closePath();
+      g.fill();
+    }
     for (const sgn of [-1, 1]) {
       for (let i = 0; i < N; i++) {
         const t = (i + rnd() * 0.6) / N;
         if (rnd() < 0.05) continue; // a torn-out leaflet
         const x0 = 3 + t * (w - 6);
-        const len = (cy - 1.5) * Math.pow(Math.sin(Math.PI * Math.min(1, t * 1.06 + 0.05)), 0.65) * (0.86 + rnd() * 0.14);
+        const len = reach(t) * (0.86 + rnd() * 0.14);
         if (len < 2) continue;
         // Swept forward, more so toward the tip; a slight droop curve.
         const sweep = 0.75 + t * 0.35 + (rnd() - 0.5) * 0.2;
         const ex = x0 + len * sweep, ey = cy + sgn * len;
         const mx = x0 + len * sweep * 0.35, my = cy + sgn * len * 0.62;
-        const bw = 1.7 + (1 - t) * 0.8;
+        const bw = 2.1 + (1 - t) * 0.7;
         const k = 0.85 + rnd() * 0.3;
         // Three pieces: rib green, leaf green, yellowed tip.
-        const cols = [[26 * k, 62 * k, 26 * k], [44 * k, 90 * k, 36 * k], [104 * k, 112 * k, 56 * k]];
+        const cols = [[34 * k, 80 * k, 30 * k], [58 * k, 114 * k, 40 * k], [124 * k, 136 * k, 60 * k]];
         const seg = [[0, 0.45], [0.45, 0.82], [0.82, 1]];
         for (let s = 0; s < 3; s++) {
           const [a, b] = seg[s];
@@ -1756,7 +1781,7 @@ function makeDetails(rng, streetNames, layoutOnly = false) {
             return [iu * iu * x0 + 2 * iu * u * mx + u * u * ex, iu * iu * cy + 2 * iu * u * my + u * u * ey];
           };
           const [ax, ay] = P(a), [bx, by] = P(b), [cx2, cy2] = P((a + b) / 2);
-          const wa = bw * (1 - a * 0.7), wb = bw * (1 - b * 0.7);
+          const wa = bw * (1 - a * 0.5), wb = bw * (1 - b * 0.5);
           g.fillStyle = rgb(cols[s][0], cols[s][1], cols[s][2]);
           g.beginPath();
           g.moveTo(ax - wa * 0.5, ay);
