@@ -115,7 +115,8 @@ await page.evaluate(() => {
   requestAnimationFrame(count);
   rec.frames = () => frames;
   for (const name of ['vehicleImpact', 'vehicleCrash', 'propBreak', 'enter', 'exit']) {
-    g.events.on(name, (a, b, c) => rec.events.push({ t: t(), name, s: typeof c === 'number' ? c : typeof b === 'number' ? b : a && typeof a.speed === 'number' ? a.speed : 0 }));
+    // own: the player's car is in it (traffic also crashes into traffic, far away)
+    g.events.on(name, (a, b, c) => rec.events.push({ t: t(), name, own: g.player.mode !== 'foot' && (a === g.player.vehicle || b === g.player.vehicle), s: typeof c === 'number' ? c : typeof b === 'number' ? b : a && typeof a.speed === 'number' ? a.speed : 0 }));
   }
   window.__mark = (name) => rec.marks.push({ t: t(), name });
   setInterval(() => {
@@ -240,7 +241,7 @@ const hits = rec.events.filter((e) => e.name !== 'enter' && e.name !== 'exit').m
   }
   const fx = 10 * Math.log10(fxMax + 1e-12);
   const en = 10 * Math.log10(eng / Math.max(1, bl.length) + 1e-12);
-  return { t: e.t, name: e.name, s: e.s, fx, engine: en, over: fx - en };
+  return { t: e.t, name: e.name, own: !!e.own, s: e.s, fx, engine: en, over: fx - en };
 });
 
 // How steady a held note is: the engine bus block by block (46 ms), its
@@ -258,10 +259,12 @@ md.push('| moment | s | level dB | phone dB | peak dB | top speed m/s | rpm | sl
 for (const r of rows) md.push(`| ${r.name} | ${r.t0.toFixed(1)} to ${r.t1.toFixed(1)} | ${f1(r.rms)} | ${f1(r.phoneRms)} | ${f1(r.peak)} | ${f1(r.speedMax)} | ${r.rpmMin.toFixed(2)} to ${r.rpmMax.toFixed(2)} | ${r.slipMax.toFixed(2)} | ${r.events} |`);
 md.push('', `Per bus, dB before the master chain (whole / phone band). ${(rec.frames / (pcm.length / sr)).toFixed(0)} frames a second.`, '', `| moment | ${rec.buses.join(' | ')} |`, `|---|${rec.buses.map(() => '---').join('|')}|`);
 for (const b of busRows) md.push(`| ${b.name} | ${rec.buses.map((k) => `${b[k][0].toFixed(0)} / ${b[k][1].toFixed(0)}`).join(' | ')} |`);
-md.push('', 'Impacts, phone band: the effects bus at its loudest in the 0.3 s after the hit against the engine bus.', '', '| impact | at s | strength | effects dB | engine dB | over the engine dB |', '|---|---|---|---|---|---|');
-for (const h of hits.slice(0, 40)) md.push(`| ${h.name} | ${h.t.toFixed(2)} | ${f1(h.s)} | ${f1(h.fx)} | ${f1(h.engine)} | ${f1(h.over)} |`);
-const hard = hits.filter((h) => h.name !== 'propBreak' && h.s >= 4);
-const hardOver = hard.length ? hard.reduce((a, h) => a + h.over, 0) / hard.length : NaN;
+md.push('', 'Impacts, phone band: the effects bus at its loudest in the 0.3 s after the hit against the engine bus.', '', '| impact | own car | at s | strength | effects dB | engine dB | over the engine dB |', '|---|---|---|---|---|---|---|');
+for (const h of hits.slice(0, 40)) md.push(`| ${h.name} | ${h.own ? 'yes' : 'no'} | ${h.t.toFixed(2)} | ${f1(h.s)} | ${f1(h.fx)} | ${f1(h.engine)} | ${f1(h.over)} |`);
+// Only hits to the player's own car count, and their median: the first run
+// on GitHub averaged in traffic hitting traffic out of earshot (-21.6 dB).
+const hard = hits.filter((h) => h.own && h.name !== 'propBreak' && h.s >= 4).sort((x, y) => x.over - y.over);
+const hardOver = hard.length ? hard[hard.length >> 1].over : NaN;
 console.log(md.join('\n'));
 
 const row = (n) => rows.find((r) => r.name === n);
@@ -273,7 +276,7 @@ if (row('idle') && row('launch')) {
   check(row('launch').phoneRms > row('idle').phoneRms + 3, `full throttle is louder than idle on a phone (${f1(row('launch').phoneRms)} vs ${f1(row('idle').phoneRms)} dB)`);
 }
 
-if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (${f1(hardOver)} dB against it, ${hard.length} hits)`);
+if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (median ${f1(hardOver)} dB against it, ${hard.length} hits to the player's car)`);
 else console.log('note: no hard hit in this drive');
 
 if (flat) {
