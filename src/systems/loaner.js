@@ -66,7 +66,6 @@ export function createLoaner(game) {
     game.addVehicle(v);
     if (game.enterVehicle) game.enterVehicle(v);
     else { v.driver = 'player'; p.vehicle = v; }
-    if (game.audio && game.audio.prefer) game.audio.prefer(v); // its engine sound is made next (systems/audio.js)
     return v;
   }
 

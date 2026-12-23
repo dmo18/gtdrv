@@ -396,6 +396,9 @@ async function startUp() {
   title.setReady(true);
   // The sound bank is built while the title shows, so play starts with sound.
   try {
+    // A new game's opening is driven in a loaned car (systems/loaner.js): it takes the starter's place
+    // behind the title now, so the bank makes its engine first and the opening does not start silent.
+    if (game.loaner && game.loaner.always) game.loaner.always();
     if (game.audio && game.audio.prewarm) game.audio.prewarm();
   } catch (e) {
     console.error(e);
