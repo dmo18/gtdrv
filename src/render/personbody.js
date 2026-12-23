@@ -118,6 +118,11 @@ function surface(bd, rows, centers, ao = 0.16) {
       nx /= l;
       ny /= l;
       nz /= l;
+      if (P.level) {
+        // A level normal (where two parts run into each other: both shade alike, so their meeting line does not show).
+        const h = Math.hypot(nx, nz);
+        if (h > 1e-6) { nx /= h; nz /= h; ny = 0; }
+      }
       // Baked occlusion: faces turned down get darker, plus the point's own
       // factor (creases, inner limbs).
       const occ = (1 - ao * Math.max(0, -ny)) * (P.occ ?? 1);
@@ -194,7 +199,7 @@ function loftY(bd, rings, seg, cz, bones, opt = {}) {
       const col = typeof R.col === 'function' ? R.col(ca, sa, R.y) : R.col;
       let occ = (R.occ ?? 1) * (opt.grad ? opt.grad(R.y) : 1);
       if (opt.inner) occ *= 1 - opt.inner * Math.max(0, -sa * Math.sign(cz)); // limb side facing the body
-      row.push({ x, y: R.y + (R.dy ? R.dy(ca, sa) : 0), z, col, occ, b0, b1, w });
+      row.push({ x, y: R.y + (R.dy ? R.dy(ca, sa) : 0), z, col, occ, b0, b1, w, level: R.level });
     }
     rows.push(row);
     centers.push({ x: R.cx || 0, y: R.y, z: cz });
@@ -324,7 +329,7 @@ function shell(bd, col, front, side, back, thick, opt = {}) {
       pt.z = nz * HEAD.rz;
       headDeform(pt, nx, ny, nz);
       // The edge row sits on the skin; the rest stands off by `thick`.
-      let k = 1 + thick * (r === 0 ? 0.12 : Math.min(1, 0.55 + v * 1.6)) + (opt.lift || 0) * Math.max(0, ny) * ny + shellPad * (r === 0 ? 0.4 : 1);
+      let k = 1 + thick * (r === 0 ? 0.12 : Math.min(1, 0.55 + v * 1.6)) + (opt.lift || 0) * Math.max(0, ny) * ny + shellPad * (r === 0 && ca >= 0 ? 0.4 : 1); // (the nape's edge stands clear too: the skull came through it in patches)
       // A raised front (a swept-up fringe): fuller toward the forehead, up the crown.
       if (opt.front && r > 0 && ca > 0) k += opt.front * Math.pow(ca, 1.5) * Math.sin(Math.min(1, v * 1.25) * Math.PI);
       // Curls: a lumpy outline (alternate columns and rows stand out).
@@ -467,6 +472,7 @@ function decodeHead() {
 // `re` (people v2): { shape(pt), color(rgb, pt) } reshapes and recolors the
 // hero's head for a pedestrian (their skin, lips, beard, a narrower jaw).
 const RE_PT = { x: 0, y: 0, z: 0 }, RE_C = [0, 0, 0];
+const FACE_LIFT = 0.3;
 function heroHead(bd, re = null) {
   const h = decodeHead();
   const base = bd.count;
@@ -479,7 +485,17 @@ function heroHead(bd, re = null) {
       re.shape(RE_PT);
     }
     bd.p.push(HEAD.x + RE_PT.x, HEAD.y + RE_PT.y, RE_PT.z);
-    bd.n.push(h.nor[k], h.nor[k + 1], h.nor[k + 2]);
+    // The lower face slopes in toward the chin, so its true normals look down and
+    // take the dark ground light: the mouth and chin read as a dark muzzle. Its
+    // normals are raised toward level (the underside of the jaw keeps its own).
+    let nx = h.nor[k], ny = h.nor[k + 1], nz = h.nor[k + 2];
+    if (ny < 0) {
+      const under = Math.max(0, Math.min(1, (-0.082 - h.pos[k + 1]) / 0.02));
+      ny *= FACE_LIFT + (1 - FACE_LIFT) * under;
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l; ny /= l; nz /= l;
+    }
+    bd.n.push(nx, ny, nz);
     bd.c.push(RE_C[0], RE_C[1], RE_C[2]);
     bd.si.push(B.head, 0, 0, 0);
     bd.sw.push(1, 0, 0, 0);
@@ -518,6 +534,7 @@ function pedHead(L, skin, hair, beard, soft) {
   const lips = mix(skin, lin(soft ? 0xc0485a : 0xa84a48), soft ? 0.6 : 0.42);
   const F = faceOf(L, soft);
   const jaw = F.jaw, iris = lin(F.iris);
+  const scalp = L.hairStyle === 'bald' ? null : L.hairStyle === 'buzz' ? mix(hair, skin, 0.25) : hair;
   return {
     color(c, pt) {
       const r = c[0], g = c[1], b = c[2];
@@ -541,6 +558,13 @@ function pedHead(L, skin, hair, beard, soft) {
       const chin = pt.y < -0.068 && pt.x > -0.035;
       const jaw = pt.y < -0.02 && az > 0.045 && pt.x > -0.02 && pt.x < 0.075;
       const tache = pt.y > -0.052 && pt.y < -0.038 && az < 0.026 && pt.x > 0.07;
+      // Under the hair the skull is hair colored down to the nape: where it comes
+      // through the hair's shell it does not show as patches of scalp.
+      if (scalp && pt.x < -0.022 && pt.y > -0.04) {
+        const ks = Math.max(0.8, Math.min(1.1, k));
+        c[0] = scalp[0] * ks; c[1] = scalp[1] * ks; c[2] = scalp[2] * ks;
+        return;
+      }
       const base = lip ? lips : beard && (chin || jaw || tache) ? beard : skin;
       // The bake's deep shade (under the nose, the lip crease, the chin) is eased on a
       // pedestrian: at street distance it read as a beard on every face.
@@ -656,6 +680,16 @@ export function buildPerson(L, far = false, crowd = false) {
 
   // -- legs: trousers with volume over thigh, knee and calf ----------------------
   const legHem = shorts ? (heroAny ? 0.53 : 0.555) : trunks ? (bikini ? 0.885 : 0.76) : 0; // where the cloth ends on the leg
+  const bareAt = (y) => bare || (legHem > 0 && y < legHem);
+  const sk = soft ? 0.94 : 1; // a slighter build: slimmer limbs
+  const th = (soft ? 1.04 : 1) * (0.97 + L.build * 0.06) + belly * 0.08; // thigh fullness
+  const loose = (y) => (bareAt(y) ? 0 : gear && gear.legLoose ? gear.legLoose(y) : 0) + (bareAt(y) ? 0 : bikini ? 0.002 : y > 0.6 ? (trunks ? 0.004 : 0.007) : 0.007 + 0.011 * Math.min(1, (0.6 - y) / 0.3));
+  // The thigh's top, shared with the pelvis over it (its rings at 0.925 and 0.83).
+  const LEG_TOP = [0.925, 0.07, 0.09, 0.07, -0.002], LEG_FULL = [0.83, 0.096, 0.094, 0.091, 0.008];
+  const thighAt = (y) => {
+    const t = (LEG_TOP[0] - y) / (LEG_TOP[0] - LEG_FULL[0]), d = loose(y), at = (i) => LEG_TOP[i] + (LEG_FULL[i] - LEG_TOP[i]) * t;
+    return { f: at(1) * th + d, b: at(2) * th + d, w: at(3) * th + d, cx: at(4) };
+  };
   for (const side of [-1, 1]) {
     const leg = side < 0 ? B.legL : B.legR, knee = side < 0 ? B.kneeL : B.kneeR;
     const z = side * LEG_Z;
@@ -663,15 +697,11 @@ export function buildPerson(L, far = false, crowd = false) {
     const crease = heroAny && shorts
       ? (ca, sa, y) => (sa * side > 0.62 && y > 0.6 && y < 0.8 ? mul(tr, 0.86) : Math.abs(sa) < 0.25 && ca > 0 ? mul(tr, 1.06) : tr)
       : (ca, sa) => (Math.abs(sa) < 0.25 && ca > 0 ? mul(tr, 1.06) : tr);
-    const bareAt = (y) => bare || (legHem > 0 && y < legHem);
     const sock = lin(0xf2efe8);
     const C = (y, c) => (bareAt(y) ? ((heroAny || (v2 && shorts && !sandal)) && y < 0.14 ? sock : skin) : c);
     // The leg itself (skin): a full thigh that meets its pair under the
     // hips, a narrow knee, the calf's bulge behind, a slim ankle. Cloth
     // stands off it: close on the thigh, hanging straighter below the knee.
-    const sk = soft ? 0.94 : 1; // a slighter build: slimmer limbs
-    const th = (soft ? 1.04 : 1) * (0.97 + L.build * 0.06) + belly * 0.08; // thigh fullness
-    const loose = (y) => (bareAt(y) ? 0 : gear && gear.legLoose ? gear.legLoose(y) : 0) + (bareAt(y) ? 0 : bikini ? 0.002 : y > 0.6 ? (trunks ? 0.004 : 0.007) : 0.007 + 0.011 * Math.min(1, (0.6 - y) / 0.3));
     const gearLeg = (y, col) => (gear && gear.leg && !bareAt(y) ? (ca, sa, yy) => gear.leg(typeof col === 'function' ? col(ca, sa, yy) : col, ca, sa * side, yy) : C(y, col));
     const LR = (y, f, b, w, cx, col, extra) => {
       const k = y > 0.55 ? th : sk, d = loose(y);
@@ -679,9 +709,9 @@ export function buildPerson(L, far = false, crowd = false) {
     };
     const legRings = [
       // (The top two rings sit inside the hips: narrower than the pelvis over them.)
-      LR(0.965, 0.03, 0.034, 0.03, -0.004, tr, { keep: true }),
-      LR(0.925, 0.07, 0.09, 0.07, -0.002, tr),
-      LR(0.83, 0.096, 0.094, 0.091, 0.008, crease),
+      LR(0.965, 0.03, 0.034, 0.03, -0.004, tr, { keep: true, level: true }),
+      LR(...LEG_TOP, tr, { level: true }),
+      LR(...LEG_FULL, crease),
       LR(0.71, 0.086, 0.08, 0.079, 0.011, crease),
       LR(0.59, 0.072, 0.066, 0.066, 0.013, shorts ? tr : crease),
       LR(0.49, 0.061, 0.055, 0.057, 0.015, crease, { occ: 0.97 }),
@@ -834,13 +864,20 @@ export function buildPerson(L, far = false, crowd = false) {
   // the back drawn in, the chest forward and the shoulder blades behind it.
   // From the front the ribs narrow to a waist over the hips.
   const waistW = (soft ? 0.122 : 0.131) * waistK;
+  // Where the thighs leave the hips (y 0.89) the pelvis lies just under their
+  // surface at the sides and in front, so the two meet flush (surfaces that
+  // cross square to each other show a ragged line); the seat stays behind.
+  const t89 = thighAt(0.89);
+  const hipW = LEG_Z + t89.w - 0.003;
+  const hipAt = 1 / Math.pow(1 - Math.pow(LEG_Z / hipW, 2.2), 1 / 2.2); // the trunk's depth over a thigh's middle, against its depth at the center
+  const hipF = (t89.cx + t89.f - 0.003 + 0.004) * hipAt, hipB = Math.max(0.112, (t89.b - t89.cx - 0.004 + 0.008) * hipAt);
   const rings = [
-    T(0.8, 0.025, 0.03, 0.04, 0, { keep: true }),
-    T(0.825, 0.06, 0.075, 0.1, -0.004),
+    hemY < 0.9 ? T(0.8, 0.025, 0.03, 0.04, 0, { keep: true }) : T(0.79, 0.03, 0.036, 0.016, 0, { keep: true }),
+    hemY < 0.9 ? T(0.825, 0.06, 0.075, 0.1, -0.004) : T(0.825, 0.066, 0.078, 0.036, -0.004),
     // Under the hips the trunk draws in between the legs, which carry the outline from
     // there; a garment that hangs lower (a jacket) keeps its width down to its hem.
-    hemY < 0.9 ? T(0.86, 0.118, 0.118, 0.188 * hipK, -0.004) : T(0.86, 0.07, 0.088, 0.115, -0.006),
-    T(0.89, 0.108, 0.124, 0.186 * hipK, -0.004),
+    hemY < 0.9 ? T(0.86, 0.118, 0.118, 0.188 * hipK, -0.004) : T(0.86, hipF * 0.86, hipB * 0.86, 0.062, -0.005),
+    hemY < 0.9 ? T(0.89, 0.108, 0.124, 0.186 * hipK, -0.004) : T(0.89, hipF, hipB, hipW, -0.004, { level: true }),
     T(0.93, 0.104, 0.126, 0.18 * hipK, -0.006),
     T(0.99, 0.097 + belly * 0.02, 0.116, 0.174 * hipK + belly * 0.008, -0.006),
     T(1.045, 0.094 + belly * 0.05, 0.096, 0.152 * waistK + belly * 0.02, -0.002),
@@ -854,8 +891,10 @@ export function buildPerson(L, far = false, crowd = false) {
     T(1.475, 0.07, 0.082, 0.132 * bw, -0.01),
     T(1.5, 0.068, 0.076, 0.094 * bw, -0.008),
     // The neckline: a ring clear of the neck, then straight in under it (a clean circle, no ragged crossing).
-    T(1.513, 0.062, 0.07, 0.072, -0.006, { keep: true }),
-    T(1.514, 0.03, 0.03, 0.03, -0.004, { keep: true }),
+    // (The head is larger than life, its neck with it: the ring stands well clear of that neck.)
+    T(1.513, 0.071, 0.079, 0.08, -0.006, { keep: true }),
+    // (Bare shoulders run up into the neck instead of ending in a ledge round it.)
+    ...(bareTop ? [T(1.535, 0.064, 0.072, 0.069, -0.005, { keep: true, level: true }), T(1.552, 0.057, 0.064, 0.06, -0.004, { keep: true, level: true }), T(1.553, 0.03, 0.03, 0.03, -0.004, { keep: true })] : [T(1.514, 0.03, 0.03, 0.03, -0.004, { keep: true })]),
   ];
   // Crisp color edges where a garment ends on bare skin (swimwear, a
   // neckline): two close rings at the edge, so the color does not smear
@@ -882,7 +921,7 @@ export function buildPerson(L, far = false, crowd = false) {
       { y: hemY - 0.004, f: at(lo.f, hi.f) - cloth, b: at(lo.b, hi.b) - cloth, w: at(lo.w, hi.w) - cloth, cx: 0, col: trousers, occ: 0.7 },
       { y: yH, f: at(lo.f, hi.f) + 0.004, b: at(lo.b, hi.b) + 0.004, w: at(lo.w, hi.w) + 0.004, cx: 0, col: torsoCol });
   }
-  const cuts = jacket ? [0.3, 0.62] : camp ? [0.26, 0.56] : police ? [1.0, Math.PI - 1.0] : null;
+  const cuts = jacket ? [0.3, 0.62] : camp ? [0.26, 0.56] : police ? [1.0, Math.PI - 1.0] : tank ? [0.7] : null; // (a tank: the straps' inner edges)
   loftY(bd, rings, cuts ? 12 : 16, 0, tb, { p: 2.2, q: 1.2, minFar: 8, ao: 0.1, cuts });
 
   // -- a sundress skirt: an A-line from the waist to above the knee. Each
@@ -911,9 +950,10 @@ export function buildPerson(L, far = false, crowd = false) {
   ], 8, 0, nb, { minFar: 5 });
   if (!far && (o === 'dress' || police || jacket || o === 'long' || camp)) {
     loftY(bd, [
-      { y: 1.555, f: 0.062, b: 0.066, w: 0.066, cx: -0.008, col: shirt, dy: (ca) => (ca > 0.35 ? -0.05 * (ca - 0.35) / 0.65 : 0) },
-      { y: 1.5, f: 0.064, b: 0.07, w: 0.072, cx: -0.01, col: shirt, dy: (ca) => (ca > 0.35 ? -0.03 * (ca - 0.35) / 0.65 : 0) },
-      { y: 1.47, f: 0.07, b: 0.074, w: 0.078, cx: -0.01, col: shirt },
+      // (Clear of the neck all the way round, the head's neck being larger than life.)
+      { y: 1.548, f: 0.069, b: 0.073, w: 0.073, cx: -0.008, col: shirt, dy: (ca) => (ca > 0.35 ? -0.045 * (ca - 0.35) / 0.65 : 0) },
+      { y: 1.5, f: 0.073, b: 0.078, w: 0.08, cx: -0.01, col: shirt, dy: (ca) => (ca > 0.35 ? -0.03 * (ca - 0.35) / 0.65 : 0) },
+      { y: 1.47, f: 0.078, b: 0.082, w: 0.086, cx: -0.01, col: shirt },
     ], 10, 0, rigid(B.torso), { q: 1, ao: 0.1 });
   }
   if (v2 && (o === 'tee' || o === 'hoodie') && !camp) {
@@ -922,9 +962,9 @@ export function buildPerson(L, far = false, crowd = false) {
     const rib = mul(shirt, 0.84);
     loftY(bd, [
       { y: 1.529, f: 0.04, b: 0.04, w: 0.04, cx: -0.002, col: mul(rib, 0.7) },
-      { y: 1.528, f: 0.064, b: 0.069, w: 0.068, cx: -0.004, col: rib },
-      { y: 1.512, f: 0.07, b: 0.074, w: 0.075, cx: -0.006, col: rib },
-      { y: 1.496, f: 0.075, b: 0.079, w: 0.082, cx: -0.008, col: rib },
+      { y: 1.528, f: 0.071, b: 0.076, w: 0.075, cx: -0.004, col: rib },
+      { y: 1.512, f: 0.076, b: 0.08, w: 0.081, cx: -0.006, col: rib },
+      { y: 1.496, f: 0.08, b: 0.084, w: 0.087, cx: -0.008, col: rib },
     ], 12, 0, rigid(B.torso), { q: 1, ao: 0.1 });
   }
   if (o === 'hoodie') {
@@ -938,15 +978,46 @@ export function buildPerson(L, far = false, crowd = false) {
     blob(bd, 0.0, 0.97, 0.175 * hipK + 0.012, 0.05, 0.075, 0.025, lin(0x121214), B.body, { seg: 5, rows: 3, p: 3 });
   }
   if (tie) {
-    // A tie down the shirt front: a flat blade from the collar, a knot on top.
-    const tx = 0.112 + chest + cloth * 0.5 + belly * 0.012;
-    blob(bd, tx, 1.3, 0, 0.007, 0.16, 0.024, tie, B.torso, { seg: 4, rows: 3, p: 2.6, deform: (pt) => { pt.x += (pt.y + 0.16) * 0.06; pt.z *= 0.75 + 0.5 * Math.max(0, 0.6 - (pt.y + 0.16) / 0.32); } });
-    if (!far) blob(bd, tx + 0.024, 1.47, 0, 0.01, 0.016, 0.016, mul(tie, 0.85), B.torso, { seg: 4, rows: 2 });
+    // A tie down the shirt front: a flat blade that lies on the chest's own
+    // surface from the knot under the collar to its point over the belt.
+    const frontX = (y) => {
+      let k = 1;
+      while (k < rings.length - 1 && rings[k].y < y) k++;
+      const lo = rings[k - 1], hi = rings[k], t = Math.max(0, Math.min(1, (y - lo.y) / (hi.y - lo.y)));
+      return lo.cx + lo.f + (hi.cx + hi.f - lo.cx - lo.f) * t;
+    };
+    // [height, half width]: the knot, the neck of the blade, its widest, the point.
+    const blade = far ? [[1.485, 0.012], [1.44, 0.011], [1.2, 0.024], [1.13, 0.002]] : [[1.488, 0.008], [1.478, 0.015], [1.455, 0.009], [1.36, 0.016], [1.24, 0.025], [1.19, 0.026], [1.13, 0.002]];
+    // (A row at every ring of the chest between them, so the chest's curve never comes through the blade.)
+    const at = [];
+    for (let k = 0; k < blade.length - 1; k++) {
+      const [y0, w0] = blade[k], [y1, w1] = blade[k + 1];
+      at.push(blade[k]);
+      if (!far) for (let r = rings.length - 1; r >= 0; r--) if (rings[r].y < y0 - 0.012 && rings[r].y > y1 + 0.012) at.push([rings[r].y, w0 + (w1 - w0) * (y0 - rings[r].y) / (y0 - y1)]);
+    }
+    at.push(blade[blade.length - 1]);
+    const rows = [], centers = [];
+    for (const [y, hw] of at) {
+      const x = frontX(y), c = y > 1.45 ? mul(tie, 0.85) : tie;
+      const P = (dx, z) => ({ x: x + dx, y, z, col: c, occ: 1, b0: y < 1.0 ? B.body : B.torso, b1: 0, w: 0 });
+      rows.push([P(0.009, 0), P(0.003, hw), P(-0.004, 0), P(0.003, -hw)]);
+      centers.push({ x, y, z: 0 });
+    }
+    surface(bd, rows, centers, 0.05);
   }
   const bagCol = L.bagCol != null ? lin(L.bagCol) : accent;
   if (L.bag === 'back') {
     // A small backpack on the shoulders.
-    blob(bd, -0.105 - cloth - 0.06, 1.27, 0, 0.065, 0.16, 0.125 * bw, (nx, ny) => (nx < -0.6 && ny < 0.1 && ny > -0.6 ? mul(bagCol, 0.82) : bagCol), B.torso, { seg: 8, rows: 4, p: 3 });
+    // (A soft box that sits against the back, a front pocket a shade darker.)
+    const bx = -0.1 - cloth - 0.05, bc = (ca, sa, y) => (ca < -0.75 && y < 1.26 && y > 1.14 ? mul(bagCol, 0.8) : bagCol);
+    loftY(bd, [
+      { y: 1.445, f: 0.02, b: 0.02, w: 0.04, cx: bx + 0.02, col: mul(bagCol, 0.9), keep: true },
+      { y: 1.43, f: 0.05, b: 0.05, w: 0.1 * bw, cx: bx + 0.012, col: bagCol },
+      { y: 1.36, f: 0.058, b: 0.06, w: 0.122 * bw, cx: bx, col: bagCol },
+      { y: 1.2, f: 0.058, b: 0.07, w: 0.126 * bw, cx: bx - 0.004, col: bc },
+      { y: 1.125, f: 0.054, b: 0.06, w: 0.116 * bw, cx: bx, col: bc },
+      { y: 1.105, f: 0.02, b: 0.022, w: 0.05, cx: bx, col: mul(bagCol, 0.7), keep: true },
+    ], 8, 0, rigid(B.torso), { p: 3, q: 1, ao: 0.14 });
   }
 
   if (hero && L.chain) {
@@ -1009,11 +1080,22 @@ export function buildPerson(L, far = false, crowd = false) {
       if (glassCol) {
         // Sunglasses: a thin rounded lens over each eye, lighter toward its lower edge, in a frame.
         const frame = F.gold ? lin(0xc9a13c) : lin(0x18181c);
-        blob(bd, at + 0.0075, ey + 0.001, s * 0.0335, 0.0035, 0.0185, 0.0265, frame, B.head, { seg: 10, rows: 2, p: 3.2 });
-        blob(bd, at + 0.009, ey + 0.001, s * 0.0335, 0.003, 0.0165, 0.0245, (nx, ny) => mix(glassCol, lin(0x8fb6c8), ny < 0 ? -ny * 0.35 : 0), B.head, { seg: 10, rows: 3, p: 3.2 });
+        // (Each is a flat disc facing forward, its rim a clean rounded outline: the blob's poles lie front and back.)
+        const flat = turnZ(Math.PI / 2);
+        blob(bd, at + 0.0072, ey + 0.001, s * 0.0335, 0.0185, 0.003, 0.0265, frame, B.head, { seg: 12, rows: 2, p: 2.7, deform: flat });
+        blob(bd, at + 0.009, ey + 0.001, s * 0.0335, 0.0158, 0.003, 0.0238, (nx) => mix(glassCol, lin(0x8fb6c8), Math.max(0, -nx) * 0.3), B.head, { seg: 12, rows: 2, p: 2.7, deform: flat });
         // The arm back to the ear.
-        loop(bd, [[at + 0.006, ey + 0.008, s * 0.058], [H.x + 0.03, ey + 0.009, s * 0.079], [H.x - 0.02, ey + 0.006, s * 0.083]], 0.002, frame, B.head, 4);
+        loop(bd, [[at + 0.006, ey + 0.008, s * 0.058], [H.x + 0.03, ey + 0.009, s * 0.079], [H.x - 0.02, ey + 0.006, s * 0.083]], 0.0028, frame, B.head, 4);
       }
+    }
+    // The mouth: a thin dark line between the lips, turned up a little at its
+    // corners and wrapped round the face (the sculpt's own lips are only a soft tint).
+    {
+      const my = -0.0553 * F.len, jz = 1 - (1 - F.jaw) * 0.55;
+      const lipLine = mul(mix(skin, lin(soft ? 0xc0485a : 0xa84a48), soft ? 0.6 : 0.42), 0.5);
+      blob(bd, H.x + 0.0815, H.y + my, 0, 0.0026, 0.002, 0.0195 * jz, lipLine, B.head, {
+        seg: 6, rows: 2, p: 2, deform: turnZ(Math.PI / 2, (pt) => { const t = pt.z / (0.0195 * jz), q = t * t; pt.y += q * 0.0065; pt.x += q * 0.0014; }),
+      });
     }
     if (glassCol) blob(bd, headFront(H.y + 0.021, 0) + 0.0085, H.y + 0.021, 0, 0.0025, 0.003, 0.011, F.gold ? lin(0xc9a13c) : lin(0x18181c), B.head, { seg: 4, rows: 2 });
   }
@@ -1062,13 +1144,17 @@ export function buildPerson(L, far = false, crowd = false) {
     } else blob(bd, fx(H.y - 0.058, 0) - 0.006, H.y - 0.058, 0, 0.008, 0.007, 0.022, mix(skin, lin(0x8a3a34), 0.35), B.head, { seg: 6, rows: 3 });
   }
   // Long hair down the back (long, or under a sun hat).
+  // (A full, rounded fall that narrows to its ends, locks of it a shade apart: not a flat board.)
+  const lock = (ca, sa) => mul(hair, 0.9 + 0.16 * hash2(Math.round(Math.atan2(sa, ca) * 1.6) * 0.37, 0.71));
   const hairFall = () => loftY(bd, [
-    { y: H.y + 0.06, f: 0.03, b: 0.07, w: 0.085, cx: H.x - 0.05, col: hair },
-    { y: H.y - 0.06, f: 0.035, b: 0.08, w: 0.095, cx: H.x - 0.06, col: hair },
-    { y: H.y - 0.17, f: 0.03, b: 0.06, w: 0.1, cx: H.x - 0.075, col: hair },
-    { y: H.y - 0.25, f: 0.02, b: 0.04, w: 0.09, cx: H.x - 0.085, col: mul(hair, 0.9) },
-    { y: H.y - 0.27, f: 0.005, b: 0.01, w: 0.05, cx: H.x - 0.088, col: mul(hair, 0.8) },
-  ], 10, 0, rigid(B.head), { q: 1 });
+    { y: H.y + 0.075, f: 0.02, b: 0.045, w: 0.045, cx: H.x - 0.045, col: hair }, // (its top starts inside the hair of the crown)
+    { y: H.y + 0.01, f: 0.034, b: 0.074, w: 0.09, cx: H.x - 0.052, col: hair },
+    { y: H.y - 0.07, f: 0.04, b: 0.078, w: 0.099, cx: H.x - 0.06, col: lock },
+    { y: H.y - 0.15, f: 0.042, b: 0.062, w: 0.097, cx: H.x - 0.07, col: lock },
+    { y: H.y - 0.225, f: 0.036, b: 0.054, w: 0.084, cx: H.x - 0.084, col: lock },
+    { y: H.y - 0.275, f: 0.024, b: 0.036, w: 0.058, cx: H.x - 0.088, col: (ca, sa) => mul(lock(ca, sa), 0.9) },
+    { y: H.y - 0.295, f: 0.006, b: 0.01, w: 0.022, cx: H.x - 0.09, col: mul(hair, 0.8) },
+  ], 10, 0, rigid(B.head), { q: 1, p: 2 });
   if (hs === 'quiff') {
     // Faded sides, a textured top swept up and back from the forehead.
     const hi = mix(hair, lin(0x8a5a36), 0.55);
@@ -1147,8 +1233,9 @@ export function buildPerson(L, far = false, crowd = false) {
     const ring = [
       // The deltoid: a round cap that starts under the shoulder line (the
       // chest's own slope from the neck runs over it), fullest a hand below.
-      r(0.034, 0.012, 0.014, 0.012, vestTop, -0.006, { keep: true, dz: -0.03 * side }),
-      r(0.026, 0.032, 0.034, 0.028, vestTop, -0.005, { dz: -0.02 * side }),
+      // (Its closed top lies inside the shoulder: a tip that came through showed as a dark speck.)
+      r(0.03, 0.008, 0.009, 0.008, vestTop, -0.006, { keep: true, dz: -0.05 * side }),
+      r(0.025, 0.032, 0.034, 0.028, vestTop, -0.005, { dz: -0.024 * side }),
       r(0.008, 0.048 + d, 0.05 + d, 0.044 + d, sl, -0.003, { dz: -0.01 * side }),
       r(-0.03, 0.056 + d, 0.058 + d, 0.054 + d, sl, 0, { dz: -0.003 * side }),
       r(-0.085, 0.055 + d, 0.056 + d, 0.055 + d, sl),
