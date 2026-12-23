@@ -1,7 +1,6 @@
 import { _android as android } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { readFile, writeFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { graphicsRun } from './graphics.mjs';
 import { selectSuites, runSuites } from './suites.mjs';
 
@@ -589,9 +588,16 @@ try {
   const marker = '/tmp/play-lab-system-ui-retry';
   const log = await readFile(dir + '/app-log.txt', 'utf8').catch(() => '');
   report.systemUiCrashed = /FATAL EXCEPTION[^\n]*\n[^\n]*Process: com\.android\.systemui\b/.test(log);
-  if (report.systemUiCrashed && report.failures.length && !existsSync(marker)) {
-    await writeFile(marker, '1');
-    console.log('::warning::The emulator system UI crashed during the run; failures not counted this once: ' + JSON.stringify(report.failures).slice(0, 1500));
+  // Never silent: the attempt that follows carries the discarded one's failed checks in its
+  // report, and the job summary names them, so a pattern would still be seen.
+  const earlier = await readFile(marker, 'utf8').then(JSON.parse).catch(() => null);
+  if (earlier) report.discardedAttempt = earlier;
+  if (report.systemUiCrashed && report.failures.length && !earlier) {
+    const note = { reason: 'emulator system UI crashed (com.android.systemui)', failures: report.failures.map(f => String(f).slice(0, 200)) };
+    await writeFile(marker, JSON.stringify(note));
+    const text = `First attempt discarded: the emulator system UI crashed (Android ${report.api}, ${report.profile}). Its failed checks: ${note.failures.join('; ')}`;
+    console.log('::warning::' + text.replace(/\n/g, ' ').slice(0, 1500));
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `\n**${text.replace(/\n/g, ' ')}**\n`).catch(() => {});
     await device?.close();
     process.exit(1);
   }
