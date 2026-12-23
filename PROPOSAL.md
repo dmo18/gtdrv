@@ -1,18 +1,25 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/317
-Reason: Nine redrawn vehicles (PRs 306, 310, 313) and the new dashboard (PR 314) in release 0.58.72
+Review: https://github.com/dmo18/gtdrv/pull/330
+Reason: Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.
 By: dmo18
-From: v0.58.72 d950dc0
+From: v0.58.74 164bf59
 
-Pictures (30):
+Pictures (54):
 - low/cockpit.png
 - low/hud-drive.png
 - low/menu-pause.png
 - low/on-foot.png
 - low/overhead-shadows.png
 - low/pickup-studio-fq.png
+- low/police-night-fq.png
 - low/sports-studio-fq.png
+- low/starter-day-fq.png
+- low/starter-level-near.png
+- low/starter-night-rq.png
+- low/starter-studio-fq.png
+- low/starter-studio-rq.png
+- low/starter-studio-side.png
 - low/street-day.png
 - low/street-night.png
 - low/street-sunset.png
@@ -22,7 +29,15 @@ Pictures (30):
 - normal/on-foot.png
 - normal/overhead-shadows.png
 - normal/pickup-studio-fq.png
+- normal/police-night-fq.png
 - normal/sports-studio-fq.png
+- normal/starter-day-fq.png
+- normal/starter-level-medium.png
+- normal/starter-level-near.png
+- normal/starter-night-rq.png
+- normal/starter-studio-fq.png
+- normal/starter-studio-rq.png
+- normal/starter-studio-side.png
 - normal/street-day.png
 - normal/street-night.png
 - normal/street-sunset.png
@@ -32,7 +47,16 @@ Pictures (30):
 - high/on-foot.png
 - high/overhead-shadows.png
 - high/pickup-studio-fq.png
+- high/police-night-fq.png
 - high/sports-studio-fq.png
+- high/starter-day-fq.png
+- high/starter-level-distant.png
+- high/starter-level-medium.png
+- high/starter-level-near.png
+- high/starter-night-rq.png
+- high/starter-studio-fq.png
+- high/starter-studio-rq.png
+- high/starter-studio-side.png
 - high/street-day.png
 - high/street-night.png
 - high/street-sunset.png
