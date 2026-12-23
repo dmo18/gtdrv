@@ -1057,9 +1057,12 @@ export async function runSuites(ctx, suites, check) {
       await ctx.page.evaluate(installHelpers).catch(() => {});
       if (name === 'cold start reaches first drive' && r && r.data) ctx.state.coldStart = r.data;
       const ms = Date.now() - t0;
-      if (r && r.skip) ctx.results.push({ suite, name, result: 'skipped', reason: r.skip, ms });
+      // The police stars each check leaves behind: a later check can meet a wanted player
+      // (the fuel check's video refill did), and this names the check that raised them.
+      const stars = await ctx.page.evaluate(() => { const g = window.__rw; return g && g.player ? (g.police ? g.police.stars : g.player.wanted) | 0 : null; }).catch(() => null);
+      if (r && r.skip) ctx.results.push({ suite, name, result: 'skipped', reason: r.skip, ms, stars });
       else {
-        ctx.results.push({ suite, name, result: r && r.ok ? 'pass' : 'fail', ms, data: r && r.data, error: r && r.error });
+        ctx.results.push({ suite, name, result: r && r.ok ? 'pass' : 'fail', ms, stars, data: r && r.data, error: r && r.error });
         check(!!(r && r.ok), name);
       }
       console.log('PLAY_LAB_CHECK ' + JSON.stringify(ctx.results.at(-1)).slice(0, 1500));
