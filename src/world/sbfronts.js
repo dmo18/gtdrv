@@ -13,6 +13,8 @@
 import { createRng } from '../core/rng.js';
 import { SB_DISTRICTS } from './sbstyle.js';
 import { BRAND_RENAMES } from './brandnames.js';
+import { frontMatch } from './sbmatch.js';
+import { yearOf, useOf, floorsOf, USE_HOTEL, USE_CONDO, USE_SHOP, USE_FOOD, USE_MIXED } from './buildlook.js';
 
 export const STREET = 'Ocean Drive';
 // 5th Street to 15th Street on the South Beach slice (z south, meters).
@@ -150,7 +152,7 @@ export function planFronts(city, opts = {}) {
     let maxN = -Infinity;
     const reach = (b) => Math.max(dot2(b.x0, b.z0, nx, nz), dot2(b.x1, b.z0, nx, nz), dot2(b.x0, b.z1, nx, nz), dot2(b.x1, b.z1, nx, nz));
     for (const b of boxes) maxN = Math.max(maxN, reach(b));
-    let t0 = Infinity, t1 = -Infinity, h = 0, minReach = maxN, lidar = false, levels = 0;
+    let t0 = Infinity, t1 = -Infinity, h = 0, minReach = maxN, lidar = false, levels = 0, year = 0, use = 0, floorsRec = 0;
     for (const b of boxes) {
       const r = reach(b);
       if (r < maxN - 5) continue;
@@ -160,6 +162,8 @@ export function planFronts(city, opts = {}) {
       // a lidar height is the roof top, parapet and crown included.
       if (b.tags && b.tags.hs) lidar = true;
       if (b.tags && b.tags.lv > levels) levels = b.tags.lv;
+      // The real building (county record, docs/REAL_BUILDINGS.md).
+      if (b.tags) { year = year || yearOf(b.tags); use = use || useOf(b.tags); floorsRec = Math.max(floorsRec, floorsOf(b.tags)); }
       // The box's street-side corners (the two that reach furthest).
       const cs = [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].sort((p, q) => dot2(q[0], q[1], nx, nz) - dot2(p[0], p[1], nx, nz));
       for (let k = 0; k < 2; k++) {
@@ -172,7 +176,7 @@ export function planFronts(city, opts = {}) {
     const curb = roadN - (e.width / 2 + Math.abs(e.off || 0)); // n of the curb line on this side
     const gap = curb - plane;
     if (gap > MAX_GAP || gap < 0.4 || t1 - t0 < MIN_W || h < MIN_H) continue;
-    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
+    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels: levels || floorsRec, year, use, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
   }
   // Nearest to the street first; a front hidden behind another footprint is dropped.
   raw.sort((p, q) => p.gap - q.gap || p.fp - q.fp);
@@ -222,16 +226,18 @@ export function planFronts(city, opts = {}) {
     }
     const roll = rng.next();
     if (!name) {
-      kind = roll < 0.55 ? 'hotel' : roll < 0.85 ? 'cafe' : 'shop';
+      // The real building's use when the county record has one, else a roll.
+      kind = f.use === USE_HOTEL || f.use === USE_CONDO ? 'hotel' : f.use === USE_FOOD || f.use === USE_MIXED ? 'cafe' : f.use === USE_SHOP ? 'shop'
+        : roll < 0.55 ? 'hotel' : roll < 0.85 ? 'cafe' : 'shop';
       for (let tries = 0; tries < 40 && (!name || usedNames.has(name)); tries++) name = inventName(rng, kind);
       if (usedNames.has(name)) name = name + ' ' + (id + 2);
     }
     usedNames.add(name);
     const ox = f.t0 * f.tx + f.plane * f.nx, oz = f.t0 * f.tz + f.plane * f.nz;
-    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar);
+    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar, f.year, frontMatch(f.fp));
     f.h = recipe.h;
     const front = {
-      id: id++, fp: f.fp, name, real, kind, ox, oz, tx: f.tx, tz: f.tz, nx: f.nx, nz: f.nz, w, h: f.h, gap: f.gap, depth: f.depth,
+      id: id++, fp: f.fp, name, real, kind, year: f.year, matched: !!frontMatch(f.fp), ox, oz, tx: f.tx, tz: f.tz, nx: f.nx, nz: f.nz, w, h: f.h, gap: f.gap, depth: f.depth,
       sidewalk: f.sidewalk, boxes: f.boxes, recipe, tables: [],
       door: { x: ox + f.tx * w / 2 + f.nx * 0.6, z: oz + f.tz * w / 2 + f.nz * 0.6 },
     };
@@ -255,25 +261,42 @@ export function planFronts(city, opts = {}) {
 }
 
 /** The recipe of one front from its rng (pure numbers and colors). */
-export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lidar = false) {
+export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lidar = false, year = 0, match = null) {
   // Over the Art Deco strip's height (the oceanfront towers at the north
   // end): streamline only, the one front style of that district.
   let style = h > DECO.maxH ? (rng.chance(0.6) ? 'streamline' : 'streamline') : rng.pick(['stepped', 'stepped', 'streamline', 'streamline', 'mediterranean']);
+  // The real building's era (county record): Mediterranean Revival to
+  // 1929, the two Deco fronts to 1945, plain streamline after.
+  const modern = year >= 1967;
+  if (year > 0 && h <= DECO.maxH) style = year <= 1929 ? 'mediterranean' : year <= 1945 ? (style === 'mediterranean' ? 'stepped' : style) : 'streamline';
+  // A hand-matched front (world/sbmatch.js): the real one's style.
+  if (match && match.style) style = match.style;
   if (!STYLES.includes(style)) style = STYLES[0];
   const parapet = style === 'mediterranean' ? 0.7 : rng.range(1.0, 1.7);
-  const fin = style !== 'mediterranean' && w >= 9 && rng.chance(0.8);
+  const finRoll = style !== 'mediterranean' && w >= 9 && rng.chance(0.8) && !modern;
+  const fin = match && match.fin !== undefined ? match.fin && style !== 'mediterranean' : finRoll;
   // The face's height (`h` of the recipe and the front): the map's
   // height, or under a lidar roof top (the highest point: the parapet, or
   // the fin's crown when the front has one) by what the front adds on top.
-  if (lidar) h = Math.max(MIN_H, Math.round((h - parapet - (fin ? LIDAR_FIN : 0)) * 10) / 10);
+  // (A matched front's height is its roof deck: the parapet's top is the deck.)
+  if (match && match.deck) h = Math.max(MIN_H, Math.floor((match.deck - parapet) * 10) / 10);
+  else if (lidar) h = Math.max(MIN_H, Math.round((h - parapet - (fin ? LIDAR_FIN : 0)) * 10) / 10);
   const gf = Math.min(4.2, Math.max(3.4, h * 0.34));
   // Floors: the map's levels (the ground floor is one) when it has them,
   // else the height over the district's 3.1 m storeys.
-  const floors = Math.max(1, Math.min(12, levels >= 2 && Math.abs(levels - 1 - (h - gf) / 3.1) <= 2 ? levels - 1 : Math.round((h - gf) / FLOOR_H)));
+  // (Levels that would make a storey under 2.6 m or over 4.4 m are not
+  // this face's: a record of the whole parcel, an old tag.)
+  const byHeight = Math.max(1, Math.min(12, Math.round((h - gf) / FLOOR_H)));
+  let floors = levels >= 2 && Math.abs(levels - 1 - (h - gf) / 3.1) <= 2 ? Math.max(1, Math.min(12, levels - 1)) : byHeight;
+  if (floors !== byHeight && ((h - gf) / floors < 2.6 || (h - gf) / floors > 4.4)) floors = byHeight;
+  // A hand-matched front: the real count of storeys seen in its photo
+  // (the ground floor is one), unless the map's height cannot hold them.
+  if (match && match.floors >= 2 && (h - gf) / (match.floors - 1) >= 2.2 && (h - gf) / (match.floors - 1) <= 5.2) floors = match.floors - 1;
   // Bays of the real width; an odd count on a wide face, so the door and
   // the fin take the middle bay of a symmetric front.
   let bays = Math.max(2, Math.min(9, Math.round(w / BAY_W)));
   if (w >= 9 && bays % 2 === 0) bays += w / BAY_W > bays && bays < 9 ? 1 : -1;
+  if (match && match.bays >= 1 && w / match.bays >= 2.2) bays = Math.min(9, match.bays);
   const body = rng.pick(PASTEL);
   let accent = rng.pick(ACCENT), accent2 = rng.pick(ACCENT);
   if (accent2 === accent) accent2 = ACCENT[(ACCENT.indexOf(accent) + 3) % ACCENT.length];
@@ -283,7 +306,7 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lid
   const free = room - porchD;
   const words = name.split(' ');
   const blade = words.reduce((p, q) => (q.length > p.length && q.length <= 10 ? q : p), '');
-  return {
+  const out = {
     h, style, gf, floors, bays, body, trim: rng.pick(TRIM), accent, accent2,
     neon: rng.pick(NEON), neon2: rng.pick(NEON),
     parapet, fin,
@@ -303,7 +326,32 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lid
     tables: kind === 'shop' || free < 2.4 ? 0 : Math.max(0, Math.min(kind === 'cafe' ? 5 : 3, Math.floor((w - 3) / 3.4))),
     umbrella: rng.int(0, UMBRELLA.length - 1), mixUmbrellas: rng.chance(0.3),
   };
+  // A building of this half century: white or cream, no portholes or
+  // glass block, a flat band of eyebrows.
+  if (modern && !match) {
+    out.body = MODERN_BODY[out.winSeed % MODERN_BODY.length];
+    out.portholes = false;
+    out.glassBlock = false;
+    out.rounded = false;
+    out.eyebrows = 'band';
+  }
+  // The hand-matched look over the pick (never the sizes: h, floors, bays
+  // and the porch depth stay what the map and the forecourt give).
+  if (match) {
+    for (const k of MATCH_KEYS) if (match[k] !== undefined) out[k] = match[k];
+    if (match.finScale && out.fin) out.finW = Math.min(4.6, out.finW * match.finScale);
+    if (match.finW && out.fin) out.finW = Math.min(w * 0.4, match.finW);
+    if (out.porch && !porch) out.porch = false; // no room for one
+    if (match.tables !== undefined) out.tables = Math.min(out.tables, match.tables);
+    out.fin = fin;
+    if (out.style === 'mediterranean') { out.rounded = false; out.portholes = false; out.glassBlock = false; }
+  }
+  return out;
 }
+const MODERN_BODY = [0xf2f0e6, 0xfbf8f0, 0xf7f1e3]; // the whites and creams of the district's palette
+const MATCH_KEYS = ['body', 'trim', 'accent', 'accent2', 'neon', 'neon2', 'rounded', 'eyebrows', 'portholes', 'glassBlock', 'stripes', 'porch', 'awnings', 'awning',
+  // The shape of the real front (world/sbmatch.js "Shape keys").
+  'brow', 'panel', 'ground', 'finBody', 'finEdge', 'finUp', 'finAt', 'finCap', 'crown', 'tint', 'pilasters', 'tower', 'center', 'roundSide', 'roundR', 'ribbon'];
 
 // ---- Stroke letters: segments on a 4 by 6 grid (x0, y0, x1, y1 per stroke). ----
 const G = {
@@ -449,13 +497,17 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
 
   const top0 = h + R.parapet; // top of the face
   const d = front.depth;
-  const cr = R.rounded && !far ? Math.min(1.6, w * 0.08) : 0; // rounded corner radius
+  const cr = R.rounded && !far ? (R.roundR ? Math.min(R.roundR, w * 0.3) : Math.min(1.6, w * 0.08)) : 0; // rounded corner radius
+  // One rounded corner only (a matched front on a street corner): the other end stays square.
+  const crL = R.roundSide === 'right' ? 0 : cr, crR = R.roundSide === 'left' ? 0 : cr;
+  const BR = R.brow === undefined ? R.trim : R.brow; // the eyebrows' color
   const seg = detail === 0 ? 2 : 4;
   // ---- The face itself, its returns and its cap. ----
-  face(B, cr, w - cr, 0, top0, 0, R.body);
+  face(B, crL, w - crR, 0, top0, 0, R.body);
   if (cr > 0) {
     // Quarter-round corners: the face turns back into the returns.
     for (const side of [0, 1]) {
+      if ((side === 0 ? crL : crR) === 0) continue;
       for (let k = 0; k < seg; k++) {
         const p0 = (k / seg) * Math.PI / 2, p1 = ((k + 1) / seg) * Math.PI / 2;
         const a0 = cr - Math.sin(p0) * cr, o0 = -cr + Math.cos(p0) * cr, a1 = cr - Math.sin(p1) * cr, o1 = -cr + Math.cos(p1) * cr;
@@ -465,11 +517,11 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       }
     }
   }
-  left(B, 0, -d, -cr, 0, top0, R.body);
-  right(B, w, -d, -cr, 0, top0, R.body);
+  left(B, 0, -d, -crL, 0, top0, R.body);
+  right(B, w, -d, -crR, 0, top0, R.body);
   top(B, 0, w, -d, cr > 0 ? -cr : 0, top0, mix(R.trim, 0x808080, 0.3));
   // Coping line along the top.
-  if (R.style !== 'mediterranean') box(B, cr, w - cr, 0, 0.14, top0 - 0.22, top0 + 0.06, R.trim, true);
+  if (R.style !== 'mediterranean') box(B, crL, w - crR, 0, 0.14, top0 - 0.22, top0 + 0.06, R.trim, true);
   else {
     // Clay tile coping and a small center gable.
     box(B, 0, w, 0, 0.3, top0 - 0.1, top0 + 0.16, 0xb8583a, true);
@@ -482,7 +534,8 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
   }
   // ---- Stepped parapet in the middle (ziggurat). ----
   const mid = w / 2;
-  if (R.style === 'stepped') {
+  const crown = R.crown === undefined ? R.style === 'stepped' : !!R.crown;
+  if (crown) {
     const sw = Math.min(w * 0.5, 9);
     for (let k = 0; k < (far ? 1 : 3); k++) {
       const hw = sw * (0.5 - k * 0.13), y = top0 + k * 0.55;
@@ -491,13 +544,16 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
   }
   const fh = (h - R.gf) / R.floors;
   const bayW = (w - 2 * Math.max(cr, 0.6)) / R.bays, a00 = Math.max(cr, 0.6);
-  const finA0 = mid - R.finW / 2, finA1 = mid + R.finW / 2;
+  const finMid = R.finAt ? Math.max(R.finW / 2 + 0.6, Math.min(w - R.finW / 2 - 0.6, w * R.finAt)) : mid;
+  const finA0 = finMid - R.finW / 2, finA1 = finMid + R.finW / 2;
   const inFin = (a0, a1) => R.fin && a1 > finA0 - 0.1 && a0 < finA1 + 0.1;
   // ---- Upper floors: windows, eyebrows, stripes. ----
   {
     const ribbon = R.ribbon || far;
     for (let f = 0; f < R.floors; f++) {
       const y0 = R.gf + f * fh + fh * 0.28, y1 = R.gf + f * fh + fh * 0.8;
+      // The wall between the windows in its own color (a matched front).
+      if (R.panel !== undefined && !far) face(B, a00, w - a00, y0, y1, 0.025, R.panel);
       if (ribbon) {
         const lit = hash(R.winSeed + f, 77) < R.lit;
         for (const [e0, e1] of R.fin ? [[a00 + 0.4, finA0 - 0.3], [finA1 + 0.3, w - a00 - 0.4]] : [[a00 + 0.4, w - a00 - 0.4]]) {
@@ -531,18 +587,18 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
         }
         if (R.eyebrows === 'each') {
           const e0 = a0 - 0.25, e1 = a1 + 0.25;
-          face(B, e0, e1, y1 + 0.1, y1 + 0.24, 0.6, R.trim);
-          top(B, e0, e1, 0, 0.6, y1 + 0.24, R.trim, 1.05);
-          under(B, e0, e1, 0, 0.6, y1 + 0.1, R.trim, 0.55);
+          face(B, e0, e1, y1 + 0.1, y1 + 0.24, 0.6, BR);
+          top(B, e0, e1, 0, 0.6, y1 + 0.24, BR, 1.05);
+          under(B, e0, e1, 0, 0.6, y1 + 0.1, BR, 0.55);
         }
       }
       if (R.eyebrows === 'band' && !far) {
         // One eyebrow ledge across the floor, wrapping to the corners.
         const y = y1 + 0.1;
-        for (const [e0, e1] of R.fin ? [[cr * 0.4, finA0], [finA1, w - cr * 0.4]] : [[cr * 0.4, w - cr * 0.4]]) {
-          face(B, e0, e1, y, y + 0.14, 0.7, R.trim);
-          top(B, e0, e1, 0, 0.7, y + 0.14, R.trim, 1.05);
-          under(B, e0, e1, 0, 0.7, y, R.trim, 0.55);
+        for (const [e0, e1] of R.fin ? [[crL * 0.4, finA0], [finA1, w - crR * 0.4]] : [[crL * 0.4, w - crR * 0.4]]) {
+          face(B, e0, e1, y, y + 0.14, 0.7, BR);
+          top(B, e0, e1, 0, 0.7, y + 0.14, BR, 1.05);
+          under(B, e0, e1, 0, 0.7, y, BR, 0.55);
           if (detail > 0) {
             // A second, shallower ledge under it in the accent color (layered eyebrows).
             face(B, e0 + 0.15, e1 - 0.15, y - 0.16, y, 0.4, R.accent);
@@ -554,43 +610,76 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     // Racing stripes under the parapet.
     for (let k = 0; k < R.stripes && !far; k++) {
       const y = h - 0.15 + k * 0.3;
-      for (const [e0, e1] of R.fin ? [[cr, finA0], [finA1, w - cr]] : [[cr, w - cr]]) face(B, e0, e1, y, y + 0.14, 0.03, k % 2 ? R.accent2 : R.accent);
+      for (const [e0, e1] of R.fin ? [[crL, finA0], [finA1, w - crR]] : [[crL, w - crR]]) face(B, e0, e1, y, y + 0.14, 0.03, k % 2 ? R.accent2 : R.accent);
     }
     // Color blocking: tinted panels flanking the fin (or the middle bay)
     // from the ground floor to the coping, under the windows and ledges.
-    if (!far && R.style !== 'mediterranean') {
-      const tint = mix(R.body, R.accent, 0.42);
+    if (R.center) {
+      // A matched front's middle bay: its own color from the ground floor
+      // up, standing over the parapet (a raised center, a stepped tower).
+      const c0 = mid - R.center.w / 2, c1 = mid + R.center.w / 2, up = R.center.up || 0;
+      face(B, c0, c1, R.gf, top0 - 0.22, 0.02, R.center.color);
+      if (up > 0) {
+        box(B, c0, c1, -Math.min(d, 2.5), 0.1, top0 - 0.22, top0 + up, R.center.color);
+        if (!far) box(B, c0 - 0.1, c1 + 0.1, 0, 0.2, top0 + up - 0.12, top0 + up + 0.06, R.trim, true);
+      }
+      // Vertical stripes up the middle bay (2 to 4), in the accent color.
+      for (let k = 0; k < (far ? 0 : R.center.stripes || 0); k++) {
+        const a = c0 + ((c1 - c0) * (k + 0.5)) / R.center.stripes;
+        face(B, a - 0.18, a + 0.18, R.gf + 0.2, top0 + up - 0.2, up > 0 ? 0.11 : 0.03, R.accent);
+      }
+    } else if (!far && R.style !== 'mediterranean' && R.tint !== false) {
+      const tint = typeof R.tint === 'number' ? R.tint : mix(R.body, R.accent, 0.42);
       if (R.fin) {
         face(B, finA0 - 1.0, finA0, R.gf, top0 - 0.22, 0.02, tint);
         face(B, finA1, finA1 + 1.0, R.gf, top0 - 0.22, 0.02, tint);
       } else face(B, mid - Math.min(2.2, bayW * 0.7), mid + Math.min(2.2, bayW * 0.7), R.gf, top0 - 0.22, 0.02, tint);
     }
     // Corner pilasters in the accent color.
-    if (!cr && R.style !== 'mediterranean' && !far) {
+    if (!cr && R.style !== 'mediterranean' && !far && R.pilasters !== false) {
       box(B, 0, 0.5, 0, 0.12, R.gf, top0, mix(R.body, R.accent, 0.35));
       box(B, w - 0.5, w, 0, 0.12, R.gf, top0, mix(R.body, R.accent, 0.35));
     }
   }
+  // ---- A matched front's corner tower and ground floor color. ----
+  if (R.tower) {
+    // The end bay in its own color, standing over the parapet as a tower.
+    const tw = Math.min(R.tower.w, w * 0.45), t0 = R.tower.side === 'right' ? w - tw : 0, up = R.tower.up || 0;
+    face(B, t0, t0 + tw, R.gf, top0 - 0.22, 0.02, R.tower.color);
+    if (up > 0) {
+      box(B, t0, t0 + tw, -Math.min(d, tw), 0.1, top0 - 0.22, top0 + up, R.tower.color);
+      if (!far) box(B, t0 - 0.1, t0 + tw + 0.1, 0, 0.2, top0 + up - 0.12, top0 + up + 0.06, R.trim, true);
+    }
+  }
+  if (R.ground !== undefined && !far) face(B, crL, w - crR, 0, R.gf - 0.1, 0.03, R.ground);
   // ---- Center fin with the vertical sign blade. ----
-  const finTop = top0 + (R.fin ? 2.6 : 0);
+  const finTop = top0 + (R.fin ? (R.finUp === undefined ? 2.6 : R.finUp) : 0);
+  const FB = R.finBody === undefined ? R.trim : R.finBody;
   if (R.fin) {
-    box(B, finA0, finA1, -0.4, 0.45, R.gf, finTop, R.trim);
-    if (!far) {
-      box(B, mid - R.finW * 0.28, mid + R.finW * 0.28, -0.3, 0.55, finTop, finTop + 1.1, R.accent);
+    box(B, finA0, finA1, -0.4, 0.45, R.gf, finTop, FB);
+    // Pylons either side of the fin, a step lower (a matched front).
+    if (R.finEdge !== undefined) {
+      box(B, finA0 - 0.7, finA0, -0.3, 0.3, R.gf, finTop - 1.2, R.finEdge);
+      box(B, finA1, finA1 + 0.7, -0.3, 0.3, R.gf, finTop - 1.2, R.finEdge);
+    }
+    if (!far && R.finCap !== false) {
+      box(B, finMid - R.finW * 0.28, finMid + R.finW * 0.28, -0.3, 0.55, finTop, finTop + 1.1, R.accent);
       if (detail > 0) {
         // A stepped cap and a spire on the fin.
-        box(B, mid - R.finW * 0.16, mid + R.finW * 0.16, -0.2, 0.4, finTop + 1.1, finTop + 1.5, R.trim);
-        box(B, mid - 0.06, mid + 0.06, 0.04, 0.16, finTop + 1.5, finTop + 3.1, R.trim);
-        box(B, mid - 0.16, mid + 0.16, -0.06, 0.26, finTop + 2.2, finTop + 2.5, R.accent2);
+        box(B, finMid - R.finW * 0.16, finMid + R.finW * 0.16, -0.2, 0.4, finTop + 1.1, finTop + 1.5, R.trim);
+        box(B, finMid - 0.06, finMid + 0.06, 0.04, 0.16, finTop + 1.5, finTop + 3.1, R.trim);
+        box(B, finMid - 0.16, finMid + 0.16, -0.06, 0.26, finTop + 2.2, finTop + 2.5, R.accent2);
       }
+    }
+    if (!far) {
       // Glass block strip or accent stripes up the fin.
       if (R.glassBlock) {
-        const g0 = mid - R.finW * 0.3, g1 = mid + R.finW * 0.3, gy0 = R.gf + 0.6, gy1 = h - 0.4;
+        const g0 = finMid - R.finW * 0.3, g1 = finMid + R.finW * 0.3, gy0 = R.gf + 0.6, gy1 = h - 0.4;
         if (!R.blade) {
           face(W, g0, g1, gy0, gy1, 0.47, 0xc8f0e8);
           const rows = Math.min(10, Math.max(3, Math.round((gy1 - gy0) / 0.8)));
           if (detail > 0) for (let k = 1; k < rows; k++) face(B, g0, g1, gy0 + ((gy1 - gy0) * k) / rows - 0.03, gy0 + ((gy1 - gy0) * k) / rows + 0.03, 0.49, R.trim, 0.9);
-          if (detail > 0) face(B, mid - 0.03, mid + 0.03, gy0, gy1, 0.49, R.trim, 0.9);
+          if (detail > 0) face(B, finMid - 0.03, finMid + 0.03, gy0, gy1, 0.49, R.trim, 0.9);
         }
       } else {
         face(B, finA0 + 0.12, finA0 + 0.3, R.gf + 0.4, finTop - 0.3, 0.47, R.accent);
@@ -601,7 +690,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       // The blade: the name stacked down the fin.
       const avail = finTop - 0.5 - (R.gf + 0.8);
       const lh = Math.min(R.finW * 0.5 * 1.5, avail / (R.blade.length * 1.27));
-      text(N, R.blade, mid, finTop - 0.4, lh, 0.5, R.neon, true);
+      text(N, R.blade, finMid, finTop - 0.4, lh, 0.5, R.neon, true);
       if (detail > 0) {
         stroke(N, finA0 + 0.08, R.gf + 0.5, finA0 + 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
         stroke(N, finA1 - 0.08, R.gf + 0.5, finA1 - 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
@@ -711,7 +800,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
         tube(N, cr + 0.1, R.gf + 0.1, cr + 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
         tube(N, w - cr - 0.1, R.gf + 0.1, w - cr - 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
       }
-      if (R.style === 'stepped') {
+      if (crown) {
         // Each step of the ziggurat crown traced in the second color.
         const sw = Math.min(w * 0.5, 9);
         for (let k = 0; k < 3; k++) {

@@ -30,6 +30,7 @@ import { hubColumns } from '../core/menuhub.js';
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 const HEIGHT_CREDIT = 'Building heights and missing outlines: Miami-Dade County (public record); Overture Maps Foundation (USGS lidar, public domain; Microsoft ML Buildings, ODbL)';
+const RECORD_CREDIT = 'Building types, years, roofs and shapes: Miami-Dade County property records and 3D building model (public records)';
 
 const CSS = `
 /* 0.16.1 redo: one token set (core/uikit.js, ui/tokens.js). Text 16 px or more, targets 48 px or more,
@@ -1478,6 +1479,9 @@ export function createMenu(root, game, economy) {
     const hcredit = h('p', 'rw-menu-dim', HEIGHT_CREDIT);
     hcredit.dataset.role = 'height-credit';
     body.appendChild(hcredit);
+    const rcredit = h('p', 'rw-menu-dim', RECORD_CREDIT);
+    rcredit.dataset.role = 'record-credit';
+    body.appendChild(rcredit);
     const ver = h('p', 'rw-menu-dim', 'Palmjacked ' + version);
     ver.dataset.role = 'version';
     body.appendChild(ver);

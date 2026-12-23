@@ -91,7 +91,8 @@ test('the Ocean Drive fronts: style, wall and neon colors from the table row of 
     by[id] = (by[id] || 0) + 1;
     assert.ok(D.fronts, `${f.name}: ${id} takes no deco front`);
     assert.ok(D.fronts.includes(f.recipe.style), `${f.name}: ${f.recipe.style} in ${id}`);
-    assert.ok(SB_DISTRICTS.oceandrive.palette.includes(f.recipe.body), f.name);
+    // (A hand-matched front wears the real building's wall color, world/sbmatch.js.)
+    assert.ok(f.matched || SB_DISTRICTS.oceandrive.palette.includes(f.recipe.body), f.name);
     assert.ok(SB_DISTRICTS.oceandrive.neon.includes(f.recipe.neon) && SB_DISTRICTS.oceandrive.neon.includes(f.recipe.neon2), f.name);
   }
   assert.ok(by.oceandrive >= 35, JSON.stringify(by));

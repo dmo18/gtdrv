@@ -26,6 +26,8 @@ import { applyStreetKit } from './sbkit.js';
 import { lazyField } from './lazy.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_SEED } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
+import { REAL_STEPS } from './sbsteps.gen.js';
+import { deckOf } from './sbmatch.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -902,6 +904,17 @@ function stepCells(LV, cells, cw, ch, k) {
 }
 // The look of a part: its own tags over its building's (the building's
 // roof shape and guessed-height flag stay with the outline).
+// The rows of world/sbsteps.gen.js as building parts ({ h, p }): the
+// outline itself at the base height, then one rectangle a box, outlines
+// delta-encoded in decimeters as the map file's.
+function stepParts(row, outline) {
+  const parts = [{ h: row[0] / 10, p: outline }];
+  for (let k = 1; k + 4 < row.length; k += 5) {
+    const x0 = row[k + 1], z0 = row[k + 2], x1 = row[k + 3], z1 = row[k + 4];
+    parts.push({ h: row[k] / 10, p: [x0, z0, x1 - x0, 0, 0, z1 - z0, x0 - x1, 0] });
+  }
+  return parts;
+}
 function partTags(owner, own) {
   if (!owner) return own || null;
   const o = {};
@@ -3754,8 +3767,13 @@ export function createMiamiCity(data, opts = {}) {
       const id = srcIds ? srcIds[fp] : fp;
       const kindTag = b.kind || '';
       const tags = b.t || null;
-      const h = footprintHeight(b);
-      const parts = partsBy.get(id);
+      // (A front matched to its photo stops at its roof deck, world/sbmatch.js.)
+      const h = deckOf(id) || footprintHeight(b);
+      // The map's own building parts, else the real height steps of the
+      // county's 3D model (world/sbsteps.gen.js): the outline at the base
+      // height and a box a taller step, as parts.
+      let parts = partsBy.get(id);
+      if (!parts) { const rs = REAL_STEPS.get(id); if (rs) parts = stepParts(rs, b.p); }
       if (parts && partsShape(parts, h)) {
         // (Each part decoded once, for the cover and the cut.)
         const pps = parts.map(decodeP);
