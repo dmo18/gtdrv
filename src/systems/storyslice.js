@@ -34,6 +34,8 @@ const GIFT_SPEED = 4, GIFT_WAIT = 12; // m/s, s: the welcome gift's line (stepGi
 const STEP = 1 / 60;
 const TANGERINE = 0xff9a3c;
 const DROPS = A2_DROPS.map((d) => d.lost);
+const LAP_KEYS = ['lap1', 'lap2', 'lap3', 'again'];
+const LAP_CLEAR = 'Lost them! Finish the lap';
 
 export function createStorySlice(game) {
   const story = game.story;
@@ -206,7 +208,7 @@ export function createStorySlice(game) {
       starSeen = false; hid = false; copSent = false; raiseHeat(1); toast(ODA.star);
       if (game.quietUntil > 0) game.quietUntil = 0;
     } else if (s.key === 'lap2') toast(ODA.weave);
-    else if (s.key === 'lap3') toast(ODA.lap);
+    else if (s.key === 'lap3') { const h = heatOf(); toast(starSeen && h && h.level === 0 ? ODA.clear : ODA.lap); }
     else if (s.key === 'again') toast(ODA.again);
     else if (s.key === 'star') {
       // After the lap the star is already up (or already lost: the stage ends at once).
@@ -346,6 +348,12 @@ export function createStorySlice(game) {
         driven += Math.hypot(p.x - lastX, p.z - lastZ);
         lastX = p.x; lastZ = p.z;
         snaps[id](g, W, run, s);
+      },
+      // The lap's line follows the star: no "Cops!" once they are lost (the lap is still driven to its end).
+      line(s) {
+        if (id !== 'A1' || !starSeen || !LAP_KEYS.includes(s.key)) return '';
+        const h = heatOf();
+        return h && h.level === 0 ? LAP_CLEAR : '';
       },
       enter(g, run, index, retry) {
         mine = id;

@@ -9,6 +9,8 @@ import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from
 import { migrateMapChoice, loadProgress, saveProgress } from './core/save.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
 import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, distrustLow, NORMAL } from './core/qualitybench.js';
+import { writeResumeNote, takeResumeNote, askRemade } from './core/resumenote.js';
+import { nativeBridge } from './ui/fileout.js';
 import { setPaintQuality } from './render/vehiclemats.js';
 import { setTextureCap } from './render/textures.js';
 import { startBaseTextures } from './render/texload.js';
@@ -71,10 +73,27 @@ function markRunning() {
   }
 }
 
+// Play has begun on this map id (null while the title shows). A page that
+// leaves in play says so (core/resumenote.js): if Android made the screen
+// again, the next page carries on from the saved place instead of the title.
+let playingMap = null;
+const noteLeaving = () => {
+  if (playingMap === null) return;
+  try {
+    writeResumeNote(localStorage, playingMap);
+  } catch {
+    // no storage: the next start shows the title
+  }
+};
+window.addEventListener('pagehide', noteLeaving);
+document.addEventListener('visibilitychange', () => { if (document.hidden) noteLeaving(); });
+document.addEventListener('freeze', noteLeaving);
+
 function start(game, blend) {
   // Leave unfinished models to the systems' incremental warmers.
   const tPlay = performance.now();
   title.hide();
+  playingMap = (game.city && (game.city.mapId || game.city.map)) || 'island';
   // Play begins: from here the place is autosaved again.
   game.session.hold(false);
   game.resize();
@@ -307,6 +326,8 @@ const update = registerServiceWorker();
 
 async function startUp() {
   title.setProgress('Loading the map', 1);
+  // Asked now, read when the title would show: did Android make this screen again?
+  const remade = askRemade(nativeBridge(window));
   // The base textures of a real map are painted in a worker while the
   // city loads and builds (render/texload.js); Low caps them at half size.
   let lowBoot = false;
@@ -466,7 +487,7 @@ async function startUp() {
   // Continue, and the arrival after travel (a fresh page in the target
   // region: no tap, so no full screen). `link`: the pad the player came
   // through, for the exact arrival pose.
-  async function continueGame(tapped, link, traveled = false) {
+  async function continueGame(tapped, link, traveled = false, pauseOnArrival = false) {
     game.audio.unlock();
     if (tapped) {
       // Never wait on the browser: a promise that does not settle moves on after 1.5 s.
@@ -492,6 +513,11 @@ async function startUp() {
     start(game);
     if (!ok && game.hud && game.hud.toast) game.hud.toast(link ? 'Arrived at the start place' : 'Could not restore your place', 3);
     await arrivalDrawn(game);
+    // The player did not ask for this start: the game waits for them in the pause menu.
+    if (pauseOnArrival && !game.paused) {
+      game.paused = true;
+      game.events.emit('pause', true);
+    }
     await veil.to(0);
     veil.remove();
   }
@@ -503,7 +529,20 @@ async function startUp() {
   } catch {
     note = null;
   }
+  // Android made the screen again while the player was in play (a theme
+  // change, memory taken in the background): back to the saved place, paused,
+  // not the title. Never without a saved place, and never in a browser.
+  let left;
+  try {
+    left = takeResumeNote(localStorage, mapId);
+  } catch {
+    left = false;
+  }
   if (note && !autostart) continueGame(false, note.link, true);
+  else if (left && !autostart && game.session.canContinue() && (await remade)) {
+    game.resumedAfterRemake = true;
+    await continueGame(false, null, false, true);
+  }
   if (autostart) start(game);
 }
 async function startCloud(game) {

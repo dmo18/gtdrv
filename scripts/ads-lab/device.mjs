@@ -34,11 +34,25 @@ function closeAd() {
 
 try {
   const [device] = await android.devices();
-  const page = await (await device.webView({ pkg: PKG, timeout: 40000 })).page();
+  // Android can throw the first activity away at launch and make it again (Android 13: the
+  // Play Lab's double start). MainActivity then destroys the first WebView, and a lab attached
+  // to it lost its page ("Target page, context or browser has been closed"). Attach again, to
+  // the WebView on screen; a page that closes once play began is still a failure.
+  let page = null;
+  for (let tries = 1; ; tries++) {
+    try {
+      page = await (await device.webView({ pkg: PKG, timeout: 40000 })).page();
+      await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
+      await page.evaluate(() => document.querySelector('#play').click());
+      await page.waitForFunction(() => window.__rw.player.vehicle && window.__rw.loop.running, null, { timeout: 120000, polling: 1000 });
+      break;
+    } catch (e) {
+      if (tries >= 3 || !/has been closed/.test(String(e && e.message))) throw e;
+      report.notes.reattached = tries;
+      await sleep(3000);
+    }
+  }
   page.on('pageerror', (e) => check(false, 'page error: ' + e.message));
-  await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
-  await page.evaluate(() => document.querySelector('#play').click());
-  await page.waitForFunction(() => window.__rw.player.vehicle && window.__rw.loop.running, null, { timeout: 120000, polling: 1000 });
   check(await page.evaluate(() => window.__rw.ads.ready), 'the app carries the ads plugin');
   // The real button in the real pause menu; the outcome of the ledger is read from the save.
   const ask = () => page.evaluate(() => {

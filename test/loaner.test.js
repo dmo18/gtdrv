@@ -47,15 +47,15 @@ test('test drive offers: free first, then a video or points, never for owned or 
 });
 
 test('hostile test drive records read as fresh', () => {
-  assert.deepEqual(sanitizeTestDrives(null), { free: [], opened: false });
-  assert.deepEqual(sanitizeTestDrives({ free: 'x', opened: true }), { free: [], opened: true });
-  assert.deepEqual(sanitizeTestDrives({ free: ['sports', 'sports', 7, 'x'.repeat(99), 'compact'], opened: 1 }), { free: ['sports', 'compact'], opened: false });
-  assert.deepEqual(sanitizeTestDrives({ free: ['sports', 'nope'] }, ['sports']), { free: ['sports'], opened: false });
+  assert.deepEqual(sanitizeTestDrives(null), { free: [], opened: false, kept: '' });
+  assert.deepEqual(sanitizeTestDrives({ free: 'x', opened: true }), { free: [], opened: true, kept: '' });
+  assert.deepEqual(sanitizeTestDrives({ free: ['sports', 'sports', 7, 'x'.repeat(99), 'compact'], opened: 1 }), { free: ['sports', 'compact'], opened: false, kept: '' });
+  assert.deepEqual(sanitizeTestDrives({ free: ['sports', 'nope'] }, ['sports']), { free: ['sports'], opened: false, kept: '' });
   const p = defaultProgress();
   p.testdrive.free.push('sports');
   p.testdrive.opened = true;
-  assert.deepEqual(sanitizeProgress(JSON.parse(JSON.stringify(p))).testdrive, { free: ['sports'], opened: true });
-  assert.deepEqual(sanitizeProgress({}).testdrive, { free: [], opened: false });
+  assert.deepEqual(sanitizeProgress(JSON.parse(JSON.stringify(p))).testdrive, { free: ['sports'], opened: true, kept: '' });
+  assert.deepEqual(sanitizeProgress({}).testdrive, { free: [], opened: false, kept: '' });
 });
 
 test('a test drive warns, then asks to pull over, and ends only at a standstill', () => {
@@ -293,6 +293,10 @@ test('test drives: the first is free, then points, and the player own car is bro
   assert.equal(sys.offer('sports').mode, TEST_FREE);
   assert.equal(await sys.pay('sports'), TEST_OK);
   assert.equal(game.wallet.points, 100);
+  // The app closed before the drive began: the save holds it, so a reload does not ask for the points again.
+  assert.equal(game.progress.testdrive.kept, 'sports');
+  assert.equal(sanitizeTestDrives(JSON.parse(JSON.stringify(game.progress.testdrive))).kept, 'sports');
+  assert.equal(sanitizeTestDrives({ free: [], kept: 'nope' }, ['sports']).kept, '');
   // Stepping out hands it back.
   const again = sys.begin('sports', 0, 50, 60, 1);
   game.exitVehicle();

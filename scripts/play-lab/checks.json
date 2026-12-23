@@ -49,6 +49,7 @@
       "offline cold start loads every asset locally",
       "save and restart restores place, points, cars and fuel",
       "backgrounding and resuming keeps the same session",
+      "a screen Android makes again mid-game comes back in place, paused",
       "portrait rotation keeps the landscape game",
       "Android Back keeps progress and does not crash",
       "testing profile keeps its own storage and leaves the normal save intact",

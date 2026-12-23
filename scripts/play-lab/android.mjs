@@ -382,6 +382,27 @@ try {
       adb('shell', 'am', 'force-stop', pkg);
       return relaunch(true);
     },
+    // Android takes the waiting app's memory and makes its screen again on return (the same
+    // path as a screen remade by a wallpaper color change): HOME, kill the cached process
+    // (not force-stop, which also throws the saved screen state away), start again.
+    async remake() {
+      await watchLifecycle(page);
+      const pid0 = pidof();
+      adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
+      await sleep(7000); // the page saves on its way out; let the WebView commit local storage
+      let pid1 = pid0;
+      for (let i = 0; i < 10 && pid1 === pid0; i++) {
+        adb('shell', 'am', 'kill', pkg);
+        await sleep(1000);
+        pid1 = pidof();
+      }
+      const killed = !!pid0 && pid1 !== pid0;
+      adb('shell', 'am', 'start', '-W', '-n', activity);
+      if (killed) await attach();
+      else await sleep(3000);
+      clearAnr();
+      return { page, killed };
+    },
     async background(ms) {
       await watchLifecycle(page);
       const pid0 = pidof();
