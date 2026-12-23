@@ -247,6 +247,11 @@ Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compac
 geometry, traffic LOD packs, Android pause, Low look pass, pop-free road
 detail, start time and window glass, car shadows).
 
+- Paced frames are never judged (owner 2026-12-23, S24 Ultra "starts on low resolution"): the title
+  draws 30 pictures a second on purpose, so `graphics.js` feeds the adaptive resolution nothing
+  behind the title or in the first 4 s of play, and the first-run probe picks Low only on a slow
+  median (`qualitybench.js`). A new web version is taken behind the loading bar or at the next
+  launch, never once the game is on screen (`pwa.js watchForUpdate`).
 - Body kits: anything fitted to a car body must skip its contact shadow and refit per geometry
   (`src/render/kitfit.js`; ENGINEERING_NOTES).
 

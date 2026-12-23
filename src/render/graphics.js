@@ -178,7 +178,11 @@ vec3 CustomToneMapping( vec3 color ) {
 
 // The adaptive resolution's good level, per device: "scale@cap" under
 // its own key (a per-device convenience, never part of the save).
-const RES_KEY = 'rustwater.res';
+// (res2: levels kept under the first key were found while the title's
+// 30 pictures a second were still judged as load, see START_GRACE_S; they
+// are not read again.)
+const RES_KEY = 'rustwater.res2';
+const START_GRACE_S = 4;
 function loadRes(max) {
   try {
     const m = /^(\d(?:\.\d+)?)@(\d(?:\.\d+)?)$/.exec(window.localStorage.getItem(RES_KEY) || '');
@@ -1055,6 +1059,7 @@ export function createGraphics(game) {
   const saved = loadRes(resMax);
   res = createAdaptiveRes({ max: resMax, min: floorFor(dpr0), start: saved || resMax, firstWait: saved && saved < resMax ? 10 : 0 });
   let resApplied = res.scale, resSaved = saved, resSavedMax = resMax;
+  let playT = 0; // seconds of play since the title (START_GRACE_S)
   let heldRatio = 0; // the replay's ratio while it plays (holdRatio), 0: none
 
   // ---- lost WebGL context ----
@@ -1350,7 +1355,20 @@ export function createGraphics(game) {
       // or slow, they go ahead. Steps down never wait.
       const drv = game.player && game.player.vehicle;
       res.holdUp(!!drv && Math.abs(drv.speed || 0) > HOLD_UP_MPS);
-      if (sys.adaptive && !(heldRatio > 0) && (res.update(dt, lastWork) !== resApplied || pressureChanged) && game.resize) {
+      // The title draws 30 pictures a second on purpose (game.js TITLE_FPS),
+      // and the start of play uploads textures and meets shaders for the
+      // first time: neither says anything about the pixels. Until 0.58.78
+      // those 33 ms title frames were judged as a phone that cannot hold 60:
+      // in the 26 s a player needs to read the title the pixel ratio walked
+      // from 2.25 down to the floor and then the detail was shed to the Low
+      // tier, so the owner's Galaxy S24 Ultra began every game soft and on
+      // Low. Now nothing is judged behind the title or in the first
+      // START_GRACE_S seconds of play.
+      const tc = game.titleCam;
+      if (tc && tc.state === 'title') playT = 0;
+      else if (playT < START_GRACE_S) playT += dt > 0 && dt < 0.25 ? dt : 0;
+      const judged = playT >= START_GRACE_S || !tc;
+      if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
       }
