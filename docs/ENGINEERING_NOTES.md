@@ -138,3 +138,53 @@ a long faint tail, same triangle count. Check with `scripts/shadow-shots.mjs`
 - `scripts/` labs and audits; `scripts/play-lab/` QA driver and Android lab.
 - Docs: `PLAN.md`, `STATUS.md` (huge: search, never read whole),
   `RELEASE.md`, `PERF.md`, `ANDROID.md`, `VEHICLE-V6.md`, `AUDIO.md`, `UI.md`.
+
+## Moved from project memory (2026-12-23)
+
+Entries moved out of `docs/PROJECT_MEMORY.md` to keep it short; the text is unchanged.
+
+### Vehicle generators (cage and trimmed-surface)
+
+- [fact] Cage generator (Blender, `scripts/blender-kit/cage.py`, designs in
+  `cage_designs.json`, lab `tallgrass-lab.yml`): one SUV section template per
+  car; good for SUV, crossover, sedan, midsize, convertible, taxi, not for
+  categories that need their own construction. Lamp housings stop where the
+  nose turns away (`_clip`). D approved its Tallgrass, Sandpiper, Brigham
+  (2026-12-22); spec height also drives handling (`tallK`), camera and dash.
+- [fact] Trimmed-surface generator (`scripts/blender-kit/coupe.py`, one dict
+  per car in `coupe_designs.py`, lab `coupe-lab.yml`): each car from its own
+  plan, section and roof curves; lamps and windows cut as outlines, no
+  booleans. D approved its Kestrel, Redtail and (second drawing, a rounder
+  fastback; the flat-nosed three-box was "ugly") Marlow, 2026-12-22. Keep bodies
+  widest at the shoulder line or the fender shadow goes blocky in the game.
+
+### Smoke 80 m/s street check
+
+- [fact] Smoke's 80 m/s street check (`scripts/play-lab/graphics.mjs`) counts
+  work, not time, and starts each of its four drives cold (`stream.cold()`,
+  four start tiles, the car standing 0, 20, 30, 60 frames first): the same
+  numbers on every machine. Its old one-in-three failure was a half-built
+  side tile finished before the street ahead; the streamer now sets that
+  tile aside (`parked`, `test/streamroad.test.js`). Passes at 0.01 ms a
+  clock reading, fails from 0.015: little headroom, so a real slowdown shows.
+
+### Player looks and wardrobe
+
+- [fact] Player looks (2026-12-22, D: "change/skin ur character (more videos/ads)"): `core/charlook.js`
+  (hair, build, skin as `wallet.body`; free), `core/wardrobe.js` + `ui/wardrobe.js` (the Seagrape Threads
+  screen). Every sold outfit and dyed hair color is in `VIDEO_KEYS`; story outfits never. Skin tone is
+  on (`BODY_SKIN_READY`, 8 tones; the hero head follows `look.skin`). Streetwear outfits are drawn by
+  `render/persongear.js` through `setPersonGear` (prints, hats, shades; near body only, far budget 900).
+
+### Glitch Lab
+
+- [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`): title pacing,
+  starter paint and glass, level-switch pop and shade, road pop; its title
+  limit is 150 ms at 4x CPU. Detail, Low car glass and bank-sound jobs:
+  ENGINEERING_NOTES.
+
+### Body kits
+
+- Body kits (2026-12-22): a car's body geometry also holds its road contact shadow (`CLS.SHADOW`) and changes
+  while driven (traffic level, full model). Anything fitted to a body must skip the shadow and refit per
+  geometry: `src/render/kitfit.js` (outline maps, parts cut to the body), `test/kitfit.test.js`.

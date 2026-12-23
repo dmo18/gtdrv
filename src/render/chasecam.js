@@ -25,7 +25,11 @@ const MODES = {
   // and 7.5 m back, a view from a first-floor window; now 2.9 m up and 6.4 m back, so the
   // road passes under the bottom edge a quarter faster at the same speed (SPEED_FOV adds the rest).
   car: { dist: 6.4, height: 1.7, lookHeight: 0.7, lookAhead: 4, baseFov: 62, follow: 12, turn: 1, pitchShare: 0, rollShare: 0 },
-  foot: { dist: 5.6, height: 2.5, lookHeight: 1.15, lookAhead: 0.4, baseFov: 60, follow: 12, turn: 1, pitchShare: 0, rollShare: 0 },
+  // Foot (view audit, 2026-12-22): the eye was 4 m up looking over the walker's head, so the body was a
+  // fifth of the frame at its bottom edge, under the objective line. Now 2.7 m up, 5 m back, looking at
+  // the head: the body fills the frame from the middle to four fifths down (heights are above the
+  // target's 1.5 m, game.js).
+  foot: { dist: 5.0, height: 1.2, lookHeight: 0.25, lookAhead: 0.4, baseFov: 60, follow: 12, turn: 1, pitchShare: 0, rollShare: 0 },
   boat: { dist: 10.5, height: 3.6, lookHeight: 1.4, lookAhead: 5, baseFov: 62, follow: 10, turn: 0.8, pitchShare: 0, rollShare: 0 },
   plane: { dist: 16, height: 3.8, lookHeight: 1.8, lookAhead: 12, baseFov: 64, follow: 18, turn: 1, pitchShare: 0.55, rollShare: 0.22 },
   heli: { dist: 15, height: 6.5, lookHeight: 1.8, lookAhead: 3, baseFov: 62, follow: 6, turn: 0.55, pitchShare: 0, rollShare: 0.1 },
@@ -62,23 +66,26 @@ const VIEWS = {
   ],
   foot: [
     { name: 'Chase' },
-    { name: 'Close', dist: 2.8, height: 1.7, lookHeight: 1.4, lookAhead: 0.4 },
+    // Close was 3.2 m up at 2.8 m: only the top of the head showed. Now just above the head, from the knees up.
+    { name: 'Close', dist: 2.6, height: 0.35, lookHeight: 0.1, lookAhead: 0.4 },
     { name: 'Eye', first: true, fp: 'eye', dist: -1, fovH: 90, near: 0.1 },
   ],
   boat: [
     { name: 'Chase' },
     { name: 'Far chase', dist: 18, height: 6.5, lookHeight: 1.2, lookAhead: 8, baseFov: 66 },
-    { name: 'Bow', first: true, dist: -2.4, height: -0.1, lookHeight: -0.2, lookAhead: 40, baseFov: 60, follow: 30, turn: 1.6 },
+    // `nose` (view audit, 2026-12-22): the point comes from the craft's own size (nosePoint), not one
+    // fixed 2.4 m ahead of the middle, which was inside the cabin of the 9 m fisher and the 14 m yacht.
+    { name: 'Bow', first: true, nose: 'bow', dist: -2.4, height: -0.1, lookHeight: -0.2, lookAhead: 40, baseFov: 60, follow: 30, turn: 1.6 },
   ],
   plane: [
     { name: 'Chase' },
     { name: 'Far chase', dist: 28, height: 7, lookHeight: 1.8, lookAhead: 20, baseFov: 66 },
-    { name: 'Cockpit', first: true, dist: -1.4, height: 0.5, lookHeight: 0.4, lookAhead: 60, baseFov: 62, follow: 40, turn: 1.2, pitchShare: 0.9, rollShare: 0.8 },
+    { name: 'Cockpit', first: true, nose: 'plane', dist: -1.4, height: 0.5, lookHeight: 0.4, lookAhead: 60, baseFov: 62, follow: 40, turn: 1.2, pitchShare: 0.9, rollShare: 0.8 },
   ],
   heli: [
     { name: 'Chase' },
     { name: 'Far chase', dist: 26, height: 10, lookHeight: 2, lookAhead: 6, baseFov: 66 },
-    { name: 'Cockpit', first: true, dist: -1.8, height: 0.7, lookHeight: 0.3, lookAhead: 50, baseFov: 62, follow: 30, turn: 0.9, rollShare: 0.5 },
+    { name: 'Cockpit', first: true, nose: 'heli', dist: -1.8, height: 0.7, lookHeight: 0.3, lookAhead: 50, baseFov: 62, follow: 30, turn: 1.2, rollShare: 0.5 },
   ],
   tank: [
     { name: 'Chase' },
@@ -126,6 +133,18 @@ export function bumperPoint(spec, body) {
     if (body.boundingBox && Number.isFinite(body.boundingBox.max.x)) front = body.boundingBox.max.x;
   }
   return { x: front + 0.08, y: clamp((spec.height || 1.45) * 0.36, 0.42, 0.9), z: 0 };
+}
+// The forward views of a boat or aircraft (Bow, Cockpit): how far ahead of the craft's middle (m) and
+// how high above its `y` the camera sits, from the craft's size. Writes out.ahead / out.up; returns
+// false (the view's own fixed numbers stay) without a spec.
+//   bow:   just past the stem, at deck height (1 m on a runabout, 2 m on the yacht)
+//   plane: just past the nose, on the thrust line
+//   heli:  at the windshield (the length counts the tail boom: the cabin's front is about a quarter of it ahead)
+export function nosePoint(kind, spec, out) {
+  if (!spec || !(spec.length > 0)) return false;
+  const h = spec.height > 0 ? spec.height : 1.5;
+  if (kind === 'bow') { out.ahead = spec.length / 2 + 0.15; out.up = clamp(0.6 + 0.3 * h, 0.9, 2.0); } else if (kind === 'plane') { out.ahead = spec.length / 2 + 0.2; out.up = clamp(0.5 * h, 1.0, 2.2); } else if (kind === 'heli') { out.ahead = Math.max(1.8, 0.24 * spec.length); out.up = clamp(0.62 * h, 1.6, 2.8); } else return false;
+  return true;
 }
 const smooth01 = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // Car weight (docs/REVAMP.md 6.3), the same in both handling modes: the
@@ -216,6 +235,7 @@ export function createChaseCamera(camera) {
       fp.att = null;
     }
   }
+  const nose = { ahead: 0, up: 0 };
   const baseNear = camera.near || 0.5;
   let wantNear = baseNear;
   // First-person state: look yaw / pitch (rad), seconds since the last
@@ -306,7 +326,10 @@ export function createChaseCamera(camera) {
     const bx = -Math.cos(a) * cp, bz = -Math.sin(a) * cp;
     const baseY = (target.y || 0) + (target.height || 0);
     const fxOn = mode.dist > 0.5; // the effects hook skips bumper and cockpit views
-    const rise = mode.height + orbitPitch + (fxOn ? fx.rise - spDrop : 0);
+    // A forward view sits at the craft's own nose (nosePoint); its look height keeps the view's offset.
+    const nosed = !!mode.nose && !!target.vehicle && nosePoint(mode.nose, target.vehicle.spec, nose);
+    const noseRise = nosed ? nose.up - (target.height || 0) : 0;
+    const rise = (nosed ? noseRise : mode.height) + orbitPitch + (fxOn ? fx.rise - spDrop : 0);
     // The target's travel since the last frame (m/s), for the lead below.
     let tvx = 0, tvz = 0;
     const tdt = target.dt > 0 ? target.dt : dt;
@@ -316,7 +339,7 @@ export function createChaseCamera(camera) {
     }
     tgx = target.x; tgz = target.z; haveTg = true;
     // Pull in when something solid is between the target and the camera.
-    let want = mode.dist + (fxOn ? fx.dist + spPull : 0);
+    let want = (nosed ? -nose.ahead : mode.dist) + (fxOn ? fx.dist + spPull : 0);
     if (collision && mode.dist > 0.5) {
       const reach = want + 0.5;
       const y0 = baseY + mode.lookHeight, slope = (baseY + rise - sp * reach - y0) / reach;
@@ -460,7 +483,7 @@ export function createChaseCamera(camera) {
     // steerLook into the turn as seen from the camera.
     const side = carChase() ? Math.tan(steerLook) * (curDist + ahead) : turnLook;
     let lx = target.x + ch * ahead - sh * side;
-    let ly = baseY + mode.lookHeight + sp * ahead;
+    let ly = baseY + (nosed ? noseRise + mode.lookHeight - mode.height : mode.lookHeight) + sp * ahead;
     let lz = target.z + sh * ahead + ch * side;
     let cx = px, cy = py, cz = pz;
     const s = smooth01(aim.k);
@@ -964,6 +987,23 @@ export function createChaseCamera(camera) {
       const v = list[viewIdx[modeKey]];
       preferFirst = !!v.first;
       if (modeKey === 'car') carView = v.name;
+      eye.init = false;
+      applyMode();
+      orbitYaw = 0;
+      orbitPitch = 0;
+      return viewName;
+    },
+    // The VIEW button held (ui/touch.js, the view ring): this view of the kind by name, saved like a
+    // cycled one. Returns the view's name, or '' when the kind has no such view.
+    pickView(name) {
+      const list = VIEWS[modeKey] || VIEWS.car;
+      const i = list.findIndex((v) => v.name === name);
+      if (i < 0) return '';
+      if (heldView >= 0 && heldKey === modeKey) heldView = -1;
+      if (i === viewIdx[modeKey] && viewName === name) return viewName;
+      viewIdx[modeKey] = i;
+      preferFirst = !!list[i].first;
+      if (modeKey === 'car') carView = name;
       eye.init = false;
       applyMode();
       orbitYaw = 0;
