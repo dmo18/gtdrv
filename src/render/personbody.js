@@ -534,7 +534,7 @@ function pedHead(L, skin, hair, beard, soft) {
   const lips = mix(skin, lin(soft ? 0xc0485a : 0xa84a48), soft ? 0.6 : 0.42);
   const F = faceOf(L, soft);
   const jaw = F.jaw, iris = lin(F.iris);
-  const scalp = L.hairStyle === 'bald' ? null : L.hairStyle === 'buzz' ? mix(hair, skin, 0.25) : hair;
+  const scalp = L.hairStyle === 'bald' ? null : L.hairStyle === 'buzz' ? mix(hair, skin, 0.25) : L.hairStyle === 'short' || L.hairStyle === 'quiff' ? mix(hair, skin, 0.36) : hair;
   return {
     color(c, pt) {
       const r = c[0], g = c[1], b = c[2];
@@ -800,6 +800,7 @@ export function buildPerson(L, far = false, crowd = false) {
   // -- torso: pelvis, waist, chest, shoulders --------------------------------------
   // Color by height and angle for each outfit.
   const hemY = police || tucked ? 1.0 : jacket ? 0.875 : camp ? 0.95 : o === 'hoodie' ? 0.945 : 0.965;
+  const scoop = v2 && o === 'tee' && !camp && !heroAny;
   const torsoBase = (ca, sa, y) => {
     const ang = Math.atan2(Math.abs(sa), ca); // 0 front .. PI back
     if (police) {
@@ -849,6 +850,8 @@ export function buildPerson(L, far = false, crowd = false) {
     if (y < hemY) return trousers;
     if (y < hemY + 0.015) return mul(shirt, 0.9);
     if (tank && y > 1.41 && ang < 0.7) return skin; // a tank's low neckline
+    // A tee's neckline is a shallow scoop below the neck (a rib right up under the chin read as a high collar).
+    if (scoop && y > 1.466 && ang < 0.6) return skin;
     return top(ang, sa, y);
   };
   const torsoCol = gear && gear.torso ? (ca, sa, y) => gear.torso(torsoBase(ca, sa, y), ca, sa, y) : torsoBase;
@@ -899,7 +902,7 @@ export function buildPerson(L, far = false, crowd = false) {
   // Crisp color edges where a garment ends on bare skin (swimwear, a
   // neckline): two close rings at the edge, so the color does not smear
   // across a whole ring gap. Near body only.
-  const edges = far ? [] : pat === 'band' ? BAND : bareTop ? (bikini ? [0.985, 1.2, 1.33] : [0.985]) : sundress ? [1.385] : o === 'tank' ? [1.41] : [];
+  const edges = far ? [] : pat === 'band' ? BAND : bareTop ? (bikini ? [0.985, 1.2, 1.33] : [0.985]) : sundress ? [1.385] : o === 'tank' ? [1.41] : scoop ? [1.466] : [];
   for (const yE of edges) {
     const k = rings.findIndex((r) => r.y > yE);
     const lo = rings[k - 1], hi = rings[k];
@@ -921,7 +924,7 @@ export function buildPerson(L, far = false, crowd = false) {
       { y: hemY - 0.004, f: at(lo.f, hi.f) - cloth, b: at(lo.b, hi.b) - cloth, w: at(lo.w, hi.w) - cloth, cx: 0, col: trousers, occ: 0.7 },
       { y: yH, f: at(lo.f, hi.f) + 0.004, b: at(lo.b, hi.b) + 0.004, w: at(lo.w, hi.w) + 0.004, cx: 0, col: torsoCol });
   }
-  const cuts = jacket ? [0.3, 0.62] : camp ? [0.26, 0.56] : police ? [1.0, Math.PI - 1.0] : tank ? [0.7] : null; // (a tank: the straps' inner edges)
+  const cuts = jacket ? [0.3, 0.62] : camp ? [0.26, 0.56] : police ? [1.0, Math.PI - 1.0] : tank ? [0.7] : scoop ? [0.6] : null; // (a tank: the straps' inner edges)
   loftY(bd, rings, cuts ? 12 : 16, 0, tb, { p: 2.2, q: 1.2, minFar: 8, ao: 0.1, cuts });
 
   // -- a sundress skirt: an A-line from the waist to above the knee. Each
@@ -956,7 +959,7 @@ export function buildPerson(L, far = false, crowd = false) {
       { y: 1.47, f: 0.078, b: 0.082, w: 0.086, cx: -0.01, col: shirt },
     ], 10, 0, rigid(B.torso), { q: 1, ao: 0.1 });
   }
-  if (v2 && (o === 'tee' || o === 'hoodie') && !camp) {
+  if (v2 && (o === 'hoodie' || (o === 'tee' && !scoop)) && !camp) {
     // A ribbed crew neck: a narrow band round the neckline hides the seam
     // where the tee meets the neck.
     const rib = mul(shirt, 0.84);
@@ -1146,15 +1149,24 @@ export function buildPerson(L, far = false, crowd = false) {
   // Long hair down the back (long, or under a sun hat).
   // (A full, rounded fall that narrows to its ends, locks of it a shade apart: not a flat board.)
   const lock = (ca, sa) => mul(hair, 0.9 + 0.16 * hash2(Math.round(Math.atan2(sa, ca) * 1.6) * 0.37, 0.71));
+  // Hair reads as hair, not as a cap: strands a shade apart round the head, a
+  // parting on top, a hairline that is lighter where it thins, volume off the skull.
+  const hv = hash2(L.hair * 0.00011 + 0.3, L.skin * 0.00009 + (L.build ?? 0.5)); // this look's own cut
+  const partSide = hv > 0.5 ? 1 : -1;
+  const strand = (r, v, ca, sa) => {
+    const t = 0.9 + 0.2 * hash2(Math.round(Math.atan2(sa, ca) * 2.3) * 0.37, 0.71 + (r & 1) * 0.13);
+    // The parting: a darker line from the forehead back over the crown, off center.
+    const part = v > 0.45 && ca > -0.3 && Math.abs(sa * partSide - 0.32) < 0.14 ? 0.72 : 1;
+    return mul(hair, t * part);
+  };
   const hairFall = () => loftY(bd, [
     { y: H.y + 0.075, f: 0.02, b: 0.045, w: 0.045, cx: H.x - 0.045, col: hair }, // (its top starts inside the hair of the crown)
     { y: H.y + 0.01, f: 0.034, b: 0.074, w: 0.09, cx: H.x - 0.052, col: hair },
     { y: H.y - 0.07, f: 0.04, b: 0.078, w: 0.099, cx: H.x - 0.06, col: lock },
     { y: H.y - 0.15, f: 0.042, b: 0.062, w: 0.097, cx: H.x - 0.07, col: lock },
-    { y: H.y - 0.225, f: 0.036, b: 0.054, w: 0.084, cx: H.x - 0.084, col: lock },
     { y: H.y - 0.275, f: 0.024, b: 0.036, w: 0.058, cx: H.x - 0.088, col: (ca, sa) => mul(lock(ca, sa), 0.9) },
     { y: H.y - 0.295, f: 0.006, b: 0.01, w: 0.022, cx: H.x - 0.09, col: mul(hair, 0.8) },
-  ], 10, 0, rigid(B.head), { q: 1, p: 2 });
+  ], 8, 0, rigid(B.head), { q: 1, p: 2 });
   if (hs === 'quiff') {
     // Faded sides, a textured top swept up and back from the forehead.
     const hi = mix(hair, lin(0x8a5a36), 0.55);
@@ -1163,7 +1175,9 @@ export function buildPerson(L, far = false, crowd = false) {
       seg: 10, rows: 5, deform: turnZ(0.28, (pt, nx) => { if (nx < 0) pt.y *= 0.6; }),
     });
   } else if (hs === 'short') {
-    shell(bd, hair, 0.5, 0.2, -0.42, 0.075, { lift: 0.12 });
+    // A short cut: the sides and nape tapered close (lighter, the skin showing
+    // through), a fuller top brushed up off the forehead to one side.
+    shell(bd, (r, v, ca, sa) => (r === 0 ? mix(hair, skin, 0.45) : r === 1 && ca < 0.5 ? mix(hair, skin, 0.2) : strand(r, v, ca, sa)), 0.56, 0.2, -0.4, 0.05, { lift: 0.1 + hv * 0.08, front: 0.05 + hv * 0.07, bump: 0.012 });
   } else if (hs === 'buzz') {
     shell(bd, mix(hair, skin, 0.25), 0.52, 0.22, -0.4, 0.03, { lift: 0.04, rows: 4 });
   } else if (hs === 'curly') {
@@ -1171,10 +1185,21 @@ export function buildPerson(L, far = false, crowd = false) {
   } else if (hs === 'afro') {
     shell(bd, (r, v) => (v > 0.5 ? mul(hair, 1.08) : hair), 0.5, 0.0, -0.5, 0.34, { lift: 0.3, bump: 0.07, seg: 16, rows: 7 });
   } else if (hs === 'long') {
-    shell(bd, hair, 0.52, -0.25, -0.5, 0.1, { lift: 0.1, backX: 0.15 });
+    // Long loose hair: parted, full over the crown, the ears covered, a lock
+    // down in front of each shoulder and the rest down the back.
+    shell(bd, strand, 0.6, -0.2, -0.5, 0.13, { lift: 0.16, backX: 0.15, rows: 5, bump: 0.014 });
     hairFall();
+    for (const s2 of [-1, 1]) {
+      loftY(bd, [
+        { y: H.y + 0.04, f: 0.02, b: 0.04, w: 0.02, cx: H.x + 0.006, col: hair, keep: true, dz: -s2 * 0.012 },
+        { y: H.y - 0.06, f: 0.03, b: 0.045, w: 0.024, cx: H.x + 0.012, col: mul(hair, 1.06) },
+        { y: H.y - 0.17, f: 0.03, b: 0.036, w: 0.024, cx: H.x + 0.03, col: hair, dz: -s2 * 0.008 },
+        { y: H.y - 0.27 - hv * 0.05, f: 0.008, b: 0.01, w: 0.008, cx: H.x + 0.044, col: mul(hair, 0.85), keep: true, dz: -s2 * 0.016 },
+      ], 4, s2 * 0.076, rigid(B.head), { q: 1, p: 2, minFar: 3 });
+    }
   } else if (hs === 'bun' || hs === 'pony') {
-    shell(bd, hair, 0.52, 0.1, -0.4, 0.06, { lift: 0.05 });
+    // (Pulled back: a higher hairline, the strands drawn toward the tie.)
+    shell(bd, (r, v, ca, sa) => (r === 0 ? mix(hair, skin, 0.3) : strand(r, v, ca, sa)), 0.6, 0.12, -0.4, 0.06, { lift: 0.08 });
     if (hs === 'bun') blob(bd, H.x - 0.085, H.y + 0.085, 0, 0.045, 0.045, 0.048, mul(hair, 0.95), B.head, { seg: 7, rows: 4 });
     else {
       // A ponytail from the back of the crown.
