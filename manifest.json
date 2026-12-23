@@ -14,16 +14,16 @@
    "previous": "681011c3f9bed5a4e77c21a26d72e63e6d8c03b26750bfecfd50410457ade8f6"
   },
   "low/hud-drive.png": {
-   "pixels": "b83ca07a65bfa6a6e27c51c5bdfe04e1045fd1f984a76bed6e955f6281a99194",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "08764e1b591f08f2320080e86413379f8e89db66b8c4ec0789b79c7ca915ee63",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:09.992Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.683Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "68ba26510a379eaad819aa2fa096485526812cf85fe3cc73877cea70bdb47a0e"
+   "previous": "b83ca07a65bfa6a6e27c51c5bdfe04e1045fd1f984a76bed6e955f6281a99194"
   },
   "low/menu-pause.png": {
    "pixels": "c0d880ebcd2bbc217bd8ab69e55398c42d04ab685b0455519c80ef6f910f5167",
@@ -38,28 +38,28 @@
    "previous": "d6bca93e814737520d06250d68da48a421d454c5d76e6870f2f1795c39c94fd2"
   },
   "low/on-foot.png": {
-   "pixels": "0367f90f01d1bf5b962d2094d215cb55dbdd4dbc8cc6bee4d01c93be3763ac58",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "b3ceda3ffda462be4adf00824b2f86a92fc7e736b87f61e7850ca3f5b4e41da5",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.034Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.718Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "05db5a35da073c6d8f83c3e5f9585097220c92135175a14ede071cd3feedf8c7"
+   "previous": "0367f90f01d1bf5b962d2094d215cb55dbdd4dbc8cc6bee4d01c93be3763ac58"
   },
   "low/overhead-shadows.png": {
-   "pixels": "45262ee00d507b570e2a34a05fd233a8e6c4b688497be45b35b009a010a5c473",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "8a6edeaf208cb7ded88c90383ab59df88a2dbef00949964f9f49aefa7947c572",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.058Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.745Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "2bd053514ba6e0801f4d3b940e26945d7856580be73775b33c059cede1417901"
+   "previous": "45262ee00d507b570e2a34a05fd233a8e6c4b688497be45b35b009a010a5c473"
   },
   "low/pickup-studio-fq.png": {
    "pixels": "010b9f1f0070dfc057ce4d592c9b060677e13d535f51501dd750bf33510a05ff",
@@ -242,16 +242,16 @@
    "previous": "bba6ade14876c0e0117566ede59d1a3c2f6af17f6d9fb5bd566cb5657b451a6b"
   },
   "normal/hud-drive.png": {
-   "pixels": "4650440c84dd79c615cd223fc1516fb49b45685139df18632fbf06e33e7735f5",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "5392ac89a152712835ab86f829d950d5ce1eba6be1fef12d8f966ffb4c68b98a",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.384Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.773Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "c0cab89a59bf0c9c91e050eca250f0a66d73a3f65856960088d6a6e0c4868371"
+   "previous": "4650440c84dd79c615cd223fc1516fb49b45685139df18632fbf06e33e7735f5"
   },
   "normal/menu-pause.png": {
    "pixels": "1a819aa79b38109aafe19a420f3864886a1a73c82aee03c44bf8adaea4392bc4",
@@ -266,28 +266,28 @@
    "previous": "4f54137b48e541bd4731578f01f3686fe838aa473ec82c9f8f1f0550637100cb"
   },
   "normal/on-foot.png": {
-   "pixels": "6b46605ac3257535a0383cde2962046dffd50ee9d7080d6ce729fb2ecec6f5b8",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "5b96d8ab0ecd1eb0f45668e968c1a2766fb8e101e00a7a91b110928bc93e0553",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.425Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.802Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "fc01e23af756ac88358c8ae20b2eed5c7b4e83b7faa1031cb739c102b7e425b3"
+   "previous": "6b46605ac3257535a0383cde2962046dffd50ee9d7080d6ce729fb2ecec6f5b8"
   },
   "normal/overhead-shadows.png": {
-   "pixels": "2329b474fd03fe4d4020041af4aaa83cf5a1ba162c48cb7ea3e3cfee32782cda",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "8c844bf3c249b91d2083db5349c0c97025fa03505e3a6f4ea86c47bc82acb8f3",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.448Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.830Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "ae4f585ea76707d5e7cdce98bff3934f6a2c2a08abaa87cb50381957f856892f"
+   "previous": "2329b474fd03fe4d4020041af4aaa83cf5a1ba162c48cb7ea3e3cfee32782cda"
   },
   "normal/pickup-studio-fq.png": {
    "pixels": "086f5888b2190c4fff4d169692505b92d0abbc7d9a3d17d203dafde743bd0238",
@@ -470,16 +470,16 @@
    "previous": "e175ec95764c52ef8a2aa8b4fd5e32e455620af98ec2c2bb7672473a23976a27"
   },
   "high/hud-drive.png": {
-   "pixels": "c5b10e080e7dcaf38831e25b4e233385d0eb9d02a8d5842bc2f6a035db289dde",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "d6e14e1d60f0e48bc4154185090046cb2475b3bba602fd08e2d68289db7db95d",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.775Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.858Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "bf03df3500edf8fc9bbb165456d63ca3c54f24df220bf8b09e8a27c15be994e6"
+   "previous": "c5b10e080e7dcaf38831e25b4e233385d0eb9d02a8d5842bc2f6a035db289dde"
   },
   "high/menu-pause.png": {
    "pixels": "2b98a168f2e363ca877c88386f9b8106278c1206d595d9b130c9c2288e8f6a08",
@@ -494,28 +494,28 @@
    "previous": "5e7c0d4d90af44625c60dcac0f9f3d6f308f1891321190783ad0df55861f4240"
   },
   "high/on-foot.png": {
-   "pixels": "f3f963cc25bf3b15f72b27b6366578ab6a7a034989d7902c3375826552c0f4bd",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "2b76ec8941d10a3821fcc0f730a50de76eeddb48ade244677224d3194a19ef51",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.815Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.885Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "2b712ae60767fcbdca7c98a8e43207007292c8497058093f1c588a51f04f10df"
+   "previous": "f3f963cc25bf3b15f72b27b6366578ab6a7a034989d7902c3375826552c0f4bd"
   },
   "high/overhead-shadows.png": {
-   "pixels": "b85b0943cee89896297fc493f62eac122a9f34ff5e2cddd03c1b1bc0e7c24c98",
-   "review": "https://github.com/dmo18/gtdrv/pull/330",
-   "reason": "Release 0.58.74: round black tires on every car (PR 319), rebuilt people (PR 325, 326), Holo Pop menu and button look (PR 329). Awaiting D approval on one card.",
+   "pixels": "30555aadef9e17548c2b5b5334d81698d0ba42784494c03323185b5e1f8076eb",
+   "review": "https://github.com/dmo18/gtdrv/pull/336",
+   "reason": "PR 336: pedestrians get road answers at once, so people stand at other spots and one parked car is another model; ground, buildings and lighting unchanged",
    "by": "dmo18",
-   "at": "2026-12-23T01:16:10.838Z",
-   "commit": "164bf59b4189673d91e630f4e80ad548963f2395",
+   "at": "2026-12-23T06:42:43.914Z",
+   "commit": "6f91b1d912b005a61031776e31440b1eb65bc71c",
    "version": "0.58.74",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "2878255c49ec8eeeea1134a6be1158869ed832e6aad212ff09da68c78793f3e4"
+   "previous": "b85b0943cee89896297fc493f62eac122a9f34ff5e2cddd03c1b1bc0e7c24c98"
   },
   "high/pickup-studio-fq.png": {
    "pixels": "d1ee3c7766c8a62e66724d35ae2ecc0f3a712ca4124d857836aade8ed5de83f9",
@@ -686,5 +686,5 @@
    "previous": "61842df2bb40f27cbfbf358de9aa31c4d0fb74d91b94c40b835ea3624cbe1c65"
   }
  },
- "source": "v0.58.74 164bf59"
+ "source": "v0.58.74 6f91b1d"
 }
