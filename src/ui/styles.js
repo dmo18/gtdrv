@@ -396,6 +396,8 @@ const CSS = `
   text-align: center; font: 700 11px/1.15 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--rw-text);
 }
 .rw-ww-cancel .rw-ww-label { color: #ff9c86; }
+/* view ring (hold VIEW): the same ring; its slices carry whole words (COCKPIT), so they are a little wider. */
+.rw-vw .rw-ww-slice { width: 60px; margin-left: -30px; font-size: 8.5px; }
 
 /* combat: FIRE takes the GAS rect on foot, LOCK and the reload chip share the LOCK rect */
 .rw-btn.rw-fire { --x: 8px; --y: 8px; width: var(--pw); height: var(--ph); border-radius: 16px; font-size: 11px; }

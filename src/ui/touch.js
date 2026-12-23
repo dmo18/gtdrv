@@ -95,6 +95,22 @@ export const WEAPON_ICONS = {
 
 // The steering wheel: an original three-spoke design drawn here.
 // 0.13.7: a dark glass rim with thin light edges, grips that light up under the thumb, an accent top mark.
+// The view ring's slices (hold VIEW): a pictogram and a short name per camera view; the middle of the
+// ring spells the name out. A view without one here shows the eye and its own name.
+const CAR_SIDE = '<path d="M9 18h12v-3.2l-2.6-.8-1.6-3h-4.6L10.4 14 9 14.4z"/>';
+const VIEW_ICONS = {
+  Chase: CAR_SIDE + '<circle cx="4" cy="11" r="1.8"/><path d="M6.4 12l1.8 .9"/>',
+  'Far chase': CAR_SIDE + '<circle cx="3.2" cy="5" r="1.8"/><path d="M5 6.6l1.2 1.1M7.6 9l1.2 1.1"/>',
+  Cinematic: '<rect x="3" y="10" width="18" height="10" rx="2"/><path d="M3 10l1.5-4.5L21 4.2 20.6 7 3 10M8.4 5.2l1.6 3M13.6 4.8l1.6 3"/>',
+  Overhead: '<rect x="8" y="3.5" width="8" height="17" rx="3"/><path d="M8.6 9h6.8M8.6 15.5h6.8"/>',
+  Bumper: '<path d="M2.5 12h19v4.5h-19zM6 16.5V19M18 16.5V19M2.5 8.5c3-2 16-2 19 0"/>',
+  Hood: '<path d="M2.5 19c1.5-7 17.5-7 19 0M12 13.8V10M4 6.5h16"/>',
+  Cockpit: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M3.8 11h6M14.2 11h6M12 14.2v6.2"/>',
+  Close: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c0-4.4 3.2-7 7.5-7s7.5 2.6 7.5 7"/>',
+  Bow: '<path d="M12 3.5l5.5 12h-11zM3 19.5c1.5 1.3 3 1.3 4.5 0s3-1.3 4.5 0 3 1.3 4.5 0 3-1.3 4.5 0"/>',
+  Gunner: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/>',
+};
+const VIEW_SHORT = { 'Far chase': 'FAR', Cinematic: 'CINEMA', Overhead: 'TOP' };
 const WHEEL_SVG = '<svg viewBox="0 0 150 150" aria-hidden="true">'
   + '<path d="M19 82 L57 78 L75 90 L93 78 L131 82" class="rw-w-spoke"/>'
   + '<path d="M75 90 L75 131" class="rw-w-spoke"/>'
@@ -892,6 +908,108 @@ export function createTouchControls(root, input, opts = {}) {
     };
   }
 
+  // ----- view ring: hold VIEW, drag to a camera view, lift to choose (owner 2026-12-22) -----
+  // A tap still goes to the next view. The ring is the weapon wheel's (same parts and classes, so one
+  // restyle covers both); its slices are the views of the craft now, asked from the game when it opens.
+  const VIEW_MAX = 8;
+  const viewEl = el('div', 'rw-ww rw-vw', layer);
+  viewEl.setAttribute('aria-hidden', 'true');
+  el('div', 'rw-ww-disc', viewEl);
+  const viewSlices = [];
+  for (let i = 0; i < VIEW_MAX; i++) {
+    const sl = el('div', 'rw-ww-slice', viewEl);
+    sl.setAttribute('role', 'img');
+    viewSlices.push(sl);
+  }
+  const viewLabel = el('div', 'rw-ww-label', viewEl);
+  const viewCtr = { x: 0, y: 0 }, viewPos = { x: 0, y: 0 };
+  const viewAvoid = [{ l: 0, t: 0, r: 0, b: 0 }];
+  let viewSrc = null; // { names(), current(), pick(name) } from the game (setViewPicker)
+  let viewNames = [], viewN = 0, viewCur = '', viewOpen = false, viewSel = WHEEL_KEEP, viewTimer = 0, viewFrom = null;
+  function viewPaint() {
+    for (let i = 0; i < viewN; i++) {
+      viewSlices[i].classList.toggle('rw-sel', i === viewSel);
+      viewSlices[i].classList.toggle('rw-cur', viewNames[i] === viewCur);
+    }
+    viewEl.classList.toggle('rw-ww-cancel', viewSel === WHEEL_CANCEL);
+    viewLabel.textContent = viewSel === WHEEL_CANCEL ? 'Cancel' : viewSel >= 0 ? viewNames[viewSel] : viewCur;
+  }
+  function viewClose() {
+    clearTimeout(viewTimer);
+    viewTimer = 0;
+    if (!viewOpen) return;
+    viewOpen = false;
+    viewEl.classList.remove('rw-ww-open');
+    viewEl.setAttribute('aria-hidden', 'true');
+  }
+  function viewShow() {
+    viewTimer = 0;
+    const from = viewFrom;
+    if (!viewSrc || !from || !from.offsetParent) return; // VIEW is not on screen: no ring
+    viewNames = viewSrc.names().slice(0, VIEW_MAX);
+    viewN = viewNames.length;
+    if (viewN < 2) return;
+    viewCur = viewSrc.current();
+    for (let i = 0; i < VIEW_MAX; i++) {
+      const sl = viewSlices[i];
+      sl.style.display = i < viewN ? '' : 'none';
+      if (i >= viewN) continue;
+      const name = viewNames[i], a = (i * Math.PI * 2) / viewN;
+      if (sl.dataset.view !== name) {
+        sl.dataset.view = name;
+        sl.setAttribute('aria-label', name);
+        sl.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${VIEW_ICONS[name] || ICONS.view}</svg><span>${VIEW_SHORT[name] || name.toUpperCase()}</span>`;
+      }
+      sl.style.left = `${(RING_PX + Math.sin(a) * 74).toFixed(1)}px`;
+      sl.style.top = `${(RING_PX - Math.cos(a) * 74).toFixed(1)}px`;
+    }
+    const r = root.getBoundingClientRect();
+    const sb = from.getBoundingClientRect();
+    const q = layer.querySelector('.rw-pause') && layer.querySelector('.rw-pause').getBoundingClientRect();
+    if (q && q.width) { viewAvoid[0].l = q.left - r.left; viewAvoid[0].r = q.right - r.left; viewAvoid[0].t = q.top - r.top; viewAvoid[0].b = q.bottom - r.top; } else viewAvoid[0].l = viewAvoid[0].r = viewAvoid[0].t = viewAvoid[0].b = -1e4;
+    placeWheel(sb.left + sb.width / 2 - r.left, sb.top + sb.height / 2 - r.top, RING_PX, r.width, r.height, viewAvoid, viewPos);
+    viewCtr.x = viewPos.x + r.left;
+    viewCtr.y = viewPos.y + r.top;
+    viewEl.style.transform = `translate(${Math.round(viewPos.x - RING_PX)}px, ${Math.round(viewPos.y - RING_PX)}px)`;
+    viewSel = WHEEL_KEEP;
+    viewPaint();
+    viewOpen = true;
+    viewEl.classList.add('rw-ww-open');
+    viewEl.setAttribute('aria-hidden', 'false');
+    vibrate();
+  }
+  // The pointer hooks of one VIEW button (car and boat, or the fan's).
+  function viewHooks(btnRef) {
+    return {
+      down() {
+        viewFrom = btnRef();
+        clearTimeout(viewTimer);
+        viewTimer = setTimeout(viewShow, HOLD_MS);
+      },
+      move(e) {
+        if (!viewOpen) return;
+        const i = wheelIndex(e.clientX - viewCtr.x, e.clientY - viewCtr.y, viewN);
+        if (i === viewSel) return;
+        viewSel = i;
+        viewPaint();
+      },
+      // e is undefined when releaseAll closes it (blur, mode change, hidden): the view stays.
+      up(e) {
+        const lifted = !!e && e.type === 'pointerup';
+        if (viewOpen) {
+          let i = viewSel;
+          if (lifted && Number.isFinite(e.clientX)) i = wheelIndex(e.clientX - viewCtr.x, e.clientY - viewCtr.y, viewN);
+          viewClose();
+          if (lifted && i >= 0 && viewSrc && viewNames[i] !== viewCur) viewSrc.pick(viewNames[i]);
+          return;
+        }
+        const held = viewTimer !== 0;
+        viewClose();
+        if (lifted && held) { input.press('camera'); input.release('camera'); } // quick tap: the next view
+      },
+    };
+  }
+
   // ----- secondary: folded into the fan -----
   const armed = () => shown.show !== false;
   // Handbrake: its own slot above BRAKE at every HUD size, in reach of the right thumb while it holds GAS
@@ -922,12 +1040,15 @@ export function createTouchControls(root, input, opts = {}) {
   // steering slot toward the screen center (the SIREN rect and the one above it), not behind MORE.
   // On foot and in aircraft and the tank VIEW stays in the fan (their arcs fill that side).
   addAction({ id: 'horn', group: 'primary', slot: 'horn', label: 'Horn', icon: 'horn', text: 'HORN', modes: ['car', 'boat'], input: 'horn' });
-  addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera' });
+  // VIEW: tap for the next camera view, hold for the ring of them all (viewHooks).
+  addAction({ id: 'carview', group: 'primary', slot: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['car', 'boat'], input: 'camera',
+    pointer: viewHooks(() => carViewBtn) });
   // RADIO (car, boat): one tap opens the station picker, with Radio off in it (systems/radio.js
   // press, ui/radiopicker.js; D 2026-12-18). Owner 2026-12-18: picking a station had taken MORE,
   // PHONE, Radio and a station (four taps); now MORE, RADIO and the station. The fan holds 6: in a car or boat at
   // most SWAP, RELOAD, MAP, RADIO and RESPAWN show (VIEW has its own slot).
-  addAction({ id: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['foot', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true });
+  addAction({ id: 'view', label: 'Change camera', icon: 'view', text: 'VIEW', modes: ['foot', 'plane', 'heli', 'tank'], input: 'camera', keepFan: true,
+    pointer: viewHooks(() => fanViewBtn) });
   addAction({ id: 'swap', group: 'primary', slot: 'hand', label: 'Swap weapon', icon: 'swap', text: 'SWAP', modes: ['foot'], input: 'swap', visible: armed,
     pointer: swapHooks(() => swapBtn) });
   // SWAP while driving (car, boat): the LOCK rect, the free cell above the
@@ -954,6 +1075,8 @@ export function createTouchControls(root, input, opts = {}) {
   addAction({ id: 'respawn', label: 'Respawn', icon: 'respawn', text: 'RESPAWN', modes: ['foot', 'car', 'boat', 'plane', 'heli', 'tank'], input: 'respawn', visible: () => !compact });
   const swapBtn = actions.find((a) => a.id === 'swap').el;
   const carSwapBtn = actions.find((a) => a.id === 'carswap').el;
+  const carViewBtn = actions.find((a) => a.id === 'carview').el;
+  const fanViewBtn = actions.find((a) => a.id === 'view').el;
   cancelTargets.push(swapBtn, more);
 
   // ----- pause: always on screen -----
@@ -1074,6 +1197,8 @@ export function createTouchControls(root, input, opts = {}) {
     registerAction: addAction,
     // fn(weaponId): called when the weapon wheel picks a weapon.
     setWeaponPicker(fn) { picker = typeof fn === 'function' ? fn : null; },
+    // The view ring's source: { names(): the views of the craft now, current(): the one on, pick(name) }.
+    setViewPicker(src2) { viewSrc = src2 && typeof src2.names === 'function' && typeof src2.current === 'function' && typeof src2.pick === 'function' ? src2 : null; },
     setWeaponLock(fn) { lockOf = typeof fn === 'function' ? fn : null; },
     isWheelOpen: () => wheelOpen,
     // 'minimal' (default): idle-shrunk primaries and the "more" fan.

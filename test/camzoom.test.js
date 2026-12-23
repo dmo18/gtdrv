@@ -459,7 +459,8 @@ test('on foot a canopy between the camera and the walker is looked under, not ov
       const cam = fakeCamera(), chase = createChaseCamera(cam);
       chase.setMode(kind);
       chase.setShake(0);
-      const t = { x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: 0, height: 0 };
+      // The walker's target is 1.5 m up, as game.js passes it (the foot view's heights are above that).
+      const t = { x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed: 0, height: kind === 'foot' ? 1.5 : 0 };
       for (let i = 0; i < 120; i++) chase.update(t, DT, null, col);
       y.push(cam.position.y);
     }

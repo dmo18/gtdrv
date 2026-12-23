@@ -32,6 +32,15 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
 
+## View button and cameras (thread "Rework view button and cameras", 2026-12-22)
+- Branch `claude/project-thread-2j77xx`. Touches `src/ui/touch.js` (the view ring block and the two VIEW
+  actions only), `src/ui/styles.js` (one `.rw-vw` rule), `src/render/chasecam.js`, `src/game.js` (the
+  camera input). The ring reuses the weapon wheel's `.rw-ww` parts, so the Holo Pop restyle covers it.
+- Hold VIEW for a ring of the views, tap still cycles (docs/UI.md "View ring"). Audit fixes: on foot Chase
+  and Close reframed, boat Bow and aircraft Cockpit placed by the craft's size (`nosePoint`).
+- Not seen in a picture: yacht, dinghy, heavy heli, jets, tank (none parked in reach of the audit run).
+  Integration owner publishes; no version change here.
+
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
 - Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,
   `test/audio*.test.js`, `audio-lab.yml`. New: `scripts/audio-drive.mjs` records a real South Beach drive

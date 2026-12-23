@@ -461,6 +461,21 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   hud.onMapTap = () => { input.press('map'); input.release('map'); };
   attachKeyboard(input);
   touch.setMode('car');
+  // The camera view the player chose (VIEW tapped, or held for the ring: ui/touch.js): saved with the
+  // other settings, named in a toast. The first two taps of a session say the button can be held.
+  let viewTaps = 0;
+  function viewChosen(name, hint) {
+    game.progress.settings.firstPerson = chase.getPreferFirst();
+    if (chase.getCarView()) game.progress.settings.carView = chase.getCarView();
+    hud.toast('Camera: ' + name + (hint || ''), hint ? 2.2 : 1.2);
+  }
+  if (touch.setViewPicker) {
+    touch.setViewPicker({
+      names: () => chase.viewNames(),
+      current: () => chase.getView(),
+      pick(name) { const got = chase.pickView(name); if (got) viewChosen(got, ''); },
+    });
+  }
 
   game.world.crafts = game.vehicles;
 
@@ -1126,9 +1141,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (input.consume('radio') && game.radio) game.radio.press(); // opens the station picker (systems/radio.js)
     if (input.consume('camera')) {
       const name = chase.cycleView(); // every view of the kind in turn (Chase, Far chase, Cinematic, Overhead, Bumper, Hood, Cockpit in a car)
-      game.progress.settings.firstPerson = chase.getPreferFirst(); // saved with the other settings
-      if (chase.getCarView()) game.progress.settings.carView = chase.getCarView();
-      hud.toast('Camera: ' + name, 1.2);
+      viewChosen(name, viewTaps < 2 && touch.setViewPicker ? '. Hold VIEW to choose' : '');
+      viewTaps++;
     }
     const p = game.player;
     const vs = game.vehicles;
