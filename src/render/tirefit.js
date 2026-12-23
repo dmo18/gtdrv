@@ -8,7 +8,7 @@
 // protector and a raised lettering band. Pure numbers (no three.js);
 // test/tirefit.test.js. Wheel frame: the axle along z, the outer face +z.
 
-// Linear shades (the rubber class of vehiclemats.js floors them at 0.014): the sidewall, its raised
+// Linear shades (a wheel material floors its rubber at 0.014, vehiclemats.js TIRE_FLOOR): the sidewall, its raised
 // lettering, the rim protector, the shoulder, the tread's blocks (two, turn about) and its grooves.
 const g = (v) => [v, v, v * 1.06];
 const fin = Number.isFinite;

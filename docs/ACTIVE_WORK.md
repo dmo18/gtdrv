@@ -45,8 +45,8 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Round 2 after D's "Looks bad. Tires are horrible too.": kit parts other than the wing blade are black trim
   (their dark was an sRGB value used as linear, so they drew gray). Tires: `src/render/tirefit.js` swaps every
   wheel's plain tire band for a made one (tread, grooves, sidewall, same size, never more triangles) through
-  `withTire` in `carentry.js` (drawn, authored and lab near wheels); rubber floor in `vehiclemats.js` 0.035 to 0.014
-  so tires draw black. This changes every car's wheels: visual baselines need a proposal by the integration owner.
+  `withTire` in `carentry.js` (drawn, authored and lab near wheels); the rubber floor is a per-material value
+  (`uRubber`: 0.014 on wheel materials so tires draw black, 0.035 on bodies as before, so body trim is unchanged). This changes every car's wheels: visual baselines need a proposal by the integration owner.
 - Round 3 after D's "Still hexagons, not circles": the made tire is round first (`tireCut`: 32 sides at least,
   40 to 56 where the budget has them; the lightest is 128 triangles even where the old tire was 96) and lays a
   round lip over the rim's polygon edge. Drawn wheels +24 to 32 triangles, lab near wheels +96; the Low frame
