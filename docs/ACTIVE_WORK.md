@@ -41,7 +41,9 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   Checked: lint, test:ci, smoke, tune-shots (271 ok), ui-sweep 915x412 and 568x320 (74 views,
   404 checks, 0 failed). Changes the title, `hud-drive` and pause-menu pictures on purpose:
   needs a baseline proposal with D's review. Not measured: phone frame time.
-- Left: full map chrome, phone, fuel gauge and points box, press sounds and haptics.
+- Second push (2026-12-23): full map buttons, phone, fuel gauge, minimap ring, HUD readout pills.
+  Lint, smoke, ui-sweep (74 views, 404 checks, 0 failed) pass. More HUD scenes change on purpose.
+- Left: press sounds and haptics; the map's drawn colors (canvas) are unchanged.
   Gallery of the ten options and before/after sheets: `/mnt/project-files/ui-styles/`.
 
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
