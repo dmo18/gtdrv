@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 00:05 UTC, release record 0.58.73 by the integration owner,
+**Last updated:** 2026-12-23 04:26 UTC, release record 0.58.74 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-23 00:02 UTC) | **0.58.73**, Android code 239, merge `d6973503` (release PR 327): faster start, texture worker readies canvases beside the city build (311); pause key closes Jobs, getaway fix with a 40 s wait before the first 2 star roadblock (a default awaiting D's feel), PLAY and Continue start on a long press (318 at 4bec663); sound polish (323, levels tunable after D hears them). Android run 51158732476: six profiles pass, `phone (30, compact)` on its one re-run after `tileGaps` 10 on the first attempt (read as a slow emulator run by the Android speed thread; watch item). Previous: 0.58.72, code 238, merge `c8333bb8` (PR 317), verified 2026-12-22 19:50 UTC. |
+| Live (verified on the site 2026-12-23 04:24 UTC) | **0.58.74**, Android code 240, merge `e53cfd7a` (release PR 330): round black tires, fitted body kits and tuning options (319 at 78372d0), people rebuild with the far crowd on the near people's material (325 at 509133c) and wardrobe with 12 outfits (326, D approved 2026-12-22 23:05 UTC), buildings trimmed off streets (324), best-car-first opening with the loaned Kestrel (320 at ca76547) and longer A1 chase (321), repeatable 80 m/s smoke check (328), Holo Pop interface look (329 at e982b39), QA driver tooling (318 at 8ca1e34). Reference pictures: PR 332, D approved 2026-12-23 01:15 UTC. Android run 51227848844: six profiles pass, `phone (30, large)` on its one re-run. `ads` was red on this PR and on the base the same night (run 51235377800: the emulator's Play services process dies and takes the app with it); not from the release. Previous: 0.58.73, code 239, merge `d6973503` (PR 327), verified 2026-12-23 00:02 UTC. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
