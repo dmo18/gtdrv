@@ -374,7 +374,7 @@ export function findEnterable(w, crafts, maxDist = 3.2, accept = null, collision
   const col = collision || w.col;
   for (let i = 0; i < crafts.length; i++) {
     const c = crafts[i];
-    if (!c || c.wrecked || !(Math.abs(c.speed) < 4) || !(c.y < 1.5)) continue;
+    if (!c || c.wrecked || c.loanDone || !(Math.abs(c.speed) < 4) || !(c.y < 1.5)) continue; // loanDone: a loaned car handed back stays shut (systems/loaner.js)
     if (accept && !accept(c)) continue;
     const d = Math.hypot(c.x - w.x, c.z - w.z) - c.radius * 0.7 - (afloat(c) ? AFLOAT_REACH : 0);
     if (d < bestD && col && !reachable(col, w, c)) continue;

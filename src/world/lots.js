@@ -2466,6 +2466,7 @@ const dressCaches = new WeakMap();
 // field's first bays); dressLot itself is the lot's own dressing.
 export function clearWalkways(city, lot, out) {
   if (out.length && city.pools && city.pools.length) clearPools(city, lot, out);
+  if (out.length && city.secretSpots && city.secretSpots.length) clearAlleys(city, lot, out);
   // A lot tree within 3 m of one of the map's trees (city.mapTreeNear): the map's stands there.
   if (out.length && city.mapTreeNear) {
     let n = 0;
@@ -2491,6 +2492,45 @@ export function clearWalkways(city, lot, out) {
     }
     out.length = n;
     break;
+  }
+  return out;
+}
+
+// And those in an alley secret (world/secrets.js alleyIn: the gap between
+// two buildings, s.gap wide and s.len long along s.heading). The gap is a
+// lot's edge, so its boundary wall ran down the middle of it and a tree
+// stood in its mouth: no car got in and the tag was behind a wall. Nothing
+// stands in the gap, or in its line just past each mouth, but what lies
+// flat (a drive, a path).
+const ALLEY_PAD = 0.3;
+const ALLEY_APPROACH = 7; // m past each mouth kept clear too, in the alley's line: a car lines up there
+function inAlley(s, x, z, r) {
+  const c = Math.cos(s.heading), sn = Math.sin(s.heading);
+  const dx = x - s.x, dz = z - s.z;
+  const along = dx * c + dz * sn, across = dz * c - dx * sn;
+  return (along < 0 ? -along : along) < s.len / 2 + ALLEY_APPROACH + r && (across < 0 ? -across : across) < s.gap / 2 + r - ALLEY_PAD;
+}
+function clearAlleys(city, lot, out) {
+  const S = city.secretSpots;
+  for (let k = 0; k < S.length; k++) {
+    const s = S[k];
+    if (s.kind !== 'alley' || !(s.gap > 0) || !(s.len > 0)) continue;
+    const reach = s.len / 2 + ALLEY_APPROACH + s.gap;
+    if (lot.x1 < s.x - reach || lot.x0 > s.x + reach || lot.z1 < s.z - reach || lot.z0 > s.z + reach) continue;
+    let n = 0;
+    for (let i = 0; i < out.length; i++) {
+      const q = out[i];
+      let hit = false;
+      if (q.kind !== 'drive' && q.kind !== 'path') {
+        // (A row is tested every 2 m of its length, a post at its middle.)
+        const hl = (q.l || 0) / 2, r = Math.max(q.r || 0, (q.w || 0) / 2);
+        const cx = Math.cos(q.heading || 0), cz = Math.sin(q.heading || 0);
+        const m = hl > 1 ? Math.ceil(hl) : 0;
+        for (let j = -m; j <= m && !hit; j++) { const t = m ? (hl * j) / m : 0; hit = inAlley(s, q.x + cx * t, q.z + cz * t, r); }
+      }
+      if (!hit) out[n++] = q;
+    }
+    out.length = n;
   }
   return out;
 }
@@ -2553,6 +2593,9 @@ export function lotDressCache(city, dress = dressLot) {
       max = n > 0 ? Math.floor(n) : DRESS_CACHE_MAX;
       while (map.size > max) { map.delete(map.keys().next().value); stats.evicted++; }
     },
+    // Every dressed lot forgotten: the next get dresses it again, to the
+    // same features (a test's defined cold start, realcity.js stream.cold).
+    clear() { map.clear(); },
     // True when lot's features are made (get would not dress it now).
     has(lot) {
       return city.lots === lots && city.garages === garages && map.has(lot.id);

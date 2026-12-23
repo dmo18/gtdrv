@@ -21,6 +21,9 @@ export const CLS = { PAINT: 0, LIVERY: 1, TRIM: 2, CHROME: 3, GLASS: 4, RUBBER: 
 // of a paint look) are white and none for every material without a look.
 const shared = {
   uLamp: { value: 0 }, uRim: { value: new THREE.Color(1, 1, 1) }, uDecal: { value: new THREE.Vector4(0, 0, 0, 0) },
+  // The darkest the rubber class draws: charcoal on a body (its black trim, louvres and bumper inserts
+  // keep their look), black on a wheel (TIRE_FLOOR: the made tire of tirefit.js shades above it).
+  uRubber: { value: new THREE.Color(0.035, 0.035, 0.038) },
   // Reflection gains (setCarGloss): clear coat, paint base, bright metal.
   uGloss: { value: new THREE.Vector3(1, 1, 1) },
   // Analytic sky/ground reflection strength by tier (cheap: no texture, no pass).
@@ -81,6 +84,7 @@ varying vec3 vObjN;
 uniform float uLamp;
 uniform float uSkyRefl;
 uniform vec3 uRim;
+uniform vec3 uRubber;
 uniform vec4 uDecal;
 uniform vec3 uGloss;
 #ifdef RW_STREET
@@ -171,7 +175,7 @@ if (rwC < 0.5) {
   roughnessFactor = 0.05; metalnessFactor = 0.0;
 } else if (rwC < 5.5) {
   roughnessFactor = 0.88; metalnessFactor = 0.0;
-  rwCol = max(rwCol, vec3(0.035, 0.035, 0.038));
+  rwCol = max(rwCol, uRubber);
 } else if (rwC < 6.5) {
   roughnessFactor = 0.3; metalnessFactor = 0.85;
   rwCol *= uRim;
@@ -340,6 +344,7 @@ function patch(mat, damage, street = false) {
     shader.uniforms.uGloss = shared.uGloss;
     shader.uniforms.uSkyRefl = shared.uSkyRefl;
     shader.uniforms.uRim = u.uRim || shared.uRim;
+    shader.uniforms.uRubber = u.uRubber || shared.uRubber;
     shader.uniforms.uDecal = u.uDecal || shared.uDecal;
     if (damage) {
       shader.uniforms.uDmg = u.uDmg;
@@ -613,6 +618,7 @@ export function farMaterial(code, sooty = false) {
 
 let wheelMat = null;
 let wheelSoot = null;
+const TIRE_FLOOR = { value: new THREE.Color(0.014, 0.014, 0.016) };
 export function wheelMaterial(sooty = false) {
   if (sooty) {
     if (!wheelSoot) {
@@ -621,7 +627,7 @@ export function wheelMaterial(sooty = false) {
       // ('rwvehDS', and one more for the instanced wheels) that nothing
       // warmed: the first wreck in view compiled both in play, 58 to 60.
       wheelSoot = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0 });
-      wheelSoot.userData.rw = { uRim: { value: new THREE.Color(0.03, 0.028, 0.026) } };
+      wheelSoot.userData.rw = { uRim: { value: new THREE.Color(0.03, 0.028, 0.026) }, uRubber: TIRE_FLOOR };
       wheelSoot.userData.envScale = 0.12;
       patch(wheelSoot, false);
       track(wheelSoot);
@@ -630,7 +636,7 @@ export function wheelMaterial(sooty = false) {
   }
   if (!wheelMat) {
     wheelMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0 });
-    wheelMat.userData.rw = {};
+    wheelMat.userData.rw = { uRubber: TIRE_FLOOR };
     patch(wheelMat, false);
     track(wheelMat);
   }
@@ -996,7 +1002,7 @@ export function wheelLookMaterial(style) {
   let m = wheelLooks[style];
   if (!m) {
     m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0 });
-    m.userData.rw = { uRim: { value: new THREE.Color().setHex(w[1], THREE.SRGBColorSpace) } };
+    m.userData.rw = { uRim: { value: new THREE.Color().setHex(w[1], THREE.SRGBColorSpace) }, uRubber: TIRE_FLOOR };
     patch(m, false);
     wheelLooks[style] = track(m);
   }

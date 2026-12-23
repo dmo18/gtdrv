@@ -113,7 +113,35 @@ function installHelpers() {
   window.__lab = lab;
 }
 
-const inPage = (page, fn, arg) => page.evaluate(fn, arg);
+// Since 2026-12-22 a new game opens in a car on loan (src/systems/loaner.js), which goes back to Coral
+// Motors and leaves the player on foot beside their own car. Every check here that drives "the player's
+// car" means a car the player keeps, so before such a check the loan is ended the way a player ends it:
+// the opening steps aside as it does for any other play, the player stops and steps out (the game hands
+// the car back and brings their own car round), and gets into their own car.
+function settleLoan() {
+  const g = window.__rw, L = g && g.loaner, lab = window.__lab;
+  if (!L || !lab) return;
+  const p = g.player;
+  let handed = false;
+  if (L.loan.phase !== 'none') {
+    if (g.coldOpen && g.coldOpen.running) g.coldOpen.yieldTo();
+    const v = L.car;
+    if (v) { v.vx = v.vz = v.speed = 0; }
+    if (v && p.vehicle === v) g.exitVehicle();
+    for (let i = 0; i < 30 && L.loan.phase !== 'none'; i++) g.step(1 / 60);
+    handed = L.loan.phase === 'none';
+  }
+  // On foot beside the car a loan left them (now, or in an earlier check's drive): into their own car.
+  if (!p.vehicle && (handed || (L.done && !lab.loanSettled))) {
+    const e = (g.garage || []).find((x) => x.vehicle && !x.vehicle.removed && !x.vehicle.wrecked && x.vehicle.kind === 'car');
+    if (e) g.enterVehicle(e.vehicle);
+  }
+  if (L.loan.phase === 'none' && p.vehicle) lab.loanSettled = true;
+}
+const inPage = async (page, fn, arg) => {
+  await page.evaluate(settleLoan);
+  return page.evaluate(fn, arg);
+};
 
 // ---- the checks ------------------------------------------------------------
 // Each returns { ok, data } (or { skip: reason }). `ctx` is the runner's:
@@ -722,8 +750,9 @@ export const CHECKS = {
   async 'first 60 s: the starting car is a free modern starter'({ state }) {
     const r = state.first60;
     if (!r) return { skip: 'needs the first 60 s drive' };
-    // Starters are the free cars of the shop (offer state "free"); the car you start in must be one of them.
-    return { ok: r.carFree && r.carKept, data: { car: r.car, freeStarters: r.freeStarters, keptLook: r.carKept, paint: r.paint } };
+    // Starters are the free cars of the shop (offer state "free"); the car you start in must be one of them,
+    // or the car the game lends for the opening while that loan is out.
+    return { ok: r.carFree && r.carKept, data: { car: r.car, freeStarters: r.freeStarters, onLoan: r.carLoaned, keptLook: r.carKept, paint: r.paint } };
   },
   async 'first 60 s: no fire, sparks or damage in ordinary driving'({ state }) {
     const r = state.first60;
@@ -862,7 +891,10 @@ async function firstMinute() {
   out.freeStarters = free;
   const own = g.wallet.offer('car-' + v.spec.id);
   if (own && own.state === 'free' && !free.includes(v.spec.id)) free.push(v.spec.id);
-  out.carFree = free.includes(v.spec.id);
+  // Or the car on loan for the opening (owner decision 2026-12-22, core/loaner.js): never owned, lent by the
+  // game itself, and only while that loan is out.
+  out.carLoaned = v.loan === true && !!g.loaner && g.loaner.car === v && g.loaner.loan.kind === 'opening';
+  out.carFree = free.includes(v.spec.id) || out.carLoaned;
   const u0 = v.mesh && v.mesh.userData;
   const paint0 = u0 && u0.body && u0.body.material.color.getHex();
   out.paint = paint0;

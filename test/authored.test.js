@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { VEHICLE_SPECS, createVehicle } from '../src/entities/vehicle.js';
 import { wheelLayout } from '../src/render/carbody.js';
+import { withTire } from '../src/render/carentry.js';
 import { loadAuthored, authoredParts, hasAuthored, HEAD_U, TAIL_U } from '../src/render/authored.js';
 import { createVehicleMesh, updateVehicleMesh, setHeroDetail, heroEntry } from '../src/render/vehiclemesh.js';
 import { packParts } from '../scripts/pack-model.mjs';
@@ -57,7 +58,7 @@ test('hero level takes the Blender model once it is loaded, glass keeps the cont
   const m = authoredParts('sports'), h = heroEntry(spec);
   assert.ok(h.authored);
   assert.equal(ud.body.geometry, m.body);
-  assert.equal(ud.wheelLevels[0].geometry, m.wheel);
+  assert.equal(ud.wheelLevels[0].geometry, withTire(m.wheel), 'the model wheel, wearing the made tire');
   assert.equal(ud.lampLevels[0].geometry, m.lamps);
   const K = ud.glassLevels[0].geometry.attributes.aCls;
   let shadow = 0;
@@ -132,7 +133,7 @@ test('Bulwark model (the SWAT armored truck): fits its spec, drawn for the SWAT 
     setHeroDetail(on);
     updateVehicleMesh(mesh, v, 1, 0);
     assert.equal(mesh.userData.body.geometry, m.body, on ? 'Normal and High' : 'Low');
-    assert.equal(mesh.userData.wheelLevels[0].geometry, m.wheel);
+    assert.equal(mesh.userData.wheelLevels[0].geometry, withTire(m.wheel));
   }
   setHeroDetail(true);
   assert.notEqual(m.body, authoredParts('suv').body);

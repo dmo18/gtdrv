@@ -62,7 +62,7 @@ Reason for the rise on Normal and High: neon, fronts and interiors are new; cars
 ### 2.3 People animation
 - One rig (Quaternius, 23 joints). Clips are baked at 30 samples a second into one bone table (joint matrices per frame). Reason: a table lookup replaces a mixer per person; the peds system is already the slowest system on the owner's phone (5.6 ms).
 - Near people (table above) are real skinned meshes posed from the table on the CPU, so aiming, ragdoll and sitting in a car can override bones. The player is always one.
-- Far people are instanced: the vertex shader skins from the same table held in a float texture, with clip and frame per instance. One new program. Reason: 28 walkers cost 3 draws, not 28.
+- Far people are one skinned mesh (render/crowd.js): a copy of the shared figure per place, all on one skeleton, drawn in one call with the near people's own material. No new program (the delivery check's 60 is full). Reason: 28 walkers cost 1 draw, not 28.
 - Outfit colors come from a palette row per instance or mesh; class ids are baked per vertex. Reason: clothing shop recolors without new materials.
 - No baked per-vertex animation. Reason: 20 times the memory of a bone table for the same result.
 - `ped.act` is one of: walk, run, idle, wait, sit, chat, flee, down (enum in `src/core/pedpose.js`). Logic sets it (C1), drawing maps it to a clip (B2).

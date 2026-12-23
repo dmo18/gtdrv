@@ -24,6 +24,7 @@ import { createEdgeLayer, EDGE_KEEP_SHAPES } from './edgelines.js';
 import { attachGround, groundOf } from './ground.js';
 import { deadEnds } from './deadends.js';
 import { mkShape, shapeX, shapeZ, shapeGroup } from './shape.js';
+import { ALLEY_PROPS, alleyPropBox } from './secrets.js';
 
 export const BREAK_BACK_T = 120, BREAK_BACK_FAR = 150, BREAK_RING = 16;
 
@@ -779,6 +780,7 @@ export function fillCollision(city, collision) {
   fillCropFence(city, collision);
   fillLandmarkCollision(city, collision);
   fillFrontCollision(city, collision);
+  fillSecretCollision(city, collision);
   fillPropCollision(city, collision);
   fillEdgeCollision(city, collision);
   attachGround(city);
@@ -812,6 +814,25 @@ export function fillFrontCollision(city, collision) {
       n++;
     }
     if (collision.addCanopy) for (const t of f.tables || []) collision.addCanopy(t.x, t.z, CAFE_CANOPY.r, CAFE_CANOPY.y0, CAFE_CANOPY.y1);
+  }
+  return n;
+}
+
+// The tag alley's dumpster and crate stack (world/secrets.js ALLEY_PROPS,
+// drawn by render/secretsmesh.js): drawn but not solid, a car drove through
+// them (world integrity audit, 2026-12-22).
+const ALLEY_BOX = [0, 0, 0, 0];
+export function fillSecretCollision(city, collision) {
+  const S = city && city.secretSpots;
+  let n = 0;
+  if (!S) return n;
+  for (const s of S) {
+    if (s.kind !== 'alley' || !s.tag) continue;
+    for (const p of ALLEY_PROPS) {
+      const b = alleyPropBox(s.tag, p, ALLEY_BOX);
+      collision.addBox(b[0], b[1], b[2], b[3], p.h, 'secret');
+      n++;
+    }
   }
   return n;
 }

@@ -137,6 +137,9 @@ export async function run(h) {
     const cars = [];
     let markX = v.x, markZ = v.z, markT = 0;
     let i = 0, steps = 0, dist = 0, px = v.x, pz = v.z, off = window.__raceOff || 0, back = 0, passes = 0, backs = 0, side = 1;
+    // Held behind a car that stands (a queue at a light, a car pulled over for a siren): a player does not
+    // wait there. After 2 s the driver squeezes past at walking pace (pickLane `tight`), for the next 14 m.
+    let held = 0, tight = false, tightX = 0, tightZ = 0, squeezes = 0;
     while (i < route.length && steps < 60 * 180 && w.jobs.active) {
       const p = route[i], q = route[i + 1] || null, o = route[i - 1] || null;
       let ux = q ? q.x - p.x : p.x - (o ? o.x : v.x), uz = q ? q.z - p.z : p.z - (o ? o.z : v.z);
@@ -152,12 +155,17 @@ export async function run(h) {
           const cs = c.speed || 0, sp2 = c.spec || {};
           cars.push(c.x, c.z, Math.cos(c.heading) * cs, Math.sin(c.heading) * cs, (sp2.length || 4.6) / 2, (sp2.width || 1.9) / 2);
         }
-        const r = pick({ x: v.x, z: v.z, speed: sp, ax: p.x, az: p.z, ux, uz, off, cars, onRoad, lineClear });
+        const r = pick({ x: v.x, z: v.z, speed: sp, ax: p.x, az: p.z, ux, uz, off, cars, onRoad, lineClear, tight });
         if (r.off !== off) { if (off === 0) passes++; off = r.off; }
         window.__raceClear = r.clear;
       }
       const clear = window.__raceClear;
-      if (clear !== Infinity) want = Math.min(target, Math.max(0, Math.sqrt(Math.max(0, 2 * 5 * (clear - 7)))));
+      if (tight) want = clear === Infinity ? Math.min(target, 5) : clear > 3 ? 2.5 : 0;
+      else if (clear !== Infinity) want = Math.min(target, Math.max(0, Math.sqrt(Math.max(0, 2 * 5 * (clear - 7)))));
+      if (!tight) {
+        held = want < 1 && sp < 0.5 ? held + 1 : 0;
+        if (held >= 120) { tight = true; tightX = v.x; tightZ = v.z; squeezes++; held = 0; window.__raceClear = 0; }
+      } else if (Math.hypot(v.x - tightX, v.z - tightZ) > 14) tight = false;
       const tx = p.x + nx * off, tz = p.z + nz * off;
       let d = Math.atan2(tz - v.z, tx - v.x) - v.heading;
       while (d > Math.PI) d -= 2 * Math.PI;
@@ -173,7 +181,7 @@ export async function run(h) {
         src.throttle = sp < want ? 1 : 0;
         src.brake = sp > want * 1.15 + 0.3 ? 1 : 0;
         // Wanting to go and under 3 m made in 2 s: wedged on a car, a post or a curb.
-        if (want < 4) { markX = v.x; markZ = v.z; markT = steps; }
+        if (want < (tight ? 1 : 4)) { markX = v.x; markZ = v.z; markT = steps; }
         else if (steps - markT >= 120) {
           if (Math.hypot(v.x - markX, v.z - markZ) < 3) { back = 60; backs++; }
           markX = v.x; markZ = v.z; markT = steps;
@@ -185,7 +193,7 @@ export async function run(h) {
     }
     window.__raceOff = off;
     src.steer = src.throttle = src.brake = 0;
-    return { reached: i >= route.length, meters: Math.round(dist), steps, passes, backs };
+    return { reached: i >= route.length, meters: Math.round(dist), steps, passes, backs, squeezes };
   }, [route, mph, pickLaneSource]);
   // A fresh sedan under the player at a point (between jobs only).
   const carAt = async (x, z, heading) => {
@@ -380,6 +388,7 @@ export async function run(h) {
       }
       numbers.racePasses = drives.reduce((n, d) => n + d.passes, 0);
       numbers.raceBackOffs = drives.reduce((n, d) => n + d.backs, 0);
+      numbers.raceSqueezes = drives.reduce((n, d) => n + d.squeezes, 0);
     });
 
     if (!wants('race')) {

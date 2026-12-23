@@ -60,6 +60,7 @@ import { createPhone } from './systems/phone.js'; // SB:D4
 import { createJobs } from './systems/jobs.js'; // SB:D5
 import { createStorySystem } from './systems/story.js';
 import { createStorySlice } from './systems/storyslice.js';
+import { createLoaner } from './systems/loaner.js';
 import { createStoryChainC } from './systems/storychainc.js';
 import { createStoryPinks } from './systems/storypinks.js';
 import { createStoryChainE } from './systems/storychaine.js';
@@ -76,6 +77,7 @@ import { createFuelGauge } from './ui/fuelgauge.js'; // v0.58: the compact fuel 
 import { createInteriorMesh, loadRoomModel } from './render/interiormesh.js'; // SB:D2
 import { createShopSigns } from './render/shopsigns.js'; // SB:D2
 import { createShopPanel, createShopHud } from './ui/shop.js'; // SB:D2
+import { createWardrobePanel } from './ui/wardrobe.js';
 import { createCarThumbs } from './render/carthumbs.js'; // the showroom's car pictures
 import { createTuning } from './systems/tuning.js';
 import { createTuningPanel } from './ui/tuning.js';
@@ -105,7 +107,7 @@ import { createWalker, stepWalker, findEnterable, exitPosition } from './entitie
 import { stepTank, collideTank } from './entities/tank.js';
 import { createTankMesh, updateTankMesh } from './render/tankmesh.js';
 import { createArmor } from './systems/armor.js';
-import { createPersonMesh, updatePersonMesh, personGeometry } from './render/personmesh.js';
+import { eyeBody, createPersonMesh, updatePersonMesh, dressPerson } from './render/personmesh.js';
 import { outfitLook } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
 import { createSeatDriver } from './render/seatdriver.js';
@@ -758,6 +760,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
   game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
   game.addSystem(createStorySlice(game)); // A1 to A3, the cold open and Room 6 (package 4), laid over game.story
+  game.addSystem(createLoaner(game)); // game.loaner: the opening's loaned car and showroom test drives (core/loaner.js), after the story it reads
   game.addSystem(createStoryChainC(game)); // Chain C, Saturday Smash (package 9), laid over game.story
   game.addSystem(createStoryPinks(game)); // Chain B, Pink Slips (package 8): races with rivals, Hot Wire, laid over game.story
   game.addSystem(createStoryChainE(game)); // Chain E, Low Tide (package 12): crates, the wave ramp, crew boats and the ferry, laid over game.story
@@ -776,10 +779,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     createHud: createShopHud, // the clean shop HUD while inside
     createThumbs: () => createCarThumbs(renderer, scene, game.lights), // the showroom's car pictures (no new shader program)
     createSigns: createShopSigns,
+    createWardrobe: createWardrobePanel, // the clothing shop's screen: outfits, hair and body (ui/wardrobe.js)
+    // The player's body and the same person in the driver's seat: clothes, hair, build (render/personmesh.js dressPerson).
     dress(look) {
-      const P = personMesh.userData.person;
-      P.skin.geometry = personGeometry(look, 0);
-      P.far.geometry = personGeometry(look, 1);
+      dressPerson(personMesh, look);
+      dressPerson(seatDriver.mesh, look);
     },
   }));
   // Full tuning (core/tuning.js): opened from a garage or the showroom counter; after the wallet, the looks and the rooms.
@@ -1405,7 +1409,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       }
     }
     chase.update(camTarget, dt, input, camCol);
-    if (!p.vehicle) personMesh.visible = personMesh.visible && !chase.isFirstPerson(); // own body hidden at eye level
+    if (!p.vehicle) {
+      // At eye level the player's own body is drawn without its head (render/personmesh.js eyeBody);
+      // knocked down, or as a replay's figure, it is as before (hidden at eye level).
+      const w = p.walker, first = chase.isFirstPerson();
+      const own = first && personMesh.visible && (!w.life || w.life === 'ok') && !(game.replay && game.replay.active);
+      eyeBody(personMesh, own, own ? chase.viewYaw() : 0);
+      personMesh.visible = personMesh.visible && (!first || own);
+    }
     seatDriver.update(p.vehicle, chase.isFirstPerson(), cityMesh.userData.tier === 0);
     occupants.update(camera);
     if (titleCam.active) titleCam.apply(game.time, dt);

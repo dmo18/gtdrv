@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withTire } from '../src/render/carentry.js';
 import { createVehicle } from '../src/entities/vehicle.js';
 import { sanitizeGarage } from '../src/core/garage.js';
 import { codeFinish, defaultLook } from '../src/core/custom.js';
@@ -47,7 +48,7 @@ for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender b
   try {
     updateVehicleMesh(mesh, car);
     assert.ok(ud.body.geometry === body);
-    assert.ok(ud.wheelLevels[0].geometry === wheel);
+    assert.ok(ud.wheelLevels[0].geometry === withTire(wheel));
     assert.ok(ud.lampLevels[0].geometry === lamps);
   } finally {
     setHeroDetail(false);

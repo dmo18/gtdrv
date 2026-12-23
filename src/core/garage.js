@@ -154,7 +154,7 @@ export function craftRecord(v) {
 
 // Usable for saving: alive, not removed, a known spec, finite pose.
 export function savable(v) {
-  return !!(v && !v.wrecked && !v.removed && !v.onFire && v.spec && kindOfSpec(v.spec.id) && isNum(v.x) && isNum(v.z) && isNum(v.heading) && v.health > 0);
+  return !!(v && !v.loan && !v.wrecked && !v.removed && !v.onFire && v.spec && kindOfSpec(v.spec.id) && isNum(v.x) && isNum(v.z) && isNum(v.heading) && v.health > 0);
 }
 
 // Build a session from plain facts: player position, mode, the craft

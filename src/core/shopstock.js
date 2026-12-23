@@ -14,6 +14,7 @@ import { WEAPON_IDS } from './weapons.js';
 import { PAINTS, FINISHES, paintCode } from './custom.js';
 import { statRows, showColor } from './carcard.js';
 import { ADVENTURE_DEFS } from '../world/adventures.js';
+import { dressedLook } from './charlook.js';
 import {
   PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
   UNLISTED,
@@ -103,6 +104,20 @@ export const OUTFITS = [
   { id: 'track', name: 'Track suit', look: { shirt: 0xc21f1f, trousers: 0xc21f1f, outfit: 'hoodie', hairStyle: 'cap', hat: 0xf0f0ee } },
   { id: 'linen', name: 'Linen', look: { shirt: 0xf2efe4, trousers: 0xc9b48a, outfit: 'long', hairStyle: 'cap', hat: 0xd8c79a } },
   { id: 'gala', name: 'Gala suit', look: { shirt: 0x1f2a44, trousers: 0x1f2a44, outfit: 'jacket', inner: 0xf4f4f0 } },
+  // Streetwear (owner 2026-12-22: fun, American, the TikTok generation). `gear` names the set render/persongear.js
+  // draws (graphics, hats, sunglasses, loose fits); a hat outfit wears a short cut under it.
+  { id: 'area305', name: '305 tee & trucker cap', look: { shirt: 0xf4f2ec, trousers: 0x8fb0d6, outfit: 'tee', legs: 'shorts', accent: 0xff5e5b, accent2: 0x19c3c0, shoes: 0xf6f4ef, hat: 0xf4f2ec, hairStyle: 'buzz', chain: 0xf0c048, gear: 'area305' } },
+  { id: 'tiedye', name: 'Tie-dye & bucket hat', look: { shirt: 0x19c3c0, trousers: 0x6f93c4, outfit: 'tee', legs: 'shorts', accent: 0xffffff, shoes: 0xf6f4ef, hat: 0xf4f2ec, hairStyle: 'buzz', chain: 0xf0c048, gear: 'tiedye' } },
+  { id: 'flames', name: 'Flame tee', look: { shirt: 0x16181d, trousers: 0x1b1b20, outfit: 'tee', legs: 'shorts', accent: 0xff5e1a, accent2: 0xffd23f, shoes: 0xff5e5b, gear: 'flames' } },
+  { id: 'usa', name: 'USA tee', look: { shirt: 0x1f2a6b, trousers: 0xf4f2ec, outfit: 'tee', legs: 'shorts', accent: 0xd8262e, accent2: 0xffffff, shoes: 0xf6f4ef, gear: 'usa' } },
+  { id: 'bighoodie', name: 'Big smiley hoodie', look: { shirt: 0xff5e5b, trousers: 0x4a5640, outfit: 'hoodie', accent: 0x19c3c0, accent2: 0xffd23f, shoes: 0xf6f4ef, gear: 'bighoodie' } },
+  { id: 'miami', name: 'MIAMI hoodie', look: { shirt: 0xb9bcc2, trousers: 0x1b1b20, outfit: 'hoodie', accent: 0xff8a2b, accent2: 0x2b1550, shoes: 0xf6f4ef, gear: 'miami' } },
+  { id: 'hoops', name: 'Hoops jersey 18', look: { shirt: 0x19c3c0, trousers: 0x19c3c0, outfit: 'tank', legs: 'shorts', accent: 0xff5e5b, accent2: 0xffffff, shoes: 0xff5e5b, gear: 'hoops' } },
+  { id: 'gameday', name: 'Game day jersey', look: { shirt: 0x2b1550, trousers: 0x3a5a8a, outfit: 'tee', accent: 0xffffff, accent2: 0xffd23f, shoes: 0xf6f4ef, hat: 0x2b1550, hairStyle: 'buzz', gear: 'gameday' } },
+  { id: 'tracksuit', name: 'Blackout tracksuit', look: { shirt: 0x1b1b20, trousers: 0x1b1b20, outfit: 'long', accent: 0xffffff, shoes: 0xf6f4ef, chain: 0xf0c048, gear: 'tracksuit' } },
+  { id: 'gator', name: 'Gator hoodie', look: { shirt: 0x3f9b4b, trousers: 0x3f9b4b, outfit: 'hoodie', accent: 0xffffff, shoes: 0xf6f4ef, hat: 0x3f9b4b, hairStyle: 'buzz', gear: 'gator' } },
+  { id: 'rodeo', name: 'Rodeo', look: { shirt: 0xc8372d, trousers: 0x2c4a70, outfit: 'dress', accent: 0x1b1b20, shoes: 0x6a4428, hat: 0xe8d6a0, hairStyle: 'buzz', gear: 'rodeo' } },
+  { id: 'varsity', name: 'Varsity jacket', look: { shirt: 0x2b1550, trousers: 0x3a5a8a, outfit: 'jacket', inner: 0xf4f2ec, accent: 0xffd23f, accent2: 0xf4f0e4, shoes: 0xf6f4ef, hat: 0x2b1550, hairStyle: 'buzz', gear: 'varsity' } },
 ];
 // Story outfits (docs/DESIGN_PLAY.md 3.3): handed over by a mission, worn at
 // once, never sold (wallet.js GRANT_ONLY); changed at a safehouse door or at
@@ -123,8 +138,12 @@ export const outfitOf = (id) => OUTFIT_BY_ID[id] || OUTFIT_BY_ID.street;
 // The player's own skin and hair never change with the clothes.
 // `hero` gives every outfit the player's own hands and haircut.
 export const PLAYER_BASE = { skin: 0xc68e62, hair: 0x2a1c14, hero: true, hairStyle: 'quiff' };
-/** The person palette for an outfit id (an unknown id reads as the street clothes). */
-export const outfitLook = (id) => ({ ...PLAYER_BASE, ...outfitOf(id).look });
+/**
+ * The person palette for an outfit id (an unknown id reads as the street
+ * clothes) over the player's `body` (core/charlook.js: hair, build, skin;
+ * none = the body the game starts with). An outfit's cap covers the haircut.
+ */
+export const outfitLook = (id, body = null) => dressedLook(body, outfitOf(id).look);
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 

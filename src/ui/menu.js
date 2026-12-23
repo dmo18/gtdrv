@@ -1436,7 +1436,7 @@ export function createMenu(root, game, economy) {
     const reset = button('Back to stock', '', () => { C.reset(id); render(); }, 'Back to the stock look');
     reset.dataset.role = 'look-reset';
     body.appendChild(reset);
-    if (game.tuning) body.appendChild(h('p', 'rw-menu-dim', 'Engine, brakes, tires and body kits: Tune at any garage or at the Coral Motors counter.'));
+    if (game.tuning) body.appendChild(h('p', 'rw-menu-dim', 'Engine, brakes, tires and body kits: Tune at any garage or at the Coral Motors counter. A locked finish or wheel can be bought there with points too.'));
   }
 
   // ---------- Help ----------

@@ -84,7 +84,7 @@ const ROWS = [
       { kind: 'escape', text: 'Shake the star', checkpoint: true, limit: 0 },
       { kind: 'park', text: 'Park at the Tangerine Court', checkpoint: true, limit: 0 },
     ],
-    par: { time: 120, style: 300 }, reward: ['safehouse-1', 'weapon-rattler', 'outfit-bowling'],
+    par: { time: 240, style: 300 }, reward: ['safehouse-1', 'weapon-rattler', 'outfit-bowling'],
   },
   {
     id: 'A2', chain: 'A', giver: 'oda', title: 'Room Service',

@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 20:15 UTC, release record 0.58.72 by the integration owner,
+**Last updated:** 2026-12-23 00:05 UTC, release record 0.58.73 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-22 19:50 UTC) | **0.58.72**, Android code 238, merge `c8333bb8` (release PR 317): nine redrawn vehicles (306 Fieldhand, Cartway, Homestead; 310 Kestrel, Redtail, Marlow; 313 Avenel, taxi, Shoreline), second-pass dashboard for every car (314, D approved 17:18 UTC), street event gate curtain in one pass (316: South Beach content `jobs (delivery)` back within 60 shader programs). Baselines for 10 scenes x 3 tiers updated by PR 322 (D approved 18:10 UTC). Android Play Lab run 51122961252: six profiles pass (33 compact on its one re-run: the PLAY tap was read as a long press during an emulator stall; fix in 318). Before it: 0.58.71 (code 237, merge `c75f300c`, PR 309), verified live 17:10 UTC. Still red on the live code: `jobs (getaway)` (fix in 318) and `opening (844x390)` on runners (34 s there, 13 to 14 s locally; untraced). Smoke 80 m/s check with fixedWork still fails now and then on runners (seen on PRs 321 and 323): lead is the uneven set of tiles and caches built in real time before the probe starts. |
+| Live (verified on the site 2026-12-23 00:02 UTC) | **0.58.73**, Android code 239, merge `d6973503` (release PR 327): faster start, texture worker readies canvases beside the city build (311); pause key closes Jobs, getaway fix with a 40 s wait before the first 2 star roadblock (a default awaiting D's feel), PLAY and Continue start on a long press (318 at 4bec663); sound polish (323, levels tunable after D hears them). Android run 51158732476: six profiles pass, `phone (30, compact)` on its one re-run after `tileGaps` 10 on the first attempt (read as a slow emulator run by the Android speed thread; watch item). Previous: 0.58.72, code 238, merge `c8333bb8` (PR 317), verified 2026-12-22 19:50 UTC. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -32,6 +32,18 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
 
+## Interface look: Holo Pop (thread "Redesign menus and buttons look", 2026-12-22)
+- Branch `claude/project-thread-acn6rn`. Owns `src/ui/skin.js` (new) and the color tokens in
+  `src/core/uikit.js`; one line each in `src/ui/tokens.js`. No other UI file is edited: the sheet
+  repaints by class name, so the Tuning, Coral Motors and wardrobe branches are not touched.
+- PR 329: shared buttons, sheets and chips, pause menu, stores, Tuning, driving buttons, title
+  buttons (`src/index.html`), boost bar, radio picker, prompts, replay bar, weapon wheel.
+  Checked: lint, test:ci, smoke, tune-shots (271 ok), ui-sweep 915x412 and 568x320 (74 views,
+  404 checks, 0 failed). Changes the title, `hud-drive` and pause-menu pictures on purpose:
+  needs a baseline proposal with D's review. Not measured: phone frame time.
+- Left: full map chrome, phone, fuel gauge and points box, press sounds and haptics.
+  Gallery of the ten options and before/after sheets: `/mnt/project-files/ui-styles/`.
+
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
 - Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,
   `test/audio*.test.js`, `audio-lab.yml`. New: `scripts/audio-drive.mjs` records a real South Beach drive
@@ -41,6 +53,46 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Coordinator chose to publish once checks pass (D can retune after hearing it); PR 323 goes to the integration owner.
 - Next: idle level by ear (`IDLE_TICK`, `IDLE_LOAD`); music phone-band level; tire squeal in a clean slide.
   PR 231 (radio headroom) is still open and unowned.
+## Opening run: the getaway lap (thread "Make opening minutes fast and gripping", 2026-12-22)
+- Branch `claude/project-thread-qq2m2y`. A1 Check-In (the cold open) got a getaway lap after the first
+  jump: star, on down Ocean Drive, right on 6th, up Collins through traffic, right on 11th, Ocean Drive
+  and the ramp again, then the hotel bay (`world/sbslice.js` LAP, LAP_ZONES, `systems/storyslice.js`).
+  New: `traffic.keepOff(fn)` (streets a mission keeps free of traffic), `police.sendUnit(x, z)`, the
+  story objective's `through` (no "You have arrived" at a drive-through gate); the GPS no longer avoids
+  event gates while a story mission runs (it sent the player round the block 30 m after the landing).
+- Tool: `node scripts/opening-film.mjs` (bot drive of the first minutes, pictures and a timeline).
+  Bot: second landing at about 90 to 100 s (was the bay at about 25 s). Sheet: project files `opening-run/`.
+- Independent of the car (PR 320 loans a Kestrel for A1). Not re-measured: the seen bot's A1 time
+  (`docs/seen/play-slice.json` a1Seconds 100.9 is from before the lap; A1 par is 240 s now).
+- Open for D: subjective feel on a phone. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
+## Best car first: loaned opening car and test drives (thread "Research best-car-first opening hook", 2026-12-22)
+- Branch `claude/project-thread-9h253w`. Owns `src/core/loaner.js`, `src/systems/loaner.js`, `test/loaner.test.js`.
+  Small hooks in files others own: `coldOpen.prepare` (storyslice.js), a `test-drive` placement
+  (rewarded.js LIMITS), the Test drive button (ui/shop.js, interiors.js `onTest`), `savable`
+  (garage.js), `loanLimp` (vehicle.js), `loanDone` (onfoot.js), `car-sports` in wallet.js VIDEO_KEYS.
+- Not published; no version set. Open for D: which car is lent (now the Kestrel, the dearest on sale).
+## Body kits that fit, Tuning review (thread "Fix car add-on parts and customization", 2026-12-22)
+- Branch `claude/project-thread-ntq909`, built on release PR 317's head (0.58.72 bodies). Not published; goes
+  through the integration owner. D's report (0.58.71): bumpers, fins and spoilers did not connect to the car.
+- Cause: the kit was boxes placed from the body's extremes, which included the contact shadow drawn on the road
+  (same geometry, class SHADOW), and it was fitted once per car class to whichever body level was shown first
+  (the driven car swaps to the full model later). Fix: `src/render/kitfit.js` measures each body geometry (shadow
+  left out) and cuts every part to it; `tunekit.js` refits when the body geometry changes and keeps the kit of
+  cars left parked (`keepKits`). `test/kitfit.test.js` fits all 12 kits to all 33 bodies, driven and traffic level.
+- Tuning review: Window tint and Stripes were only in the pause menu (now in Tuning too); Pearl, Chrome and Gold
+  wheels had a points price and no place to buy them (now a Buy button in Tuning, shown on the car first).
+- Round 2 after D's "Looks bad. Tires are horrible too.": kit parts other than the wing blade are black trim
+  (their dark was an sRGB value used as linear, so they drew gray). Tires: `src/render/tirefit.js` swaps every
+  wheel's plain tire band for a made one (tread, grooves, sidewall, same size, never more triangles) through
+  `withTire` in `carentry.js` (drawn, authored and lab near wheels); the rubber floor is a per-material value
+  (`uRubber`: 0.014 on wheel materials so tires draw black, 0.035 on bodies as before, so body trim is unchanged). This changes every car's wheels: visual baselines need a proposal by the integration owner.
+- Round 3 after D's "Still hexagons, not circles": the made tire is round first (`tireCut`: 32 sides at least,
+  40 to 56 where the budget has them; the lightest is 128 triangles even where the old tire was 96) and lays a
+  round lip over the rim's polygon edge. Drawn wheels +24 to 32 triangles, lab near wheels +96; the Low frame
+  measured in game stayed at 117.7k of 120k. CI budget and visual checks must confirm.
+- Open: Ghostwake has a wing of its own under the kit wing; the video route to those three looks
+  (`wallet.videoUnlock`) still has no button (ads are off). Pictures: project files `kit-fit/`.
+- Touches `src/ui/tuning.js`, `src/systems/tuning.js`, `src/render/tunekit.js` (Tuning thread's files; that work shipped in 0.58.71).
 
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
@@ -51,6 +103,37 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Branch `claude/project-thread-5jns8w`. Owns `src/core/rewarded.js`, `src/core/nativeads.js`,
   `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
   Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
+
+## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
+- Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
+  `src/world/secrets.js` (ALLEY_PROPS), `src/world/collision.js` (fillSecretCollision),
+  `scripts/collision-sweep.mjs` (walker rule SOFT_Y). No version change.
+- Local audit on 0.58.71 (wall, solid, parked, building corners, 78 m/s Low stream drive): clean.
+  Fixed: Tag Alley had a yard wall down its length and drive-through dumpster and crates.
+- Fixed (same PR 324): buildings on a carriageway or sidewalk where a strip is drawn off its node line
+  (`junctions.js` eoff). `miami.js` `placeBox` now also trims such a box against the strip as drawn
+  (`nearPaved`, `trimDrawn`; no ground lookups: a ground-based trim cost the whole-box build 6 percent
+  and failed the perf job on the runner, which sits at about 21 of the 22 limit already). South Beach:
+  6 on road and 34 on sidewalk to 0 and 5 grazes; 8,928 of 8,932 boxes kept. Re-pinned
+  `test/regions.test.js` (buildings of the whole box and Downtown, South Beach's three).
+- Open: a truck at full throttle in a concave building corner ends 0.55 m in (collision-sweep, 4 runs
+  at 4394.7,634.1). Visual regression may flag scenes whose buildings moved: needs a baseline proposal.
+## Character looks (thread "Add character skins and looks", 2026-12-22 20:30 UTC)
+- Branch `claude/project-thread-rappy4`. New: `src/core/charlook.js`, `src/core/wardrobe.js`, `src/ui/wardrobe.js`,
+  `test/charlook.test.js`. Touched: `wallet.js` (prices, `VIDEO_KEYS`, `wallet.body`), `shopstock.js` (8 outfits,
+  `outfitLook(id, body)`), `interiors.js` (clothing shop opens the wardrobe screen), `game.js` (dress callback
+  uses `dressPerson`, seat driver wears the same look). No version bump; integration owner publishes.
+- D rejected the first outfits (2026-12-22 21:16 UTC: not real, not American, "have a little fun ... tick tock
+  generation"). PR 326 is a DRAFT and held; do not release it until D approves the look. Round 2: nine streetwear
+  outfits drawn by the new `src/render/persongear.js` (mine) through the characters thread's `setPersonGear` hook;
+  their branch `claude/project-thread-xd2nu7` (8e6c3a9, PR 325) is merged into this one. I added three lines to
+  their `personmesh.js` (import, `gear` in resolveLook and in the geometry key).
+  Round 3 (12 outfits, block letters, shades, hats): D 2026-12-22 "Body ok, head bad"; D then approved the newly
+  sculpted head (381293f, answer "A" in the characters thread, 22:56 UTC). That head is merged here, `BODY_SKIN_READY`
+  is true (8 skin tones, checked on the head in a render and in the built game). D approved all 12 outfits (card, 23:05 UTC). PR 326 is ready for the integration
+  owner. Its `compare` check fails only on `on-foot` (the redesigned player body, intended): needs a baseline proposal.
+  Not done: the safehouse door still only cycles owned outfits.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
 
 ## Vehicle cage lab (2026-12-21, thread "Rebuild every car via Blender Lab")
 Branch `claude/project-thread-5nund4` (PR 256, merged with the publishing branch 2026-12-22).

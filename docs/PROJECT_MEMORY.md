@@ -25,6 +25,9 @@ merged/published, emulated/physical, implemented/verified.
   the code but are unreachable in normal play. No separate starter map, no
   mandatory tutorial or registration; first drive within 30 s, with no visible
   world construction or model swaps at startup.
+- [decision] Opening (D 2026-12-22): a fast, clear first one to two minutes. A1 Check-In has a
+  getaway lap (Ocean Drive, 6th, Collins, 11th, the ramp twice); its one-lane streets stay free of
+  traffic (`sbslice.js` LAP_ZONES). Check with `scripts/opening-film.mjs`.
 - [decision] Polish before geographic expansion. Defer multiplayer, global
   leaderboards, subscriptions, in-app purchases, big map expansions.
 - [decision] Existing saves and ownership must survive every update.
@@ -110,6 +113,13 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   from collision stress tests; do not rely only on ghost drivers.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only
   for an unbuilt tile under the car (PR 262); Stream audit workflow.
+- [fact] Smoke's 80 m/s street check (`scripts/play-lab/graphics.mjs`) counts
+  work, not time, and starts each of its four drives cold (`stream.cold()`,
+  four start tiles, the car standing 0, 20, 30, 60 frames first): the same
+  numbers on every machine. Its old one-in-three failure was a half-built
+  side tile finished before the street ahead; the streamer now sets that
+  tile aside (`parked`, `test/streamroad.test.js`). Passes at 0.01 ms a
+  clock reading, fails from 0.015: little headroom, so a real slowdown shows.
 
 ## 7. Audio
 - [fact] Synthesized sound in `src/audio/`; Audio Lab workflow renders
@@ -132,8 +142,18 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [decision] Sunchaser, Tidewinder and Night Heron are earned by achievement
   only (`src/core/rewardcars.js`): never points, purchases or videos. Show
   locked previews and progress.
+- [fact] Player looks (2026-12-22, D: "change/skin ur character (more videos/ads)"): `core/charlook.js`
+  (hair, build, skin as `wallet.body`; free), `core/wardrobe.js` + `ui/wardrobe.js` (the Seagrape Threads
+  screen). Every sold outfit and dyed hair color is in `VIDEO_KEYS`; story outfits never. Skin tone is
+  on (`BODY_SKIN_READY`, 8 tones; the hero head follows `look.skin`). Streetwear outfits are drawn by
+  `render/persongear.js` through `setPersonGear` (prints, hats, shades; near body only, far budget 900).
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
+- [decision] Best car first (D 2026-12-22): a new game drives Check-In in a
+  loaned Kestrel, handed back where the mission ends (lent once); the showroom
+  lends any car on sale for a 2 minute test drive: first per model free, then
+  one optional video or points. Never the three achievement cars, never a
+  crash penalty, nothing owned is taken (`src/core/loaner.js`).
 - [decision] Testing profile: five taps on the About/version line
   (`src/ui/title.js`, `src/core/testmode.js`) give a separate save with
   unlimited points and fuel, plus an Unlimited money option (on by default,
@@ -164,6 +184,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   away from exit actions; no HUD overlap (`src/ui/hudzones.js`).
   Frequent functions take at most 2 interactions. Support size, opacity,
   sensitivity, handedness, position and restore defaults.
+- [decision] D 2026-12-22: the interface look is Holo Pop (picked from ten
+  options): violet panels, pill buttons with a holographic edge, a
+  holographic main action, white for selected. It lives in one repaint
+  sheet, `src/ui/skin.js` (rules start with `html`, colors only, no layout);
+  tokens in `src/core/uikit.js`. Restyle new screens there, not per screen.
 
 ## 11. GitHub Actions and testing
 - [fact] `pages.yml`: lint, `test:ci`, build, smoke, publish on the default
@@ -231,6 +256,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compact people
 geometry, traffic LOD packs, Android pause, Low look pass, pop-free road
 detail, start time and window glass, car shadows).
+
+- Body kits (2026-12-22): a car's body geometry also holds its road contact shadow (`CLS.SHADOW`) and changes
+  while driven (traffic level, full model). Anything fitted to a body must skip the shadow and refit per
+  geometry: `src/render/kitfit.js` (outline maps, parts cut to the body), `test/kitfit.test.js`.
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque

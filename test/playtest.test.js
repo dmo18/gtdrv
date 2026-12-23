@@ -9,7 +9,7 @@ import { createEvents } from '../src/core/events.js';
 import { defaultProgress } from '../src/core/save.js';
 import { createRng } from '../src/core/rng.js';
 import { createHeat } from '../src/core/heat.js';
-import { ODA, a1Stages, A1_PAR, A2_PAR, BAY_R, BOARD_R, ESCAPE_FAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, sliceLines } from '../src/world/sbslice.js';
+import { ODA, a1Stages, A1_PAR, A2_PAR, BAY_R, BOARD_R, ESCAPE_FAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, sliceLines, lapPlace } from '../src/world/sbslice.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
 import { storyTalking } from '../src/systems/tutorial.js';
@@ -88,13 +88,24 @@ function toStar(f, jump) {
   v.air.on = false;
   if (jump) g.events.emit('stunt', { ok: true, points: 649 });
   step(f, 2);
-  assert.equal(f.story.run.stage, 3);
+  assert.equal(f.story.stage.key, 'lap1', 'the star comes with the getaway lap');
+  // The lap: both gates driven through, the ramp a second time.
+  const lap = lapPlace(g.city);
+  place(g, lap.a.x, lap.a.z, 20); step(f, 2);
+  assert.equal(f.story.stage.key, 'lap2');
+  place(g, lap.b.x, lap.b.z, 20); step(f, 2);
+  assert.equal(f.story.stage.key, 'lap3');
+  place(g, lap.c.x, lap.c.z, 20); step(f, 2);
+  assert.equal(f.story.stage.key, 'again');
+  v.air = { on: true, spot: f.slice.rampSpot }; step(f, 2);
+  v.air.on = false; step(f, 2);
+  assert.equal(f.story.stage.key, 'star');
 }
 function finishA1From(f) {
   const g = f.game, home = f.slice.home;
   g.police.heat.level = 1; step(f, 2);
   place(g, home.bay.x, home.bay.z, 0); step(f, 6);
-  assert.equal(f.story.run.stage, 5);
+  assert.equal(f.story.stage.key, 'map');
   step(f, Math.ceil(8.1 / DT));
   exitCar(g);
   place(g, home.door.x, home.door.z, 0); step(f, 3);

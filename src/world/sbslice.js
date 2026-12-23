@@ -20,6 +20,9 @@ export const ODA = {
   skim: 'Skim them. Do not kiss them.',
   ramp: 'Ramp ahead. Hit it fast.',
   star: 'Anchors called the cops. Rude.',
+  lap: 'Round the block. Lose them.',
+  weave: 'Use the other lane. Dare you.',
+  again: 'Same ramp. They cannot fly.',
   hideout: 'Cops? Never saw you. Room 6.',
   bored: 'The cops got bored. Lucky.',
   lost: 'Lost them. Nicely done.',
@@ -40,6 +43,18 @@ export const ODA = {
 // A1: the cold open. Every stage waits for the player (no clock, no fail);
 // each line repeats after 20 s with no progress. All are checkpoints; SKIP
 // (always shown) goes to the park leg, then ends the mission (bronze).
+//
+// The getaway lap (owner 2026-12-22: "a kick ass fast paced game that lasts
+// about a minute or two", the start "clearer (driving and traffic)"): the
+// star comes as the first jump lands, and the way to the hotel is a lap
+// round the block with the police behind: on down Ocean Drive, right on 6th
+// Street, right up Collins Avenue through the traffic, right on 11th Street,
+// right onto Ocean Drive past the start, the ramp a second time, then the
+// hotel bay. Right turns only, about 1.8 km. While A1 runs no traffic is on
+// the lap's one-lane streets (LAP_ZONES: Ocean Drive and the mouths of its
+// cross streets, 6th and 11th Street between the two avenues); Collins has
+// its ordinary traffic to weave through. Nothing here depends on which car
+// the player sits in.
 export const A1_NUDGE = 20; // s
 export const FLOOR_SPEED = 13.4; // m/s (30 mph) held for half a second
 export const SKIM_NEED = 2; // flow passes (traffic or parked cars)
@@ -74,27 +89,59 @@ export const RAMP = { street: 'Ocean Drive', from: '9th Street', to: '8th Street
 // The beats that point at the ramp (the arrow, the distance and a standing
 // ring over its top to fly through): from the first second of play, so the
 // truck ahead reads as the way to go, not a road block.
-export const RAMP_AIM_KEYS = ['floor', 'skim', 'ramp'];
+export const RAMP_AIM_KEYS = ['floor', 'skim', 'ramp', 'again'];
 export const RAMP_RING = { r: 3.6, y: 4.6 }; // m: ring radius and center height over the road (the top deck is 1.5 m up)
 
-export const A1_KEYS = ['floor', 'skim', 'ramp', 'star', 'park', 'map', 'door'];
+export const A1_KEYS = ['floor', 'skim', 'ramp', 'lap1', 'lap2', 'lap3', 'again', 'star', 'park', 'map', 'door'];
+// The lap's three gates (each past a right turn, so the turn's arrow is
+// painted on the road on the way to it; the first is on 6th Street because the
+// GPS's shortest way to Collins is a turn at 8th, 30 m past the landing) and
+// the streets kept free of traffic.
+export const LAP_R = 20; // m: a gate is driven through, never stopped in
+export const LAP = {
+  a: { street: '6th Street', from: 'Ocean Drive', to: 'Collins Avenue', t: 0.5 },
+  b: { street: 'Collins Avenue', from: '8th Street', to: '9th Street', t: 0.5 },
+  c: { street: 'Ocean Drive', from: '11th Street', to: '10th Street', t: 0.3 },
+  // Where the star's first police car comes from: a block over, behind the
+  // houses, so it is in the chase within seconds (the ordinary dispatch can
+  // take half a minute round the one-way streets).
+  cop: { street: 'Collins Avenue', from: '6th Street', to: '7th Street', t: 0.45 },
+};
+export const COP_SEND_S = 4; // s into the lap the first car may still be sent
+export const LAP_ZONES = [
+  { street: 'Ocean Drive', from: '12th Street', to: '6th Street', r: 45 }, // the lane and the mouths of the cross streets
+  { street: '6th Street', from: 'Ocean Drive', to: 'Collins Avenue', r: 9, short: 22 }, // one lane between two parked rows
+  { street: '11th Street', from: 'Collins Avenue', to: 'Ocean Drive', r: 9, short: 22 },
+];
 // Pars (docs/PLAYTEST.md 9; the same as the table's rows, src/world/sbstory.js).
 // A1: under two minutes and a landed jump off the ramp truck (any points).
 // A2: a clean run behind traffic at about 35 mph takes close to three
 // minutes; gold also wants no miss (a clean run).
 // A3: the seen driver needs 157.5 s when the police arrive fast.
-export const A1_PAR = { time: 120, style: 300 };
+// (240 s since the getaway lap, which adds about 75 s; the seen bot took 100.9 s without it.)
+export const A1_PAR = { time: 240, style: 300 };
 export const A2_PAR = clean(180);
 export const A3_PAR = clean(185);
 export const BOARD_R = 4; // m: the ring round the car to take (the van, the sports car)
-export const A1_SKIP_TO = 4; // the park leg
+export const A1_SKIP_KEY = 'park'; // SKIP goes to the park leg
 
-/** A1's stages with places filled: bay { x, z }, door { x, z }. */
-export function a1Stages(bay, door) {
+/**
+ * A1's stages with places filled: bay { x, z }, door { x, z }, and the
+ * getaway lap's three gates lap { a, b, c: { x, z } } (lapPlace; with
+ * none the star leads straight to the bay, as before the lap).
+ */
+export function a1Stages(bay, door, lap = null) {
+  const run = lap ? [
+    { key: 'lap1', kind: 'go', text: 'Cops! Follow the arrows', x: lap.a.x, z: lap.a.z, r: LAP_R, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'lap2', kind: 'go', text: 'Right on Collins. Weave!', x: lap.b.x, z: lap.b.z, r: LAP_R, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'lap3', kind: 'go', text: 'Back to Ocean Drive. Fast!', x: lap.c.x, z: lap.c.z, r: LAP_R, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'again', kind: 'hold', text: 'Jump the ramp again', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
+  ] : [];
   return [
     { key: 'floor', kind: 'hold', text: 'Hold GAS. Floor it!', hold: 0.5, nudge: A1_NUDGE, checkpoint: true },
     { key: 'skim', kind: 'hold', text: 'Skim past two cars', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'ramp', kind: 'hold', text: 'Jump the ramp ahead', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
+    ...run,
     { key: 'star', kind: 'hold', text: 'Cops! Hide at the hotel bay', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'park', kind: 'park', text: 'Gold pin: park in the bay', x: bay.x, z: bay.z, r: BAY_R, nudge: A1_NUDGE, checkpoint: true },
     { key: 'map', kind: 'hold', text: 'Tap the mini-map twice', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
@@ -148,7 +195,8 @@ export function a3Stages(resolve) {
 /** Every line of the slice (for the length test). */
 export function sliceLines() {
   const out = Object.values(ODA);
-  for (const s of a1Stages({ x: 0, z: 0 }, { x: 0, z: 0 })) out.push(s.text);
+  const o = { x: 0, z: 0 };
+  for (const s of a1Stages(o, o, { a: o, b: o, c: o })) out.push(s.text);
   for (const d of A2_DROPS) out.push(d.text, d.lost);
   out.push('Take the hotel van', 'Take the sports car', 'Lose two stars', 'Park inside Varga\'s Lift', WRECK_LINE);
   return out;
@@ -160,6 +208,43 @@ export function rampPlace(city) {
   const b = resolvePlace(city, { street: RAMP.street, cross: RAMP.to });
   if (!a || !b) return null;
   return { x: a.x + (b.x - a.x) * RAMP.t, z: a.z + (b.z - a.z) * RAMP.t, heading: Math.atan2(b.z - a.z, b.x - a.x) };
+}
+
+const between = (city, q) => {
+  const a = resolvePlace(city, { street: q.street, cross: q.from });
+  const b = resolvePlace(city, { street: q.street, cross: q.to });
+  return a && b ? { x: a.x + (b.x - a.x) * q.t, z: a.z + (b.z - a.z) * q.t } : null;
+};
+/**
+ * The getaway lap on this map: { a, b, c (the three gates, { x, z }), cop (where the first police car starts), zones (the
+ * streets kept free of traffic while A1 runs: [{ ax, az, bx, bz, r }]) }, or
+ * null when a street of it is not on the map.
+ */
+export function lapPlace(city) {
+  const a = between(city, LAP.a), b = between(city, LAP.b), c = between(city, LAP.c), cop = between(city, LAP.cop);
+  if (!a || !b || !c || !cop) return null;
+  const zones = [];
+  for (const q of LAP_ZONES) {
+    const p0 = resolvePlace(city, { street: q.street, cross: q.from });
+    const p1 = resolvePlace(city, { street: q.street, cross: q.to });
+    if (!p0 || !p1) return null;
+    // `short`: the zone stops this far before its far end (the avenue's own traffic stays).
+    const l = Math.hypot(p1.x - p0.x, p1.z - p0.z) || 1, k = Math.max(0, 1 - (q.short || 0) / l);
+    zones.push({ ax: p0.x, az: p0.z, bx: p0.x + (p1.x - p0.x) * k, bz: p0.z + (p1.z - p0.z) * k, r: q.r });
+  }
+  return { a, b, c, cop, zones };
+}
+/** Is (x, z) inside one of the zones (capsules { ax, az, bx, bz, r })? No allocation. */
+export function inZones(x, z, zones) {
+  for (let i = 0; i < zones.length; i++) {
+    const q = zones[i];
+    const dx = q.bx - q.ax, dz = q.bz - q.az;
+    let t = ((x - q.ax) * dx + (z - q.az) * dz) / (dx * dx + dz * dz || 1);
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const ex = q.ax + dx * t - x, ez = q.az + dz * t - z;
+    if (ex * ex + ez * ez <= q.r * q.r) return true;
+  }
+  return false;
 }
 
 /**

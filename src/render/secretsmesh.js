@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { cityPatch } from './citypatch.js';
 import { MeshBuilder } from './meshbuilder.js';
 import { createRng } from '../core/rng.js';
-import { GARAGE_DEPTH, GARAGE_HALF } from '../world/secrets.js';
+import { GARAGE_DEPTH, GARAGE_HALF, ALLEY_PROPS } from '../world/secrets.js';
 
 let stdMat = null, glowMat = null;
 function mats() {
@@ -215,8 +215,10 @@ function buildAlley(spot, M) {
   const g = place(new THREE.Group(), t.x, 0, t.z, Math.atan2(t.nz, t.nx));
   const k = new MeshBuilder();
   // Dumpster, crates and a puddle's worth of litter by the wall.
-  k.box(0.2, 3.2, 1.5, 5.4, 0, 1.15, 0x2f5d44, 0x3a6d51);
-  k.box(0.2, 3.2, 1.5, 5.4, 1.15, 1.27, 0x1d3a2b, 0x1d3a2b);
+  // (The dumpster's and the stack's ground plans are ALLEY_PROPS: solid too.)
+  const D = ALLEY_PROPS[0];
+  k.box(D.a0, D.b0, D.a1, D.b1, 0, 1.15, 0x2f5d44, 0x3a6d51);
+  k.box(D.a0, D.b0, D.a1, D.b1, 1.15, D.h, 0x1d3a2b, 0x1d3a2b);
   k.box(0.3, -4.6, 1.1, -3.8, 0, 0.8, 0x9a7a4d, 0xa88858);
   k.box(0.3, -4.0, 1.1, -3.2, 0, 0.8, 0x8c6d44, 0x9a7a4d);
   k.box(0.35, -4.4, 1.05, -3.6, 0.8, 1.6, 0x9a7a4d, 0xa88858);

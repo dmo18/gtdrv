@@ -244,3 +244,30 @@ test('New game from the menu: the start spot is cleared too', () => {
   assert.ok(stuck.removed, 'the van on the start spot is gone');
   assert.ok(g.quietUntil > g.time);
 });
+
+test('traffic keepOff: no car is made in a kept-off place, and one that drives in is taken away out of sight only', () => {
+  const { game, log } = world();
+  const traffic = createTraffic(game, { max: 14 });
+  // Kept off: every other 150 m band of the map (a mission's own streets, systems/storyslice.js).
+  const off = (x, z) => (Math.floor(z / 150) & 1) === 0;
+  traffic.keepOff(off);
+  let made = 0, inside = 0;
+  const bad = [];
+  drive(game, 90, 15, () => {
+    const from = log.length;
+    traffic.fixedUpdate(DT);
+    for (let k = from; k < log.length; k++) {
+      const { add, v } = log[k];
+      if (!v.traffic && add) continue;
+      if (add) { made++; if (off(v.x, v.z)) bad.push('made inside'); } else if (seenBy(game, v)) bad.push('taken in sight');
+    }
+    log.length = 0;
+    for (const v of traffic.cars) if (!v.removed && off(v.x, v.z) && !seenBy(game, v)) inside++;
+  });
+  assert.ok(made >= 8, 'traffic still comes elsewhere (' + made + ' made)');
+  assert.deepEqual(bad, []);
+  // A car that has just driven in is gone within the sweep's quarter second: never more than a few car-steps in all.
+  assert.ok(inside <= made * 20, 'unseen cars do not stay inside (' + inside + ' car-steps)');
+  traffic.keepOff(null);
+  drive(game, 5, 15, () => traffic.fixedUpdate(DT));
+});

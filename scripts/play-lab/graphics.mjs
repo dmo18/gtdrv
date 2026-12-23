@@ -12,8 +12,12 @@
 // 0.01 ms stands for a machine about 1.7x slower than that container, a
 // little slower than the runners, so the check is no easier than before.
 const WORK_STEP_MS = 0.01;
+// The fixedWork drives' start (see there): the tiles within START_REACH m
+// of the start point built, and the car standing for these many frames
+// before each drive.
+const START_REACH = 150, STANDING_FRAMES = [0, 20, 30, 60];
 export async function graphicsRun(page, check, { fixedWork = false } = {}) {
-  const result = await page.evaluate(async ([fixedWork, WORK_STEP_MS]) => {
+  const result = await page.evaluate(async ([fixedWork, WORK_STEP_MS, STANDING_FRAMES, START_REACH]) => {
     const g = window.__rw, s = g.cityMesh.userData.stream;
     g.loop.stop();
     const { x, z } = g.city.spawn;
@@ -51,21 +55,65 @@ export async function graphicsRun(page, check, { fixedWork = false } = {}) {
     g.kinds.car.updateMesh(v.mesh, v, 1, g.time);
     levels.add(u.level);
     if (!family || u.level !== 0 || (u.body.geometry !== family.near && u.body.geometry !== family.model.body)) mismatched++;
-    const start = s.stats.built;
     const sign = x < (g.city.bounds.x0 + g.city.bounds.x1) / 2 ? 1 : -1;
-    let held = 0, gaps = 0, unrevealed = 0, frames = 0, workT = 0;
-    if (fixedWork) s.setWorkClock(() => (workT += WORK_STEP_MS));
-    const camera = { position: { x, y: 3, z } }, lead = { x, z };
-    for (let i = 0; i <= 360; i++) {
-      camera.position.x = x + sign * i * 80 / 30;
-      lead.x = camera.position.x + sign * 220;
-      s.update(camera, 3, undefined, false, lead);
-      if (s.stats.hold) held++;
-      const k = s.tileOf(camera.position.x, z);
-      const tile = s.tiles[k];
-      if (!tile.group || !tile.shown) gaps++;
-      if (!s.nearMask[k]) unrevealed++;
-      frames++;
+    let held = 0, gaps = 0, unrevealed = 0, frames = 0, built = 0, work = 0, workT = 0;
+    const camera = { position: { x, y: 3, z } }, lead = { x, z }, drives = [];
+    const drive = () => {
+      const start = s.stats.built, bad = held + gaps + unrevealed;
+      for (let i = 0; i <= 360; i++) {
+        camera.position.x = x + sign * i * 80 / 30;
+        lead.x = camera.position.x + sign * 220;
+        s.update(camera, 3, undefined, false, lead);
+        if (s.stats.hold) held++;
+        const k = s.tileOf(camera.position.x, z);
+        const tile = s.tiles[k];
+        if (!tile.group || !tile.shown) gaps++;
+        if (!s.nearMask[k]) unrevealed++;
+        frames++;
+      }
+      built += s.stats.built - start;
+      drives.push([s.stats.built - start, held + gaps + unrevealed - bad]);
+    };
+    const tier = g.cityMesh.userData.tier, startTiles = s.tiles.filter((t) => t.group).length;
+    if (!fixedWork) drive();
+    else {
+      // A defined start, so the count is the same on every machine and in
+      // every run. Until 0.58.72 the drive began from whatever the page had
+      // streamed in real time before it: the same four tiles round the start
+      // on this path, but with a tile to the side half built, as far along as
+      // the machine had got, and caches as warm as it had got them. That tile
+      // decided the result (finished first, it left the street ahead 9 to 16
+      // frames to be shown in; it needs about 15).
+      // Each drive now starts cold (stream.cold: no tile, nothing kept from
+      // an earlier draw, so never easier than a start that had something
+      // warm), with the tiles within START_REACH of the start built (those
+      // same four) and the car standing there for some frames first, the
+      // streamer at work on the tile to the side as it was then: none, two
+      // counts at which the 0.58.72 streamer finished that tile too late
+      // (20 and 60: 2 and 10 frames in an unfinished tile) and one between
+      // them. The rule is the same for every drive.
+      // Normal tier, not shedding: the page's own state on a machine that
+      // keeps up (a slow runner sheds to Low, a shorter near distance).
+      const ud = g.cityMesh.userData, busy = s.stats.busy, speed = s.stats.speed;
+      const at = { position: { x, y: 3, z } };
+      ud.tier = 1;
+      s.stats.busy = false;
+      s.setWorkClock(() => (workT += WORK_STEP_MS));
+      for (const standing of STANDING_FRAMES) {
+        // (The count from 0 for each drive: as it grows its rounding moves
+        // a slice's end by a reading, and a drive would depend on the one before.)
+        work += workT;
+        workT = 0;
+        s.cold();
+        s.flush(at, START_REACH);
+        s.stats.speed = 0;
+        for (let i = 0; i < standing; i++) s.update(at, 3, undefined, false, null);
+        s.stats.speed = speed;
+        drive();
+      }
+      work += workT;
+      ud.tier = tier;
+      s.stats.busy = busy;
     }
     s.setWorkClock(null);
     // Park the title far from a saved position. Its prebuilt tile must
@@ -84,8 +132,8 @@ export async function graphicsRun(page, check, { fixedWork = false } = {}) {
       if (s.tiles[s.tileOf(destination.x, z)].group !== saved) retained = false;
     }
     return { familyMs, fallback, levels: [...levels], mismatched, missing, held, gaps, unrevealed, retained,
-      frames, built: s.stats.built - start, speed: s.stats.speed, fixedWork };
-  }, [fixedWork, WORK_STEP_MS]);
+      frames, built, speed: s.stats.speed, fixedWork, work: Math.round(work), drives, tier, startTiles };
+  }, [fixedWork, WORK_STEP_MS, STANDING_FRAMES, START_REACH]);
   console.log('PLAY_LAB_GRAPHICS ' + JSON.stringify(result));
   check(result.retained, 'the title camera retains the distant saved street');
   check(result.levels.length === 3 && !result.mismatched && !result.missing,
