@@ -53,9 +53,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## View button place and tap logic (thread "Rework view button and cameras", 2026-12-23)
 - Branch `claude/project-thread-2j77xx` (restarted from 0.58.78). Touches `src/ui/styles.js` (the VIEW slot
   rules and `--c0` in the four fan formulas), `src/render/chasecam.js` (`swapView`), `src/game.js` (camera input).
-- D 2026-12-23: VIEW beside the steering wheel got hit by accident, and its logic needed work. VIEW is now
-  beside MORE on the pedal side; a tap swaps between the last two views, hold opens the ring (docs/UI.md).
-- Known: left-handed on a 568 px wide phone VIEW stands close to the photo button. No version change here.
+- D 2026-12-23: VIEW beside the steering wheel got hit by accident, and its logic needed work. D then
+  pinned the place: under the photo button, in an arc with the photo and mark buttons (PR 350). Left-handed
+  and on screens up to 380 px tall it is beside MORE on the pedal side instead (docs/UI.md).
+- A tap swaps between the last two views; hold opens the ring. Also touches `src/ui/touch.js` (`rw-vw-on`).
+- Known: left-handed on a screen up to 380 px tall VIEW keeps its old rect above HORN. No version change here.
 
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
 - Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,

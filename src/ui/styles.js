@@ -354,16 +354,26 @@ const CSS = `
 .rw-btn.rw-slot-horn { right: auto; left: calc(var(--rw-sl) + var(--sx) + var(--hvx, 8px)); width: var(--ew); height: var(--ew); bottom: calc(var(--rw-sb) + var(--sy)); }
 .rw-lefty .rw-btn.rw-slot-horn { left: auto; right: calc(var(--rw-sr) + var(--sx) + var(--hvx, 8px)); }
 .rw-extra-on { --hvx: 72px; }
-/* VIEW in a car or boat (owner 2026-12-23): it was the rect above HORN, in the steering thumb's zone,
-   and a thumb coming back to the wheel landed on it. Now on the pedal side, beside MORE: one tap for
-   the right thumb, a row above HAND. It takes the fan's first cell there, so in a car or boat the fan
-   opens one column further out (--c0). (The row above, beside BOOST, ran under the mission chip on
-   small screens and under the radio line when left-handed.) */
-.rw-slot-view { --x: calc(var(--mx) + var(--vdx, 64px)); --y: calc(var(--my) + var(--vdy, 0px)); width: var(--ew); height: var(--ew); }
-.rw-mode-car, .rw-mode-boat { --c0: 1; }
-/* Small screens: HAND and EXIT stand taller against the fan's row there, so VIEW sits 10 px higher and
-   keeps the cluster's 12 px from them. */
-@media (max-height: 380px) { .rw-touch { --vdy: 14px; } .rw-slot-view { width: 48px; height: 48px; } }
+/* VIEW in a car or boat (owner 2026-12-23): it was the rect above HORN, right beside the steering wheel,
+   and a thumb coming back to the wheel landed on it. D's place for it: under the photo button, where it
+   makes an arc with the photo and glitch-mark buttons (left and top as theirs, feedback.js and
+   photomode.js), 37 px above the drawn wheel's rim on a 412 px tall screen. */
+.rw-btn.rw-slot-view { right: auto; bottom: auto; left: calc(var(--rw-sl) + 126px); top: calc(var(--rw-st) + 189px); width: 48px; height: 48px; }
+/* Where that spot is taken, VIEW goes to the pedal side, beside MORE and a row above HAND, and the fan
+   opens one column further out (--c0): left-handed (BOOST, MORE and the fan stand under the photo button
+   there) and on screens up to 380 px tall (the wheel reaches up to the photo button). */
+.rw-slot-view { --x: calc(var(--mx) + var(--vdx, 64px)); --y: calc(var(--my) + var(--vdy, 0px)); }
+.rw-lefty .rw-btn.rw-slot-view { top: auto; right: auto; left: calc(var(--rw-sl) + var(--x)); bottom: calc(var(--rw-sb) + var(--y)); }
+.rw-lefty.rw-mode-car, .rw-lefty.rw-mode-boat { --c0: 1; }
+@media (max-height: 380px) {
+  .rw-touch { --vdy: 14px; }
+  .rw-btn.rw-slot-view { top: auto; left: auto; right: calc(var(--rw-sr) + var(--x)); bottom: calc(var(--rw-sb) + var(--y)); }
+  /* left-handed there the photo button and the radio line fill the pedal side too: VIEW keeps its old
+     rect above HORN (the one case still beside the wheel) */
+  .rw-lefty .rw-btn.rw-slot-view { left: auto; right: calc(var(--rw-sr) + var(--sx) + var(--hvx, 8px)); bottom: calc(var(--rw-sb) + var(--sy) + 64px); }
+  .rw-mode-car, .rw-mode-boat { --c0: 1; }
+  .rw-lefty.rw-mode-car, .rw-lefty.rw-mode-boat { --c0: 0; }
+}
 @media (max-height: 380px) and (max-width: 779px) { .rw-touch { --vdx: 56px; --vdy: 10px; } }
 @media (max-height: 300px) { .rw-touch { --vdx: 56px; --vdy: 10px; } }
 
@@ -407,6 +417,8 @@ const CSS = `
 }
 .rw-ww-cancel .rw-ww-label { color: #ff9c86; }
 /* view ring (hold VIEW): the same ring; its slices carry whole words (COCKPIT), so they are a little wider. */
+/* The ring opens under the photo button now: what the HUD draws there steps aside while it is open. */
+.rw-touch.rw-vw-on ~ .rw-hud .rw-snapcam, .rw-touch.rw-vw-on ~ .rw-hud .rw-radiocap, .rw-touch.rw-vw-on .rw-mark { visibility: hidden; }
 .rw-vw .rw-ww-slice { width: 60px; margin-left: -30px; font-size: 8.5px; }
 
 /* combat: FIRE takes the GAS rect on foot, LOCK and the reload chip share the LOCK rect */

@@ -939,6 +939,7 @@ export function createTouchControls(root, input, opts = {}) {
     viewTimer = 0;
     if (!viewOpen) return;
     viewOpen = false;
+    layer.classList.remove('rw-vw-on');
     viewEl.classList.remove('rw-ww-open');
     viewEl.setAttribute('aria-hidden', 'true');
   }
@@ -974,6 +975,7 @@ export function createTouchControls(root, input, opts = {}) {
     viewSel = WHEEL_KEEP;
     viewPaint();
     viewOpen = true;
+    layer.classList.add('rw-vw-on'); // the HUD's photo button and radio line step aside (styles.js)
     viewEl.classList.add('rw-ww-open');
     viewEl.setAttribute('aria-hidden', 'false');
     vibrate();
