@@ -319,6 +319,30 @@ try {
     // ratio (3x) to within 25 percent, not an absolute peak position.
     const ratio = fHigh / (fLow || 1);
     check('engine pitch rises with rpm', fLow > 0 && ratio > 3 * 0.75 && ratio < 3 * 1.25, `${fLow.toFixed(0)} Hz at 0.2 -> ${fHigh.toFixed(0)} Hz at 0.6 (ratio ${ratio.toFixed(2)}, rpm ratio 3)`);
+    // Flat out in top gear the engine holds its note: top speed is the
+    // redline of the top gear, and the rev limiter chopped the engine 14
+    // times a second for as long as the gas was down (0.58.73, D: "at
+    // high speeds, sound cracks and freezes a bit"). In a low gear with
+    // the wheels spinning the limiter still cuts.
+    const limited = async (gear) => {
+      car.spec.gears = 5;
+      car.gear = gear;
+      car.rpm = 1;
+      car.speed = gear === 5 ? 45 : 6;
+      car.throttle = 1;
+      await run(20, () => {});
+      let n = 0, lo = 1, hi = 0;
+      await run(60, () => {
+        if (audio.debug.limiting) n++;
+        lo = Math.min(lo, audio.debug.rpm);
+        hi = Math.max(hi, audio.debug.rpm);
+      });
+      return { n, swing: hi - lo };
+    };
+    const top = await limited(5);
+    check('flat out in top gear: no limiter chop, steady revs', top.n === 0 && top.swing < 0.01, `${top.n} of 60 frames limiting, rpm swing ${top.swing.toFixed(3)}`);
+    const first = await limited(1);
+    check('redline in first gear still hits the limiter', first.n > 30, `${first.n} of 60 frames limiting`);
     delete car.rpm;
     delete car.gear;
     other.speed = otherSpeed;

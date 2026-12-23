@@ -602,6 +602,20 @@ Not fixed, seen in the same recording: music in the phone band sits 10 dB
 under its whole level (bass and kick carry it); the handbrake slide in
 this route ends in a wall before the squeal can be judged.
 
+## Chopped engine at top speed (0.58.73, D: "at high speeds, sound cracks and freezes a bit")
+
+Top speed is the redline of the top gear (`entities/vehicle.js`), and the
+rev limiter effect cut the load layer 14 times a second with a pitch step
+whenever rpm passed 0.97 with the gas down. A car held flat out therefore
+sat on the limiter for as long as the gas was held: the engine bus dipped
+6.5 dB against its median, 5 dB quieter on average. The limiter no longer
+cuts in top gear (`inTopGear`); a low gear at the redline (wheelspin, a
+free rev) still does. After: quietest block 1.2 dB under the median.
+Checks: two in `scripts/audio-test.mjs`; `node scripts/audio-drive.mjs
+--fast` plays the real game's sound system at top speed in top gear.
+Not ruled out: real buffer underruns on the phone at speed. A feedback
+report from the phone carries the count (`audio:` line, underruns).
+
 ## Still weak, honestly
 
 - Engine idle loops (rpm point 0) still hold about 90 % of their power

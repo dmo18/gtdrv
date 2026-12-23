@@ -96,7 +96,7 @@ await page.evaluate(() => {
     h1.connect(h2);
     h2.connect(merge, 0, i * 2 + 1);
   });
-  const sp2 = ctx.createScriptProcessor(2048, names.length * 2, 1);
+  const sp2 = ctx.createScriptProcessor(1024, names.length * 2, 1);
   rec.busLog = [];
   sp2.onaudioprocess = (e) => {
     const row = [t()];
@@ -122,7 +122,7 @@ await page.evaluate(() => {
     const p = g.player;
     const c = p.vehicle;
     const d = g.audio.debug;
-    rec.log.push({ t: t(), mode: p.mode, speed: c ? c.speed : 0, th: c ? c.throttle : 0, slip: c ? c.slip || 0 : 0, rpm: d.rpm, gear: d.gear });
+    rec.log.push({ t: t(), mode: p.mode, speed: c ? c.speed : 0, th: c ? c.throttle : 0, slip: c ? c.slip || 0 : 0, rpm: d.rpm, gear: d.gear, lim: d.limiting ? 1 : 0 });
   }, 50);
 });
 
@@ -136,21 +136,45 @@ const hold = async (name, keys, ms) => {
 const info = await page.evaluate(() => ({ mode: window.__rw.player.mode, car: window.__rw.player.vehicle && window.__rw.player.vehicle.spec.id, x: window.__rw.player.x, z: window.__rw.player.z }));
 console.log('start', JSON.stringify(info));
 
-await hold('idle', [], 2500);
-await hold('launch', ['ArrowUp'], 6000);
-await hold('coast', [], 1500);
-await hold('brake', ['ArrowDown'], 1800);
-await hold('launch2', ['ArrowUp'], 3500);
-await hold('slide', ['ArrowUp', 'ArrowLeft', 'Space'], 2200);
-await hold('recover', ['ArrowUp'], 1500);
-await hold('ram', ['ArrowUp', 'ArrowRight'], 7000);
-await hold('reverse', ['ArrowDown'], 2500);
-await hold('stop', [], 1500);
-await mark('exit');
-await page.keyboard.press('KeyF');
-await page.waitForTimeout(1500);
-await hold('walk', ['ArrowUp'], 3000);
-await hold('stand', [], 3000);
+if (process.argv.includes('--fast')) {
+  // Flat out, heard without the street ending: the sound system is given
+  // the car's state at top speed in top gear with the gas down for 8 s (the
+  // street from the start is too short to reach it; the car itself stays put).
+  await page.evaluate(() => {
+    const g = window.__rw, a = g.audio, render = a.render;
+    window.__flat = false;
+    a.render = (alpha, dt) => {
+      const c = g.player.vehicle;
+      if (!window.__flat || !c) return render(alpha, dt);
+      const keep = { speed: c.speed, rpm: c.rpm, gear: c.gear, throttle: c.throttle, shiftT: c.shiftT };
+      c.speed = c.spec.maxSpeed; c.rpm = 1; c.gear = c.spec.gears || 5; c.throttle = 1; c.shiftT = 0;
+      render(alpha, dt);
+      Object.assign(c, keep);
+    };
+  });
+  await hold('idle', [], 1500);
+  await page.evaluate(() => { window.__flat = true; });
+  await hold('settle', [], 1500);
+  await hold('flatout', [], 8000);
+  await page.evaluate(() => { window.__flat = false; });
+  await hold('coast', [], 1500);
+} else {
+  await hold('idle', [], 2500);
+  await hold('launch', ['ArrowUp'], 6000);
+  await hold('coast', [], 1500);
+  await hold('brake', ['ArrowDown'], 1800);
+  await hold('launch2', ['ArrowUp'], 3500);
+  await hold('slide', ['ArrowUp', 'ArrowLeft', 'Space'], 2200);
+  await hold('recover', ['ArrowUp'], 1500);
+  await hold('ram', ['ArrowUp', 'ArrowRight'], 7000);
+  await hold('reverse', ['ArrowDown'], 2500);
+  await hold('stop', [], 1500);
+  await mark('exit');
+  await page.keyboard.press('KeyF');
+  await page.waitForTimeout(1500);
+  await hold('walk', ['ArrowUp'], 3000);
+  await hold('stand', [], 3000);
+}
 await mark('end');
 
 const rec = await page.evaluate(() => {
@@ -219,6 +243,14 @@ const hits = rec.events.filter((e) => e.name !== 'enter' && e.name !== 'exit').m
   return { t: e.t, name: e.name, s: e.s, fx, engine: en, over: fx - en };
 });
 
+// How steady a held note is: the engine bus block by block (46 ms), its
+// quietest against its median. A chopped or dropped sound shows as dips.
+const flat = rows.find((r) => r.name === 'flatout');
+let flatDip = NaN;
+if (flat) {
+  const e = rec.busLog.filter((b) => b[0] >= flat.t0 && b[0] < flat.t1).map((b) => b[1 + bi('engine') * 2]).sort((x, y) => x - y);
+  if (e.length > 10) flatDip = 10 * Math.log10((e[0] + 1e-12) / (e[e.length >> 1] + 1e-12));
+}
 const md = [];
 md.push('## Drive recording (real game, South Beach start)', '');
 md.push(`Start: ${info.mode}, ${info.car || 'no car'}. ${(pcm.length / sr).toFixed(1)} s at ${sr} Hz.`, '');
@@ -243,6 +275,12 @@ if (row('idle') && row('launch')) {
 
 if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (${f1(hardOver)} dB against it, ${hard.length} hits)`);
 else console.log('note: no hard hit in this drive');
+
+if (flat) {
+  const lim = rec.log.filter((l) => l.t >= flat.t0 && l.t < flat.t1 && l.lim).length;
+  check(lim === 0, `flat out in top gear the limiter never cuts (${lim} readings)`);
+  check(flatDip > -3, `flat out the engine note holds (quietest block ${f1(flatDip)} dB against the median)`);
+}
 
 md.push('', '```', ...lines, '```');
 await writeFile(path.join(out, 'drive.wav'), wav(pcm, sr));
