@@ -1,6 +1,6 @@
 import { _android as android } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { graphicsRun } from './graphics.mjs';
 import { selectSuites, runSuites } from './suites.mjs';
 
@@ -422,6 +422,17 @@ try {
   if (suites.includes('core')) {
     const title = await snapshot();
     report.titleMs = Math.round(title.titleMs || title.atMs);
+    // Android can make the activity twice at launch. A WebView that outlived the first
+    // activity ran a second, unseen copy of the game with no size at all, and the lab was
+    // attached to that one (0x0 on Android 13 large, runs 51332278979, 51339303930).
+    // MainActivity now destroys it; two game pages are a failure of their own.
+    report.gamePages = page.context().pages().filter(p => p.url() === page.url()).length;
+    check(report.gamePages === 1, 'one copy of the game is running');
+    // A page can also be ready a moment before its first layout: wait for a size, at most a
+    // minute, and record the wait; what the size must be is judged as ever (0x0 still fails).
+    const sized0 = Date.now();
+    await page.waitForFunction(() => innerWidth > 0 && innerHeight > 0, null, { timeout: 60000, polling: 250 }).catch(() => {});
+    report.viewportWaitMs = Date.now() - sized0;
     report.viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, ua: navigator.userAgent }));
     check(report.viewport.width > report.viewport.height, 'landscape mobile viewport');
     await touch('#play');
@@ -568,6 +579,28 @@ try {
   }
   console.log(JSON.stringify({ page: report.page, consoleErrors: report.consoleErrors }));
 } finally {
+  // The emulator's own system UI can crash under load (run 51346925831, Android 13 large:
+  // FinalizerWatchdogDaemon in com.android.systemui). Android then reloads every app's
+  // resources and makes the game's activity again, with a new WebView: the page the lab
+  // holds is gone and every later check fails on it. That is the emulator, not the game:
+  // once per job, leave no report so the workflow sets the emulator up again (it retries
+  // only then). A second time the report is written and stands.
+  const marker = '/tmp/play-lab-system-ui-retry';
+  const log = await readFile(dir + '/app-log.txt', 'utf8').catch(() => '');
+  report.systemUiCrashed = /FATAL EXCEPTION[^\n]*\n[^\n]*Process: com\.android\.systemui\b/.test(log);
+  // Never silent: the attempt that follows carries the discarded one's failed checks in its
+  // report, and the job summary names them, so a pattern would still be seen.
+  const earlier = await readFile(marker, 'utf8').then(JSON.parse).catch(() => null);
+  if (earlier) report.discardedAttempt = earlier;
+  if (report.systemUiCrashed && report.failures.length && !earlier) {
+    const note = { reason: 'emulator system UI crashed (com.android.systemui)', failures: report.failures.map(f => String(f).slice(0, 200)) };
+    await writeFile(marker, JSON.stringify(note));
+    const text = `First attempt discarded: the emulator system UI crashed (Android ${report.api}, ${report.profile}). Its failed checks: ${note.failures.join('; ')}`;
+    console.log('::warning::' + text.replace(/\n/g, ' ').slice(0, 1500));
+    if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, `\n**${text.replace(/\n/g, ' ')}**\n`).catch(() => {});
+    await device?.close();
+    process.exit(1);
+  }
   await writeFile(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
   await device?.close();
 }

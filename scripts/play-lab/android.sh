@@ -75,7 +75,8 @@ if [[ "$ANDROID_API" == 30 ]]; then
   done
 fi
 adb logcat -c
-adb logcat chromium:V Capacitor:V AndroidRuntime:E '*:W' >play-lab-results/app-log.txt &
+# ActivityTaskManager:I shows each activity start and configuration change (a relaunch at launch left a second WebView running).
+adb logcat chromium:V Capacitor:V ActivityTaskManager:I AndroidRuntime:E '*:W' >play-lab-results/app-log.txt &
 adb shell wm size "$size"
 adb shell wm density "$density"
 adb shell settings put system accelerometer_rotation 0

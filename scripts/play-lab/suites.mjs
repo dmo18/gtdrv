@@ -186,6 +186,9 @@ export const CHECKS = {
       const g = window.__rw, L = window.__lab, f = g.fuel;
       g.loop.stop();
       const v = g.player.vehicle;
+      // The police stars, as the HUD shows them: a video refill is refused while wanted (fuel.js).
+      const stars = () => (g.police ? g.police.stars : g.player.wanted) | 0;
+      const wantedStart = stars();
       const s = L.straights(160)[3];
       const st = L.laneStart(s.e, s.a);
       L.clearAround(st.x, st.z, 220, v);
@@ -218,6 +221,14 @@ export const CHECKS = {
       if (btn) btn.click();
       g.menu.close();
       const paid = bal - g.wallet.balance, full = f.level;
+      // The drive above can startle someone on the pavement or brush a car, and an earlier
+      // check can leave stars on. A wanted player is rightly refused the video, so be where
+      // a player who is offered it is: wait the police out (at most 3 minutes of game time)
+      // and record what the stars were. Still wanted after that fails below.
+      const wantedDrive = stars();
+      let waitedS = 0;
+      while (stars() > 0 && waitedS < 180) { L.steps(60); waitedS++; }
+      const wantedVideo = stars();
       // Video: never offered without a provider; a fake rewarded one refills, a cancel does not.
       const realAds = g.ads;
       const offeredNone = f.view().video.offered;
@@ -231,9 +242,9 @@ export const CHECKS = {
       const afterVideo = f.level;
       g.ads = realAds;
       const ok = rateOk && limp && can1 === true && afterCan === 25 && can2 === false && poor === 'poor' &&
-        !!btn && paid === price && full === 100 && offeredNone === false && afterCancel === 30 && afterVideo === 100;
+        !!btn && paid === price && full === 100 && offeredNone === false && wantedVideo === 0 && String(cancel) === 'canceled' && String(reward) === 'rewarded' && afterCancel === 30 && afterVideo === 100;
       return { ok, data: { meters: Math.round(meters), burned: +burned.toFixed(3), limpFlag, limpSpeed, can1, afterCan, can2, poor, price, paid, full,
-        offeredNone, cancel: String(cancel), afterCancel, reward: String(reward), afterVideo, menuButton: !!btn } };
+        offeredNone, wantedStart, wantedDrive, waitedS, wantedVideo, cancel: String(cancel), afterCancel, reward: String(reward), afterVideo, menuButton: !!btn } };
     });
   },
 
