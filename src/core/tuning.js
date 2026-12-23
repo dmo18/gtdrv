@@ -26,10 +26,12 @@ export const STAT_INFO = {
   turbo: { name: 'Turbo', what: 'Boost pressure: power and top speed' },
 };
 // Points to fit level n (once per car class; a level bought stays bought).
-export const LEVEL_PRICES = [0, 4000, 8000, 15000, 25000, 40000];
+// (Cut to about a third, D 2026-12-23: typical play earns about 22,000 points an hour, and one part to the
+// top cost 92,000. All five levels of a part now cost 30,000, the price of the Kestrel.)
+export const LEVEL_PRICES = [0, 1500, 2500, 5000, 8000, 13000];
 // Body kit: [name, price]. Option 0 is the stock part, free.
-export const SPOILERS = [['None', 0], ['Lip', 3000], ['Wing', 6000], ['Tall wing', 9000]];
-export const BUMPERS = [['Stock', 0], ['Sport', 4000], ['Track', 8000]];
+export const SPOILERS = [['None', 0], ['Lip', 1000], ['Wing', 2000], ['Tall wing', 3000]];
+export const BUMPERS = [['Stock', 0], ['Sport', 1500], ['Track', 2500]];
 export const KIT = { spoiler: SPOILERS, bumper: BUMPERS };
 // What one level gives (shares of the stock value; drop in m).
 export const STEP = {

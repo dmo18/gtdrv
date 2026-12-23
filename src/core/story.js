@@ -474,6 +474,14 @@ export function rewardWalletKey(id) {
   return k && ownable(k) ? k : '';
 }
 
+/**
+ * The mission that gives the wallet's `key` for free (a car on sale that the story also hands over):
+ * its title, or '' when no mission does. The shop says so, so nobody pays for a gift on its way.
+ */
+const GIFT = {};
+for (const m of MISSIONS) for (const r of m.reward) { const k = rewardWalletKey(r); if (k && !GIFT[k]) GIFT[k] = m.title; }
+export const storyGift = (key) => GIFT[key] || '';
+
 /** How many bays Room 6 has now. */
 export const room6Bays = (st) => ROOM6_BAYS[own(st.done, 'A4') || st.granted.includes('weapon-buzzbox') ? 1 : 0];
 

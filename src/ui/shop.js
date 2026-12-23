@@ -384,7 +384,7 @@ export function createShopPanel(uiRoot, handlers) {
     dprice.textContent = card.priceText;
     dprice.classList.toggle('rw-owned', card.owned);
     dtop.textContent = card.topText || '';
-    dstate.textContent = card.owned ? 'In your garage' : card.earn ? 'Earn it' : card.status === 'locked' ? card.lock : card.status === 'short' ? card.short.toLocaleString('en-US') + ' pts to go' : 'You can buy it';
+    dstate.textContent = card.owned ? 'In your garage' : card.earn ? 'Earn it' : card.gift ? 'Story reward: ' + card.gift : card.status === 'locked' ? card.lock : card.status === 'short' ? card.short.toLocaleString('en-US') + ' pts to go' : 'You can buy it';
     finishes.style.display = card.status === 'locked' ? 'none' : '';
     dsub.classList.toggle('rw-store-locked', card.status === 'locked' && !card.earn);
     const g = card.earn;

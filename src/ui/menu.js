@@ -806,7 +806,7 @@ export function createMenu(root, game, economy) {
     // The reworked hub moves the intro to Settings > Game (rare) and adds Stats and Respawn (out of MORE).
     if (v2) {
       tile('stats', 'Stats', '', () => go('stats'));
-      tile('respawn', 'Respawn', '', respawnNow);
+      tile('respawn', 'Respawn', game.police && game.police.stars > 0 ? '150 pts' : '', respawnNow);
     } else if (tut && se && se.list.length) {
       if (tut.introOn) tile('intro', 'Skip intro', 'Guide lines off', () => { tut.skip(); render(); });
       else tile('intro', 'Replay intro', 'First five minutes', () => { tut.replay(); close(); });

@@ -129,17 +129,17 @@ test('tuning: six parts at levels 0 to 5, prices in points, a body kit; bikes ha
 
 test('tuning: buying levels and kit parts, refunds none, a level bought stays bought', () => {
   const t = defaultTune();
-  let pts = 30000;
+  let pts = 10000;
   const spend = (p) => (p <= pts ? ((pts -= p), true) : false);
   assert.equal(levelPrice(t, 'engine', 2), LEVEL_PRICES[1] + LEVEL_PRICES[2]);
   let r = fit(t, 'engine', 2, spend);
-  assert.ok(r.ok && r.charged === 12000 && t.lv.engine === 2 && t.top.engine === 2);
+  assert.ok(r.ok && r.charged === 4000 && t.lv.engine === 2 && t.top.engine === 2);
   r = fit(t, 'engine', 0, spend);
   assert.ok(r.ok && r.charged === 0 && t.lv.engine === 0 && t.top.engine === 2, 'back to stock is free');
   r = fit(t, 'engine', 2, spend);
   assert.ok(r.ok && r.charged === 0, 'levels bought are free again');
   r = fit(t, 'engine', 5, spend);
-  assert.ok(!r.ok && r.reason === 'poor' && t.lv.engine === 2 && pts === 18000);
+  assert.ok(!r.ok && r.reason === 'poor' && t.lv.engine === 2 && pts === 6000);
   assert.equal(fit(t, 'engine', 2, spend).reason, 'same');
   assert.equal(fit(t, 'engine', 6, spend).reason, 'bad');
   assert.equal(fit(t, 'nitro', 1, spend).reason, 'bad');
@@ -149,7 +149,7 @@ test('tuning: buying levels and kit parts, refunds none, a level bought stays bo
   assert.ok(fit(t, 'spoiler', 0, spend).ok && fit(t, 'spoiler', 2, spend).charged === 0);
   // The view: the button and the figures before and after.
   const v = statView(VEHICLE_SPECS.sedan, t, 'engine', 3, 1e9);
-  assert.equal(v.action.label, 'Buy 15,000');
+  assert.equal(v.action.label, 'Buy 5,000');
   assert.equal(statView(VEHICLE_SPECS.sedan, t, 'engine', 3, pts).action.enabled, false, 'short of points');
   assert.ok(v.action.enabled);
   assert.equal(v.rows[0].label, 'Power');
@@ -157,7 +157,7 @@ test('tuning: buying levels and kit parts, refunds none, a level bought stays bo
   assert.ok(v.rows.some((row) => row.better > 0));
   assert.equal(statView(VEHICLE_SPECS.sedan, t, 'engine', 2, pts).action.label, 'Fitted');
   assert.equal(statView(VEHICLE_SPECS.sedan, t, 'engine', 5, 0).action.enabled, false);
-  assert.equal(kitView(t, 'bumper', 1, pts).action.label, 'Buy 4,000');
+  assert.equal(kitView(t, 'bumper', 1, pts).action.label, 'Buy 1,500');
   assert.ok(!isDefaultTune(t));
 });
 

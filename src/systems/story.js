@@ -143,6 +143,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       const mid = contactMission(contactsTmp[i]);
       if (mid && (!nx || mid !== nx.id)) putPin(mid, 'story-face');
     }
+    // A finished mission asked for again (REPLAY in the Jobs panel): its pin and ring are back until it is played.
+    if (replayId && !pins.some((q) => q.id === replayId)) putPin(replayId, 'story-face');
     for (let i = 0; i < pins.length; i++) if (runDef(pins[i].id).def && ringAllowed(pins[i].id)) ringIds.push(pins[i].id);
     showRings();
     refreshDim(true);
@@ -183,6 +185,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   // ---- the running mission ----
   let run = null, def = null, mission = null, cont = null;
   let offered = null, offerT = 0, refused = null;
+  let replayId = null; // a finished mission the player asked to play again (not saved: asked for anew after a reload)
   let resultT = 0, nextAfterResult = false;
   let look = ''; // the result's look: 'mini' while the car moves, 'full' when still (storyhost resultLook)
   let lastResult = null;
@@ -432,6 +435,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     const st = game.progress && game.progress.settings;
     run = createMissionRun(def, { seed: 7001 + MISSION_IDS.indexOf(id) * 1009 + starts++, hard: !!(st && st.mortal === true) });
     offered = null; offerT = 0;
+    if (id === replayId) replayId = null;
     if (card) { card.hideBrief(); card.hideResult(); }
     resultT = 0;
     style = 0;
@@ -577,7 +581,12 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     if (pinsDirty) rebuildPins();
     const p = game.player;
     let here = null;
-    for (let i = 0; i < ringIds.length; i++) {
+    // Two missions can start at one door: the one asked for again comes first.
+    if (replayId && ringIds.includes(replayId)) {
+      const pl = startPlace(replayId);
+      if ((p.x - pl.x) * (p.x - pl.x) + (p.z - pl.z) * (p.z - pl.z) <= START_R * START_R) here = replayId;
+    }
+    for (let i = 0; i < ringIds.length && !here; i++) {
       const pl = startPlace(ringIds[i]);
       const dx = p.x - pl.x, dz = p.z - pl.z;
       if (dx * dx + dz * dz <= START_R * START_R && !ringAllowed(ringIds[i])) continue;
@@ -615,7 +624,7 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
   if (events && events.on) {
     events.on('busted', (kind) => { busted = true; pulledOver = kind === 'warning'; });
     events.on('stunt', (e) => { if (run && e && e.ok && e.points > 0) style += e.points; });
-    events.on('progressReset', () => { if (run) { core.abort(); clearRun(); } bind(); });
+    events.on('progressReset', () => { if (run) { core.abort(); clearRun(); } replayId = null; bind(); });
     events.on('granted', (e) => {
       const id = e && e.reward;
       if (!id) return;
@@ -691,6 +700,30 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
       if (s.mode === 'foot') OBJ.direct = true; // a place walked to (a door a few steps away): the arrow only, no road route round the block
       return OBJ;
     },
+    /**
+     * Finished missions that can still earn a better medal: [{ id, title, medal }], in story order.
+     * The opening is left out (it lends a car once and plays before the city opens).
+     */
+    replayable() {
+      const out = [];
+      if (!on) return out;
+      for (const id of MISSION_IDS) {
+        const md = core.medal(id);
+        if (id !== 'A1' && md && md !== 'gold' && runDef(id).def && startPlace(id)) out.push({ id, title: MISSION_BY_ID[id].title, medal: md });
+      }
+      return out;
+    },
+    /** REPLAY: the finished mission's pin and start ring come back and the GPS points there. True when set. */
+    replay(id) {
+      if (!on || run || id === 'A1' || !core.medal(id) || !runDef(id).def) return false;
+      const pl = startPlace(id);
+      if (!pl) return false;
+      replayId = id;
+      pinsDirty = true;
+      if (game.map && game.map.setWaypoint) game.map.setWaypoint({ x: pl.x, z: pl.z, label: MISSION_BY_ID[id].title });
+      return true;
+    },
+    get replaying() { return replayId; },
     /** Start an open mission now (a test, the Jobs panel, a replay). True when it started. */
     start(id) { return begin(id); },
     /** Can mission `id` be played now: '' or why not. */

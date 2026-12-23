@@ -287,6 +287,14 @@ export function updateCatch(heat, dt, facts) {
 }
 
 // Can the player pay their way out of an arrest?
+/**
+ * The RESPAWN button while wanted: 'free' (no stars, or the testing profile), 'paid' (BAIL_POINTS were
+ * taken from `wallet`, the stars clear) or 'keep' (too few points: the stars stay).
+ */
+export function respawnToll(stars, wallet, free = false) {
+  if (!(stars > 0) || free) return 'free';
+  return wallet && typeof wallet.spendPoints === 'function' && wallet.spendPoints(BAIL_POINTS, 'Respawn') ? 'paid' : 'keep';
+}
 export const canPayBail = (money) => Number.isFinite(money) && money >= BAIL_POINTS;
 
 // The fine of an arrest: FINE_PER_LEVEL a star, never more than the player has.

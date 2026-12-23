@@ -172,6 +172,16 @@ export function createPhone(game, uiRoot = null, storage = null) {
     close();
     return true;
   }
+  // REPLAY on a finished mission: its start ring is back and the GPS leads there (systems/story.js replay).
+  function replayMission(id) {
+    const st = game.story;
+    if (storyHolds(game)) { jobMsg = 'Finish or quit the mission first'; dirty = true; paint(); return false; }
+    if (!st || !st.replay || !st.replay(id)) return false;
+    jobMsg = '';
+    toast('Replay: ' + MISSION_BY_ID[id].title + '. Follow the GPS to its start', 3.5);
+    close();
+    return true;
+  }
   // START on a side job (systems/sidejobs.js): in the right vehicle it starts, else the panel says why.
   function startSide(id) {
     const sj = game.sidejobs;
@@ -308,6 +318,17 @@ export function createPhone(game, uiRoot = null, storage = null) {
         mk('small', '', d, contactLine(c));
         btn('rw-ph-btn rw-ph-mark', row, 'GPS', 'Set the GPS to ' + c.name, () => markContact(c.contact));
       }
+      // Finished missions below gold: played again from their start for a better medal (D 2026-12-23).
+      const again = game.story.replayable ? game.story.replayable() : [];
+      if (again.length) mk('p', 'rw-ph-h', body, 'Replay for a better medal');
+      for (const m of again) {
+        const row = mk('div', 'rw-ph-row', body);
+        row.dataset.replay = m.id;
+        const d = mk('div', '', row);
+        mk('b', '', d, m.title);
+        mk('small', '', d, 'Your medal: ' + m.medal);
+        btn('rw-ph-btn rw-ph-start', row, 'REPLAY', 'Replay ' + m.title, () => replayMission(m.id));
+      }
       mk('p', 'rw-ph-h', body, JOB_GROUPS[1]);
     }
     for (const r of side) {
@@ -399,6 +420,7 @@ export function createPhone(game, uiRoot = null, storage = null) {
     markJob,
     markContact,
     startSide,
+    replayMission,
     routeShop,
     startJob,
     jobs,
