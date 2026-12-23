@@ -180,3 +180,21 @@ test('the credits name the property records and the 3D model', () => {
   const menu = fs.readFileSync(new URL('../src/ui/menu.js', import.meta.url), 'utf8');
   assert.ok(/property records/i.test(menu));
 });
+
+test('landmark looks: valid rows on real footprints, applied to every box', async () => {
+  const { LANDMARK_LOOK } = await import('../src/world/sblandmarks.js');
+  const { lookOf } = await import('../src/render/miamilook.js');
+  const city = regionCity('south-beach');
+  assert.ok(LANDMARK_LOOK.size >= 5);
+  for (const [fp, m] of LANDMARK_LOOK) {
+    assert.ok(['stucco', 'glass', 'office', 'havana'].includes(m.style), `${fp} style`);
+    assert.ok(!('name' in m), 'no names in the table');
+    const boxes = city.buildings.filter((b) => b.fp === fp);
+    assert.ok(boxes.length > 0, `${fp} is a building of South Beach`);
+    for (const b of boxes) {
+      const L = lookOf(city, b);
+      assert.equal(L.style, m.style, `${fp} style on its boxes`);
+      assert.equal(L.wall, m.wall, `${fp} wall on its boxes`);
+    }
+  }
+});

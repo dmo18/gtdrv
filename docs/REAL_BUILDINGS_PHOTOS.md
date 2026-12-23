@@ -29,6 +29,7 @@ not in the repository, not in the game.
 | 1244 | 21290 | [12) Leslie (1937).jpg](https://commons.wikimedia.org/wiki/File:12%29_Leslie_%281937%29.jpg) | Elisa.rolle | CC BY-SA 4.0 |
 | 1250 | 21294 | [13) Carlyle (1941) 2.jpg](https://commons.wikimedia.org/wiki/File:13%29_Carlyle_%281941%29_2.jpg) | Elisa.rolle | CC BY-SA 4.0 |
 | 1300 | 21284 | [14) Cardozo (1939) 2.jpg](https://commons.wikimedia.org/wiki/File:14%29_Cardozo_%281939%29_2.jpg) | Elisa.rolle | CC BY-SA 4.0 |
+| 1320 | 21047 | [Art Deco Cavalier Hotel Ocean Drive South Beach.jpg](https://commons.wikimedia.org/wiki/File:Art_Deco_Cavalier_Hotel_Ocean_Drive_South_Beach.jpg) | Phillip Pessar | CC BY 4.0 |
 | 1400 | 21295 | [Miami Beach - Winter Haven Hotel (2011).jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Winter_Haven_Hotel_%282011%29.jpg) | P. Hughes | CC BY-SA 4.0 |
 | 1410 | 21286 | [Edgewater Hotel South Beach.jpg](https://commons.wikimedia.org/wiki/File:Edgewater_Hotel_South_Beach.jpg) | DowntownMiamiNews | CC BY-SA 3.0 |
 | 1418 | 21285 | [Penguin and Crescent.jpg](https://commons.wikimedia.org/wiki/File:Penguin_and_Crescent.jpg) | Visitor7 | CC BY-SA 3.0 |
@@ -39,4 +40,17 @@ not in the repository, not in the game.
 1440 Ocean Drive (footprint 21279) is seen at the right edge of the 1430
 photo. Not matched, for want of a usable photo or a sure lot: the fronts
 of the 500, 600 south, 800 south, 900 and 1000 to 1100 blocks not listed
-here, 1320, 1330 (an old postcard only) and the buildings past 1440.
+here, 1330 (an old postcard only) and the buildings past 1440.
+
+## Landmark looks off Ocean Drive (`src/world/sblandmarks.js`)
+
+| Footprint | Photo (Wikimedia Commons) | Author | License |
+|---|---|---|---|
+| 20973 | [Miami Beach - Loews Miami Beach from boardwalk.jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Loews_Miami_Beach_from_boardwalk.jpg) | P. Hughes | CC BY-SA 4.0 |
+| 21249 | [Miami Beach - Albion Hotel 1.jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Albion_Hotel_1.jpg) | P. Hughes | CC BY 4.0 |
+| 20763 and 20764 | [Continuum Tower South Beach.jpg](https://commons.wikimedia.org/wiki/File:Continuum_Tower_South_Beach.jpg) | see the file page | CC BY-SA 1.0 |
+| 21379 | [Temple Emanu-El (Miami Beach, Florida).jpg](https://commons.wikimedia.org/wiki/File:Temple_Emanu-El_%28Miami_Beach%2C_Florida%29.jpg) | Daniel Di Palma | CC BY-SA 4.0 |
+
+Only buildings with a clear color photo have a row. Searched without a usable result so far (old postcards,
+black and white photos, or the photo site's rate limit): the other Collins Avenue hotels between 15th and 21st
+Street, City Hall, the Lincoln Road theaters, the convention center and the South Pointe towers.

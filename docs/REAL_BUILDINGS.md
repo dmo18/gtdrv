@@ -98,6 +98,13 @@ Rules:
   something to copy from.
 - A passing test is not D's approval of a likeness.
 
+## Landmark looks
+
+`src/world/sblandmarks.js`, one row per well known building off Ocean Drive, keyed by footprint id: wall, trim
+and roof colors and the facade type (painted masonry, glass, balconies), applied by `lookOf` of
+`src/render/miamilook.js` over the seeded look. Same rules as the fronts: a row only from an openly licensed
+color photo (`docs/REAL_BUILDINGS_PHOTOS.md`), no names, shape and height stay the data's. Five buildings so far.
+
 ## The tools (`scripts/real-buildings/`)
 
 | Step | Tool | Reads | Writes |

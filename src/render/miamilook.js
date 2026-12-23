@@ -9,6 +9,7 @@
 // The procedural island (city.map unset) keeps its own look: lookOf
 // returns null there.
 
+import { landmarkLook } from '../world/sblandmarks.js';
 import {
   archOf, tagWall, tagRoof, yearOf, useOf, roofOf, ARCH_DECO, ARCH_MIMO, ARCH_MED, ARCH_MODERN,
   USE_HOUSE, USE_OFFICE, USE_CIVIC, USE_HOTEL, USE_CONDO, USE_PARKING, USE_SERVICE,
@@ -151,6 +152,19 @@ export function lookOf(city, b) {
   let L = cache.get(b);
   if (L) return L;
   L = computeLook(city, b);
+  // A well known building: the real one's colors and facade type over
+  // the seeded look (world/sblandmarks.js).
+  const lm = b.fp >= 0 ? landmarkLook(b.fp) : null;
+  if (lm) {
+    if (lm.style) L.style = lm.style;
+    if (lm.wall !== undefined) { L.wall = lm.wall; L.tint = lm.wall; }
+    if (lm.trim !== undefined) L.trim = lm.trim;
+    if (lm.roof !== undefined) L.roof = lm.roof;
+    if (lm.tile !== undefined) L.tile = lm.tile;
+    if (lm.fins !== undefined) L.fins = lm.fins;
+    if (lm.balconies !== undefined) L.balconies = lm.balconies;
+    L.landmark = true;
+  }
   cache.set(b, L);
   return L;
 }
