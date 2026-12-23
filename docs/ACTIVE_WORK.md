@@ -26,6 +26,15 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Resume after Android remakes the screen (thread "Resume game after Android screen restart", 2026-12-23 19:00 UTC)
+- Branch `claude/project-thread-iawc9r`, D said yes 2026-12-23 18:21 UTC. New `src/core/resumenote.js`,
+  `AppLifePlugin.java`; edits in `src/main.js` (start-up only), `MainActivity.java`, the manifest's
+  `configChanges`, Play Lab (`remake` host action, one new required lifecycle check).
+- Checked: lint, test:ci, smoke, desktop lifecycle suite (8 pass). Not yet run: the Android build and
+  the Android Play Lab lifecycle suite on the six profiles (dispatch on the release candidate).
+- Not covered: the opening's loaned car and a mission in progress are not saved places, so a remake
+  there still shows the title. For the integration owner: ships in a release after 0.58.79.
+
 ## Tuning screen: brand restyle, turn and zoom, hold to rev (thread "Compare garage UI to car tuner", 2026-12-21)
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,
   `src/core/tunecam.js`, `src/render/tunekit.js`. The Coral Motors thread builds on it and owns

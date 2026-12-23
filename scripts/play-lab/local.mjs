@@ -83,6 +83,32 @@ const host = {
     await play(page);
     return page;
   },
+  // No Android here: the page reloads, and a stand-in app shell answers once, as MainActivity
+  // does for a screen Android made again (src/core/resumenote.js). It removes itself on that
+  // answer, so nothing else on the page meets an app bridge.
+  async remake() {
+    if (!this.remakeShell) {
+      this.remakeShell = true;
+      await page.addInitScript(() => {
+        try {
+          if (sessionStorage.getItem('lab.remade') !== '1') return;
+          sessionStorage.removeItem('lab.remade');
+          window.Capacitor = {
+            isNativePlatform: () => true,
+            nativePromise: (plugin, method) => {
+              if (plugin !== 'AppLife' || method !== 'launch') return Promise.reject(new Error('lab shell: no such plugin'));
+              delete window.Capacitor;
+              return Promise.resolve({ remade: true });
+            },
+          };
+        } catch { /* no storage: an ordinary start */ }
+      });
+    }
+    await page.evaluate(() => { dispatchEvent(new Event('pagehide')); sessionStorage.setItem('lab.remade', '1'); });
+    await page.reload();
+    await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 120000, polling: 500 });
+    return { page, killed: true, native: false };
+  },
   async background(ms) {
     const cdp = await context.newCDPSession(page);
     await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
