@@ -38,7 +38,6 @@ export function createLoaner(game) {
   let done = null; // the one handed back, parked and locked until the player is away
   let half = false; // the halfway line of a test drive was said
   let later = '', laterT = 0; // a second line, said after the first has been read
-  let kept = ''; // a test drive paid for that could not start (no room at the door): the next one of that car is free
 
   const toast = (text, t = 3, kind) => { if (game.hud && game.hud.toast) game.hud.toast(text, t, kind); };
   const saved = () => { if (game.events) game.events.emit('progress'); };
@@ -48,6 +47,10 @@ export function createLoaner(game) {
     if (!p.testdrive || !Array.isArray(p.testdrive.free)) p.testdrive = defaultTestDrives();
     return p.testdrive;
   };
+  // A test drive paid for that could not start (no room at the door, the app closed): the next one of that car is
+  // free. Kept in the save, so the points or the video are not lost with the tab.
+  const kept = () => { const t = records(); return t && typeof t.kept === 'string' ? t.kept : ''; };
+  const setKept = (id) => { const t = records(); if (t && t.kept !== id) { t.kept = id; saved(); } };
   // The opening's loan is lent once (kept when it ends, so a reload mid-opening still gets it).
   const opened = () => { const t = records(); return !!(t && t.opened); };
   const setOpened = () => { const t = records(); if (t) t.opened = true; };
@@ -229,7 +232,7 @@ export function createLoaner(game) {
         FACTS.video = LEFT.left > 0 && !(LEFT.waitS > 0);
       }
       testOffer(records(), specId, FACTS, out);
-      if (out.mode && kept === specId) { out.mode = TEST_FREE; out.price = 0; }
+      if (out.mode && kept() === specId) { out.mode = TEST_FREE; out.price = 0; }
       return out;
     },
 
@@ -242,8 +245,8 @@ export function createLoaner(game) {
     pay(specId, points = false) {
       const o = sys.offer(specId, points, { mode: '', price: 0 });
       if (!o.mode) return Promise.resolve(TEST_NONE);
-      if (kept === specId) return Promise.resolve(TEST_OK);
-      const keep = (r) => { if (r === TEST_OK) kept = specId; return r; };
+      if (kept() === specId) return Promise.resolve(TEST_OK);
+      const keep = (r) => { if (r === TEST_OK) setKept(specId); return r; };
       if (o.mode === TEST_FREE) {
         useFree(records(), specId);
         saved();
@@ -272,7 +275,7 @@ export function createLoaner(game) {
       game.addVehicle(v);
       if (!game.enterVehicle(v)) { game.removeVehicle(v); return null; }
       car = v;
-      kept = '';
+      setKept('');
       half = false;
       startLoan(loan, LOAN_TEST, specId, TEST_DRIVE_S);
       toast('Test drive: ' + clockText(TEST_DRIVE_S) + '. Step out to hand it back', 4, 'hint');

@@ -32,13 +32,15 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
  * The saved record (progress.testdrive): the models whose free test drive is used, and whether the
  * opening's loan was had (it is lent once: a later new game opens in the player's own car).
  */
-export const defaultTestDrives = () => ({ free: [], opened: false });
+export const defaultTestDrives = () => ({ free: [], opened: false, kept: '' });
 
 /** Hostile input reads as a fresh record; ids not in `carIds` (when given) are dropped. */
 export function sanitizeTestDrives(raw, carIds = null) {
   const t = defaultTestDrives();
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return t;
   t.opened = raw.opened === true;
+  // A test drive paid for that has not started yet (no room at the door, the app closed): owed after a reload.
+  if (typeof raw.kept === 'string' && raw.kept.length <= 40 && (!carIds || carIds.includes(raw.kept))) t.kept = raw.kept;
   if (!Array.isArray(raw.free)) return t;
   for (const id of raw.free) {
     if (t.free.length >= MAX_FREE) break;
