@@ -3,6 +3,7 @@
 // row) the pause menu, the buy panels, the phone and the full map are built
 // from. `ensureUiTokens()` puts the sheet in the page once.
 import { tokensCss } from '../core/uikit.js';
+import { SKIN_CSS } from './skin.js';
 
 const ID = 'rw-ui-tokens';
 export const UI_FONT = '"Outfit", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
@@ -34,7 +35,7 @@ const CSS = `
   font-size: var(--ui-t-body); font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .rw-ui-btn {
-  flex: 0 0 auto; min-width: var(--ui-hit); min-height: var(--ui-hit); padding: 0 var(--ui-s4); border: 0; border-radius: var(--ui-r-card);
+  position: relative; flex: 0 0 auto; min-width: var(--ui-hit); min-height: var(--ui-hit); padding: 0 var(--ui-s4); border: 0; border-radius: var(--ui-r-card);
   background: var(--ui-raise); box-shadow: inset 0 0 0 1px var(--ui-line); color: var(--ui-text);
   font: 600 var(--ui-t-body)/1.1 var(--ui-font); letter-spacing: 0.02em; cursor: pointer; /* sentence case labels (design pass 2026-12-17) */ touch-action: manipulation;
   display: inline-flex; align-items: center; justify-content: center; gap: var(--ui-s2); text-decoration: none; -webkit-tap-highlight-color: transparent;
@@ -122,6 +123,6 @@ export function ensureUiTokens(doc = typeof document !== 'undefined' ? document 
   if (!doc || !doc.head || doc.getElementById(ID)) return;
   const st = doc.createElement('style');
   st.id = ID;
-  st.textContent = tokensCss() + CSS;
+  st.textContent = tokensCss() + CSS + SKIN_CSS;
   doc.head.appendChild(st);
 }

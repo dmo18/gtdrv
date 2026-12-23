@@ -83,6 +83,18 @@ where this file differs from 6.12 it says so under "Differences from
 - Garage (opens at a garage in the world), Garages and Adventures (from
   the Resume tiles): docs/REVAMP.md section 6.6.
 
+## The look: Holo Pop (2026-12-22)
+
+D picked Holo Pop from ten options. `src/ui/skin.js` repaints every menu,
+store, the Tuning screen and the driving buttons: violet panels, pill
+buttons with a holographic rim, a holographic fill on the one main action,
+white for what is selected. It changes colors, corners and shadows only;
+no control moves or changes size. Its rules start with `html` so they win
+over a screen's own sheet. Only the main action of a menu shimmers, never
+the driving controls, and not with reduced motion or the calm setting.
+Where the sections below name orange or Art Deco shapes, the skin replaces
+them.
+
 ## Menus and panels: one look (2026-12-04, after 0.16.0)
 
 Every menu and panel (pause menu and all its screens, the Stores list, the

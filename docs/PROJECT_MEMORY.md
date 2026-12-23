@@ -184,6 +184,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   away from exit actions; no HUD overlap (`src/ui/hudzones.js`).
   Frequent functions take at most 2 interactions. Support size, opacity,
   sensitivity, handedness, position and restore defaults.
+- [decision] D 2026-12-22: the interface look is Holo Pop (picked from ten
+  options): violet panels, pill buttons with a holographic edge, a
+  holographic main action, white for selected. It lives in one repaint
+  sheet, `src/ui/skin.js` (rules start with `html`, colors only, no layout);
+  tokens in `src/core/uikit.js`. Restyle new screens there, not per screen.
 
 ## 11. GitHub Actions and testing
 - [fact] `pages.yml`: lint, `test:ci`, build, smoke, publish on the default

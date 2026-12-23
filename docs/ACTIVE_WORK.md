@@ -32,6 +32,18 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/interiors.js`, `src/ui/shop.js`, `src/core/shopstock.js` after this branch.
 - Shareable build codes: look codes in Tuning (copy, share, load a friend's), PR 304, shipped in 0.58.71.
 
+## Interface look: Holo Pop (thread "Redesign menus and buttons look", 2026-12-22)
+- Branch `claude/project-thread-acn6rn`. Owns `src/ui/skin.js` (new) and the color tokens in
+  `src/core/uikit.js`; one line each in `src/ui/tokens.js`. No other UI file is edited: the sheet
+  repaints by class name, so the Tuning, Coral Motors and wardrobe branches are not touched.
+- PR 329: shared buttons, sheets and chips, pause menu, stores, Tuning, driving buttons, title
+  buttons (`src/index.html`), boost bar, radio picker, prompts, replay bar, weapon wheel.
+  Checked: lint, test:ci, smoke, tune-shots (271 ok), ui-sweep 915x412 and 568x320 (74 views,
+  404 checks, 0 failed). Changes the title, `hud-drive` and pause-menu pictures on purpose:
+  needs a baseline proposal with D's review. Not measured: phone frame time.
+- Left: full map chrome, phone, fuel gauge and points box, press sounds and haptics.
+  Gallery of the ten options and before/after sheets: `/mnt/project-files/ui-styles/`.
+
 ## Engine and world sound (thread "Polish engine and world sound", 2026-12-22)
 - Branch `claude/project-thread-4cknx1`. Owns `src/audio/`, `src/systems/audio.js`, `scripts/audio-*.mjs`,
   `test/audio*.test.js`, `audio-lab.yml`. New: `scripts/audio-drive.mjs` records a real South Beach drive
