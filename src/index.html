@@ -30,7 +30,7 @@
      fan behind it), a cinematic frame over the street (dark top and bottom bands, thin teal corner brackets), 16 px text.
      Everything is static paint or opacity / transform animation: no new canvas, no shader, nothing redrawn per frame. */
   #boot { --sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)); --sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)); --sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)); --st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px));
-    --acc: #FF8A2B; --acc-hi: #FFD23F; --teal: #19C3C0; --glass: rgba(43,21,80,0.72); --edge: rgba(255,255,255,0.16);
+    --acc: #B79BFF; --acc-hi: #8FF7F4; --teal: #5FF3EF; --glass: rgba(35,26,74,0.78); --edge: rgba(200,180,255,0.4);
     position: fixed; inset: 0; background: radial-gradient(130% 120% at 50% 30%, #3a1d66, #1A0D33 72%); z-index: 50; transition: background-color 0.4s; -webkit-font-smoothing: antialiased; }
   /* Over the live view: a film grade in paint only (no shader): a soft plum vignette, a dusk-dark top band for the
      wordmark, a deep band under the buttons, a warm sunset wash low on the horizon. Fades out as play begins. */
@@ -67,7 +67,10 @@
   #bootbtns button { width: 180px; height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: inherit; font-size: 20px; font-weight: 800; letter-spacing: 0.06em; border-radius: 999px; border: 0; cursor: pointer; touch-action: manipulation; transition: filter 0.14s ease, transform 0.14s ease; }
   #bootbtns button:active { filter: brightness(1.12); transform: scale(0.97); }
   #bootbtns button:focus-visible, #boot .rw-aboutbtn:focus-visible, #boot .rw-mapbtn:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 3px; }
-  #play { color: #1E0F38; background: linear-gradient(180deg, var(--acc-hi), var(--acc)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 0 0 2px #2B1550, 0 0 22px rgba(255,138,43,0.45), 0 8px 22px rgba(26,13,51,0.4); order: 2; }
+  /* Holo Pop (ui/skin.js): the one main action is holographic */
+  #play { color: #160A30; background: linear-gradient(115deg, #5FF3EF, #B79BFF 30%, #FF8AC4 55%, #FFD23F 80%, #5FF3EF) 0 0 / 220% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 0 0 2px #1A1238, 0 0 24px rgba(255,138,196,0.55), 0 8px 22px rgba(26,13,51,0.4); order: 2; }
+  @keyframes rw-holo-boot { from { background-position: 0 0; } to { background-position: 220% 0; } }
+  @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) #play:not([disabled]) { animation: rw-holo-boot 3.5s linear infinite; } }
   #play::before { content: ""; width: 0; height: 0; border-left: 13px solid currentColor; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 4px; }
   #play::after { content: "Start"; }
   #play[disabled] { color: rgba(255,255,255,0.85); background: var(--glass); box-shadow: inset 0 0 0 1px var(--edge); cursor: default; }
@@ -75,9 +78,9 @@
   #play[disabled]::after { content: "Loading"; }
   @keyframes rw-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { #play[disabled]::before { animation: none; } #bootbtns button { transition: none; } }
-  #continue { color: #fff; background: var(--glass); box-shadow: inset 0 0 0 2px rgba(25,195,192,0.6), 0 0 14px rgba(25,195,192,0.22), 0 6px 18px rgba(0,0,0,0.3); order: 1; }
+  #continue { color: #fff; background: rgba(35,26,74,0.86); box-shadow: inset 0 0 0 2px rgba(183,155,255,0.85), 0 0 16px rgba(95,243,239,0.3), 0 6px 18px rgba(0,0,0,0.3); order: 1; }
   #continue[hidden], #play[hidden] { display: none; }
-  #bootretry { color: #1E0F38; background: linear-gradient(180deg, var(--acc-hi), var(--acc)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 8px 22px rgba(255,138,43,0.35); }
+  #bootretry { color: #160A30; background: linear-gradient(115deg, #5FF3EF, #B79BFF 30%, #FF8AC4 55%, #FFD23F 80%, #5FF3EF) 0 0 / 220% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 8px 22px rgba(255,138,196,0.4); }
   #bootretry[hidden] { display: none; }
   #boot .rw-aboutbtn, #boot .rw-mapbtn { position: absolute; top: calc(16px + var(--st)); height: 48px; font: inherit; font-size: 16px; font-weight: 700; line-height: 48px; color: #fff; background: var(--glass); border: 0; box-shadow: inset 0 0 0 1px var(--edge), 0 6px 16px rgba(0,0,0,0.25); border-radius: 999px; cursor: pointer; touch-action: manipulation; }
   #boot .rw-aboutbtn:active, #boot .rw-mapbtn:active { background: rgba(40,48,60,0.8); }

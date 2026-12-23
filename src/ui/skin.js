@@ -132,4 +132,25 @@ html .rw-wheel.rw-active .rw-w-grip { stroke: rgba(183, 155, 255, 0.6); }
 html .rw-touch.rw-fan-open .rw-more .rw-face { background: rgba(255, 255, 255, 0.9); border-color: #fff; color: #1E0F38; box-shadow: 0 0 14px rgba(183, 155, 255, 0.6); }
 @media (prefers-reduced-motion: reduce) { html .rw-ui-btn:active, html .rw-store-item:active, html .rw-tune-part:active, html .rw-tune-sw button:active { transform: none; } }
 html[data-rw-calm="on"] .rw-ui-btn:active, html[data-rw-calm="on"] .rw-store-item:active, html[data-rw-calm="on"] .rw-tune-part:active, html[data-rw-calm="on"] .rw-tune-sw button:active { transform: none; }
+/* ---- stage 2: the driving screen's readouts, prompts and small panels ---- */
+html .rw-boostfill { background: linear-gradient(90deg, #5FF3EF, #B79BFF 55%, #FF8AC4); }
+html .rw-ww-slice.rw-sel { background: #fff; color: #1E0F38; border-color: #fff; box-shadow: 0 0 0 3px rgba(183, 155, 255, 0.55), 0 0 16px rgba(95, 243, 239, 0.6); }
+html .rw-radiopick { border-radius: 22px; background: rgba(26, 18, 56, 0.94); border-color: rgba(183, 155, 255, 0.7); box-shadow: 0 0 18px rgba(123, 63, 228, 0.4), 0 6px 18px rgba(0, 0, 0, 0.45); }
+html .rw-radiopick header b, html .rw-radiocap b { color: #8FF7F4; }
+html .rw-radiopick .rw-rp-x { border-radius: 50%; }
+html .rw-radiopick button.rw-rp-st { border-radius: 16px; }
+html .rw-radiocap { background: rgba(26, 18, 56, 0.8); border-left-color: #B79BFF; }
+html .rw-tp .rw-tp-yes, html .rw-bp .rw-bp-pay { background: var(--ui-holo) 0 0 / 220% 100%; color: #160A30; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 20px rgba(255, 138, 196, 0.35); }
+html .rw-tp button { border-radius: 999px; }
+html .rw-bp button { border-radius: 22px; }
+html .rw-tp .rw-tp-stay { background: #231A4A; box-shadow: inset 0 0 0 1.5px rgba(183, 155, 255, 0.6); color: #fff; }
+html .rw-rp-bar .rw-ui-btn[aria-pressed="true"] { background: #fff; color: #160A30; box-shadow: var(--ui-glow); }
+html .rw-rp-track i { background: linear-gradient(90deg, #5FF3EF, #B79BFF 55%, #FF8AC4); }
+html .rw-mp-card { border-radius: 20px; }
+html .rw-mp-card[data-current="true"] { background: rgba(183, 155, 255, 0.2); box-shadow: inset 0 0 0 2px #fff, 0 0 18px rgba(95, 243, 239, 0.35); }
+html .rw-mp-card[data-current="true"]::after { background: #5FF3EF; }
+html .rw-ex-card[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #fff, 0 0 16px rgba(95, 243, 239, 0.35); background: rgba(183, 155, 255, 0.2); }
+html .rw-ex-tag { background: #B79BFF; color: #160A30; }
+html .rw-snapcam:active i { background: rgba(255, 255, 255, 0.92); }
+html #boot .rw-aboutclose, html #boot .rw-about-reset { background: #231A4A; box-shadow: inset 0 0 0 1.5px rgba(183, 155, 255, 0.6); }
 `;

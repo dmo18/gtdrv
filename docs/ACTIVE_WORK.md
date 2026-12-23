@@ -36,10 +36,13 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Branch `claude/project-thread-acn6rn`. Owns `src/ui/skin.js` (new) and the color tokens in
   `src/core/uikit.js`; one line each in `src/ui/tokens.js`. No other UI file is edited: the sheet
   repaints by class name, so the Tuning, Coral Motors and wardrobe branches are not touched.
-- Stage 1 (this PR): shared buttons, sheets and chips, pause menu, stores, Tuning, driving buttons.
-  Changes the `hud-drive` and pause-menu pictures on purpose: needs a baseline proposal with D's review.
-- Stage 2 (not started): title screen, map, phone, radio picker, fuel and points HUD, replay bar,
-  press sounds and haptics. Gallery of the ten options: `/mnt/project-files/ui-styles/`.
+- PR 329: shared buttons, sheets and chips, pause menu, stores, Tuning, driving buttons, title
+  buttons (`src/index.html`), boost bar, radio picker, prompts, replay bar, weapon wheel.
+  Checked: lint, test:ci, smoke, tune-shots (271 ok), ui-sweep 915x412 and 568x320 (74 views,
+  404 checks, 0 failed). Changes the title, `hud-drive` and pause-menu pictures on purpose:
+  needs a baseline proposal with D's review. Not measured: phone frame time.
+- Left: full map chrome, phone, fuel gauge and points box, press sounds and haptics.
+  Gallery of the ten options and before/after sheets: `/mnt/project-files/ui-styles/`.
 
 ## Cloud saves (thread "Add Google Play cloud saves", 2026-12-22)
 - Branch `claude/project-thread-9xwzsr`. Owns `src/core/cloudsave.js`,
