@@ -23,6 +23,8 @@ on:
       - 'src/render/effects.js'
       - 'src/render/castblob.js'
       - 'src/systems/mapui.js'
+      - 'src/world/ground.js'
+      - 'src/world/net/**'
 permissions:
   contents: read
 # P2: skipped on the integration branch's own PR (its code was
