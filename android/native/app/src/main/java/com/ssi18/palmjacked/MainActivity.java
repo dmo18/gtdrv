@@ -69,6 +69,31 @@ public class MainActivity extends BridgeActivity {
         super.onPause();
     }
 
+    // Android can throw the activity away and make it again right at launch,
+    // before its window was ever attached (Play Lab, Android 13 large: three
+    // runs of three). Capacitor only destroys the WebView when the window is
+    // detached, so that first WebView was never destroyed: a second, unseen
+    // copy of the game kept running with no size, taking CPU and memory from
+    // the one on screen. Destroy it here when no detach will follow.
+    private boolean detached;
+
+    @Override
+    public void onDetachedFromWindow() {
+        detached = true;
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    public void onDestroy() {
+        final WebView web = getBridge() != null ? getBridge().getWebView() : null;
+        final boolean detachFollows = web != null && web.isAttachedToWindow();
+        super.onDestroy();
+        if (web != null && !detached && !detachFollows) {
+            web.removeAllViews();
+            web.destroy();
+        }
+    }
+
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);

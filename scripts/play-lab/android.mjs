@@ -422,10 +422,14 @@ try {
   if (suites.includes('core')) {
     const title = await snapshot();
     report.titleMs = Math.round(title.titleMs || title.atMs);
-    // On a cold start the title can be ready before the WebView has its first layout: the page
-    // then has no size at all (0x0 on Android 13 large, runs 51332278979 and its like, once the
-    // title came sooner), and nothing on it can be touched. Wait for a size, at most a minute,
-    // and record the wait; what the size must be is judged as ever (0x0 still fails here).
+    // Android can make the activity twice at launch. A WebView that outlived the first
+    // activity ran a second, unseen copy of the game with no size at all, and the lab was
+    // attached to that one (0x0 on Android 13 large, runs 51332278979, 51339303930).
+    // MainActivity now destroys it; two game pages are a failure of their own.
+    report.gamePages = page.context().pages().filter(p => p.url() === page.url()).length;
+    check(report.gamePages === 1, 'one copy of the game is running');
+    // A page can also be ready a moment before its first layout: wait for a size, at most a
+    // minute, and record the wait; what the size must be is judged as ever (0x0 still fails).
     const sized0 = Date.now();
     await page.waitForFunction(() => innerWidth > 0 && innerHeight > 0, null, { timeout: 60000, polling: 250 }).catch(() => {});
     report.viewportWaitMs = Date.now() - sized0;
