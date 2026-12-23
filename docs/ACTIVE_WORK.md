@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 16:20 UTC, release record 0.58.77 by the integration owner,
+**Last updated:** 2026-12-23 17:50 UTC, release record 0.58.78 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-23 15:55 UTC) | **0.58.77**, Android code 243, merge `67a5aaaa` (release PR 342): D's four choices of 2026-12-23 12:17 UTC (343 at 22c47d50: cheaper tuning, Kestrel as a story reward, paid Respawn while wanted, mission replay). PR 336 (street net pack, D approved it and its three pictures 12:18 UTC) and PR 345 (Android: destroy the WebView of an activity thrown away before attach; lab waits for a sized page, fails on two game pages, fuel check records stars) were on that branch and removed before merge; they ship in 0.58.78 as a patch of PR 345 at d9011c0 (a plain merge skips their commits, which are already in history). Baselines: 344 (336's pictures, D), 346 (back without 336). Before it: 0.58.76 (code 242, merge `5904d8ed`, PR 338). |
+| Live (verified on the site 2026-12-23 17:22 UTC) | **0.58.78**, Android code 244, merge `9d17c066` (release PR 347): street net pack (336, D approved 12:18 UTC) with the Android double start fix and lab changes (345 at d9011c0, applied as a patch). Six Android profiles green first attempt. Baselines PR 348 (D's approval). D's feedback 17:22 UTC: people's look rejected, start builds and blanks (likely the service worker update reload at the title, src/main.js registerServiceWorker), gameplay choppy; with the people thread and the weaker-Androids thread. Before it: 0.58.77 (code 243, merge `67a5aaaa`, PR 342: D's four choices, 343). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
