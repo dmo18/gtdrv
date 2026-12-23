@@ -75,6 +75,7 @@ export function createStoryFinale(game) {
     if (color >= 0) v.color = color;
     v.home = { craft: v }; // not swept away
     v.encounter = true; // systems/events.js clearAhead leaves it
+    v.storyCraft = true;
     if (game.addVehicle) game.addVehicle(v);
     else if (game.vehicles) game.vehicles.push(v);
     own.push(v);

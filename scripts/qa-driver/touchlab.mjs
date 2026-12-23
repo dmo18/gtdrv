@@ -306,7 +306,8 @@ export async function touchLab(env) {
         sheet.push({ size, label: 'pause menu', path: await shot(page, `touch-${size}-pause`) });
         const tiles = await page.evaluate(() => [...document.querySelectorAll('.rw-menu-open button')].filter((e) => e.offsetParent !== null).map((e) => (e.getAttribute('aria-label') || e.textContent).trim().slice(0, 24)));
         // Into one sub-screen (Settings) and Android Back: back on the hub, then Resume by touch.
-        const sub = await page.evaluate(() => { const b = [...document.querySelectorAll('.rw-menu-open button')].find((e) => /^settings/i.test((e.getAttribute('aria-label') || e.textContent).trim())); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+        // (The shown Settings tile: the first match in the page is a hidden tab with no box, and a tap at 0,0 opened nothing.)
+        const sub = await page.evaluate(() => { const b = [...document.querySelectorAll('.rw-menu-open button')].find((e) => e.offsetParent !== null && /^settings/i.test((e.getAttribute('aria-label') || e.textContent).trim())); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
         let backAnswer = 'no Settings';
         if (sub) { await tap(6, sub); await step(page, 5); sheet.push({ size, label: 'settings', path: await shot(page, `touch-${size}-settings`) }); backAnswer = await page.evaluate(() => (window.__rwBack ? window.__rwBack() : 'none')); await step(page, 5); }
         const resume = await page.evaluate(() => { const b = [...document.querySelectorAll('.rw-menu-open button')].find((e) => e.offsetParent !== null && /^resume/i.test((e.getAttribute('aria-label') || e.textContent).trim())); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });

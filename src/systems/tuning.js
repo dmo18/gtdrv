@@ -9,7 +9,7 @@
 // run in node tests (game.scene and document may be missing).
 import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
-  partsOf, kitOf, fit, statView, kitView,
+  partsOf, kitOf, fit, statView, kitView, usefulMax, levelPrice,
 } from '../core/tuning.js';
 import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, TINTS, DECALS, LOOK_BUY, lookKey, lockText, paintRgb, paintName, lookFinish } from '../core/custom.js';
 import { BUY_OK } from '../core/wallet.js';
@@ -110,9 +110,10 @@ export function createTuning(game, uiRoot = null, opts = {}) {
   }
   /** The car the screen is for: the one the player is in, else the last one they drove. */
   function target() {
+    // A car on loan (the opening's, a test drive) is not the player's to tune, also after it was handed back.
     const v = game.player && game.player.vehicle;
-    if (v) return usable(v) ? v : null;
-    return usable(lastCar) ? lastCar : null;
+    if (v) return usable(v) && !v.loan ? v : null;
+    return usable(lastCar) && !lastCar.loan ? lastCar : null;
   }
   // The mesh the preview shows on: the car itself, or the showroom's display car when the player stands inside.
   function previewMesh() {
@@ -398,6 +399,12 @@ export function createTuning(game, uiRoot = null, opts = {}) {
     if (sel === 'finish' || sel === 'wheels') return buyDraftLook();
     const t = tuneFor(specId);
     const was = Object.assign({}, t.lv), wasKit = KIT[sel] ? t[sel] : 0;
+    // A level that would cost points and change nothing on this car is not sold (core/tuning.js usefulMax).
+    if (TUNE_STATS.includes(sel) && levelPrice(t, sel, draft) > 0 && draft > usefulMax(VEHICLE_SPECS[specId], t.lv, sel)) {
+      toast('No gain on this car: nothing charged', 2.5);
+      paint();
+      return { ok: false, charged: 0, reason: 'capped' };
+    }
     const r = fit(t, sel, draft, spend);
     if (r.ok) {
       if (!store(specId, t)) {

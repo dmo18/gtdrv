@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 04:26 UTC, release record 0.58.74 by the integration owner,
+**Last updated:** 2026-12-23 08:00 UTC, release record 0.58.75 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-23 04:24 UTC) | **0.58.74**, Android code 240, merge `e53cfd7a` (release PR 330): round black tires, fitted body kits and tuning options (319 at 78372d0), people rebuild with the far crowd on the near people's material (325 at 509133c) and wardrobe with 12 outfits (326, D approved 2026-12-22 23:05 UTC), buildings trimmed off streets (324), best-car-first opening with the loaned Kestrel (320 at ca76547) and longer A1 chase (321), repeatable 80 m/s smoke check (328), Holo Pop interface look (329 at e982b39), QA driver tooling (318 at 8ca1e34). Reference pictures: PR 332, D approved 2026-12-23 01:15 UTC. Android run 51227848844: six profiles pass, `phone (30, large)` on its one re-run. `ads` was red on this PR and on the base the same night (run 51235377800: the emulator's Play services process dies and takes the app with it); not from the release. Previous: 0.58.73, code 239, merge `d6973503` (PR 327), verified 2026-12-23 00:02 UTC. |
+| Live (verified on the site 2026-12-23 07:57 UTC) | **0.58.75**, Android code 241, merge `18054bff` (release PR 334): top speed sound fix and crash dynamics (333 at 1a3971d), hold VIEW camera ring and on-foot cameras (331 at dd902cc), rest of Holo Pop with tap feedback (329 at d8f0f99), close-up people polish (325 at cc2e91b, D's own review pending), loaned car's engine prepared first at the title (main.js). Baselines PR 337 under D's overnight rule (2026-12-23 02:54 UTC); sheets in project files `release-0.58.75/`. Before it: 0.58.74 (code 240, merge `e53cfd7a`, PR 330). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |

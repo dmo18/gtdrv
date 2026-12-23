@@ -163,6 +163,8 @@ export function createInteriors(game, uiRoot, opts = {}) {
     layout = roomLayout(pl.id);
     world = { collision: fillPocket(createCollisionWorld(), layout, pl.frame), city: null, crafts: NO_CRAFTS, time: 0 };
     floorY = w.y || 0;
+    // The test drive car handed back outside goes back in: the curb is free for the next one.
+    if (pl.id === 'showroom' && game.loaner && game.loaner.takeBack) game.loaner.takeBack();
     toWorld(pl.frame, 0, ARRIVE_V, P);
     w.x = w.px = p.x = P.x;
     w.z = w.pz = p.z = P.z;
@@ -238,12 +240,24 @@ export function createInteriors(game, uiRoot, opts = {}) {
   function carSpot(pl, out, a = null, b = null) {
     const tx = pl.frame.tx, tz = pl.frame.tz;
     const vs = game.vehicles || NO_CRAFTS;
-    for (const off of CAR_TRY) {
-      const x = pl.car.x + tx * off, z = pl.car.z + tz * off;
-      let free = true;
-      for (let i = 0; i < vs.length && free; i++) if (vs[i] !== a && vs[i] !== b && Math.hypot(vs[i].x - x, vs[i].z - z) < 5.5) free = false;
-      if (free && game.collision && game.collision.resolveCircle(x, z, 1.1).hit) free = false;
-      if (free) { out.x = x; out.z = z; return true; }
+    // Second pass: passing traffic does not count (the panel pauses the game, so a queue never moves on by itself);
+    // the traffic at the spot taken is sent away.
+    for (let pass = 0; pass < 2; pass++) {
+      for (const off of CAR_TRY) {
+        const x = pl.car.x + tx * off, z = pl.car.z + tz * off;
+        let free = true;
+        for (let i = 0; i < vs.length && free; i++) {
+          const v = vs[i];
+          if (v === a || v === b || v.removed || (pass && v.driver && v.driver !== 'player')) continue;
+          if (Math.hypot(v.x - x, v.z - z) < 5.5) free = false;
+        }
+        if (free && game.collision && game.collision.resolveCircle(x, z, 1.1).hit) free = false;
+        if (!free) continue;
+        if (pass && game.traffic && game.traffic.clearNear) game.traffic.clearNear(x, z, 5.5);
+        out.x = x; out.z = z;
+        return true;
+      }
+      if (!(game.traffic && game.traffic.clearNear)) break;
     }
     return false;
   }
@@ -521,7 +535,10 @@ export function createInteriors(game, uiRoot, opts = {}) {
     onTest() {
       const pl = inside, id = sel;
       if (!pl || pl.id !== 'showroom' || !id || !game.loaner || testBusy) return;
-      if (!carSpot(pl, P)) { toast('No room outside right now, try again in a moment', 3); paintPanel(); return; }
+      // Points first: "no room" must never stand in for "not enough points".
+      const o = game.loaner.offer(id, testPoints === id);
+      if (o && o.mode === 'points' && !game.testMode && game.wallet && typeof game.wallet.balance === 'number' && game.wallet.balance < o.price) { toast('Not enough points for a test drive yet', 2.5); paintPanel(); return; }
+      if (!carSpot(pl, P)) { toast('No room outside right now. Step out and try again', 3); paintPanel(); return; }
       const color = carColor(paint, finish);
       testBusy = true;
       game.loaner.pay(id, testPoints === id).then((r) => {

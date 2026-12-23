@@ -116,6 +116,7 @@ export function createStoryChainF(game) {
     try { craft = createAircraft(spec, c.x, c.z, c.heading, null); } catch (e) { report('craft', e); craft = null; return null; }
     if (spec !== 'patrolheli') craft.color = TOAD_COLOR;
     craft.home = { craft }; // not swept away
+    craft.storyCraft = true;
     if (game.addVehicle) game.addVehicle(craft);
     else if (game.vehicles) game.vehicles.push(craft);
     return craft;
@@ -297,6 +298,7 @@ export function createStoryChainF(game) {
       try { craft = createAircraft(F_CRAFT.F2, T.land.x, T.land.z, 0, null); } catch (e) { report('craft', e); return; }
       craft.color = TOAD_COLOR;
       craft.home = { craft };
+      craft.storyCraft = true;
       if (game.addVehicle) game.addVehicle(craft);
       else if (game.vehicles) game.vehicles.push(craft);
     }

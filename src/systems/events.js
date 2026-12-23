@@ -389,6 +389,8 @@ export function createStreetEvents(game, opts = {}) {
     // Close shaves of parked cars: the flow counts them as passes, the intro's first run does not.
     bus.on('scored', (amount, reason) => { if (amount > 0 && reason === 'Close shave') shaves++; });
     bus.on('busted', () => { busted = true; });
+    // RESPAWN clears the stars (game.js 'respawn'): that is not an escape either, the run ends with no medal.
+    bus.on('respawn', () => { if (run.on && run.ev.tpl === 'heat') finish(run.abort('Respawned')); });
     bus.on('progressReset', () => { if (run.on) { run.abort('Reset'); markTarget(null); } last = null; lastResult = null; retryT = 0; tracked = null; only = null; introPlain = false; });
   }
   // RETRY: the offer cell above MORE, for a few seconds after an event.

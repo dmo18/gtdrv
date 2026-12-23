@@ -286,7 +286,11 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
   let message = cars ? 'Pick a car, then a color' : 'Pick an outfit';
   if (cur) {
     const paintName = cars && paint >= 0 ? ' in ' + CAR_PAINTS[paintIndex(paint)][0] + (finishIndex(finish) ? ' ' + CAR_FINISHES[finishIndex(finish)][0].toLowerCase() : '') : '';
-    if (cur.owned) {
+    if (cur.owned && cars && EARNED_CARS.includes(cur.id) && !owns(w, carKey(cur.id))) {
+      // An earned car is not the wallet's: it has one copy, kept in the garages (or the safehouse bay), never delivered here.
+      action.label = 'In your garage';
+      message = cur.name + ': earned. Take it out at any garage';
+    } else if (cur.owned) {
       action.label = cars ? 'Bring to the door' : 'Wear';
       action.enabled = !cur.on;
       message = cur.on ? 'You are wearing ' + cur.name : cars ? cur.name + paintName + ': yours. Colors are free' : cur.name + ' is yours';
