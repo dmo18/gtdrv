@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-22 20:15 UTC, release record 0.58.72 by the integration owner,
+**Last updated:** 2026-12-23 00:05 UTC, release record 0.58.73 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified on the site 2026-12-22 19:50 UTC) | **0.58.72**, Android code 238, merge `c8333bb8` (release PR 317): nine redrawn vehicles (306 Fieldhand, Cartway, Homestead; 310 Kestrel, Redtail, Marlow; 313 Avenel, taxi, Shoreline), second-pass dashboard for every car (314, D approved 17:18 UTC), street event gate curtain in one pass (316: South Beach content `jobs (delivery)` back within 60 shader programs). Baselines for 10 scenes x 3 tiers updated by PR 322 (D approved 18:10 UTC). Android Play Lab run 51122961252: six profiles pass (33 compact on its one re-run: the PLAY tap was read as a long press during an emulator stall; fix in 318). Before it: 0.58.71 (code 237, merge `c75f300c`, PR 309), verified live 17:10 UTC. Still red on the live code: `jobs (getaway)` (fix in 318) and `opening (844x390)` on runners (34 s there, 13 to 14 s locally; untraced). Smoke 80 m/s check with fixedWork still fails now and then on runners (seen on PRs 321 and 323): lead is the uneven set of tiles and caches built in real time before the probe starts. |
+| Live (verified on the site 2026-12-23 00:02 UTC) | **0.58.73**, Android code 239, merge `d6973503` (release PR 327): faster start, texture worker readies canvases beside the city build (311); pause key closes Jobs, getaway fix with a 40 s wait before the first 2 star roadblock (a default awaiting D's feel), PLAY and Continue start on a long press (318 at 4bec663); sound polish (323, levels tunable after D hears them). Android run 51158732476: six profiles pass, `phone (30, compact)` on its one re-run after `tileGaps` 10 on the first attempt (read as a slow emulator run by the Android speed thread; watch item). Previous: 0.58.72, code 238, merge `c8333bb8` (PR 317), verified 2026-12-22 19:50 UTC. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
