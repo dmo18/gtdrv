@@ -81,6 +81,7 @@ jobs:
       - name: Matched fronts beside their photos
         if: github.event_name == 'pull_request' || inputs.pictures
         run: |
+          command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core; }
           node scripts/real-buildings/shots.mjs --hour 10 --out build/real-buildings/pictures --fronts matched
           node scripts/real-buildings/compare.mjs --shots build/real-buildings/pictures --out build/real-buildings/pictures/compare
       - name: The data as a patch
