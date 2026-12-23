@@ -1,6 +1,7 @@
 import { _android as android } from 'playwright';
 import { execFileSync } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { graphicsRun } from './graphics.mjs';
 import { selectSuites, runSuites } from './suites.mjs';
 
@@ -579,6 +580,21 @@ try {
   }
   console.log(JSON.stringify({ page: report.page, consoleErrors: report.consoleErrors }));
 } finally {
+  // The emulator's own system UI can crash under load (run 51346925831, Android 13 large:
+  // FinalizerWatchdogDaemon in com.android.systemui). Android then reloads every app's
+  // resources and makes the game's activity again, with a new WebView: the page the lab
+  // holds is gone and every later check fails on it. That is the emulator, not the game:
+  // once per job, leave no report so the workflow sets the emulator up again (it retries
+  // only then). A second time the report is written and stands.
+  const marker = '/tmp/play-lab-system-ui-retry';
+  const log = await readFile(dir + '/app-log.txt', 'utf8').catch(() => '');
+  report.systemUiCrashed = /FATAL EXCEPTION[^\n]*\n[^\n]*Process: com\.android\.systemui\b/.test(log);
+  if (report.systemUiCrashed && report.failures.length && !existsSync(marker)) {
+    await writeFile(marker, '1');
+    console.log('::warning::The emulator system UI crashed during the run; failures not counted this once: ' + JSON.stringify(report.failures).slice(0, 1500));
+    await device?.close();
+    process.exit(1);
+  }
   await writeFile(dir + '/report.json', JSON.stringify(report, null, 2) + '\n');
   await device?.close();
 }
