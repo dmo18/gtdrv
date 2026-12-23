@@ -1,0 +1,100 @@
+// Review pictures of the real buildings work (docs/REAL_BUILDINGS.md):
+// the South Beach map from fixed spots, at street level across Ocean
+// Drive and from the air over the other districts, to compare a build
+// before and after a data or look change by eye.
+// usage: node scripts/real-buildings/shots.mjs [--tier High] [--hour 16]
+//        [--out shots/real-buildings] [spot ...]
+import { createRequire } from 'node:module';
+import { mkdir } from 'node:fs/promises';
+import { buildGame, serve } from '../build.mjs';
+
+let chromium;
+try {
+  ({ chromium } = await import('playwright'));
+} catch {
+  ({ chromium } = createRequire('/opt/node-tools/node_modules/')('playwright'));
+}
+const args = process.argv.slice(2);
+const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args.splice(i, 2)[1] : d; };
+const MAP = opt('--map', 'south-beach');
+const TIER = opt('--tier', 'High');
+const HOUR = Number(opt('--hour', '16'));
+const OUT = opt('--out', 'shots/real-buildings');
+const WAIT = opt('--wait', '4000');
+const QUALITY = { Low: 0.75, Normal: 1, High: 1.25 };
+// name: [x, z, heading, lift (0: chase camera), look distance]
+const W = Math.PI; // looking west, at the fronts on the west side of Ocean Drive
+const SPOTS = {
+  'ocean-drive-06': [4862, 400, W, 9, 46],
+  'ocean-drive-07': [4882, 300, W, 9, 46],
+  'ocean-drive-09': [4940, -5, W, 9, 46],
+  'ocean-drive-11': [4988, -245, W, 9, 46],
+  'ocean-drive-12': [5018, -420, W, 9, 46],
+  'ocean-drive-14': [5052, -695, W, 9, 46],
+  'ocean-drive-air': [4950, 0, -1.45, 120, 300],
+  'collins-air': [5080, -1500, -1.5, 170, 320],
+  'flamingo-park-air': [4350, -350, -1.2, 150, 280],
+  'lincoln-road-air': [4500, -1150, 0, 140, 260],
+  'south-pointe-air': [4650, 1250, -1.9, 190, 340],
+  'west-avenue-air': [3800, -600, -1.3, 170, 320],
+  'bay-islands-air': [3700, -2300, -1.2, 150, 280],
+  'mid-beach-homes-air': [4500, -3600, -1.3, 150, 280],
+  'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
+};
+const want = args.filter((a) => !a.startsWith('-'));
+await buildGame({ minify: false });
+const server = await serve(0);
+await mkdir(OUT, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+page.on('pageerror', (e) => console.log('pageerror', String(e)));
+await page.addInitScript(([w]) => { window.__shotWait = w; }, [WAIT]);
+await page.addInitScript(([s]) => { try { localStorage.setItem('rustwater.save.v1', s); } catch { /* none */ } },
+  [JSON.stringify({ version: 4, settings: { quality: QUALITY[TIER], qualityChosen: true, qualityBenchmarked: true, liveTime: false, timeOfDay: HOUR } })]);
+await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=${MAP}`);
+// The adaptive controller is off from the first frame: the software
+// renderer is far over budget and would shed the tier's shadows.
+await page.waitForFunction(() => {
+  const g = window.__rw;
+  if (g && g.graphics && g.graphics.adaptive) g.graphics.adaptive = false;
+  return g && g.loop.running;
+}, null, { timeout: 120000, polling: 16 });
+await page.waitForTimeout(3000);
+for (const [name, [x, z, heading, lift, look]] of Object.entries(SPOTS)) {
+  if (want.length && !want.includes(name)) continue;
+  const info = await page.evaluate(async ([x, z, heading, lift, look, hour]) => {
+    const g = window.__rw;
+    if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; g.resize(); }
+    if (!g.player.vehicle) {
+      const v = g.vehicles.find((c) => c.kind === 'car' && !c.driver && !c.removed);
+      if (v) g.enterVehicle(v);
+    }
+    if (g.teleportPlayer) g.teleportPlayer(x, z);
+    const v = g.player.vehicle;
+    if (v && lift === 0) { v.heading = v.pheading = heading; v.vx = v.vz = 0; v.speed = 0; }
+    if (g.snapCam) g.snapCam();
+    g.daynight.setWeather('clear', true);
+    g.daynight.setHour(hour);
+    await new Promise((r) => setTimeout(r, Number(window.__shotWait || 4000)));
+    g.daynight.setHour(hour);
+    g.loop.stop();
+    g.graphics.refreshEnvironment();
+    g.draw(1, 0);
+    if (lift > 0) {
+      const px = g.player.x, pz = g.player.z;
+      g.camera.position.set(px - Math.cos(heading) * look * 0.8, lift, pz - Math.sin(heading) * look * 0.8);
+      g.camera.lookAt(px + Math.cos(heading) * look * 0.4, 0, pz + Math.sin(heading) * look * 0.4);
+      g.camera.updateMatrixWorld();
+      g.renderFrame(0);
+    }
+    let trees = 0;
+    g.scene.traverse((o) => { if (o.isBatchedMesh && o.visible) trees += o._instanceInfo ? o._instanceInfo.filter((i) => i.active && i.visible).length : 0; });
+    const out = { x: Math.round(g.player.x), z: Math.round(g.player.z), calls: g.graphics.calls, triangles: g.graphics.triangles, trees };
+    return out;
+  }, [x, z, heading, lift, look, HOUR]);
+  await page.screenshot({ path: `${OUT}/${name}.png` });
+  await page.evaluate(() => window.__rw.loop.start());
+  console.log(name, JSON.stringify(info));
+}
+await browser.close();
+server.close();

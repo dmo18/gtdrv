@@ -6,6 +6,7 @@ import { createRng } from '../core/rng.js';
 import { SIDEWALK } from '../world/citygen.js';
 import { SHOP_NAMES } from './textures.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
+import { floorsOf } from '../world/buildlook.js';
 import { softStrip } from './lotmesh.js';
 import { LOW_ONLY } from './meshbuilder.js';
 
@@ -419,7 +420,8 @@ function tower(C, b) {
 // count where it has one (OSM building:levels, b.tags.lv), so a 12 story
 // hotel shows 12 rows of windows; else the style's usual height (0.48.2).
 export function realFloorH(b, def) {
-  const lv = b && b.tags ? b.tags.lv : 0;
+  // (The map's levels, else the county record's floor count.)
+  const lv = b && b.tags ? b.tags.lv || floorsOf(b.tags) : 0;
   if (!(lv >= 2) || !(b.h > 0)) return def;
   const f = (b.h - (b.foot > 0 ? b.foot : 0)) / lv;
   return f >= 2.7 && f <= 4.8 ? f : def;

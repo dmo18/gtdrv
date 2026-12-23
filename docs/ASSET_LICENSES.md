@@ -28,6 +28,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |
 | src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
 | src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
+| src/world/data/ | Building use, year built, floor count (t.r) | Miami-Dade County Property Appraiser records, county GIS service MD_LandInformation | Miami-Dade County | Public domain | 2026-12-23 |
+| src/world/data/, src/world/sbsteps.gen.js | Pitched roofs (t.r) and height steps of 106 buildings | Miami-Dade County BuildingModel3D (ITD, lidar 2015) | Miami-Dade County | Public domain | 2026-12-23 |
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/pocket-coupe.gen.js | Pocket Coupe mesh | scripts/asset-lab/vehicles/pocket-coupe.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/causeway-xl.gen.js | Causeway XL mesh | scripts/asset-lab/vehicles/causeway-xl.json | Palmjacked team | Original | 2026-12-14 |
@@ -84,3 +86,18 @@ own code or art. No Esri or Google Open Buildings outlines are used.
 
 Overture's building data also carries Microsoft ML Buildings (ODbL); the
 in-game credit (src/ui/title.js MAP_CREDIT, HEIGHT_CREDIT) names both.
+
+Real buildings (2026-12-23, docs/REAL_BUILDINGS.md): the use, year built and
+floor count of each South Beach building come from Miami-Dade County's
+property records (the county GIS service `MD_LandInformation`, layers
+Property and Parcels), and pitched roofs and height steps from the county's
+`BuildingModel3D` file geodatabase (item ab4d3a61e60c441bbfc1098d701fc991,
+last changed 2018). Both are public records of a Florida county (Florida
+Statutes chapter 119); the model's license field reads "Miami-Dade County
+provides this data for use 'as is'" with a disclaimer of accuracy and no
+stated restriction on use (read 2026-12-23), the same terms as the county
+footprints above. Only land use code, year built, floor count, unit count
+and building area are requested: no owner, address, folio or value is ever
+fetched or stored. A copy of the model clipped to Miami Beach and hosted by
+a university library carries an education-only Esri license and is not
+used. Credited in About (src/ui/title.js RECORD_CREDIT, src/ui/menu.js).

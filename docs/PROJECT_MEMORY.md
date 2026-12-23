@@ -101,6 +101,15 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 ## 6. World generation and streaming
 - [fact] South Beach built from real geography (`src/world/miami.js`,
   `sb*.js`, `data/`); `src/render/realcity.js` streams lots and caches.
+- [decision] D 2026-12-23: a player must recognize where they are by the buildings: type, look, style,
+  height, shape and placement match the real one (not an exact copy). System: `docs/REAL_BUILDINGS.md`,
+  `scripts/real-buildings/`, the `Real buildings` workflow. County property records give use, year and
+  floors (tag `r`, one packed number), the county 3D model pitched roofs and height steps
+  (`src/world/sbsteps.gen.js`), `src/world/sbmatch.js` hand-matches Ocean Drive fronts.
+- [fact] Region files sit at their 1,050,000 byte limit (`miami-beach.json` about 1.8 KB spare): new
+  per-building data goes in `r` or a generated module, never as new keys or `parts` in the map file.
+- [decision] No Google Street View, 3D tiles or unlicensed photos as data or as a source to copy from.
+  Signs keep invented names. No owner, address or folio data is ever fetched.
 - [decision] Verify streaming at 80 m/s. Keep normal traffic audits separate
   from collision stress tests; do not rely only on ghost drivers.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only

@@ -13,6 +13,8 @@
 import { createRng } from '../core/rng.js';
 import { SB_DISTRICTS } from './sbstyle.js';
 import { BRAND_RENAMES } from './brandnames.js';
+import { frontMatch } from './sbmatch.js';
+import { yearOf, useOf, floorsOf, USE_HOTEL, USE_CONDO, USE_SHOP, USE_FOOD, USE_MIXED } from './buildlook.js';
 
 export const STREET = 'Ocean Drive';
 // 5th Street to 15th Street on the South Beach slice (z south, meters).
@@ -150,7 +152,7 @@ export function planFronts(city, opts = {}) {
     let maxN = -Infinity;
     const reach = (b) => Math.max(dot2(b.x0, b.z0, nx, nz), dot2(b.x1, b.z0, nx, nz), dot2(b.x0, b.z1, nx, nz), dot2(b.x1, b.z1, nx, nz));
     for (const b of boxes) maxN = Math.max(maxN, reach(b));
-    let t0 = Infinity, t1 = -Infinity, h = 0, minReach = maxN, lidar = false, levels = 0;
+    let t0 = Infinity, t1 = -Infinity, h = 0, minReach = maxN, lidar = false, levels = 0, year = 0, use = 0, floorsRec = 0;
     for (const b of boxes) {
       const r = reach(b);
       if (r < maxN - 5) continue;
@@ -160,6 +162,8 @@ export function planFronts(city, opts = {}) {
       // a lidar height is the roof top, parapet and crown included.
       if (b.tags && b.tags.hs) lidar = true;
       if (b.tags && b.tags.lv > levels) levels = b.tags.lv;
+      // The real building (county record, docs/REAL_BUILDINGS.md).
+      if (b.tags) { year = year || yearOf(b.tags); use = use || useOf(b.tags); floorsRec = Math.max(floorsRec, floorsOf(b.tags)); }
       // The box's street-side corners (the two that reach furthest).
       const cs = [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].sort((p, q) => dot2(q[0], q[1], nx, nz) - dot2(p[0], p[1], nx, nz));
       for (let k = 0; k < 2; k++) {
@@ -172,7 +176,7 @@ export function planFronts(city, opts = {}) {
     const curb = roadN - (e.width / 2 + Math.abs(e.off || 0)); // n of the curb line on this side
     const gap = curb - plane;
     if (gap > MAX_GAP || gap < 0.4 || t1 - t0 < MIN_W || h < MIN_H) continue;
-    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
+    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels: levels || floorsRec, year, use, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
   }
   // Nearest to the street first; a front hidden behind another footprint is dropped.
   raw.sort((p, q) => p.gap - q.gap || p.fp - q.fp);
@@ -222,16 +226,18 @@ export function planFronts(city, opts = {}) {
     }
     const roll = rng.next();
     if (!name) {
-      kind = roll < 0.55 ? 'hotel' : roll < 0.85 ? 'cafe' : 'shop';
+      // The real building's use when the county record has one, else a roll.
+      kind = f.use === USE_HOTEL || f.use === USE_CONDO ? 'hotel' : f.use === USE_FOOD || f.use === USE_MIXED ? 'cafe' : f.use === USE_SHOP ? 'shop'
+        : roll < 0.55 ? 'hotel' : roll < 0.85 ? 'cafe' : 'shop';
       for (let tries = 0; tries < 40 && (!name || usedNames.has(name)); tries++) name = inventName(rng, kind);
       if (usedNames.has(name)) name = name + ' ' + (id + 2);
     }
     usedNames.add(name);
     const ox = f.t0 * f.tx + f.plane * f.nx, oz = f.t0 * f.tz + f.plane * f.nz;
-    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar);
+    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar, f.year, frontMatch(f.fp));
     f.h = recipe.h;
     const front = {
-      id: id++, fp: f.fp, name, real, kind, ox, oz, tx: f.tx, tz: f.tz, nx: f.nx, nz: f.nz, w, h: f.h, gap: f.gap, depth: f.depth,
+      id: id++, fp: f.fp, name, real, kind, year: f.year, matched: !!frontMatch(f.fp), ox, oz, tx: f.tx, tz: f.tz, nx: f.nx, nz: f.nz, w, h: f.h, gap: f.gap, depth: f.depth,
       sidewalk: f.sidewalk, boxes: f.boxes, recipe, tables: [],
       door: { x: ox + f.tx * w / 2 + f.nx * 0.6, z: oz + f.tz * w / 2 + f.nz * 0.6 },
     };
@@ -255,13 +261,20 @@ export function planFronts(city, opts = {}) {
 }
 
 /** The recipe of one front from its rng (pure numbers and colors). */
-export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lidar = false) {
+export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lidar = false, year = 0, match = null) {
   // Over the Art Deco strip's height (the oceanfront towers at the north
   // end): streamline only, the one front style of that district.
   let style = h > DECO.maxH ? (rng.chance(0.6) ? 'streamline' : 'streamline') : rng.pick(['stepped', 'stepped', 'streamline', 'streamline', 'mediterranean']);
+  // The real building's era (county record): Mediterranean Revival to
+  // 1929, the two Deco fronts to 1945, plain streamline after.
+  const modern = year >= 1967;
+  if (year > 0 && h <= DECO.maxH) style = year <= 1929 ? 'mediterranean' : year <= 1945 ? (style === 'mediterranean' ? 'stepped' : style) : 'streamline';
+  // A hand-matched front (world/sbmatch.js): the real one's style.
+  if (match && match.style) style = match.style;
   if (!STYLES.includes(style)) style = STYLES[0];
   const parapet = style === 'mediterranean' ? 0.7 : rng.range(1.0, 1.7);
-  const fin = style !== 'mediterranean' && w >= 9 && rng.chance(0.8);
+  const finRoll = style !== 'mediterranean' && w >= 9 && rng.chance(0.8) && !modern;
+  const fin = match && match.fin !== undefined ? match.fin && style !== 'mediterranean' : finRoll;
   // The face's height (`h` of the recipe and the front): the map's
   // height, or under a lidar roof top (the highest point: the parapet, or
   // the fin's crown when the front has one) by what the front adds on top.
@@ -269,7 +282,11 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lid
   const gf = Math.min(4.2, Math.max(3.4, h * 0.34));
   // Floors: the map's levels (the ground floor is one) when it has them,
   // else the height over the district's 3.1 m storeys.
-  const floors = Math.max(1, Math.min(12, levels >= 2 && Math.abs(levels - 1 - (h - gf) / 3.1) <= 2 ? levels - 1 : Math.round((h - gf) / FLOOR_H)));
+  // (Levels that would make a storey under 2.6 m or over 4.4 m are not
+  // this face's: a record of the whole parcel, an old tag.)
+  const byHeight = Math.max(1, Math.min(12, Math.round((h - gf) / FLOOR_H)));
+  let floors = levels >= 2 && Math.abs(levels - 1 - (h - gf) / 3.1) <= 2 ? Math.max(1, Math.min(12, levels - 1)) : byHeight;
+  if (floors !== byHeight && ((h - gf) / floors < 2.6 || (h - gf) / floors > 4.4)) floors = byHeight;
   // Bays of the real width; an odd count on a wide face, so the door and
   // the fin take the middle bay of a symmetric front.
   let bays = Math.max(2, Math.min(9, Math.round(w / BAY_W)));
@@ -283,7 +300,7 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lid
   const free = room - porchD;
   const words = name.split(' ');
   const blade = words.reduce((p, q) => (q.length > p.length && q.length <= 10 ? q : p), '');
-  return {
+  const out = {
     h, style, gf, floors, bays, body, trim: rng.pick(TRIM), accent, accent2,
     neon: rng.pick(NEON), neon2: rng.pick(NEON),
     parapet, fin,
@@ -303,7 +320,29 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lid
     tables: kind === 'shop' || free < 2.4 ? 0 : Math.max(0, Math.min(kind === 'cafe' ? 5 : 3, Math.floor((w - 3) / 3.4))),
     umbrella: rng.int(0, UMBRELLA.length - 1), mixUmbrellas: rng.chance(0.3),
   };
+  // A building of this half century: white or cream, no portholes or
+  // glass block, a flat band of eyebrows.
+  if (modern && !match) {
+    out.body = MODERN_BODY[out.winSeed % MODERN_BODY.length];
+    out.portholes = false;
+    out.glassBlock = false;
+    out.rounded = false;
+    out.eyebrows = 'band';
+  }
+  // The hand-matched look over the pick (never the sizes: h, floors, bays
+  // and the porch depth stay what the map and the forecourt give).
+  if (match) {
+    for (const k of MATCH_KEYS) if (match[k] !== undefined) out[k] = match[k];
+    if (match.finScale && out.fin) out.finW = Math.min(4.6, out.finW * match.finScale);
+    if (out.porch && !porch) out.porch = false; // no room for one
+    if (match.tables !== undefined) out.tables = Math.min(out.tables, match.tables);
+    out.fin = fin;
+    if (out.style === 'mediterranean') { out.rounded = false; out.portholes = false; out.glassBlock = false; }
+  }
+  return out;
 }
+const MODERN_BODY = [0xf2f0e6, 0xfbf8f0, 0xf7f1e3]; // the whites and creams of the district's palette
+const MATCH_KEYS = ['body', 'trim', 'accent', 'accent2', 'neon', 'neon2', 'rounded', 'eyebrows', 'portholes', 'glassBlock', 'stripes', 'porch', 'awnings', 'awning'];
 
 // ---- Stroke letters: segments on a 4 by 6 grid (x0, y0, x1, y1 per stroke). ----
 const G = {

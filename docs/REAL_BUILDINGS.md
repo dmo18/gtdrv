@@ -1,0 +1,146 @@
+# Real buildings
+
+D, 2026-12-23: "focus on being able to drive around south/miami beach and
+recognize where you are by building. it doesn't have to be the same exact
+building, but type, look, style, height, shape, placement must at least be
+a match." And: "build a system to have GitHub do the work."
+
+This is that system. It keeps the game offline, free of map fees and free of
+any photo or street-view imagery: every input is a public record or open
+data, fetched at build time and reduced to a few numbers a building.
+
+## What a building takes from the real one
+
+| Trait | Source | Where it lives | Coverage on South Beach (5,403 buildings) |
+|---|---|---|---|
+| Placement, outline | OpenStreetMap, Overture (docs/MAP.md) | `p` | all |
+| Height | OSM, county lidar 2015, Overture (docs/MAP.md) | `h` | 92 % real |
+| Type (use) | County property records, land use code | tag `r` | 95 % |
+| Era and style | County property records, year built | tag `r` | 95 % |
+| Floors | County property records, floor count | tag `r` | 37 % (never a house's) |
+| Roof form | County 3D building model | tag `r` (pitched only) | 1,590 pitched; flat otherwise |
+| Shape (podium, wings, tower) | County 3D building model | `src/world/sbsteps.gen.js` | 106 stepped buildings |
+| Ocean Drive front | Hand table | `src/world/sbmatch.js` | 27 of 61 fronts |
+
+`r` is one packed number (`world/buildlook.js` `packRecord`): roof *
+10,000,000 + use * 100,000 + floors * 1,000 + (year - 1879). Read it with
+`useOf`, `yearOf`, `floorsOf`, `roofOf`. It is one number because the region
+files are at their size limit (1,050,000 bytes, `test/regions.test.js`;
+`miami-beach.json` holds the same buildings and has about 1.8 KB to spare).
+For the same reason the height steps are a generated module and not `parts`
+in the map file. Do not move them into the map file.
+
+## How the game uses it
+
+- `world/buildlook.js` `archOf`: on Miami Beach the year built names the
+  era: Mediterranean Revival to 1929, Art Deco 1930 to 1945, Miami Modern
+  1946 to 1966, modern after (no kit). Without a year the heritage areas
+  decide, as before. A 1998 building on Collins Avenue is no longer Deco.
+- `render/miamilook.js` `computeLook`: a real house is a home (warm stucco
+  under clay tile before 1946, pale after, white and flat this century;
+  tile only where the 3D model shows a pitched roof); an office, civic
+  building or garage is plain concrete or cream with no balconies; a tower
+  built before 1990 is never glass, one of this century often is.
+- `render/buildings.js` `realFloorH`: the floor count sets the storey
+  height when the map has no levels and the result is a believable storey.
+- `world/miami.js`: a row of `sbsteps.gen.js` becomes building parts (the
+  outline at the base height, one rectangle a taller box), cut by the same
+  `cutParts` as the map's own parts: at most three steps, two boxes a step.
+  Collision is the boxes, so the stepped shape is solid as drawn. The
+  map's own OSM parts win where a building has them.
+- `world/sbfronts.js`: an Ocean Drive front takes its style from the era,
+  its kind (hotel, cafe, shop) from the use, its floors from the record,
+  and, where `sbmatch.js` has a row, the real front's style, colors and
+  signature features.
+
+## Hand-matched fronts
+
+`src/world/sbmatch.js`, one row per real building on Ocean Drive between
+5th and 15th Street, keyed by footprint id, with the street number and a
+confidence (`high`, `medium`, `low`). A row sets style, wall, trim and
+accent colors, neon colors (from the district's list) and features (fin,
+rounded corners, eyebrows, portholes, glass block, porch, awnings). Sizes
+stay the map's.
+
+Rules:
+- Likeness only. Signs keep the game's invented names. No logos, murals or
+  real business signs. `test/realbuildings.test.js` fails on a name key and
+  on a real hotel name on a sign.
+- The rows are from general knowledge of the district, not from photos.
+  They are to be checked against licensed references (Wikimedia Commons,
+  public historic surveys, photos taken for the project) or D's eye. Never
+  trace or copy from Google Street View or any unlicensed photo.
+- A wrong row is one line to fix. Add rows the same way for Collins Avenue,
+  Washington Avenue, Lincoln Road and Espanola Way when they get fronts.
+
+## The tools (`scripts/real-buildings/`)
+
+| Step | Tool | Reads | Writes |
+|---|---|---|---|
+| 1 | `fetch-records.mjs` | County GIS service `MD_LandInformation`, layers 26 (parcels) and 24 (property points), the South Beach box | `build/real-buildings/parcels.ndjson`, `units.ndjson` |
+| 2 | `apply-records.mjs` | those, `src/world/data/miami.json` | tag `r` (use, floors, year) in `miami.json` |
+| 3 | `model3d.py` | County `BuildingModel3D` file geodatabase (481 MB download), `miami.json` | `build/real-buildings/shapes.ndjson` |
+| 4 | `apply-shapes.mjs` | `shapes.ndjson` | roof digit of `r` in `miami.json`, `src/world/sbsteps.gen.js` |
+| 5 | `scripts/split-map.mjs` | `miami.json` | the region files |
+| 6 | `report.mjs` | the map files, the reports | `build/real-buildings/summary.md` |
+| 7 | `shots.mjs` | the built game | review pictures from 15 fixed spots |
+
+Order matters: step 2 rewrites `r`, step 4 adds the roof to it. `build/` is
+git ignored. Only buildings east of x 2900 (the launch map) are touched.
+
+Matching:
+- Records: a building is the parcel's that holds most of it (about 60
+  samples, at least 40 % inside). A condominium is one reference outline
+  with no use of its own and one record point a unit: it takes its units'
+  most frequent use and year and their most floors.
+- 3D model: the model's roof triangles go on a grid; each outline is
+  sampled at 2 m (the game's box raster) and every sample takes the roof
+  height over it above the model's own ground. Sloped samples over half the
+  roof make it pitched (one axis of fall: gabled; more: hipped). Otherwise
+  the heights group into at most three steps (a height within 15 % of a
+  step's top joins it, a step under a tenth of the outline joins its
+  neighbor, steps at least 4 m apart), each covered by its largest
+  rectangles. Model heights agree with the map's: median difference 0 m.
+
+Privacy: only land use code, year built, floor count, unit count and
+building area are requested. No owner, address, folio number or value is
+fetched, cached or stored. Licenses: `docs/ASSET_LICENSES.md`.
+
+## The workflow (`.github/workflows/real-buildings.yml`)
+
+`Real buildings`, run by hand (workflow_dispatch) or by a pull request that
+touches the tools. It downloads the model once (cached), fetches the
+records, runs steps 1 to 7, checks the street net pack still matches, and
+uploads one artifact: the reports, the pictures and the data as a patch.
+With `push_branch` it pushes the rebuilt data to
+`real-buildings/refresh-<run>` for a pull request. It never publishes and
+never changes a version.
+
+A data change moves the pinned building fingerprints of
+`test/regions.test.js` on purpose (buildings, lots, lot grids; never nodes
+or edges). Re-pin them in the same pull request and say so.
+
+## After a change, run
+
+    node scripts/split-map.mjs
+    node --test test/realbuildings.test.js test/regions.test.js test/sbstyle.test.js test/mapheights.test.js
+    node scripts/bakenet.mjs --check
+    node scripts/real-buildings/shots.mjs --hour 10
+
+Ocean Drive scenes of the visual regression change with the look rules and
+need a reviewed baseline proposal (`docs/VISUAL_REGRESSION.md`).
+
+## Known limits and what is next
+
+1. The model and the lidar are from 2015. Buildings finished later keep the
+   outline's single height. The county's 2021 lidar (about 20 points a
+   square meter, public) would refresh heights and steps: a point cloud job
+   for the workflow.
+2. Wall colors exist in no public data. Off Ocean Drive they follow the
+   district and era rules. More hand rows, or colors sampled from photos
+   the project owns, are the way to real colors.
+3. 27 Ocean Drive rows are matched; 9 of them are `high` confidence. The
+   rest of the 61 fronts follow their era and use.
+4. Custom shapes (a corner tower, a curved facade) need landmark recipes
+   (`world/landmarkshapes.js`), one building at a time.
+5. Mid-rise roofs the model shows pitched are tiled only under 20 m.

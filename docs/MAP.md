@@ -173,6 +173,15 @@ none, and photos or Street View are not licensed for this):
   unchanged.
 - Little Havana, Brickell low-rise: the mixed stucco palette (unchanged).
 
+### Real use, era, roofs and steps (2026-12-23)
+
+`docs/REAL_BUILDINGS.md`: the tag `r` (one packed number: pitched roof, use,
+floor count and year built from Miami-Dade County's property records and 3D
+building model) and the height steps in `src/world/sbsteps.gen.js`. Top-level
+`recordSources` and `shapeSources` name them. The era rule of "How the game
+reads them" above now reads the year built first: Mediterranean Revival to
+1929, Art Deco 1930 to 1945, Miami Modern 1946 to 1966, modern after.
+
 ### Heights from open data
 
 `node scripts/fetch-heights.mjs` (2026-12-09; `--dry` reports only,

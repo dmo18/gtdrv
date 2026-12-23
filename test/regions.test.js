@@ -171,7 +171,11 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // a1ccbde3, edges 91e1315d, buildings 9e692b4b, lots d38f20ab, lotGrid 28d5df0b.
 // 2026-12-13 (owner choice: the airstrip islet first): Seagrape Airstrip, its causeway, hangars and depot. Was nodes b0488450, edges 67c8248b, buildings 28695f16, lots df63e7ae, lotGrid 96e0d4e3.
 // 2026-12-13 (owner choice: both, so the MacArthur drive to Downtown next): south to South Pointe (z1 690 to 1790), the MacArthur Causeway its link. Was nodes 42849e59, edges 6afda837, buildings bd19696e, lots 1d240742, lotGrid 5fb640ae.
-const SB_PIN = { nodes: 'ab1c0fdb', edges: '777392a6', buildings: 'fc0cab8f', lots: '2546d791', lotGrid: '2843052d' };
+// 2026-12-23 (owner: "recognize where you are by building", docs/REAL_BUILDINGS.md): every building carries the real one's
+// use, floors, year and pitched roof (tag r), and 106 buildings stand in their real height steps (world/sbsteps.gen.js),
+// so buildings, lots and lot grids re-pin here, on the Beach and in the whole box; nodes and edges as before.
+// Was buildings fc0cab8f, lots 2546d791, lotGrid 2843052d (Beach 4ab072e0, 07aab861, b6722361; whole box 4743b8c7, adf28e32, 7da36487).
+const SB_PIN = { nodes: 'ab1c0fdb', edges: '777392a6', buildings: '92e8d4d0', lots: '33234dfd', lotGrid: 'b97ad451' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -187,10 +191,10 @@ const PINNED = {
   // 0.46.2: open land with no building or mapped parking is grass (lots, lot grids).
   // 2026-12-22: boxes trimmed off strips drawn away from their node line (miami.js trimDrawn) re-pin the buildings
   // of the whole box and Downtown, and South Beach's buildings, lots and lot grid; nodes and edges as before.
-  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '4743b8c7', lots: 'adf28e32', lotGrid: '7da36487' },
+  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: 'df5c7b6f', lots: '8d293775', lotGrid: '7fcd6605' },
   'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '4e3ef338', lots: '1617cb82', lotGrid: '8d0fc257' },
   // #120 restores the westbound crossing and joins the Alton fork at West 34th.
-  'miami-beach': { nodes: '312896c1', edges: 'fee5e48e', buildings: '4ab072e0', lots: '07aab861', lotGrid: 'b6722361' },
+  'miami-beach': { nodes: '312896c1', edges: 'fee5e48e', buildings: 'f7deed33', lots: '26033440', lotGrid: 'df12f657' },
   'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '6f241a4e', lots: 'c1003244', lotGrid: '98348061' },
   'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '80cb0eb1', lots: '1f748476', lotGrid: '3bf794e5' },
   'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: '568c6269', lots: 'b2380741', lotGrid: '43aba5a4' },

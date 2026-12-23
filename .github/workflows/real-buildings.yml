@@ -1,0 +1,117 @@
+name: Real buildings
+# Rebuilds the South Beach building data from public records
+# (docs/REAL_BUILDINGS.md): each building's real use, year built and floor
+# count from the county property records, its real roof form and height
+# steps from the county's 3D building model. GitHub does the heavy work:
+# the downloads (a 481 MB model, cached), the matching and the review
+# pictures. The result is an artifact (reports, pictures, the data as a
+# patch) and, when asked for, a branch to open a pull request from.
+# A data change moves the pinned building fingerprints of
+# test/regions.test.js on purpose: re-pin them in that pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      push_branch:
+        description: Push the rebuilt data to a new branch (real-buildings/refresh-<run>)
+        type: boolean
+        default: false
+      pictures:
+        description: Take the review pictures
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - '.github/workflows/real-buildings.yml'
+      - 'scripts/real-buildings/**'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+env:
+  # Miami-Dade County, BuildingModel3D (file geodatabase, last changed 2018).
+  MODEL_ITEM: ab4d3a61e60c441bbfc1098d701fc991
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - run: python -m pip install pyogrio==0.13.0
+      - name: County 3D building model (cached)
+        id: model
+        uses: actions/cache@v4
+        with:
+          path: build/real-buildings/model
+          key: real-buildings-model-${{ env.MODEL_ITEM }}
+      - name: Download the model
+        if: steps.model.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p build/real-buildings/model
+          curl -sS -L --fail --retry 3 --retry-delay 20 -A 'map-build-tool/0.1 (dev tool)' \
+            -o build/real-buildings/model.zip "https://www.arcgis.com/sharing/rest/content/items/${MODEL_ITEM}/data"
+          unzip -q -o build/real-buildings/model.zip -d build/real-buildings/model
+          rm build/real-buildings/model.zip
+      - name: Property records
+        run: node scripts/real-buildings/fetch-records.mjs
+      - name: Match and write
+        run: |
+          node scripts/real-buildings/apply-records.mjs
+          python scripts/real-buildings/model3d.py "$(ls -d build/real-buildings/model/*.gdb | head -1)"
+          node scripts/real-buildings/apply-shapes.mjs
+          node scripts/split-map.mjs
+          node scripts/real-buildings/report.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tool and data tests
+        run: node --test test/realbuildings.test.js test/mapdata.test.js test/mapheights.test.js
+      - name: Street net pack still matches
+        run: node scripts/bakenet.mjs --check
+      - name: Review pictures
+        if: github.event_name == 'pull_request' || inputs.pictures
+        run: |
+          npx playwright install --with-deps chromium
+          node scripts/real-buildings/shots.mjs --hour 10 --out build/real-buildings/pictures
+      - name: The data as a patch
+        if: always()
+        run: git diff --binary -- src/world/data src/world/sbsteps.gen.js > build/real-buildings/data.patch || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-buildings
+          retention-days: 14
+          path: |
+            build/real-buildings/*.json
+            build/real-buildings/*.md
+            build/real-buildings/data.patch
+            build/real-buildings/pictures/
+  # Only when asked for: the one job that may write to the repository.
+  push:
+    if: github.event_name == 'workflow_dispatch' && inputs.push_branch
+    needs: rebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-buildings
+          path: build/real-buildings
+      - run: |
+          if [ ! -s build/real-buildings/data.patch ]; then echo "No data change: nothing to push." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          git apply --binary build/real-buildings/data.patch
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "real-buildings/refresh-${GITHUB_RUN_NUMBER}"
+          git add src/world/data src/world/sbsteps.gen.js
+          git commit -m "Real buildings: data rebuilt from public records (run ${GITHUB_RUN_NUMBER})"
+          git push origin "real-buildings/refresh-${GITHUB_RUN_NUMBER}"
+          echo "Pushed real-buildings/refresh-${GITHUB_RUN_NUMBER}. Open a pull request from it and re-pin test/regions.test.js there." | tee -a "$GITHUB_STEP_SUMMARY"

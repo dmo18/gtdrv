@@ -119,6 +119,20 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   `src/systems/adctx.js`, `android/native/app/src/ads*/`, `scripts/ads-lab/`, `ads-lab.yml`, `docs/ADS.md`.
   Test build only, off by default. Live ads wait for D (AdMob account, consent message, approval).
 
+## Real buildings (thread "Match South Beach buildings to real ones", 2026-12-23)
+- Branch `claude/project-thread-1avacw`. D 2026-12-23: recognize where you are by the buildings; GitHub does the work.
+  Read `docs/REAL_BUILDINGS.md` first. Owns `scripts/real-buildings/`, `real-buildings.yml`, `src/world/sbmatch.js`,
+  `src/world/sbsteps.gen.js` (generated), `test/realbuildings.test.js`. Touches `src/world/buildlook.js`, `sbfronts.js`,
+  `miami.js` (stepParts, one lookup in the parts pass), `src/render/miamilook.js`, `buildings.js` (realFloorH),
+  `src/ui/title.js` and `menu.js` (one credit line each), the map data files. No version change.
+- Done and tested locally: use, year, floors for 95 % of South Beach buildings; 1,590 pitched roofs; 106 stepped
+  buildings; 27 of 61 Ocean Drive fronts hand-matched. test:ci, lint, smoke pass; Low boot 106 of 130 calls, 114k of
+  120k triangles, 46 of 48 programs; street net pack unchanged. Re-pinned `test/regions.test.js` on purpose
+  (buildings, lots, lot grids of South Beach, the Beach and the whole box; nodes and edges unchanged).
+- Needs: a visual baseline proposal for the scenes that show South Beach buildings (D's review), D's eye on the
+  Ocean Drive rows (9 high confidence, the rest medium or low, none from photos).
+- Next: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
+  county's 2021 lidar for newer buildings and finer steps. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
 - Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
   `src/world/secrets.js` (ALLEY_PROPS), `src/world/collision.js` (fillSecretCollision),
