@@ -103,6 +103,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `sb*.js`, `data/`); `src/render/realcity.js` streams lots and caches.
 - [decision] Verify streaming at 80 m/s. Keep normal traffic audits separate
   from collision stress tests; do not rely only on ghost drivers.
+- [fact] Cut-out pictures (alpha test 0.5) with features under 3 texels lose them a few meters off: the
+  palm frond keeps a 0.41 alpha film under its leaflets (`textures.js` 'frond') so it never goes bare.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only
   for an unbuilt tile under the car (PR 262); Stream audit workflow.
 - [fact] Smoke's 80 m/s street check counts work, not time, and starts each drive cold: the same numbers on
