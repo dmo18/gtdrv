@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
-import { setCarGloss, setVehicleEnvMap, tickVehicleFades, carEnvIntensity } from './vehiclemats.js';
+import { setCarGloss, setVehicleEnvMap, tickVehicleFades, carEnvIntensity, paintIsPhysical } from './vehiclemats.js';
 import { prebuildInWorker, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
@@ -1167,6 +1167,23 @@ export function createGraphics(game) {
     add('plane', AIRCRAFT_SPECS.fighter);
     add('heli', AIRCRAFT_SPECS.patrolheli);
     for (const id in TANK_SPECS) add('tank', TANK_SPECS[id]);
+    // Factory finishes are paint programs of their own, one per model:
+    // the first such car met in traffic would compile it in play.
+    // Low paints them like any other car (no such program): nothing to build.
+    for (const id in VEHICLE_SPECS) {
+      if (!paintIsPhysical()) break;
+      const v = VEHICLE_SPECS[id];
+      if (v && v.factoryFinish && v.colors) {
+        const k = K.car;
+        if (!k || !k.createMesh) break;
+        try {
+          const m = k.createMesh(v, v.colors[0]);
+          if (m) warmGroup.add(m);
+        } catch {
+          /* drawn on first use instead */
+        }
+      }
+    }
     // A damaged, braking police car: its own paint, cracked glass and lamp
     // states (the first crash or chase would otherwise compile them).
     const pol = VEHICLE_SPECS.police;
