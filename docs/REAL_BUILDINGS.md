@@ -74,6 +74,11 @@ ground floor (`ground`), ribbon windows, one rounded corner. The keys are
 listed at the top of the file and drawn by `emitFront` of
 `src/world/sbfronts.js`; a front without a row is drawn exactly as before.
 
+Shapes added 2026-12-23 (second pass): a rounded front (`roundR`) stands its radius in front of its boxes so
+the curve shows, and its band ledges wrap the corner; `center.steps` steps blocks up over a raised middle bay;
+`base` with `MATCH_STEPS` draws a tower over a lower wing where the county model's own steps miss it (1144:
+the slab's narrow end on the street, read off the model's roof heights on a 2 m grid).
+
 Why `deck`: the map's height is the highest point of the county scan, a
 sign pylon or a stair head, which made three storey hotels five storeys
 tall. `model3d.py` now writes `mid`, the median roof height over the
@@ -176,3 +181,25 @@ need a reviewed baseline proposal (`docs/VISUAL_REGRESSION.md`).
 4. Custom shapes (a corner tower, a curved facade) need landmark recipes
    (`world/landmarkshapes.js`), one building at a time.
 5. Mid-rise roofs the model shows pitched are tiled only under 20 m.
+
+Street level added 2026-12-23 (owner: "I expect you to pick up details like
+how there is a store next to it, with an arched concrete fence. I expect this
+throughout."). A matched row may carry `court`: what stands beside and in
+front of the building in its photo. The shared pieces are a low wall along the
+sidewalk (`plain`, `pierced`, `arches`, `rail`, `lattice`, with a round
+opening or ball piers), a one storey glass fronted store with a roof terrace
+beside the building, wide steps, a hedge, one long canopy on posts, and the
+umbrella color and size. `frontSolids` gives the store and the walls to the
+collision world, so what is drawn is what a car meets. They count inside the
+same 900 triangle cap a front; nothing was raised. `shots.mjs --fronts` also
+takes `street-<fp>.png` from the far sidewalk and `compare.mjs` puts it under
+the photo. 26 of the 29 rows have a `court`; the other photos show nothing at
+street level that can be read. Cafe umbrellas only appear where the lot has
+room for tables.
+
+Corrections 2026-12-24: a row now says `awnings: false` where its photo shows
+none (21 rows), and carries the real awning color where it shows one (7).
+`tubes: false` leaves a plain white front without neon lines by day (1144,
+1250). `piers` draws tall capped piers up the face and past the roof line
+(1250). The rounded corner of 1250 still does not show: its box has no room
+to stand the face out toward the curb.

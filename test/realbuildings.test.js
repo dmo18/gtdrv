@@ -198,3 +198,38 @@ test('landmark looks: valid rows on real footprints, applied to every box', asyn
     }
   }
 });
+
+test('street level: valid court rows, and their solids stay off the street and off other buildings', async () => {
+  const { frontSolids } = await import('../src/world/sbfronts.js');
+  const STYLES = ['plain', 'pierced', 'arches', 'rail', 'lattice'];
+  for (const [fp, m] of OCEAN_DRIVE_MATCH) {
+    const c = m.court;
+    if (!c) continue;
+    if (c.wall) {
+      assert.ok(STYLES.includes(c.wall.style), `${fp} wall style`);
+      assert.ok(c.wall.h >= 0.3 && c.wall.h <= 2, `${fp} wall height`);
+      if (c.wall.ring !== undefined) assert.ok(c.wall.ring > 0 && c.wall.ring < 1, `${fp} ring place`);
+    }
+    if (c.annex) assert.ok(c.annex.w >= 4 && c.annex.w <= 20 && c.annex.h >= 3 && c.annex.h <= 6, `${fp} annex size`);
+    if (c.steps !== undefined) assert.ok(c.steps >= 1 && c.steps <= 4, `${fp} steps`);
+    if (c.canopy) assert.ok(c.canopy.h >= 2.6 && c.canopy.h <= 4.5, `${fp} canopy height`);
+  }
+  const city = regionCity('south-beach');
+  const fronts = planFronts(city);
+  const solids = frontSolids(fronts);
+  assert.ok(solids.length >= 20, `${solids.length} solids`);
+  const byFp = new Map(fronts.map((f) => [f.fp, f]));
+  for (const s of solids) {
+    const f = byFp.get(s[5]);
+    assert.ok(s[2] > s[0] && s[3] > s[1] && s[4] > 0, `${f.name} box`);
+    // Never past the sidewalk's inner edge: the sidewalk and the street stay clear.
+    const reach = Math.max(...[[s[0], s[1]], [s[2], s[1]], [s[0], s[3]], [s[2], s[3]]].map(([x, z]) => (x - f.ox) * f.nx + (z - f.oz) * f.nz));
+    assert.ok(reach <= f.gap - f.sidewalk + 0.01, `${f.name} reaches ${reach.toFixed(2)} of ${f.gap - f.sidewalk}`);
+    // Not inside another footprint's boxes (0.3 m of touch is allowed).
+    for (const b of city.buildings) {
+      if (b.fp === f.fp || b.fp === undefined) continue;
+      const ox = Math.min(s[2], b.x1) - Math.max(s[0], b.x0), oz = Math.min(s[3], b.z1) - Math.max(s[1], b.z0);
+      assert.ok(!(ox > 0.3 && oz > 0.3), `${f.name} solid meets footprint ${b.fp} by ${ox.toFixed(1)} x ${oz.toFixed(1)}`);
+    }
+  }
+});
