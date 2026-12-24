@@ -49,8 +49,15 @@ here, 1330 (an old postcard only) and the buildings past 1440.
 | 20973 | [Miami Beach - Loews Miami Beach from boardwalk.jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Loews_Miami_Beach_from_boardwalk.jpg) | P. Hughes | CC BY-SA 4.0 |
 | 21249 | [Miami Beach - Albion Hotel 1.jpg](https://commons.wikimedia.org/wiki/File:Miami_Beach_-_Albion_Hotel_1.jpg) | P. Hughes | CC BY 4.0 |
 | 20763 and 20764 | [Continuum Tower South Beach.jpg](https://commons.wikimedia.org/wiki/File:Continuum_Tower_South_Beach.jpg) | see the file page | CC BY-SA 1.0 |
+| 22543 | [The fashionable Royal Palm South Beach Resort (2020)](https://www.loc.gov/pictures/item/2020720528/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
+| 21245, 21246, 21247 | [The Sagamore art deco hotel on Collins Avenue](https://www.loc.gov/pictures/item/2011631879/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
 | 21379 | [Temple Emanu-El (Miami Beach, Florida).jpg](https://commons.wikimedia.org/wiki/File:Temple_Emanu-El_%28Miami_Beach%2C_Florida%29.jpg) | Daniel Di Palma | CC BY-SA 4.0 |
 
 Only buildings with a clear color photo have a row. Searched without a usable result so far (old postcards,
 black and white photos, or the photo site's rate limit): the other Collins Avenue hotels between 15th and 21st
 Street, City Hall, the Lincoln Road theaters, the convention center and the South Pointe towers.
+
+Other sources (2026-12-24): the Library of Congress catalog (loc.gov/pictures, Carol M. Highsmith Archive,
+public domain) answers when Wikimedia Commons limits requests; its color pictures of South Beach are used above.
+Its black and white prints may settle shape, floors and placement only. Openverse refused requests (429).
+
