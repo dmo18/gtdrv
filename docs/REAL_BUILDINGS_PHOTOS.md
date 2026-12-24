@@ -52,6 +52,7 @@ here, 1330 (an old postcard only) and the buildings past 1440.
 | 22543 | [The fashionable Royal Palm South Beach Resort (2020)](https://www.loc.gov/pictures/item/2020720528/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
 | 21245, 21246, 21247 | [The Sagamore art deco hotel on Collins Avenue](https://www.loc.gov/pictures/item/2011631879/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
 | 18761 | [Giller Building (Miami Beach, Florida) 1.jpg](https://commons.wikimedia.org/wiki/File:Giller_Building_(Miami_Beach,_Florida)_1.jpg) | Tamanoeconomico | CC BY-SA 4.0 |
+| 18758, 18755, 21346, 21345 (945 West 41st Street and the row east of it, the parking court west of it) | [KartaView sequence 121009, frames 92 to 94 (2017-04-12)](https://kartaview.org/details/121009/93) | KartaView contributor | CC BY-SA 4.0 |
 | 21379 | [Temple Emanu-El (Miami Beach, Florida).jpg](https://commons.wikimedia.org/wiki/File:Temple_Emanu-El_%28Miami_Beach%2C_Florida%29.jpg) | Daniel Di Palma | CC BY-SA 4.0 |
 
 Only buildings with a clear color photo have a row. Searched without a usable result so far (old postcards,
@@ -76,9 +77,18 @@ floors today by the county model against three in 1979). Not applied: 928 (rebui
 and the lots whose address rests on position alone (850, 1060, 1230 to 1238, 1330, 1390). The register does
 not list the 500 block.
 
-41st Street (2026-12-24): the Giller Building (975) is the only building of the street with a usable free
-photo so far. Shaare Ezra (945) and the rest of the street have none, so their colors are unconfirmed. 960 West
-41st Street: the Census Bureau's public geocoder puts it on the north side of the block opposite 945, between
-two adjacent buildings (a three floor office building of 1961 and a one floor shop of 1941); which of the two
-it is cannot be settled without an address record, and both carry real heights and uses.
+41st Street (2026-12-24, corrected the same day after the owner called the first picture of Shaare Ezra
+wrong): open street level photos exist. KartaView (kartaview.org, CC BY-SA 4.0, no key needed:
+`https://api.kartaview.org/2.0/photo/?lat=..&lng=..&radius=..` finds the nearest frame and its sequence,
+`/2.0/sequence/<id>/photos` lists the drive; the pictures load from the `imageProcUrl` field) has a 2017
+westbound drive along 41st Street. Its frames show Shaare Ezra (945) as a low flat two storey front in the
+attached row (slanted concrete fins, a stone name band, one strip of mirror glass, a blank parapet), the black
+awning and mint green wall next door, and the nose-in parking court between 945 and the Giller Building's
+white side wall. The landmark recipe `shaare-ezra` (`world/landmarkshapes.js`) is rebuilt from them; the
+earlier recipe (a cream temple front with arched windows and a star) was invented and is gone. The federal
+aerial picture (USGS NAIP, public domain) checks footprints and parking from above. Coverage is thin: one
+drive on 41st Street, none found on the side streets. 960 West 41st Street: the Census Bureau's public
+geocoder puts it across the street from 945, on the south side, between two adjacent buildings (a three
+floor office building of 1961 and a one floor shop of 1941); which of the two it is cannot be settled without
+an address record, and both carry real heights and uses.
 

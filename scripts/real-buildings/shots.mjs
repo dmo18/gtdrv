@@ -42,6 +42,11 @@ const SPOTS = {
   '41st-street-air': [4480, -3745, -1.3, 110, 210],
   '41st-street': [4470, -3762, 0, 0, 0],
   '41st-street-975-air': [4459, -3708, -1.3, 40, 85],
+  // 945 West 41st Street: as a driver heading west sees the row, from across the street, and from over the street.
+  '41st-street-945-drive': [4513, -3713, 2.727, 2.2, 60],
+  '41st-street-945-front': [4504.2, -3708.4, -1.97, 3.2, 20],
+  '41st-street-945-court': [4484.8, -3713.4, -1.94, 10, 20],
+  '41st-street-945-air': [4500, -3722, -1.97, 45, 70],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
 // --fronts 20855,20778 (or `matched`, or `all`): one picture a front, the

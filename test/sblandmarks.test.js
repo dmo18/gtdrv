@@ -81,11 +81,11 @@ test('M2 landmarks: the collision is the drawn mass (roof heights, open street i
   assert.equal(col.heightAt(4695, -1298), 0);
   // Shaare Ezra on the Beach map.
   const colB = fillCollision(beach, createCollisionWorld());
-  assert.equal(colB.heightAt(4494, -3732), 9);
-  assert.equal(colB.heightAt(4499, -3720), 12.5);
+  assert.equal(colB.heightAt(4494, -3732), 8);
+  assert.equal(colB.heightAt(4499, -3720), 8);
   // ... and on South Beach, grown north to 46th Street (2026-12-06).
-  assert.equal(col.heightAt(4494, -3732), 9);
-  assert.equal(col.heightAt(4499, -3720), 12.5);
+  assert.equal(col.heightAt(4494, -3732), 8);
+  assert.equal(col.heightAt(4499, -3720), 8);
 });
 
 test('Grand Crescent and Palm Rock: their real footprints on Collins Avenue, the drawn masses solid', () => {

@@ -32,6 +32,12 @@ export const LANDMARK_LOOK = new Map([
   [21247, { style: 'stucco', wall: 0xf5f5f1, trim: 0xffffff, balconies: 0, fins: 0 }],
   // The 1957 office building on 41st Street (975): a pale mint tile wall, white balcony slabs on every floor.
   [18761, { style: 'stucco', wall: 0xcfe6d4, trim: 0xffffff, balconies: 2, fins: 0 }],
+  // The row east of 945 West 41st Street, from a 2017 street photo: a mint green two storey shop building,
+  [18755, { style: 'stucco', wall: 0x9fd2b6, trim: 0xb9e2cb, balconies: 0, fins: 0 }],
+  // a beige stucco building of three floors with tall windows,
+  [21346, { style: 'stucco', wall: 0xe4dac4, trim: 0xf1ead9, balconies: 0, fins: 0 }],
+  // and a low gray green shop with a deep sloped fascia.
+  [21345, { style: 'stucco', wall: 0xa9cdbc, trim: 0xc2ddd0, balconies: 0, fins: 0 }],
   // The domed temple on Washington Avenue at 17th Street: cream walls, a green copper roof.
   [21379, { style: 'stucco', wall: 0xe8dcc0, trim: 0xf3ecd8, roof: 0x4f9a8a, tile: false, balconies: 0, fins: 0 }],
 ]);
