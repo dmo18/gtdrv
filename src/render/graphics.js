@@ -1167,6 +1167,21 @@ export function createGraphics(game) {
     add('plane', AIRCRAFT_SPECS.fighter);
     add('heli', AIRCRAFT_SPECS.patrolheli);
     for (const id in TANK_SPECS) add('tank', TANK_SPECS[id]);
+    // Factory finishes are paint programs of their own, one per model:
+    // the first such car met in traffic would compile it in play.
+    for (const id in VEHICLE_SPECS) {
+      const v = VEHICLE_SPECS[id];
+      if (v && v.factoryFinish && v.colors) {
+        const k = K.car;
+        if (!k || !k.createMesh) break;
+        try {
+          const m = k.createMesh(v, v.colors[0]);
+          if (m) warmGroup.add(m);
+        } catch {
+          /* drawn on first use instead */
+        }
+      }
+    }
     // A damaged, braking police car: its own paint, cracked glass and lamp
     // states (the first crash or chase would otherwise compile them).
     const pol = VEHICLE_SPECS.police;
