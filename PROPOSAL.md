@@ -1,9 +1,9 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/363
-Reason: 0.58.82: palm trees (PR 355) and real South Beach buildings (PR 358), both approved by D at 22:18 UTC 2026-12-23; 14 scenes x 3 tiers change at palms, their shadows and building fronts only
+Review: https://github.com/dmo18/gtdrv/pull/368
+Reason: 0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only
 By: dmo18
-From: v0.58.82 2f8495a
+From: v0.58.84 5cb4dd4
 
 Pictures (42):
 - low/cockpit.png
