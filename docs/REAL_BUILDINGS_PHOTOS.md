@@ -61,3 +61,10 @@ Other sources (2026-12-24): the Library of Congress catalog (loc.gov/pictures, C
 public domain) answers when Wikimedia Commons limits requests; its color pictures of South Beach are used above.
 Its black and white prints may settle shape, floors and placement only. Openverse refused requests (429).
 
+Written source (2026-12-24): the National Register nomination of the Miami Beach Architectural District
+(reference 79000667, National Park Service, 1979, a public federal document) lists every Ocean Drive lot with
+its use, floor count and style in words ("Med. Rev.", "Dec. Mod.", "Moderne", "Internat'l"). It confirms the
+style of the rows above. For lots without a photo (626 Ocean Drive: three floors, Mediterranean Revival) it
+gives no colors, and a row needs its colors from a photo, so those lots have no row yet. Its floor counts are from 1979, so a current photo wins where they
+differ (960 Ocean Drive). Florida Memory refused requests from here (403).
+

@@ -177,7 +177,7 @@ export function planFronts(city, opts = {}) {
     // front of its boxes (their square corner must stay behind the
     // curve), where the forecourt has the room.
     const mm = frontMatch(fp);
-    const push = mm && mm.rounded && mm.roundR ? Math.max(0, Math.min(mm.roundR, curb - maxN - 0.15 - 3.5)) : 0;
+    const push = mm && mm.rounded && mm.roundR ? Math.max(0, Math.min(mm.roundR, curb - maxN - 0.15 - 2.6)) : 0;
     const plane = maxN + 0.15 + push;
     const gap = curb - plane;
     if (gap > MAX_GAP || gap < 0.4 || t1 - t0 < MIN_W || h < MIN_H) continue;
@@ -765,8 +765,8 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       const lh = Math.min(R.finW * 0.5 * 1.5, avail / (R.blade.length * 1.27));
       text(N, R.blade, finMid, finTop - 0.4, lh, 0.5, R.neon, true);
       if (detail > 0) {
-        stroke(N, finA0 + 0.08, R.gf + 0.5, finA0 + 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
-        stroke(N, finA1 - 0.08, R.gf + 0.5, finA1 - 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
+        if (R.tubes !== false) stroke(N, finA0 + 0.08, R.gf + 0.5, finA0 + 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
+        if (R.tubes !== false) stroke(N, finA1 - 0.08, R.gf + 0.5, finA1 - 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
       }
     }
   }
