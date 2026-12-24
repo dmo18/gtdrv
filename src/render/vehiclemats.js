@@ -533,6 +533,11 @@ export function setPaintQuality(physical) {
   usePhysical = !!physical;
 }
 
+/** True while new cars get the physical (clearcoat) paint, the only one with factory finishes. */
+export function paintIsPhysical() {
+  return usePhysical;
+}
+
 const paintCache = new Map();
 function factoryDetail(code, spec) {
   if (usePhysical && spec?.id === 'solstice' && code === spec.colors[0]) return solsticeFinish;
