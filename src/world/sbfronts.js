@@ -13,7 +13,7 @@
 import { createRng } from '../core/rng.js';
 import { SB_DISTRICTS } from './sbstyle.js';
 import { BRAND_RENAMES } from './brandnames.js';
-import { frontMatch } from './sbmatch.js';
+import { frontMatch, registerRow } from './sbmatch.js';
 import { yearOf, useOf, floorsOf, USE_HOTEL, USE_CONDO, USE_SHOP, USE_FOOD, USE_MIXED } from './buildlook.js';
 
 export const STREET = 'Ocean Drive';
@@ -239,7 +239,7 @@ export function planFronts(city, opts = {}) {
     }
     usedNames.add(name);
     const ox = f.t0 * f.tx + f.plane * f.nx, oz = f.t0 * f.tz + f.plane * f.nz;
-    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar, f.year, frontMatch(f.fp));
+    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar, f.year, frontMatch(f.fp) || registerRow(f.fp));
     f.h = recipe.h;
     if (recipe.roundR) recipe.roundR = f.push >= 0.6 ? f.push : 0; // the curve is as deep as the face stands out
     const front = {

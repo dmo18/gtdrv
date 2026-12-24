@@ -68,3 +68,10 @@ style of the rows above. For lots without a photo (626 Ocean Drive: three floors
 gives no colors, and a row needs its colors from a photo, so those lots have no row yet. Its floor counts are from 1979, so a current photo wins where they
 differ (960 Ocean Drive). Florida Memory refused requests from here (403).
 
+Corrected from the register alone, color unconfirmed (`REGISTER_ROWS` in `src/world/sbmatch.js`): 626 Ocean
+Drive (now Mediterranean Revival, was a stepped deco front) and 760 Ocean Drive (now a plain flat front, was
+Mediterranean). Checked and already agreeing: 820 (three floors, deco) and 834 to 844 (Mediterranean; five
+floors today by the county model against three in 1979). Not applied: 928 (rebuilt 1994 by the county record)
+and the lots whose address rests on position alone (850, 1060, 1230 to 1238, 1330, 1390). The register does
+not list the 500 block.
+

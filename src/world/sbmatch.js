@@ -107,3 +107,16 @@ export const MATCH_STEPS = new Map([
   // 1144: an eight storey slab along the north side, its narrow end on the street, over a wing round a court.
   [21269, [160, 260, 49367, -2835, 49747, -2635]],
 ]);
+
+// Lots without a color photo, corrected from words only: the National
+// Register nomination of the district (reference 79000667, 1979) gives each
+// Ocean Drive lot its use, floor count and style. A row here sets the style
+// and nothing else, so the colors stay the seeded ones
+// ("color unconfirmed" in docs/REAL_BUILDINGS_PHOTOS.md). Only lots whose
+// county record shows a building from before 1979 and whose address is
+// settled by the map's own name for it.
+export const REGISTER_ROWS = new Map([
+  [20687, { at: 626, style: 'mediterranean' }], // apartments, 3-story, Med. Rev. (built 1930; the map already gives it three floors)
+  [20964, { at: 760, style: 'streamline', body: 0xfad7b0 }], // hotel, 2-story, Internat'l: a plain flat front (built 1925). body: the seeded color it had, kept
+]);
+export const registerRow = (fp) => REGISTER_ROWS.get(fp) || null;
