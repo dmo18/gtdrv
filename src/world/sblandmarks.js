@@ -22,6 +22,14 @@ export const LANDMARK_LOOK = new Map([
   // The two blue glass towers at South Pointe: blue glass, white balcony slabs.
   [20763, { style: 'glass', wall: 0x6fa8c8, trim: 0xf6f6f2, balconies: 3, fins: 0 }],
   [20764, { style: 'glass', wall: 0x6fa8c8, trim: 0xf6f6f2, balconies: 3, fins: 0 }],
+  // The white resort tower on Collins Avenue at 15th Street: white walls, a projecting balcony at every window, a pale yellow green top band.
+  [22543, { style: 'stucco', wall: 0xf3f3ee, trim: 0xffffff, roof: 0xd8d89a, balconies: 2, fins: 0 }],
+  // Three white hotels side by side on Collins Avenue at 17th Street. The tall one with the winged crown: white, fins up the top, no balconies.
+  [21245, { style: 'stucco', wall: 0xf6f6f2, trim: 0xffffff, balconies: 0, fins: 3 }],
+  // Its neighbor with the small domed tower: white, flat walls of single windows.
+  [21246, { style: 'stucco', wall: 0xf4f4ef, trim: 0xffffff, balconies: 0, fins: 0 }],
+  // The low white streamline one beside them.
+  [21247, { style: 'stucco', wall: 0xf5f5f1, trim: 0xffffff, balconies: 0, fins: 0 }],
   // The domed temple on Washington Avenue at 17th Street: cream walls, a green copper roof.
   [21379, { style: 'stucco', wall: 0xe8dcc0, trim: 0xf3ecd8, roof: 0x4f9a8a, tile: false, balconies: 0, fins: 0 }],
 ]);
