@@ -196,3 +196,10 @@ takes `street-<fp>.png` from the far sidewalk and `compare.mjs` puts it under
 the photo. 26 of the 29 rows have a `court`; the other photos show nothing at
 street level that can be read. Cafe umbrellas only appear where the lot has
 room for tables.
+
+Corrections 2026-12-24: a row now says `awnings: false` where its photo shows
+none (21 rows), and carries the real awning color where it shows one (7).
+`tubes: false` leaves a plain white front without neon lines by day (1144,
+1250). `piers` draws tall capped piers up the face and past the roof line
+(1250). The rounded corner of 1250 still does not show: its box has no room
+to stand the face out toward the curb.

@@ -357,7 +357,7 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lid
 const MODERN_BODY = [0xf2f0e6, 0xfbf8f0, 0xf7f1e3]; // the whites and creams of the district's palette
 const MATCH_KEYS = ['body', 'trim', 'accent', 'accent2', 'neon', 'neon2', 'rounded', 'eyebrows', 'portholes', 'glassBlock', 'stripes', 'porch', 'awnings', 'awning',
   // The shape of the real front (world/sbmatch.js "Shape keys").
-  'brow', 'panel', 'ground', 'finBody', 'finEdge', 'finUp', 'finAt', 'finCap', 'crown', 'tint', 'pilasters', 'tower', 'center', 'roundSide', 'roundR', 'ribbon', 'court'];
+  'brow', 'panel', 'ground', 'finBody', 'finEdge', 'finUp', 'finAt', 'finCap', 'crown', 'tint', 'pilasters', 'tower', 'center', 'roundSide', 'roundR', 'ribbon', 'court', 'piers', 'tubes'];
 
 // ---- Stroke letters: segments on a 4 by 6 grid (x0, y0, x1, y1 per stroke). ----
 const G = {
@@ -867,8 +867,8 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     }
     // Tubes: the parapet outlined (top and both edges), the crown steps,
     // the eyebrows, and round the door.
-    tube(N, cr + 0.1, top0 - 0.32, w - cr - 0.1, top0 - 0.32, 0.1, 0.22, R.neon2);
-    if (detail > 0) {
+    if (R.tubes !== false) tube(N, cr + 0.1, top0 - 0.32, w - cr - 0.1, top0 - 0.32, 0.1, 0.22, R.neon2);
+    if (detail > 0 && R.tubes !== false) {
       if (R.style !== 'mediterranean') {
         tube(N, cr + 0.1, R.gf + 0.1, cr + 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
         tube(N, w - cr - 0.1, R.gf + 0.1, w - cr - 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
@@ -901,6 +901,17 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
         stroke(N, mid + 1.3, 0.3, mid + 1.3, 2.85, 0.06, 0.09, R.neon);
         stroke(N, mid - 1.3, 2.85, mid + 1.3, 2.85, 0.06, 0.09, R.neon);
       } else tube(N, 0.3, R.gf - 0.4, w - 0.3, R.gf - 0.4, 0.06, pd + 0.03, R.neon2);
+    }
+  }
+  // ---- Tall piers up the face and past the roof line, each with a cap
+  // (world/sbmatch.js `piers`): the vertical fins of a real front. ----
+  if (R.piers) {
+    const PR = R.piers, n = PR.n || 3, pw = PR.w || 0.9, span = w * (PR.span || 0.36), col = PR.color === undefined ? R.body : PR.color;
+    const yTop = top0 + (PR.up || 1.2);
+    for (let k = 0; k < n; k++) {
+      const c = mid + (n > 1 ? (k / (n - 1) - 0.5) * span : 0);
+      box(B, c - pw / 2, c + pw / 2, 0, 0.55, R.gf, yTop, col);
+      if (!far) box(B, c - pw / 2 - 0.12, c + pw / 2 + 0.12, 0, 0.7, yTop, yTop + 0.3, R.trim);
     }
   }
   // ---- A matched front's street level: the low wall along the sidewalk,
@@ -1038,7 +1049,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
  */
 export function emitOutline(front, b) {
   const { ox, oz, tx, tz, nx, nz, w, h, recipe: R } = front;
-  if (!R) return;
+  if (!R || R.tubes === false) return;
   const top0 = h + R.parapet, y0 = R.style === 'mediterranean' ? top0 - 0.7 : R.gf, th = 0.2, o = 0.24, y1 = top0 - 0.3;
   const P = (a, y, i) => { _op[i * 3] = ox + tx * a + nx * o; _op[i * 3 + 1] = y; _op[i * 3 + 2] = oz + tz * a + nz * o; };
   const q = (a0, ya, a1, yb, color) => {
