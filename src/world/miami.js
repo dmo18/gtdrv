@@ -28,6 +28,7 @@ import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_
 import { limitMph, signalMainLen } from '../core/realfeel.js';
 import { REAL_STEPS } from './sbsteps.gen.js';
 import { deckOf, MATCH_STEPS } from './sbmatch.js';
+import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -3766,7 +3767,9 @@ export function createMiamiCity(data, opts = {}) {
       if (area < 25 || !inCrop((x0 + x1) / 2, (z0 + z1) / 2)) continue;
       const id = srcIds ? srcIds[fp] : fp;
       const kindTag = b.kind || '';
-      const tags = b.t || null;
+      // (A Miami Beach building outside the South Beach strip has its county record in a module: world/mbrecords.gen.js.)
+      const er = OUTSIDE_RECORDS.get(id);
+      const tags = er && !(b.t && b.t.r) ? { ...(b.t || null), r: er } : b.t || null;
       // (A front matched to its photo stops at its roof deck, world/sbmatch.js.)
       const h = deckOf(id) || footprintHeight(b);
       // The map's own building parts, else the real height steps of the

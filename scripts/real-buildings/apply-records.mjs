@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useOfCode, packRecord, USE_NAMES, USE_HOUSE } from '../../src/world/buildlook.js';
-import { decode, bbox, inside, samples, grid, mode } from './lib.mjs';
+import { decode, bbox, inside, samples, grid, mode, JOIN_WEST, inMapFile, recordsModule } from './lib.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CACHE = path.join(ROOT, 'build', 'real-buildings');
@@ -26,7 +26,7 @@ export const RECORD_SOURCES = [
   'r: Miami-Dade County Property Appraiser land use, floor count and year built, from the county GIS service (public record, provided as is)',
 ];
 const MIN_INSIDE = 0.4;
-const WEST_LIMIT = 2900;
+const GEN = path.join(ROOT, 'src', 'world', 'mbrecords.gen.js');
 const YEAR0 = 1880, YEAR1 = 2030;
 
 const lines = (f) => fs.readFileSync(path.join(CACHE, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -61,9 +61,9 @@ export function joinRecords(parcels, units, buildings) {
   const stat = { buildings: 0, matched: 0, use: 0, year: 0, floors: 0, byUse: new Array(USE_NAMES.length).fill(0) };
   const out = new Map();
   for (let i = 0; i < buildings.length; i++) {
-    // Only the South Beach launch map (its crop starts at x 3150): the
-    // other regions keep their files as they are.
-    if (buildings[i].p[0] / 10 < WEST_LIMIT) continue;
+    // Miami Beach as the map holds it (lib.mjs JOIN_WEST): the other
+    // regions keep their buildings as they are.
+    if (buildings[i].p[0] / 10 < JOIN_WEST) continue;
     const pts = decode(buildings[i].p), S = samples(pts);
     const votes = new Map();
     for (let k = 0; k < S.length; k += 2) { const p = holder(S[k], S[k + 1]); if (p) votes.set(p, (votes.get(p) || 0) + 1); }
@@ -95,13 +95,17 @@ function main() {
   for (const p of parcels) { const b = bbox(p.p); x0 = Math.min(x0, b[0]); z0 = Math.min(z0, b[1]); x1 = Math.max(x1, b[2]); z1 = Math.max(z1, b[3]); }
   const { out, stat } = joinRecords(parcels, units, data.buildings);
   for (const b of data.buildings) if (b.t) { delete b.t.r; delete b.t.u; delete b.t.yb; delete b.t.fl; if (!Object.keys(b.t).length) delete b.t; }
+  const outside = [];
   for (const [i, r] of out) {
     const b = data.buildings[i];
-    if (r) b.t = Object.assign(b.t || {}, { r });
+    if (!r) continue;
+    if (inMapFile(b)) b.t = Object.assign(b.t || {}, { r });
+    else outside.push([i, r]);
   }
+  outside.sort((p, q) => p[0] - q[0]);
   data.recordSources = RECORD_SOURCES;
   const report = {
-    parcels: parcels.length, units: units.length, box: [x0, z0, x1, z1].map(Math.round),
+    parcels: parcels.length, units: units.length, outsideTheMapFile: outside.length, box: [x0, z0, x1, z1].map(Math.round),
     buildingsOnParcels: stat.buildings, matched: stat.matched, withUse: stat.use, withYear: stat.year, withFloors: stat.floors,
     byUse: Object.fromEntries(USE_NAMES.map((n, k) => [n || 'none', stat.byUse[k]]).filter(([n]) => n !== 'none')),
   };
@@ -111,6 +115,7 @@ function main() {
   if (DRY) return;
   const json = JSON.stringify(data);
   fs.writeFileSync(OUT, json);
+  fs.writeFileSync(GEN, recordsModule(outside));
   console.log(`Wrote ${OUT}: ${before} -> ${json.length} bytes. Now run node scripts/split-map.mjs.`);
 }
 

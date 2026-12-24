@@ -24,8 +24,9 @@ export const CACHE = path.join(ROOT, 'build', 'real-buildings');
 const UA = 'map-build-tool/0.1 (dev tool)';
 const SERVICE = 'https://gisweb.miamidade.gov/arcgis/rest/services/MD_LandInformation/MapServer';
 const PARCELS = 26, POINTS = 24;
-// The South Beach region file's crop and its north strip, with a margin.
-export const BOX = { s: 25.762, n: 25.827, w: -80.151, e: -80.115 };
+// Miami Beach as the map holds it: the beach region's crop (the bay islands,
+// Fisher Island and Virginia Key too) and its north strip, with a margin.
+export const BOX = { s: 25.744, n: 25.827, w: -80.168, e: -80.115 };
 const FIELDS = ['DOR_CODE_CUR', 'YEAR_BUILT', 'FLOOR_COUNT', 'UNIT_COUNT', 'BUILDING_ACTUAL_AREA'];
 const PAGE = 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
