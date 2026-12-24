@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-23 22:55 UTC, release record 0.58.81 by the integration owner,
+**Last updated:** 2026-12-24 00:40 UTC, release record 0.58.82 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (merged 2026-12-23 22:50 UTC, publishing) | **0.58.81**, Android code 247, merge `2001bed6` (release PR 361): kept paid test drive and opening lap line (356 at 245e5b7d), resume in place after Android remakes the activity (354 at efdf904a, D yes 18:21 UTC; required lifecycle check green on six profiles). Before it: 0.58.80 (code 246, merge `03b20422`, PR 357, live 21:30 UTC: people with expressions 352, VIEW under the photo button 350, baselines PR 359) and 0.58.79 (code 245, merge `4738df42`, PR 351, live 19:47 UTC: start fixes 349, baselines PR 353). D answered keep on the 0.58.75 cloud pictures (18:24 UTC). |
+| Live (verified on the site 2026-12-24 00:12 UTC) | **0.58.82**, Android code 248, merge `a6152bd5` (release PR 363): palms (355 at a07bc71e) and real South Beach buildings (358 at d634533d), D approved both 22:18 UTC; combined baselines PR 364 (362 superseded). The Real buildings workflow's rebuild job was red only in its review-sheet step (ImageMagick missing; fix in PR 365). Before it, all 2026-12-23: 0.58.81 (code 247, `2001bed6`, PR 361, live 23:12: 356 kept test drive, 354 Android resume), 0.58.80 (code 246, `03b20422`, PR 357, live 21:30: 352 people with expressions, 350 VIEW under the photo button, baselines 359), 0.58.79 (code 245, `4738df42`, PR 351, live 19:47: 349 start fixes, baselines 353). Open from D's 17:22 UTC feedback: gameplay choppy (no main-thread cause found in software GL; D asked for a Report ZIP). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
