@@ -179,9 +179,17 @@ function drive() {
   game.systems = systems;
   const builtAtStart = game.vehicles.length;
 
-  // CPU time of this process (other test files running beside this one
-  // do not count; its own garbage collection does).
-  const cpuMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+  // CPU time of the main thread (other test files running beside this one
+  // do not count; a garbage collection pause inside a call does). Not the
+  // whole process: process.cpuUsage also adds what node's helper threads
+  // (concurrent marking, the compiler) burned meanwhile, and the slowest
+  // "call" was then one that took 0.0 ms itself (2026-12-24: 9.8 ms by
+  // process CPU against 0.0 ms on this thread and on the wall clock, in
+  // most runs; the real worst call was 0.3 to 1.5 ms, 2.4 to 4.7 ms with a
+  // collection in it). The same clock as the build budget's stage laps.
+  const cpuMs = typeof process.threadCpuUsage === 'function'
+    ? () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000; }
+    : () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
   const timer = createSystemTimer(systems, cpuMs);
   const pts = route(20 * 40 + 100);
   const p = game.player;
