@@ -159,6 +159,21 @@ function route(length) {
   return pts;
 }
 
+// A call's time is the smaller of two clocks that can each only read
+// too much, never too little:
+// - CPU time of this process: other test files running beside this one
+//   do not count, but node's helper threads (concurrent marking, the
+//   compiler) do, whichever call happens to be running;
+// - wall time: only this call, but a busy machine stretches it.
+// Process CPU alone named calls that took 0.0 ms themselves (2026-12-24,
+// six drives, three clocks: 9.8, 8.8, 8.1, 8.0 and 7.7 ms by process CPU
+// against 0.0 to 0.1 ms on the wall; the real worst call was 0.4 to
+// 1.5 ms, 2.0 to 4.7 ms with a collection pause in it, which still
+// counts). Not the thread's own CPU clock: it reads a 9 ms spin as 5.6 to
+// 8.7 ms where this was measured, so a real 8 ms call could pass.
+const cpuMs = () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
+const wallMs = () => performance.now();
+
 // One drive: returns what the budget test checks.
 function drive() {
   const game = makeFightGame({ city, collision, px: city.spawn.x, pz: city.spawn.z });
@@ -179,18 +194,7 @@ function drive() {
   game.systems = systems;
   const builtAtStart = game.vehicles.length;
 
-  // CPU time of the main thread (other test files running beside this one
-  // do not count; a garbage collection pause inside a call does). Not the
-  // whole process: process.cpuUsage also adds what node's helper threads
-  // (concurrent marking, the compiler) burned meanwhile, and the slowest
-  // "call" was then one that took 0.0 ms itself (2026-12-24: 9.8 ms by
-  // process CPU against 0.0 ms on this thread and on the wall clock, in
-  // most runs; the real worst call was 0.3 to 1.5 ms, 2.4 to 4.7 ms with a
-  // collection in it). The same clock as the build budget's stage laps.
-  const cpuMs = typeof process.threadCpuUsage === 'function'
-    ? () => { const u = process.threadCpuUsage(); return (u.user + u.system) / 1000; }
-    : () => { const u = process.cpuUsage(); return (u.user + u.system) / 1000; };
-  const timer = createSystemTimer(systems, cpuMs);
+  const timer = createSystemTimer(systems, cpuMs, wallMs);
   const pts = route(20 * 40 + 100);
   const p = game.player;
   let seg = 0, along = 0, mostSpawns = 0, mostLive = 0, firstParked = 0, firstPeds = 0;
@@ -249,4 +253,21 @@ test('H1 budget on the real map: spawns spread, two a step at most, live cap, ch
   // past (desktop node; the work budget is 1 ms a step, the margin is for a
   // garbage collection landing in a call and for slow machines).
   assert.ok(worst.ms < 8, `slowest call ${worst.name} ${worst.ms.toFixed(2)} ms`);
+});
+
+test('H1 budget clock: a call that burns over 8 ms itself is still caught', () => {
+  // The two clocks above leave out node's helper threads; they must not
+  // leave out the call's own work. A fake system spins for 9 ms once and
+  // returns at once otherwise: the timer must name it and read it over
+  // the 8 ms limit.
+  let n = 0, x = 0;
+  const slow = { name: 'slow', fixedUpdate() { if (n++ !== 5) return; const t = performance.now(); while (performance.now() - t < 9) x += Math.sqrt(x + 1); } };
+  const quick = { name: 'quick', fixedUpdate() { x += 1; } };
+  const timer = createSystemTimer([slow, quick], cpuMs, wallMs);
+  timer.start();
+  for (let i = 0; i < 20; i++) { slow.fixedUpdate(1 / 60); quick.fixedUpdate(1 / 60); }
+  timer.stop();
+  const worst = timer.worst();
+  assert.equal(worst.name, 'slow');
+  assert.ok(worst.ms >= 8, `a 9 ms spin read ${worst.ms.toFixed(2)} ms`);
 });

@@ -67,7 +67,7 @@ export const RESULT_RE = /^RW \S+ \| \d+x\d+ inset L\d+ R\d+ T\d+ B\d+ \| median
 // Times each system's own calls (fixedUpdate and always) while a check runs and
 // remembers the slowest single call. It wraps the methods in place at start()
 // and puts them back at stop(); the wrappers allocate nothing per call.
-export function createSystemTimer(systems, now) {
+export function createSystemTimer(systems, now, now2 = null) {
   const clock = now || (() => (typeof performance !== 'undefined' ? performance.now() : 0));
   const saved = [];
   const worst = { name: '', ms: 0 };
@@ -84,9 +84,12 @@ export function createSystemTimer(systems, now) {
           if (!total.has(s.name)) total.set(s.name, 0);
           const name = s.name;
           s[key] = function timed(dt) {
-            const t = clock();
+            const t = clock(), t2 = now2 ? now2() : 0;
             try { return f.call(s, dt); } finally {
-              const d = clock() - t;
+              let d = clock() - t;
+              // A second clock (tests): each over-reads in its own way, so
+              // the smaller of the two is the closer bound on the call.
+              if (now2) { const d2 = now2() - t2; if (d2 < d) d = d2; }
               total.set(name, total.get(name) + d);
               if (d > worst.ms) { worst.ms = d; worst.name = s.name; }
             }
