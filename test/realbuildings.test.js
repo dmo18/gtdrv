@@ -233,3 +233,17 @@ test('street level: valid court rows, and their solids stay off the street and o
     }
   }
 });
+
+test('register rows: style only, on real unmatched fronts', async () => {
+  const { REGISTER_ROWS } = await import('../src/world/sbmatch.js');
+  const fronts = planFronts(regionCity('south-beach'));
+  for (const [fp, r] of REGISTER_ROWS) {
+    assert.ok(!OCEAN_DRIVE_MATCH.has(fp), `${fp} has a photo row`);
+    const f = fronts.find((x) => x.fp === fp);
+    assert.ok(f, `${fp} is an Ocean Drive front`);
+    assert.equal(f.recipe.style, r.style);
+    assert.equal(f.matched, false);
+    assert.ok(f.year > 0 && f.year < 1979, `${fp} built ${f.year}: the 1979 register describes this building`);
+    for (const k of Object.keys(r)) assert.ok(['at', 'style', 'body'].includes(k), `${fp} ${k}`);
+  }
+});
