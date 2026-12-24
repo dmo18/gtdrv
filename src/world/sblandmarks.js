@@ -30,6 +30,8 @@ export const LANDMARK_LOOK = new Map([
   [21246, { style: 'stucco', wall: 0xf4f4ef, trim: 0xffffff, balconies: 0, fins: 0 }],
   // The low white streamline one beside them.
   [21247, { style: 'stucco', wall: 0xf5f5f1, trim: 0xffffff, balconies: 0, fins: 0 }],
+  // The 1957 office building on 41st Street (975): a pale mint tile wall, white balcony slabs on every floor.
+  [18761, { style: 'stucco', wall: 0xcfe6d4, trim: 0xffffff, balconies: 2, fins: 0 }],
   // The domed temple on Washington Avenue at 17th Street: cream walls, a green copper roof.
   [21379, { style: 'stucco', wall: 0xe8dcc0, trim: 0xf3ecd8, roof: 0x4f9a8a, tile: false, balconies: 0, fins: 0 }],
 ]);

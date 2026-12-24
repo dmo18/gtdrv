@@ -51,6 +51,7 @@ here, 1330 (an old postcard only) and the buildings past 1440.
 | 20763 and 20764 | [Continuum Tower South Beach.jpg](https://commons.wikimedia.org/wiki/File:Continuum_Tower_South_Beach.jpg) | see the file page | CC BY-SA 1.0 |
 | 22543 | [The fashionable Royal Palm South Beach Resort (2020)](https://www.loc.gov/pictures/item/2020720528/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
 | 21245, 21246, 21247 | [The Sagamore art deco hotel on Collins Avenue](https://www.loc.gov/pictures/item/2011631879/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
+| 18761 | [Giller Building (Miami Beach, Florida) 1.jpg](https://commons.wikimedia.org/wiki/File:Giller_Building_(Miami_Beach,_Florida)_1.jpg) | Tamanoeconomico | CC BY-SA 4.0 |
 | 21379 | [Temple Emanu-El (Miami Beach, Florida).jpg](https://commons.wikimedia.org/wiki/File:Temple_Emanu-El_%28Miami_Beach%2C_Florida%29.jpg) | Daniel Di Palma | CC BY-SA 4.0 |
 
 Only buildings with a clear color photo have a row. Searched without a usable result so far (old postcards,
@@ -74,4 +75,10 @@ Mediterranean). Checked and already agreeing: 820 (three floors, deco) and 834 t
 floors today by the county model against three in 1979). Not applied: 928 (rebuilt 1994 by the county record)
 and the lots whose address rests on position alone (850, 1060, 1230 to 1238, 1330, 1390). The register does
 not list the 500 block.
+
+41st Street (2026-12-24): the Giller Building (975) is the only building of the street with a usable free
+photo so far. Shaare Ezra (945) and the rest of the street have none, so their colors are unconfirmed. 960 West
+41st Street: the Census Bureau's public geocoder puts it on the north side of the block opposite 945, between
+two adjacent buildings (a three floor office building of 1961 and a one floor shop of 1941); which of the two
+it is cannot be settled without an address record, and both carry real heights and uses.
 

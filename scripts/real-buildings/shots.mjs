@@ -41,6 +41,7 @@ const SPOTS = {
   'mid-beach-homes-air': [4500, -3600, -1.3, 150, 280],
   '41st-street-air': [4480, -3745, -1.3, 110, 210],
   '41st-street': [4470, -3762, 0, 0, 0],
+  '41st-street-975-air': [4459, -3708, -1.3, 40, 85],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
 // --fronts 20855,20778 (or `matched`, or `all`): one picture a front, the
