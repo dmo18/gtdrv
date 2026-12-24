@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-24 02:40 UTC, release record 0.58.83 by the integration owner,
+**Last updated:** 2026-12-24 04:50 UTC, release record 0.58.85 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 ## Standing rules (from D, 2026-12-20)
@@ -20,7 +20,7 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 ## Release record
 | Field | Value |
 |---|---|
-| Live (merged 2026-12-24 02:36 UTC, publishing) | **0.58.83**, Android code 249, merge of release PR 367: factory paint programs built in the title warm-up, skipped on Low (366 at 659b8982). Before it: 0.58.82 (code 248, `a6152bd5`, PR 363, live 00:12 UTC: palms 355, real South Beach buildings 358, combined baselines 364) and, all 2026-12-23, 0.58.81 (code 247, `2001bed6`, PR 361: 356 kept test drive, 354 Android resume), 0.58.80 (code 246, `03b20422`, PR 357: 352 people with expressions, 350 VIEW under the photo button), 0.58.79 (code 245, `4738df42`, PR 351: 349 start fixes). Open from D's 17:22 UTC feedback: gameplay choppy (no main-thread cause found in software GL; D asked for a Report ZIP). |
+| Live (verified 2026-12-24 03:46 UTC) | **0.58.84**, Android code 250, `e0731819`, release PR 368: building shapes, street-level detail, four Collins Avenue hotels (365 at 746c1aa1), baselines 370. In checks: **0.58.85**, code 251: building fixes 371 at e7a7c8d7 (1144 trim, 1250 rounded corner, 626 and 760 styles; D "Publish" 04:43 UTC). Held for D: 369 (H1 budget clock). Before it: 0.58.83 (code 249, `a28af2b6`, PR 367, live 02:55 UTC: factory paint warm-up, 366 at 659b8982), 0.58.82 (code 248, `a6152bd5`, PR 363, live 00:12 UTC: palms 355, real South Beach buildings 358, combined baselines 364) and, all 2026-12-23, 0.58.81 (code 247, `2001bed6`, PR 361: 356 kept test drive, 354 Android resume), 0.58.80 (code 246, `03b20422`, PR 357: 352 people with expressions, 350 VIEW under the photo button), 0.58.79 (code 245, `4738df42`, PR 351: 349 start fixes). Open from D's 17:22 UTC feedback: gameplay choppy (no main-thread cause found in software GL; D asked for a Report ZIP). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
