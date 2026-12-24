@@ -46,7 +46,7 @@ import { createAmmo } from './systems/ammo.js';
 import { registerOfferScreens } from './ui/offers.js';
 import { createTraffic } from './systems/traffic.js';
 import { createDayNight, nightAt } from './systems/daynight.js';
-import { planFronts } from './world/sbfronts.js';
+import { planFronts, frontSolids } from './world/sbfronts.js';
 import { createFrontMesh } from './render/frontmesh.js';
 import { planPlaces, walkReach, markShopFronts } from './world/sbplaces.js';
 import { DAY_MINUTES } from './core/realfeel.js'; // SB:A1
@@ -224,6 +224,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // SB:B3 street fronts: planned before any tile is built (buildings.js leaves the fronted boxes plain).
   const tFronts = performance.now();
   city.fronts = planFronts(city);
+  for (const b of frontSolids(city.fronts)) collision.addBox(b[0], b[1], b[2], b[3], b[4], 'front');
   city.frontsPlanMs = performance.now() - tFronts; // a load number for scripts/seen/b3.mjs, not used by any logic
   yield { label: 'Painting textures', pct: 8 };
   // A real map (city.landGrid) is streamed in tiles round the camera. Its

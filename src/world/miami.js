@@ -27,7 +27,7 @@ import { lazyField } from './lazy.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_SEED } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
 import { REAL_STEPS } from './sbsteps.gen.js';
-import { deckOf } from './sbmatch.js';
+import { deckOf, MATCH_STEPS } from './sbmatch.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -3773,7 +3773,7 @@ export function createMiamiCity(data, opts = {}) {
       // county's 3D model (world/sbsteps.gen.js): the outline at the base
       // height and a box a taller step, as parts.
       let parts = partsBy.get(id);
-      if (!parts) { const rs = REAL_STEPS.get(id); if (rs) parts = stepParts(rs, b.p); }
+      if (!parts) { const rs = REAL_STEPS.get(id) || MATCH_STEPS.get(id); if (rs) parts = stepParts(rs, b.p); }
       if (parts && partsShape(parts, h)) {
         // (Each part decoded once, for the cover and the cut.)
         const pps = parts.map(decodeP);
