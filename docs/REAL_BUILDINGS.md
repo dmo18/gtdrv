@@ -203,3 +203,8 @@ none (21 rows), and carries the real awning color where it shows one (7).
 1250). `piers` draws tall capped piers up the face and past the roof line
 (1250). The rounded corner of 1250 still does not show: its box has no room
 to stand the face out toward the curb.
+
+Second corrections 2026-12-24: 1144 has white ledge, pylon and canopy edges (its accent was a green the real
+building does not have), and `tubes: false` now also leaves out the pylon's edge strokes. A rounded front may
+stand to within 2.6 m of the curb (was 3.5 m), which gives 1250 a corner of 3.4 m radius that can be seen.
+
