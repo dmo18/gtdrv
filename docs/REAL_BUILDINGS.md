@@ -208,3 +208,31 @@ Second corrections 2026-12-24: 1144 has white ledge, pylon and canopy edges (its
 building does not have), and `tubes: false` now also leaves out the pylon's edge strokes. A rounded front may
 stand to within 2.6 m of the curb (was 3.5 m), which gives 1250 a corner of 3.4 m radius that can be seen.
 
+## All of Miami Beach in the map (2026-12-24)
+
+Owner: "finish up the map and make sure all of Miami Beach matches", and "make sure Shaare Ezra and the mile
+radius is also accurate". The first run covered the South Beach strip only (x from 2900). The pipeline now
+looks at every building from the beach region's west edge east (`lib.mjs` `JOIN_WEST`, x 1400): the bay
+islands, Fisher Island and Virginia Key too. The map's north edge is about 52nd Street; nothing north of it
+exists in the game.
+
+- **Records outside the strip** live in `src/world/mbrecords.gen.js` (`OUTSIDE_RECORDS`, footprint id to `r`),
+  not in the map file: `miami-beach.json` is within 2 KB of the region files' size limit, which is not raised.
+  `world/miami.js` gives a building its record from the module when the file has none. 976 buildings.
+- **Guessed heights** (tag `g`, the class default, 10 m on much of 41st Street) take the county 3D model's roof
+  when the model covers at least 80 % of the footprint: the median of a flat roof (the deck, so a stair head
+  does not raise the building), the top of a pitched or stepped one. Tag `hs: 4`, `g` removed. 195 buildings,
+  Shaare Ezra among them (10 m guess to 8 m).
+
+| Miami Beach in the map | Buildings | Real use and era | Height still a guess | Stepped shape | Pitched roof |
+|---|---|---|---|---|---|
+| All (x from 1400) | 6,622 | 6,399 (96.6 %; was 5,397) | 336 (was 531) | 112 | 2,032 |
+| Within one mile of Shaare Ezra (945 West 41st Street) | 2,540 | 2,464 (97.0 %) | 78 | 18 | 1,086 |
+| Bay islands (x under 2900) | 914 | 876 | 101 | 4 | 322 |
+| Fisher Island and Virginia Key | 133 | 126 | 14 | 2 | 49 |
+
+Unconfirmed, and left as they were: the 223 buildings no county parcel holds, the 336 heights neither lidar
+nor the model has (most are sheds, canopies and kiosks), and every color (no source gives one). The county
+record calls 945 West 41st Street an office building of 1967; no address field is fetched, so 960 West 41st
+Street cannot be singled out, but both sides of that block now have real heights.
+

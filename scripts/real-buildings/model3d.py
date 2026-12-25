@@ -32,8 +32,8 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 OUT_DIR = os.path.join(ROOT, 'build', 'real-buildings')
 MAP = os.path.join(ROOT, 'src', 'world', 'data', 'miami.json')
-BOX = {'s': 25.762, 'n': 25.827, 'w': -80.151, 'e': -80.115}  # fetch-records.mjs BOX
-WEST_LIMIT = 2900  # apply-records.mjs: the South Beach launch map only
+BOX = {'s': 25.744, 'n': 25.827, 'w': -80.168, 'e': -80.115}  # fetch-records.mjs BOX
+WEST_LIMIT = 1400  # lib.mjs JOIN_WEST: Miami Beach as the map holds it
 FT = 0.3048
 BC = 2.0  # the game's box raster, m
 JOIN = 0.85  # world/miami.js PART_JOIN

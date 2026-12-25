@@ -51,6 +51,8 @@ here, 1330 (an old postcard only) and the buildings past 1440.
 | 20763 and 20764 | [Continuum Tower South Beach.jpg](https://commons.wikimedia.org/wiki/File:Continuum_Tower_South_Beach.jpg) | see the file page | CC BY-SA 1.0 |
 | 22543 | [The fashionable Royal Palm South Beach Resort (2020)](https://www.loc.gov/pictures/item/2020720528/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
 | 21245, 21246, 21247 | [The Sagamore art deco hotel on Collins Avenue](https://www.loc.gov/pictures/item/2011631879/) | Carol M. Highsmith, Library of Congress | Public domain (no known restrictions) |
+| 18761 | [Giller Building (Miami Beach, Florida) 1.jpg](https://commons.wikimedia.org/wiki/File:Giller_Building_(Miami_Beach,_Florida)_1.jpg) | Tamanoeconomico | CC BY-SA 4.0 |
+| 18758, 18755, 21346, 21345 (945 West 41st Street and the row east of it, the parking court west of it) | [KartaView sequence 121009, frames 92 to 94 (2017-04-12)](https://kartaview.org/details/121009/93) | KartaView contributor | CC BY-SA 4.0 |
 | 21379 | [Temple Emanu-El (Miami Beach, Florida).jpg](https://commons.wikimedia.org/wiki/File:Temple_Emanu-El_%28Miami_Beach%2C_Florida%29.jpg) | Daniel Di Palma | CC BY-SA 4.0 |
 
 Only buildings with a clear color photo have a row. Searched without a usable result so far (old postcards,
@@ -74,4 +76,30 @@ Mediterranean). Checked and already agreeing: 820 (three floors, deco) and 834 t
 floors today by the county model against three in 1979). Not applied: 928 (rebuilt 1994 by the county record)
 and the lots whose address rests on position alone (850, 1060, 1230 to 1238, 1330, 1390). The register does
 not list the 500 block.
+
+41st Street (2026-12-24, corrected the same day after the owner called the first picture of Shaare Ezra
+wrong): open street level photos exist. KartaView (kartaview.org, CC BY-SA 4.0, no key needed:
+`https://api.kartaview.org/2.0/photo/?lat=..&lng=..&radius=..` finds the nearest frame and its sequence,
+`/2.0/sequence/<id>/photos` lists the drive; the pictures load from the `imageProcUrl` field) has a 2017
+westbound drive along 41st Street. Its frames show Shaare Ezra (945) as a low flat two storey front in the
+attached row (slanted concrete fins, a stone name band, one strip of mirror glass, a blank parapet), the black
+awning and mint green wall next door, and the nose-in parking court between 945 and the Giller Building's
+white side wall. The landmark recipes `shaare-ezra` (the building, its parking lot with parked cars, that
+side wall) and `w41-stores` (the three stores east of it: fp 18755, 21346, 21345) in
+`world/landmarkshapes.js` are built from them, with the lantern posts of the sidewalk; its ten royal palms
+are hand-placed entries at the end of the map file's `palms` list (from the photos and the aerial picture), so
+they are the game's own palm model; the
+earlier recipe (a cream temple front with arched windows and a star) was invented and is gone. The stores'
+signs are not copied: one generic sign (NAIL BAR) stands where the photo shows a nail bar.
+The rest of 41st Street (2026-12-25): the street's royal palm rows are a rule in `world/miami.js`
+(`PALM_AVENUES`: a palm every 12 m down both curbs); frames 82 to 91 of the same drive give the wall colors and
+facade type of five more buildings on the north side (fp 21200, 21213, 21205, 21228, 21344 in
+`world/sblandmarks.js`). Their fronts are still the generated ones: no shop fronts, awnings or signs yet. The
+south side shows only at the left edge of the frames and is unconfirmed, as is everything east of Pine Tree
+Drive that the frames do not reach. The federal
+aerial picture (USGS NAIP, public domain) checks footprints and parking from above. Coverage is thin: one
+drive on 41st Street, none found on the side streets. 960 West 41st Street: the Census Bureau's public
+geocoder puts it across the street from 945, on the south side, between two adjacent buildings (a three
+floor office building of 1961 and a one floor shop of 1941); which of the two it is cannot be settled without
+an address record, and both carry real heights and uses.
 
