@@ -616,6 +616,26 @@ Checks: two in `scripts/audio-test.mjs`; `node scripts/audio-drive.mjs
 Not ruled out: real buffer underruns on the phone at speed. A feedback
 report from the phone carries the count (`audio:` line, underruns).
 
+## A hole at every gear change (0.58.86, D: "choppy sound")
+
+D's phone report: 0 underruns in 92 s, so the output was whole and the
+chop was in what the game played. Replaying a flat-out run of the real
+gearbox into the real sound system and recording the last node before the
+speakers showed it: at every gear change the load layer was cut to zero,
+which leaves only the overrun layer, and a phone speaker barely plays
+that. Everything heard fell 13 to 15 dB for 0.16 s at each shift (phone
+band, 10 ms blocks), up and down, several times in every acceleration.
+Irregular frames (52 a second, as on the phone) added nothing to it.
+Now a shift eases the load to `SHIFT_LOAD` (0.5) of what the pedal asks;
+the falling revs and the clunk tell the shift. After: no dip over 6 dB in
+the same run. The turbo valve, which went off on that load cut, now fires
+on the upshift itself. Check: `scripts/audio-drive.mjs` measures the
+engine bus after each upshift under power (-13.9 dB before, -5.3 after;
+fails under -9). Not heard on a phone by anyone yet.
+Not looked at here: lifting the gas still drops to the overrun layer (a
+real fuel cut), which on a phone is a large step; if tapping the gas in
+town still sounds chopped, `IDLE_LOAD` and `IDLE_BAND` are the knobs.
+
 ## Still weak, honestly
 
 - Engine idle loops (rpm point 0) still hold about 90 % of their power
