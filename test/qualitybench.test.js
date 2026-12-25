@@ -175,6 +175,12 @@ test('bootQuality: the quality a page starts on, before the game is built', asyn
   assert.equal(bootQuality(null, null), HIGH);
   assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, { memory: 4, cores: 8, width: 915, height: 412, dpr: 3 }), HIGH);
   assert.equal(bootQuality({ quality: NORMAL, qualityBenchmarked: true }, strong), HIGH);
+  // The one exception: no graphics chip at all (software WebGL) starts on
+  // Low, unless the player picked a level.
+  assert.equal(bootQuality({}, { ...strong, software: true }), LOW);
+  assert.equal(bootQuality({ quality: HIGH, qualityBenchmarked: true }, { software: true }), LOW);
+  assert.equal(bootQuality({ quality: HIGH, qualityChosen: true }, { software: true }), HIGH);
+  assert.equal(bootQuality({}, { ...weak, software: false }), HIGH);
   // A chosen value that is not a tier reads as High.
   assert.equal(bootQuality({ quality: 3, qualityChosen: true }, strong), HIGH);
 });
@@ -194,4 +200,16 @@ test('applyStartTier: the stored settings are put on High unless the player pick
   assert.equal(applyStartTier(low), false);
   assert.equal(low.quality, LOW);
   assert.equal(applyStartTier(null), false);
+});
+
+test('softwareRenderer: only a renderer name that says software', async () => {
+  const { softwareRenderer, applyStartTier } = await import('../src/core/qualitybench.js');
+  for (const n of ['ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', 'Google SwiftShader', 'llvmpipe (LLVM 15.0.7, 256 bits)', 'Android Emulator OpenGL ES Translator (Google SwiftShader)', 'Software Rasterizer']) assert.equal(softwareRenderer(n), true, n);
+  for (const n of ['Adreno (TM) 750', 'Samsung Xclipse 940', 'Mali-G78', 'ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)', 'Apple GPU', 'WebKit WebGL', '', null, undefined]) assert.equal(softwareRenderer(n), false, String(n));
+  const fresh = {};
+  assert.equal(applyStartTier(fresh, { software: true }), true);
+  assert.equal(fresh.quality, LOW);
+  assert.equal(fresh.qualityChosen, undefined, 'not a pick: a later start on a real chip is High again');
+  assert.equal(applyStartTier(fresh, { software: false }), true);
+  assert.equal(fresh.quality, HIGH);
 });
