@@ -165,11 +165,13 @@ function lotBayHalf(city, s, lot) {
   return NaN;
 }
 const NO_KINDS = Object.freeze([]);
+const LANDMARK_BAY_HALF = 2.6; // m, half the length of a landmark lot's marked bay
 // The models spot s may hold (a shared list; empty: none fits). lot: the
 // listed bay's lot (null for a curb spot, or a bay outside any lot box).
 export function spotKinds(city, s, collision = null, lot = null) {
   const R = roomOf(city);
-  const half = s.lot ? lotSpotHalf(city, s, lot) : curbSpotHalf(city, s);
+  const bay = s.lot || s.bay; // (s.bay: a marked bay of a landmark's own lot, off the carriageway)
+  const half = s.bay ? LANDMARK_BAY_HALF : s.lot ? lotSpotHalf(city, s, lot) : curbSpotHalf(city, s);
   if (!(half > 0)) return NO_KINDS;
   const district = PARKED_MIX[city.districtOf(s.x, s.z)] ? city.districtOf(s.x, s.z) : 'midtown';
   const sorted = R.sorted[district];
@@ -178,21 +180,22 @@ export function spotKinds(city, s, collision = null, lot = null) {
   let lim = -1;
   for (let k = 0; k < sorted.length; k++) {
     const sp = VEHICLE_SPECS[sorted[k]], hl = sp.length / 2, hw = sp.width / 2;
-    if (hl > half || (s.lot && hw > BAY_SIDE)) continue;
+    if (hl > half || (bay && hw > BAY_SIDE)) continue;
     if (footprintInBuilding(city, s.x, s.z, s.heading, hl, hw) || staticSolidAt(city, s.x, s.z, s.heading, hl, hw)) continue;
     // A curb car stands on the carriageway, all four corners.
-    if (!s.lot && !footprintOnRoad(city, s.x, s.z, s.heading, hl, hw)) continue;
+    if (!bay && !footprintOnRoad(city, s.x, s.z, s.heading, hl, hw)) continue;
     if (footprintInLayer(props, s.x, s.z, s.heading, hl, hw) || footprintInLayer(edges, s.x, s.z, s.heading, hl, hw)) continue;
     lim = hl;
     break;
   }
   if (lim < 0) return NO_KINDS;
-  const key = district + '|' + lim + '|' + (s.lot ? 1 : 0);
+  const key = district + '|' + lim + '|' + (bay ? 1 : 0);
   let list = R.lists.get(key);
   if (!list) {
     // (No wider than the longest model that passed, within 4 cm.)
     const limW = VEHICLE_SPECS[sorted.find((id) => VEHICLE_SPECS[id].length / 2 === lim)].width / 2 + 0.04;
-    list = PARKED_MIX[district].filter((id) => VEHICLE_SPECS[id].length / 2 <= lim && VEHICLE_SPECS[id].width / 2 <= limW && !(s.lot && VEHICLE_SPECS[id].width / 2 > BAY_SIDE));    R.lists.set(key, list);
+    list = PARKED_MIX[district].filter((id) => VEHICLE_SPECS[id].length / 2 <= lim && VEHICLE_SPECS[id].width / 2 <= limW && !(bay && VEHICLE_SPECS[id].width / 2 > BAY_SIDE));
+    R.lists.set(key, list);
   }
   return list;
 }
@@ -621,7 +624,7 @@ export function createParkedCars(game) {
   // A listed lot bay is fine unless its car would stand on a lot feature
   // (lots.js blockedBays).
   function laneOk(s) {
-    if (s.start) return true;
+    if (s.start || s.bay) return true; // (bay: a marked bay of a landmark's own lot, world/miami.js LANDMARK_BAYS)
     if (s.lane) return s.lane === 1;
     if (s.lot) {
       s.lane = lotBayBlocked(s) ? 2 : 1;

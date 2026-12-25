@@ -13,20 +13,20 @@ const byName = (n) => data.buildings.find((b) => b.name === n);
 
 test('filled heights carry their source and are no longer guesses', () => {
   let n = 0;
-  // (4: the county 3D building model, on Miami Beach, scripts/real-buildings/apply-shapes.mjs.)
-  const per = [0, 0, 0, 0, 0];
+  // (4: the county 3D building model, on Miami Beach, scripts/real-buildings/apply-shapes.mjs. 5: the county's recorded floors x 3.2 m, apply-floors.py.)
+  const per = [0, 0, 0, 0, 0, 0];
   for (const b of data.buildings) {
     const t = b.t;
     if (!t || !t.hs) continue;
     n++;
     per[t.hs]++;
-    assert.ok(t.hs >= 1 && t.hs <= 4, 'source code');
+    assert.ok(t.hs >= 1 && t.hs <= 5, 'source code');
     assert.ok(!t.g, 'a filled height is not a guess');
     assert.ok(b.h >= 2.5 && b.h <= 400 && Math.round(b.h * 2) === b.h * 2, `height ${b.h}`);
   }
   assert.ok(n > 3000, `${n} filled`);
-  assert.ok(per[1] > 2000 && per[2] > 50 && per[3] > 100 && per[4] > 150, per.join(' '));
-  assert.equal(data.heightSources.length, 4);
+  assert.ok(per[1] > 2000 && per[2] > 50 && per[3] > 100 && per[4] > 150 && per[5] >= 18, per.join(' '));
+  assert.equal(data.heightSources.length, 5);
   // Guessed heights left: under 5 % of the OSM buildings (was 19 %).
   const osm = data.buildings.filter((b) => !(b.t && b.t.fs));
   const guessed = osm.filter((b) => b.t && b.t.g).length;
