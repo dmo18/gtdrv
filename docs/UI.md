@@ -201,7 +201,7 @@ showing): every target stays on screen or in a list that scrolls to it.
   the pin whose card is up) as a link and a code, `GO-XXXX-XXXX` (`core/spotcode.js`: map, x and z
   in 2 m steps, facing, a check). Nothing is uploaded. A friend who opens the link
   (`?go=`, read once and taken out of the address) starts there on Play or Continue, behind a short
-  fade; one already playing types the code in the Codes screen (`game.spots.tryCode`,
+  fade; one already playing types the code in the code box of About (hidden until five taps on the version line; `game.spots.tryCode`,
   `systems/spots.js`). The landing is `game.teleportPlayer`'s: the nearest road, sidewalk or open
   water, never in a building, the player's own car coming along. A code never opens a map and never
   reaches past the played map's edge. Refused while wanted, in a mission, job, race or street
