@@ -480,3 +480,11 @@ do not regenerate unchanged).
   is a camera cut, not a scene. Not in it yet: a fuel lesson (PR 378 owns REFUEL), a showroom or garage lesson.
 - After A2 the hotel van takes Room 6's one bay (newest reward first); the Shoreline stays owned (showroom
   delivers it free).
+
+## Real-look test switch (thread "Prove realistic graphics on one block", 2026-12-25)
+- Branch `claude/project-thread-il59pc`. Owns `src/render/reallook.js`, `scripts/real-look/`, `public/real/`.
+  Touches `src/render/graphics.js` (a few lines in `renderFrame`). No version change.
+- Only with `?look=real` (`&wet=1` for a wet street): contact shade, CC0 asphalt grain, screen-space
+  wet reflections, street reflections on cars, bloom, motion blur, grade. A chip shows fps and toggles it.
+- D approved publishing it as a hidden test switch. Not approved as the default look. Frame rate not
+  yet measured on a phone.
