@@ -1062,6 +1062,7 @@ export function createGraphics(game) {
   res = createAdaptiveRes({ max: resMax, min: floorFor(dpr0), start: saved || resMax, firstWait: saved && saved < resMax ? 10 : 0 });
   let resApplied = res.scale, resSaved = saved, resSavedMax = resMax;
   let playT = 0; // seconds of play since the title (START_GRACE_S)
+  let graceSlow = 0; // frames at the loop's cap in a row during that grace
   let heldRatio = 0; // the replay's ratio while it plays (holdRatio), 0: none
 
   // ---- lost WebGL context ----
@@ -1384,8 +1385,17 @@ export function createGraphics(game) {
       // Low. Now nothing is judged behind the title or in the first
       // START_GRACE_S seconds of play.
       const tc = game.titleCam;
-      if (tc && tc.state === 'title') playT = 0;
-      else if (playT < START_GRACE_S) playT += dt > 0 && dt < 0.25 ? dt : 0;
+      if (tc && tc.state === 'title') playT = graceSlow = 0;
+      // (The loop caps a frame at 0.25 s: on a device that crawls every
+      // frame is the cap, so capped frames count too. Until 0.58.87 they
+      // did not, and at 4 pictures a second the grace never ended.)
+      else if (playT < START_GRACE_S) {
+        playT += dt > 0 ? Math.min(dt, 0.25) : 0;
+        // Three capped frames in a row are no upload hitch: the grace ends,
+        // so the crawl rule (adaptres.js crawlAt) can act.
+        graceSlow = dt >= 0.25 ? graceSlow + 1 : 0;
+        if (graceSlow >= 3) playT = START_GRACE_S;
+      }
       const judged = playT >= START_GRACE_S || !tc;
       if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;

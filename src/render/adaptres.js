@@ -93,6 +93,14 @@ export const DEFAULTS = {
   shyWaitMax: 160,
   cpuShedAt: 2.4,
   cpuShedAfter: 3,
+  // A device that crawls (0.58.87, the Android 15 emulator on the High
+  // start: 4 pictures a second at ratio 2.5, and nothing was shed): after
+  // crawlRun drawn frames in a row of crawlAt seconds or more, every step
+  // of detail goes at once and the ratio goes to its floor. Steps of 3 s
+  // each would keep such a phone unplayable for its first half minute.
+  // The detail comes back by the CPU shed's rules, the ratio by the probes.
+  crawlAt: 0.2,
+  crawlRun: 6,
   cpuCalmAt: 1.3,
   cpuCalm: 30,
   cpuCalmMax: 240,
@@ -123,6 +131,7 @@ export const DEFAULTS = {
 export function createAdaptiveRes(opts = {}) {
   const o = { ...DEFAULTS, ...opts };
   const st = {
+    crawl: 0, crawls: 0,
     scale: 0, avg: o.budget, sinceChange: 0, sinceUp: 1e9, sinceDrop: 0,
     wait: o.firstWait > 0 ? o.firstWait : o.upWait, samples: 0, changes: 0, shed: 0, overFloor: 0, calmFloor: 0,
     sinceScale: 1e9, held: 0, good: 0, cpuFrames: 0,
@@ -230,6 +239,8 @@ export function createAdaptiveRes(opts = {}) {
     get cpuShedCount() { return st.cpuShedN; },
     // Times a run of steps down was undone because it bought nothing.
     get noGain() { return st.noGain; },
+    // Times a crawling device had everything shed at once (crawlAt).
+    get crawls() { return st.crawls; },
     // One drawn frame of `dt` seconds; `work` (optional, seconds): the
     // frame's own JavaScript time up to issuing its draw (the steps and
     // the systems' updates, never the draw calls, where a GPU-bound phone
@@ -239,6 +250,26 @@ export function createAdaptiveRes(opts = {}) {
     update(dt, work, draw) {
       // Pauses, hidden tabs and loading stalls tell nothing about load.
       if (!(dt > 0) || dt > 0.25) return st.scale;
+      // A crawl (crawlAt): everything goes at once.
+      if (dt >= o.crawlAt) {
+        if (++st.crawl >= o.crawlRun) {
+          st.crawl = 0;
+          const floor = clampS(o.min);
+          if (st.shed < o.shedMax || st.scale > floor) {
+            st.crawls++;
+            st.cpuShed += o.shedMax - st.shed;
+            if (st.shed < o.shedMax) st.cpuShedN++;
+            st.shed = o.shedMax;
+            st.cpuOver = 0;
+            st.cpuUnder = 0;
+            st.good = 0;
+            st.runFrom = 0;
+            st.changes++;
+            set(floor);
+            return st.scale;
+          }
+        }
+      } else st.crawl = 0;
       if (work >= 0) st.js += ((work + (draw > 0 ? draw : 0)) - st.js) * o.smooth;
       if (st.downHold > 0) st.downHold -= dt;
       // The GPU's hitch after a resize: not load (see hitchAt).

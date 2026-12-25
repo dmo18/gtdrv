@@ -515,3 +515,35 @@ test('steps down that help are never undone', () => {
   assert.equal(c.shed, 0);
   assert.ok(c.scale < 2.25 && c.scale >= 1.7, `settled at ${c.scale}`);
 });
+
+test('a crawling device (4 pictures a second) sheds everything at once, not a step every few seconds', () => {
+  const res = createAdaptiveRes({ max: 2.5, start: 2.5, min: 1 });
+  let frames = 0;
+  while (res.shed < 2 && frames < 400) { res.update(0.25, 0.03, 0.1); frames++; }
+  assert.equal(res.shed, 2, 'both steps of detail');
+  assert.equal(res.scale, 1, 'the ratio at its floor');
+  assert.equal(res.crawls, 1);
+  assert.ok(frames <= 6, `within 6 frames of crawling (${frames})`);
+  // It stays there while it crawls or merely runs slow.
+  for (let i = 0; i < 200; i++) res.update(0.05, 0.03, 0.01);
+  assert.equal(res.shed, 2);
+  assert.equal(res.crawls, 1);
+});
+
+test('a few long frames in a row (a tile, a collection) are not a crawl', () => {
+  const res = createAdaptiveRes({ max: 2, start: 2, min: 1 });
+  for (let k = 0; k < 20; k++) {
+    for (let i = 0; i < 5; i++) res.update(0.22, 0.2, 0.01);
+    for (let i = 0; i < 120; i++) res.update(1 / 60, 0.006, 0.004);
+  }
+  assert.equal(res.crawls, 0);
+});
+
+test('after a crawl the detail comes back once the device is calm (a start that stalled, not a weak phone)', () => {
+  const res = createAdaptiveRes({ max: 2, start: 2, min: 1 });
+  for (let i = 0; i < 8; i++) res.update(0.25, 0.03, 0.1);
+  assert.equal(res.shed, 2);
+  for (let i = 0; i < 60 * 600 && res.shed > 0; i++) res.update(1 / 60, 0.004, 0.003);
+  assert.equal(res.shed, 0, 'both steps given back');
+  assert.ok(res.scale > 1, `the ratio climbs again (${res.scale})`);
+});
