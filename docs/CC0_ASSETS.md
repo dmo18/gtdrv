@@ -31,3 +31,16 @@ Add assets: edit `ASSETS` in `scripts/cc0/fetch.py`, then run
 Selection is American-only: plain concrete sidewalks, US-style asphalt and
 lane paint, pastel Art Deco stucco, terrazzo, boardwalk planks, sand and
 travertine pool deck (Miami styles).
+
+## Photographed skies in the game (D 2026-12-25)
+
+The game's sky is a set of real sky photographs, not drawn clouds: D chose
+"Real photographed skies" after rejecting the drawn ones as fake. `python3 -I
+scripts/cc0/sky.py public/sky` rebuilds the set (`SKIES` in the script): it
+checks CC0 on each asset page, takes the 4K tone-mapped panorama, keeps the
+upper half, measures the sun position, the horizon color and anything standing
+on the horizon, and writes `public/sky/<slot>.jpg` with `manifest.json`. Use
+the sky-only "B" variants (no trees or roofs). `src/core/skyphotos.js` holds
+the hours, tints and sun positions; `test/skyphotos.test.js` checks it against
+the manifest and keeps the set under 1 MB. After changing a picture, copy its
+`sunTurn` and `horizon` from the manifest into the table.
