@@ -186,6 +186,18 @@ showing): every target stays on screen or in a list that scrolls to it.
   stronger engine climbs sooner. Locked story paints show a lock, explained
   as "Story reward" where the balance stands. Lists scroll on screens too
   short for them. The HUD and its messages are hidden while it is open.
+- Codes (2026-12-25): Pause, Codes (You column) is the one box where a player
+  types a code: a promo code (`src/core/promo.js`: points, a sold car, outfit
+  or weapon, a full tank, full ammo; once per save, the used list is in the
+  save and so in every cloud snapshot), a place code (`game.spots.tryCode`,
+  the spots thread) or the developer code, which turns on the developer tools
+  and offers the testing profile there and in About. A car look code typed
+  there is pointed to Tuning. `?code=WORD` in the address redeems a promo code
+  once the game runs (never the developer code). The five taps on About's
+  version line are gone. The table holds only SHA-256 ids; rows are made with
+  `node scripts/promo-code.mjs`. Limits: a code works for anyone who learns
+  it, a new or removed code needs an update, an end date trusts the phone's
+  date, and the developer flag is plain local storage like before.
 - Look codes (2026-12-22): the Look code tile of Tuning shows this car's look as
   a code (`PJ-XXXXX-XXXXX`) with copy and share, and a box for a friend's code
   (typed, or a whole pasted message). The look is in the code itself

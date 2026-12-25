@@ -5,8 +5,8 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-25 02:25 UTC, release record 0.58.86 by the integration owner,
-thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
+**Last updated:** 2026-12-25 03:50 UTC, promo codes entry by thread "Add promo codes for free rewards",
+branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 ## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
@@ -34,6 +34,18 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   the Android Play Lab lifecycle suite on the six profiles (dispatch on the release candidate).
 - Not covered: the opening's loaned car and a mission in progress are not saved places, so a remake
   there still shows the title. For the integration owner: ships in a release after 0.58.79.
+
+## Promo codes and the developer code (thread "Add promo codes for free rewards", 2026-12-25)
+- Branch `claude/project-thread-0sfz05`. Owns `src/core/promo.js`, `src/systems/codes.js` (the Codes
+  screen, the one code box), `scripts/promo-code.mjs`, `test/promo.test.js`. Small edits in `src/ui/title.js`
+  (five taps removed; About's developer section shows only with the flag), `src/core/menuhub.js`,
+  `src/ui/menu.js` (tile and icon), `src/core/save.js` (`promo`), `src/game.js` (three lines).
+- The spots thread (PR 379, `claude/project-thread-g46hxf`) supplies `game.spots.tryCode`; this screen calls it first.
+- Code words are never in the repo: D has the two starter promo words and the developer code in the thread.
+  A new promo: D names the word and the gift, `node scripts/promo-code.mjs` makes the row, next release ships it.
+- Checked: lint, test:ci, smoke, the screen driven at 915x412 (promo, repeat, car, developer code, profile
+  switch, link). Not checked on a phone. Pause hub picture changes on purpose (one more row in You):
+  needs a baseline proposal if the `pause` scene covers it. Owner communication rule applies.
 
 ## Tuning screen: brand restyle, turn and zoom, hold to rev (thread "Compare garage UI to car tuner", 2026-12-21)
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,

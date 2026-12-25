@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DEV_KEY, devUnlocked, setDevUnlocked } from '../src/core/devtools.js';
 import { planTeleport, teleportMode } from '../src/core/teleport.js';
-import { fillAbout, RESET_TAPS } from '../src/ui/title.js';
+import { fillAbout } from '../src/ui/title.js';
 import { requestFullReset } from '../src/core/reset.js';
 import { carOnSpot, SPAWN_GAP } from '../src/core/spawnclear.js';
 
@@ -39,19 +39,16 @@ const byRole = (root, role) => {
   return null;
 };
 
-test('five taps on the version line turn on the dev tools, which stay on until turned off or reset', () => {
+test('the dev tools show in About once unlocked, and stay on until turned off or reset', () => {
   const storage = memStore();
   const doc = domDoc();
   const root = doc.createElement('div');
   fillAbout(doc, root, { version: '1.0.0', storage, onReset() {} });
   assert.equal(devUnlocked(storage), false);
   assert.equal(byRole(root, 'about-dev-h'), null);
-  const ver = byRole(root, 'about-version');
-  for (let i = 0; i < RESET_TAPS; i++) ver.click();
-  assert.equal(devUnlocked(storage), true);
+  // The developer code (systems/codes.js, test/promo.test.js) is what turns them on.
+  setDevUnlocked(storage, true);
   assert.equal(storage.getItem(DEV_KEY), '1');
-  assert.ok(byRole(root, 'about-dev-h'));
-  assert.ok(byRole(root, 'about-reset'), 'the same taps still show the full reset');
 
   // Next visit to About: already unlocked, the section shows without taps.
   const root2 = doc.createElement('div');

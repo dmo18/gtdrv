@@ -169,8 +169,6 @@ function openAbout(storage, onUnlimitedMoney) {
   const root = doc.createElement('div');
   storage.setItem(DEV_KEY, '1');
   fillAbout(doc, root, { version: 't', storage, onUnlimitedMoney });
-  const ver = find(root, 'about-version');
-  for (let i = 0; i < 5 && !find(root, 'about-test-h'); i++) if (ver.listeners.click) ver.listeners.click();
   return root;
 }
 

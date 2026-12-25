@@ -429,6 +429,7 @@ const ICON = {
   bonus: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   resume: '<path d="M8 5.5v13l10.5-6.5z"/>',
   stats: '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
+  codes: '<path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v2M14 11v2M14 16v2"/>',
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2-2.4 3.6"/><path d="M12 17.3v.2"/>',
   access: '<circle cx="12" cy="4.6" r="1.8"/><path d="M5 8.6l7 1.4 7-1.4M12 10v4.6M9 21l3-6.4 3 6.4"/>',
@@ -812,6 +813,8 @@ export function createMenu(root, game, economy) {
       if (tut.introOn) tile('intro', 'Skip intro', 'Guide lines off', () => { tut.skip(); render(); });
       else tile('intro', 'Replay intro', 'First five minutes', () => { tut.replay(); close(); });
     }
+    // Promo, place and developer codes (systems/codes.js).
+    if (game.codes && screens.has('codes')) tile('codes', 'Codes', v2 ? '' : 'Promo and place codes', () => go('codes'));
     const count = game.flight?.flags?.length || 0;
     if (!v2) tile('feedback', 'Report', count + (count === 1 ? ' flag' : ' flags') + ' this run', () => go('feedback'));
     if (v2) {

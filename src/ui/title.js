@@ -40,7 +40,7 @@ export function fillAbout(doc, parent, opts = {}) {
     return e;
   };
   add('div', 'rw-about-h', 'Palmjacked');
-  const ver = add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
+  add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
   add('div', 'rw-about-h', 'Credits');
   add('p', 'rw-about-p', 'Palmjacked is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
   // An app built with test ads (docs/ADS.md) says so; every other build has no ads at all.
@@ -68,25 +68,22 @@ export function fillAbout(doc, parent, opts = {}) {
   a.href = PRIVACY_PAGE;
   a.target = '_blank';
   a.rel = 'noopener';
-  addHiddenReset(doc, parent, add, ver, opts.onReset || fullResetAndReload, opts.storage !== undefined ? opts.storage : store('localStorage'), opts.onUnlimitedMoney);
+  addHiddenReset(doc, parent, add, opts.onReset || fullResetAndReload, opts.storage !== undefined ? opts.storage : store('localStorage'), opts.onUnlimitedMoney);
 }
 
-// The hidden full reset: five taps on the version line reveal it at the
-// bottom of About. Its button asks once more ("Yes, erase everything" or
-// "Cancel") before anything is erased.
-export const RESET_TAPS = 5;
-// The same five taps turn on the developer tools (core/devtools.js): the map's
-// TELEPORT button. They stay on across reloads (until a full reset or
-// "Turn off dev tools"), and so does this section of About.
-function addHiddenReset(doc, parent, add, ver, onReset, storage, onMoney) {
-  if (!ver || typeof ver.addEventListener !== 'function') return;
-  let taps = 0;
+// The developer section at the bottom of About: the map's TELEPORT, the
+// testing profile and the full reset, whose button asks once more ("Yes,
+// erase everything" or "Cancel") before anything is erased. It is there only
+// while the developer tools are on (core/devtools.js). They are turned on by
+// the developer code typed in Pause, Codes (systems/codes.js; D 2026-12-25:
+// the code replaces the old five taps on the version line) and stay on across
+// reloads until a full reset or "Turn off dev tools".
+function addHiddenReset(doc, parent, add, onReset, storage, onMoney) {
   let shown = false;
   let off = null;
   const reveal = () => {
     if (shown) return;
     shown = true;
-    setDevUnlocked(storage, true);
     add('div', 'rw-about-h', 'Developer tools', 'about-dev-h');
     add('p', 'rw-about-p', 'Teleport is on: open the map, tap any spot, then TELEPORT. You land on the nearest safe road, sidewalk or open water there.', 'about-dev-text');
     const devRow = add('div', 'rw-about-resetrow', undefined, 'about-dev-row');
@@ -168,19 +165,6 @@ function addHiddenReset(doc, parent, add, ver, onReset, storage, onMoney) {
     return row;
   };
   if (devUnlocked(storage)) reveal();
-  ver.addEventListener('click', () => {
-    taps++;
-    if (taps !== RESET_TAPS) return;
-    if (shown) {
-      // Tapped again after "Turn off dev tools": on again.
-      setDevUnlocked(storage, true);
-      off.disabled = false;
-      off.textContent = 'Turn off dev tools';
-      return;
-    }
-    const row = reveal();
-    if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
-  });
 }
 
 const store = (name) => {

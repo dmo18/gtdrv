@@ -1,5 +1,6 @@
-// Hidden developer tools (About, five taps on the version line). The same
-// unlock that shows the full reset also turns on the map teleport, and it
+// Hidden developer tools, turned on by the developer code in Pause, Codes
+// (systems/codes.js, core/promo.js DEV_CODES). The same unlock that shows
+// About's testing profile and full reset also turns on the map teleport, and it
 // stays on across reloads: a flag in localStorage under a game prefix, so a
 // full reset (core/reset.js) takes it away again. Pure storage logic, no DOM.
 
