@@ -144,6 +144,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   locked previews and progress.
 - [fact] Player looks and the Seagrape Threads wardrobe (D 2026-12-22): `core/charlook.js`, `core/wardrobe.js`,
   `render/persongear.js`; sold outfits are in `VIDEO_KEYS`, story outfits never (ENGINEERING_NOTES).
+- [fact] Shared spots (2026-12-25): `GO-XXXX-XXXX` codes and `?go=` links land a friend at a place
+  (`core/spotcode.js`, `systems/spots.js`; docs/UI.md "Spot codes"). `SPOT_MAPS` is append only.
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
 - [decision] Best car first (D 2026-12-22): a new game drives Check-In in a

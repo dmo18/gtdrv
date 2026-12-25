@@ -35,6 +35,17 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Not covered: the opening's loaned car and a mission in progress are not saved places, so a remake
   there still shows the title. For the integration owner: ships in a release after 0.58.79.
 
+## Shared spots: links and codes to a place (thread "Share links to favorite spots", 2026-12-25 04:00 UTC)
+- Branch `claude/project-thread-g46hxf`. Owns `src/core/spotcode.js`, `src/systems/spots.js`,
+  `test/spotcode.test.js`; small blocks in `src/main.js` (Play and Continue with a link waiting),
+  `src/game.js` (`teleportPlayer` third argument, `game.spots`), `src/systems/mapui.js` and
+  `src/ui/minimap.js` (the map's Share spot button). Detail: `docs/UI.md` "Spot codes".
+- Agreed with the thread "Add promo codes for free rewards" (branch `claude/project-thread-0sfz05`):
+  it owns the one Codes screen and calls `game.spots.tryCode(text)` first; spot codes start with GO,
+  promo words never do; it reads `?code=`, this branch reads `?go=`. Only `src/game.js` is shared.
+- For the integration owner: not released. Android: a link opens the web game, not the app (no app
+  link is declared); in the app a friend types the code. [open] app links need a verified domain.
+
 ## Tuning screen: brand restyle, turn and zoom, hold to rev (thread "Compare garage UI to car tuner", 2026-12-21)
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,
   `src/core/tunecam.js`, `src/render/tunekit.js`. The Coral Motors thread builds on it and owns
