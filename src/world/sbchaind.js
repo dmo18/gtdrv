@@ -26,8 +26,8 @@ export const NIA = {
   ran: 'He saw the flash. Run!',
   got: 'Sharp. That one prints.',
   scoot: 'Scooter! Shoot from the car.',
-  close: 'Within 30 m. From the car.',
-  d2: 'Stay 25 to 70 m back.',
+  close: 'Within 100 ft. From the car.',
+  d2: 'Stay 80 to 230 ft back.',
   near: 'Too close. Ease off.',
   far: 'You are losing him.',
   parked: 'He parked. Follow on foot.',
@@ -126,10 +126,10 @@ export function tailStep(t, d, dt, tier = 0, near = TAIL_NEAR, far = TAIL_FAR, n
 
 /** The meter in the prompt strip (one line, at most 30 characters): the distance and the band. */
 export function tailLine(d, band, foot = false) {
-  const m = Math.max(0, Math.min(995, Math.round(d / 5) * 5));
-  if (band < 0) return 'Too close! ' + m + ' m';
-  if (band > 0) return (foot ? 'Keep up: ' : 'Losing him: ') + m + ' m';
-  return (foot ? 'On foot, ' : 'Tail, ') + m + ' m. Good';
+  const ft = Math.max(0, Math.min(3200, Math.round(d * 3.28084 / 10) * 10)); // feet, to the nearest ten
+  if (band < 0) return 'Too close! ' + ft + ' ft';
+  if (band > 0) return (foot ? 'Keep up: ' : 'Losing him: ') + ft + ' ft';
+  return (foot ? 'On foot, ' : 'Tail, ') + ft + ' ft. Good';
 }
 
 export function d2Stages() {

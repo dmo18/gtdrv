@@ -48,6 +48,7 @@ merged/published, emulated/physical, implemented/verified.
 - [decision] Free infrastructure only: no paid services or external AI APIs
   without D's authorization.
 - Full history of owner asks: `docs/OWNER_REQUESTS.md`.
+- American units only (D 2026-12-25): no metric unit in any text a player reads. Math stays in meters; show with `src/core/units.js`. `test/imperial.test.js` fails on metric text.
 
 ## 3. Architecture and stack
 - [fact] JS ES modules, three.js, esbuild to `dist/`; Capacitor wrapper in

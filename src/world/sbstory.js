@@ -248,7 +248,7 @@ const ROWS = [
   },
   {
     id: 'D2', chain: 'D', giver: 'nia', title: 'Tail Light',
-    brief: ['A courier goes to the stash.', 'Stay 25 to 70 m back. Shoot the handoff.'],
+    brief: ['A courier goes to the stash.', 'Stay 80 to 230 ft back. Shoot the handoff.'],
     needs: [], start: { street: 'Washington Avenue', front: 'Lincoln Road' },
     stages: [
       { kind: 'tail', text: 'Tail the courier', checkpoint: true, limit: 0 },

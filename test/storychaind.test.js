@@ -75,7 +75,7 @@ test('tail distance rule: 25 to 70 m back; too close 4 s is spotted, too far 8 s
   for (let i = 0; i < steps(10) && r === TAIL_OK; i++) r = tailStep(t, 76, DT, 0);
   assert.equal(r, TAIL_LOST);
   // The meter line: short, says which side.
-  assert.equal(tailLine(48, 0), 'Tail, 50 m. Good');
+  assert.equal(tailLine(48, 0), 'Tail, 160 ft. Good');
   assert.ok(tailLine(18, -1).startsWith('Too close'));
   assert.ok(tailLine(95, 1).startsWith('Losing him'));
 });
@@ -308,7 +308,7 @@ test('D2: tailed 45 m back to the stash and on foot to the handoff without a spo
   while (f.story.active === 'D2' && f.story.run.stage <= 2 && n < 60 * 200) { step(f, 1, follow); n++; }
   assert.equal(f.story.run.stage, 3, 'three legs tailed (' + n + ' steps)');
   assert.equal((f.got.storyMiss || []).length, 0, 'never spotted or lost');
-  assert.ok(f.lines.some((l) => /^Tail, \d+ m\. Good$/.test(l)), 'the meter shows: ' + f.lines.slice(-3).join(' | '));
+  assert.ok(f.lines.some((l) => /^Tail, \d+ ft\. Good$/.test(l)), 'the meter shows: ' + f.lines.slice(-3).join(' | '));
   // On foot, 20 m behind him along Espanola Way.
   exitCar(g);
   const cr = f.d.people[0], w = P.courier.walk;
