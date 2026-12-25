@@ -2655,6 +2655,15 @@ export function lotDressCache(city, dress = dressLot) {
       map.set(lot.id, f);
       return f;
     },
+    // A lot dressed elsewhere from the same city (the street tiles' worker,
+    // render/tileworker.js): kept as this cache's answer unless it has one.
+    adopt(id, f) {
+      if (city.lots !== lots || city.garages !== garages || map.has(id) || !Array.isArray(f)) return false;
+      if (map.size >= max) { map.delete(map.keys().next().value); stats.evicted++; }
+      map.set(id, f);
+      stats.adopted = (stats.adopted || 0) + 1;
+      return true;
+    },
     size: () => map.size,
     max: () => max,
     // A smaller (or the default, n <= 0) limit: the Low graphics tier keeps

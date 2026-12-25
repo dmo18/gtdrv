@@ -78,11 +78,16 @@ async function loadNet(id) {
 // region's city for a region id, the whole box for 'miami' (not in the
 // production bundle). Throws for an id that is not a map.
 // `gate`: a promise to wait for before the long build starts (main.js).
-export async function loadMapCity(id, gate = null) {
+// `tap`: called with (id, data, net) before the long build, for a caller
+// that builds the same city elsewhere too (render/tilefetch.js).
+export async function loadMapCity(id, gate = null, tap = null) {
   if (id === 'island') return null;
   const region = regionFor(id);
   if (region) {
     const [{ createMiamiCity }, data, net] = await Promise.all([import('./miami.js'), loadRegionData(id), loadNet(id), gate]);
+    if (tap) {
+      try { tap(id, data, net); } catch { /* the page builds alone */ }
+    }
     const city = lockTravel(id, createMiamiCity(data, { region }));
     if (net) groundOf(city).usePack(net);
     return city;

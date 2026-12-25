@@ -7,6 +7,7 @@ import { hudPlace } from './world/maps.js';
 import { createCollisionWorld } from './world/collision.js';
 import { buildCityMesh } from './render/citymesh.js';
 import { buildRealCity } from './render/realcity.js';
+import { tileFetch } from './render/tilefetch.js';
 import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
@@ -259,7 +260,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // A real map: the far level and the whole map's collision here, then only
   // the street tiles the first view stands on, one stage each (the rest
   // stream in round the camera, behind the title on a phone).
-  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), treeBatch: renderer.extensions.has('WEBGL_multi_draw'), startNear: -1, now: workNow }) : buildCityMesh(city, collision);
+  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), treeBatch: renderer.extensions.has('WEBGL_multi_draw'), startNear: -1, now: workNow, tileFetch: fixedWork ? null : tileFetch() }) : buildCityMesh(city, collision);
   const stream0 = cityMesh.userData.stream;
   if (stream0) {
     // The tiles the first view sees close: round the title shot's camera
@@ -1309,13 +1310,33 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       frameOpen = true;
       game.frameStartMs = performance.now();
     }
-    fixedUpdate(dt);
+    const fl = game.flight;
+    if (fl.sampling) {
+      const t = performance.now();
+      fixedUpdate(dt);
+      fl.whole(0, performance.now() - t);
+    } else fixedUpdate(dt);
   }
   function loopRender(alpha, dt) {
     if (!frameOpen) game.frameStartMs = performance.now();
     frameOpen = false;
-    render(alpha, dt);
-    game.flight.frame(dt);
+    const fl = game.flight;
+    if (fl.sampling) {
+      const t = performance.now();
+      render(alpha, dt);
+      fl.whole(1, performance.now() - t);
+    } else render(alpha, dt);
+    fl.frame(dt);
+  }
+  // The parts of a drawn frame that no system owns, for the feedback
+  // report (core/flightprobe.js part and lap): timed on sampled frames only.
+  const lapIx = { meshes: -1, water: -1, camera: -1, hud: -1, tiles: -1 };
+  function lapParts(fl) {
+    lapIx.meshes = fl.part('craft meshes');
+    lapIx.water = fl.part('water and lights');
+    lapIx.camera = fl.part('camera');
+    lapIx.hud = fl.part('hud');
+    lapIx.tiles = fl.part('street tiles');
   }
 
   // A draw: what it fills in the lazy collision cells (the camera's rays,
@@ -1332,6 +1353,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   function drawFrame(alpha, dt) {
     if (laterJobs.length && ++drawnFrames > 2) runLater();
     const p = game.player;
+    const fl = game.flight, lapOn = fl.sampling;
+    if (lapOn && lapIx.meshes < 0) lapParts(fl);
+    let lapT = lapOn ? performance.now() : 0;
     const vs = game.vehicles;
     for (let i = 0; i < vs.length; i++) {
       const v = vs[i];
@@ -1373,6 +1397,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       if (ud.head) ud.head.visible = !far;
       if (ud.tail) ud.tail.visible = !far;
     }
+    if (lapOn) lapT = fl.lap(lapIx.meshes, lapT);
     water.update(game.time, camera.position);
     setFoamLight(game.lights.hemi, game.lights.sun, game.time);
     // The wake trail only while some foam lives (its longest life is
@@ -1443,6 +1468,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         hud.setPrompt(typeof want === 'string' ? want : want ? (game.carLocked(want) ? lockPrompt(want.spec.label) : `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}`) : null);
       }
     }
+    if (lapOn) lapT = fl.lap(lapIx.water, lapT);
     const camCol = (game.interiors && game.interiors.world && game.interiors.world.collision) || collision; // SB:D2 inside a room its walls hold the camera
     if (snapCam) {
       snapCam = false;
@@ -1469,6 +1495,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // In the Hood and Cockpit views the camera sits ahead of the car's center: use where it looks.
     game.camHeading = chase.isFirstPerson() ? chase.viewYaw() : Math.atan2(camTarget.z - camera.position.z, camTarget.x - camera.position.x);
 
+    if (lapOn) lapT = fl.lap(lapIx.camera, lapT);
     for (let i = 0; i < game.systems.length; i++) {
       const s = game.systems[i];
       if (!s.render) continue;
@@ -1478,6 +1505,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         game.errors.report(s.name + '.render', e);
       }
     }
+    if (lapOn) lapT = performance.now();
 
     const h = game.hudState;
     h.mode = p.mode === 'foot' ? 'foot' : 'car';
@@ -1512,10 +1540,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     hud.update(h);
     game.drawn++; // frames drawn with the HUD filled (main.js holds the arrival veil for a few)
     // Real map: build and swap detail tiles round the camera.
+    if (lapOn) lapT = fl.lap(lapIx.hud, lapT);
     const probe = game.frameProbe;
     const tTiles = probe ? performance.now() : 0;
     if (cityMesh.userData.stream) cityMesh.userData.stream.update(camera, titleCam.active ? STREAM_TITLE_MS : streamBudget(), undefined, false, streamLead(camera));
     if (probe) probe.tiles += performance.now() - tTiles;
+    if (lapOn) fl.lap(lapIx.tiles, lapT);
     // A graphics module may take over the final draw (post effects).
     const tDraw = performance.now();
     try {

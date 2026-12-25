@@ -9,6 +9,7 @@ import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from
 import { migrateMapChoice, loadProgress, saveProgress } from './core/save.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
 import { bootQuality, applyStartTier, softwareRenderer, NORMAL } from './core/qualitybench.js';
+import { startTileWorker } from './render/tilefetch.js';
 import { writeResumeNote, takeResumeNote, askRemade } from './core/resumenote.js';
 import { nativeBridge } from './ui/fileout.js';
 import { setPaintQuality } from './render/vehiclemats.js';
@@ -180,12 +181,16 @@ function chosenMap() {
   return pickMap(location.search, storedMap(), devMapAccess(location, flag, typeof __PREVIEW__ !== 'undefined' && __PREVIEW__));
 }
 
+// Test runs (scripts/seen.mjs): draw-time work counted, not timed (game.js fixedWork).
+const FIXED_WORK = new URLSearchParams(location.search).has('fixedwork');
 async function loadCity(gate) {
   migrateStoredMap();
   const id = chosenMap();
   if (id === 'island') return null;
   try {
-    return await loadMapCity(id, gate);
+    // The street tiles' worker gets the same data and builds its own city
+    // meanwhile (render/tilefetch.js); never in a fixed-work test run.
+    return await loadMapCity(id, gate, FIXED_WORK ? null : (mid, data, net) => startTileWorker(mid, data, net, startDevice()));
   } catch (err) {
     // A device that cannot build the real map still gets the game: the island.
     console.error('Miami map failed, using the classic island', err);
@@ -352,8 +357,7 @@ async function startUp() {
     city,
     // The title shows sooner: car bodies are built behind it (game.js).
     warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
-    // Test runs (scripts/seen.mjs): draw-time work counted, not timed (game.js fixedWork).
-    fixedWork: new URLSearchParams(location.search).has('fixedwork'),
+    fixedWork: FIXED_WORK,
     baseTextures,
   });
   let sliceStart = performance.now();

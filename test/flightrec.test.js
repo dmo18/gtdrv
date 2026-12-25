@@ -294,3 +294,35 @@ test('the report names the audio output buffer and its underruns (D: "sounds loc
   assert.match(formatReport(rec, { audio: { ...audio, hint: 'balanced', underruns: -1 } }), /asked balanced, .*underruns not counted/);
   assert.doesNotMatch(formatReport(rec, {}), /audio:/);
 });
+
+test('flight probe: parts no system owns, and how much of a frame is in no part', () => {
+  let clock = 0;
+  const sys = { name: 'traffic', fixedUpdate() { clock += 1; } };
+  const game = { systems: [sys], player: { x: 0, z: 0, heading: 0 }, quality: 1, vehicles: [] };
+  const probe = createFlightProbe(game, { now: () => clock, sampleEvery: 1 });
+  probe.frame(1 / 60); // wraps
+  assert.equal(probe.sampling, true);
+  const cam = probe.part('camera'), tiles = probe.part('street tiles');
+  for (let i = 0; i < 20; i++) {
+    // Steps: the system's 1 ms inside 3 ms of stepping.
+    const s0 = clock;
+    sys.fixedUpdate(1 / 60);
+    clock += 2;
+    probe.whole(0, clock - s0);
+    // Drawing: 2 ms of camera, 0.5 ms of tiles, 4 ms nobody times.
+    const d0 = clock;
+    let t = clock;
+    clock += 2;
+    t = probe.lap(cam, t);
+    clock += 0.5;
+    t = probe.lap(tiles, t);
+    assert.equal(t, clock);
+    clock += 4;
+    probe.whole(1, clock - d0);
+    probe.frame(1 / 60);
+  }
+  const text = probe.report({ version: 't' });
+  // (21 played frames: the wrapping one did no work, so each is 20 / 21.)
+  assert.match(text, /largest parts \(ms a frame\): camera 1\.9, traffic 1\.0, street tiles 0\.5\n/);
+  assert.match(text, /\nof a frame: steps 2\.9 ms, drawing 6\.2 ms, all named parts 3\.3 ms, in no part 5\.7 ms\n/);
+});
