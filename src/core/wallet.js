@@ -102,11 +102,13 @@ export const PRICES = {
   'hair-platinum': minutes(5),
 };
 // Priced but not in the showroom's list (core/shopstock.js CAR_IDS): the v5
-// models the showroom does not sell yet (the 0.58 showroom sells seven).
+// models the showroom does not sell yet. (Vesper GT, Outlaw 728 and Harbor
+// Patrol went on sale on the owner's word, 2026-12-25: they stand on the
+// street, locked until owned (core/carlock.js), so they must be buyable.)
 // Sunchaser, Tidewinder and Night Heron have no price at all: they are
 // achievement rewards only (core/rewardcars.js, owner decision 2026-12-16).
 export const UNLISTED = Object.keys(PRICES).filter((k) => k.startsWith('car-') && PRICES[k] > 0 && [
-  'solstice', 'harbor-patrol', 'outlaw', 'vesper',
+  'solstice',
 ].includes(k.slice(4)));
 // Optional video unlocks (owner decision 2026-12-16: advanced cars and
 // customization, never the three achievement cars): completed videos that
