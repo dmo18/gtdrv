@@ -399,3 +399,22 @@ do not regenerate unchanged).
   REFUEL and pulses. One tap opens the pause menu's Fuel screen. Checked: lint, test:ci, smoke, tap
   on 915x412 and 568x320 (no overlap with controls). Changes no baseline scene (they run on a full tank).
   No version change here: for the integration owner.
+
+## Opening as a playable tutorial, First Keys (thread "Turn opening into playable tutorial", 2026-12-25)
+- Branch `claude/project-thread-wg0bhe`. D 2026-12-25 03:21 UTC: the start is a tutorial played, not read, that ends
+  with the first new car earned. Not published; no version set; goes through the integration owner.
+- What changed: A1 Check-In counts its 12 stages as lessons (`hud.setEventSteps`, a coral bar on the objective
+  line, the line's rect unchanged); a handbrake lesson at the turn onto Collins (`drift`, given anyway near the
+  next gate or after 25 s); A1's reward list gains `car-firstkeys` (Shoreline, coral), an `earned` reward:
+  `createStory().finish` withholds it from a skipped run and pays it on any later full run (old saves can earn
+  it by replaying Check-In). `storyDone` carries `skipped`. As A1 ends the loaned Kestrel is taken away and the
+  Shoreline stands in Room 6's bay (`storyslice.js` deliverKeys, `storySlice.keyCar`; `loaner.js` handBack
+  turns the player to it and says nothing more), then one last lesson outside the mission: walk up, ENTER.
+- Hooks in files others own: `loaner.js` handBack (3 lines), `story.js` paintLine (1 line), `hud.js`
+  (setEventSteps and one CSS rule), `core/story.js` finish and REWARDS, `core/storyhost.js` REWARD_NAMES.
+- Checked: lint, test:ci, smoke, a headless full run at 915x412 (pictures: project files `first-keys/`).
+  Not checked: a phone; `scripts/seen/play-slice.mjs` (its stage numbers were already from before the lap).
+- Open for D: which car is the prize (one constant, FIRST_KEYS_SPEC); the swap of the Kestrel for the Shoreline
+  is a camera cut, not a scene. Not in it yet: a fuel lesson (PR 378 owns REFUEL), a showroom or garage lesson.
+- After A2 the hotel van takes Room 6's one bay (newest reward first); the Shoreline stays owned (showroom
+  delivers it free).
