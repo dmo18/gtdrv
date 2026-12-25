@@ -54,7 +54,7 @@ export const FLAT_Y = EDGE_Y + 0.02;
 const PAVING = 0xd2cbbd, LAWN = 0x86a95e;
 export const LOT_GROUND = {
   yard: { key: 'grass', col: LAWN },
-  carpark: { key: 'asphalt', col: 0xb5a88f },
+  carpark: { key: 'asphalt', col: 0xa6a190 },
   plaza: { key: 'sidewalk', col: PAVING },
   grass: { key: 'grass', col: LAWN },
   works: { key: 'ground', col: 0xaaa59a },
