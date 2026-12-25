@@ -21,6 +21,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | scripts/brand/ | Brand kit sources | this repo | Palmjacked team | Original | 2026-12-09 |
 | public/fonts/ | Outfit font (woff2) and its license text | https://github.com/Outfitio/Outfit-Fonts | The Outfit Project Authors | OFL | 2026-12-09 |
 | assets/cc0/ | CC0 PBR textures and sky EXRs (Blender Lab only; per-asset list in assets/cc0/manifest.json) | https://ambientcg.com | ambientCG (Lennart Demes) | CC0 | 2026-12-20 |
+| public/sky/ | Real photographed skies (9 panoramas, upper half, with the per-picture source and license check in public/sky/manifest.json; made by scripts/cc0/sky.py) | https://ambientcg.com | ambientCG (Lennart Demes) | CC0 | 2026-12-25 |
+| public/real/ | Asphalt grain for the real-look test (baked by scripts/real-look/bake.py from ambientCG Asphalt031) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 | 2026-12-25 |
 | public/manifest.webmanifest | Web app manifest | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/privacy.html | Privacy page | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/sw.js | Offline worker | this repo | Palmjacked team | Original | 2026-12-08 |

@@ -39,6 +39,7 @@ import { tierName, TIERS } from '../core/tiers.js';
 import { createEnvSlicer, envClockJump } from './envslice.js';
 import { HAZE_DIR, HAZE_COL, HAZE_GLSL_PARS, HAZE_GLSL_COLOR } from './hazeglow.js';
 import { CAST, CAST_MATS, setCast } from './castshade.js';
+import { createRealLook, realLookWanted } from './reallook.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -744,6 +745,9 @@ export function createGraphics(game) {
 
   // ---- bloom: lamps, lit windows and the sun bleed a little ----
   const bloom = { on: false, ok: true, fb: null, a: null, b: null, c: null };
+  // Only built when the page asks for it: a normal player gets a stub.
+  const realLook = realLookWanted(typeof location !== 'undefined' ? location.search : '') ? createRealLook(game) : { on: false, begin: () => false, end() {} };
+  game.realLook = realLook;
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   quad.frustumCulled = false;
   const quadCam = new THREE.Camera();
@@ -783,9 +787,16 @@ export function createGraphics(game) {
   function renderFrame() {
     noteWork();
     if (ctx.lost) return;
+    // The real-look test switch (reallook.js, ?look=real) takes the frame
+    // into its own passes; the bloom below is then its own.
+    const real = realLook.begin();
     renderer.render(scene, camera);
     sys.calls = renderer.info.render.calls;
     sys.triangles = renderer.info.render.triangles;
+    if (real) {
+      realLook.end();
+      return;
+    }
     if (!bloom.on) return;
     const sky = game.daynight && game.daynight.sky;
     const lit = sky ? sky.lit : 0;
