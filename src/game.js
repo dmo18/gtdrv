@@ -15,6 +15,7 @@ import { respawnPlacement } from './core/health.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from './core/spawnclear.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { planTeleport } from './core/teleport.js';
+import { createSpots } from './systems/spots.js';
 import { createFlightProbe } from './core/flightprobe.js';
 import { createLoop, STEP } from './core/loop.js';
 import { loopOf } from './core/records.js';
@@ -941,7 +942,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // About): the player, and the craft they drive, land at the nearest safe
   // spot to (x, z) (core/teleport.js). Returns '' or the reason it did not.
   const tpSpot = { x: 0, z: 0, heading: 0, ok: false, mode: 'foot' };
-  game.teleportPlayer = (x, z) => {
+  // `say`: the toast on arrival (a shared spot names the place, systems/spots.js).
+  game.teleportPlayer = (x, z, say = 'Teleported') => {
     const p = game.player;
     const w = p.walker;
     if (game.interiors && game.interiors.world) return 'Step outside first';
@@ -987,9 +989,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     p.z = tpSpot.z;
     snapCam = true;
     events.emit('teleport', tpSpot.x, tpSpot.z);
-    hud.toast('Teleported', 1.5);
+    if (say) hud.toast(say, say === 'Teleported' ? 1.5 : 3);
     return '';
   };
+  // Shared spots (core/spotcode.js): a link or a code lands the player at a friend's place.
+  game.spots = game.addSystem(createSpots(game, { location: typeof location !== 'undefined' ? location : null, history: typeof history !== 'undefined' ? history : null }));
   game.addSystem(createTutorial(game));
   game.addSystem(createIntroReelSystem(game, typeof document !== 'undefined' ? document : null)); // the guided start after Play (renders after the chase camera)
   game.objective = game.addSystem(createObjective(game, uiRoot));

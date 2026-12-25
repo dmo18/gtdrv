@@ -197,6 +197,16 @@ showing): every target stays on screen or in a list that scrolls to it.
   need, and no vehicle or performance level is in a code. The look and kit
   tables are append only, or old codes would change. `scripts/tune-shots.mjs`
   types and loads one at each phone size.
+- Spot codes (2026-12-25): the full map's Share spot button sends the place the player is at (or
+  the pin whose card is up) as a link and a code, `GO-XXXX-XXXX` (`core/spotcode.js`: map, x and z
+  in 2 m steps, facing, a check). Nothing is uploaded. A friend who opens the link
+  (`?go=`, read once and taken out of the address) starts there on Play or Continue, behind a short
+  fade; one already playing types the code in the Codes screen (`game.spots.tryCode`,
+  `systems/spots.js`). The landing is `game.teleportPlayer`'s: the nearest road, sidewalk or open
+  water, never in a building, the player's own car coming along. A code never opens a map and never
+  reaches past the played map's edge. Refused while wanted, in a mission, job, race or street
+  event, and indoors. A new game's opening plays first as always: the spot is then the GPS pin
+  ("Shared spot"), said once the mission ends.
 - Coral Motors (2026-12-21, D: "you see a different kind of car"): one car
   everywhere. The tile, the picture, the turntable, the car at the door and
   Tuning all take it from `showColorOf` and `dressOf` (`src/systems/interiors.js`);
