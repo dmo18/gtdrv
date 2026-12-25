@@ -799,7 +799,7 @@ const decodeP = (q) => decodePolyline(q.p);
 // The share of a box covered by the map's parking areas (sampled 5 by 5),
 // from a 50 m grid of their outlines. Pure; built once per city.
 function mappedParking(list) {
-  const G = 50, polys = [], grid = new Map();
+  const G = 50, polys = [], grid = new Map(), boxes = [];
   for (const q of list) {
     if (!q || !Array.isArray(q.p) || q.p.length < 6) continue;
     const pts = decodePolyline(q.p).slice();
@@ -812,6 +812,7 @@ function mappedParking(list) {
     }
     const k = polys.length;
     polys.push(pts);
+    boxes.push([x0, z0, x1, z1]);
     for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) {
       for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) {
         const key = i * 65536 + j;
@@ -832,6 +833,7 @@ function mappedParking(list) {
     return n / 25;
   };
   share.at = at;
+  share.boxes = boxes;
   return share;
 }
 
@@ -1389,6 +1391,7 @@ const bothCurbs = (S) => (S.curbParking || []).concat(CURB_BAY_STREETS, START_ST
 // The service homes' marked curb bays (x, z, heading; entities/
 // servicevehicles.js SERVICE_SPOTS with `curb: true`), kept as curb spots.
 const CURB_BAYS = [-1053.16, 948.3, -2.462, -964.83, -118.63, 3.1043, -1174.5, 1739.29, -2.9102];
+const ADDED_FROM = 24495; // the footprints from here on were added after the lots were first numbered (docs/REAL_BUILDINGS.md)
 const BEACH_LOTS_WEST = 3000; // m east: Miami Beach's side of the bay
 // Marked bays of a real parking lot that a landmark recipe draws (world/landmarkshapes.js 'w41-giller'), nose in: [x, z, heading, ...].
 const LANDMARK_BAYS = [4481.05, -3711.18, 2.761, 4480.03, -3713.73, 2.761, 4476.97, -3721.39, 2.761, 4452.86, -3714.09, -0.415, 4449.54, -3721.64, -0.415];
@@ -5448,7 +5451,9 @@ export function createMiamiCity(data, opts = {}) {
       city.parkingShare = mappedParking(data.parking);
       // On Miami Beach every open real parking area is a lot of its own (world/lots.js carveParking).
       const open = mappedParking(data.parking.filter((q) => (!q.kind || q.kind === 'surface') && q.p[0] > BEACH_LOTS_WEST * 10));
-      lotIn.parkingAt = (x, z) => x > BEACH_LOTS_WEST && open.at(x, z);
+      lotIn.parkingAt = (x, z) => open.at(x, z);
+      lotIn.parkingAt.boxes = open.boxes;
+      lotIn.lateBuilding = (b) => b.fp >= ADDED_FROM;
       // The service homes' hand-placed bays keep their paved lots.
       city.pavedSpots = SERVICE_SPOTS;
     }

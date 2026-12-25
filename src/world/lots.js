@@ -566,14 +566,19 @@ function holdsSpot(spots, x0, z0, x1, z1) {
 }
 
 // Lot objects from the pieces (tiny or thin pieces become verge).
-function lotObjects(city, tmp, remap, lots, G, cell, from = 0) {
+function lotObjects(city, tmp, remap, lots, G, cell, from = 0, late = null) {
   const B = city.buildings;
   const x0 = G.x0, z0 = G.z0;
   const EN = [];
   const seed = city.seed >>> 0;
-  for (let p = from; p < tmp.length; p++) {
+  // (late(b): the lot of a building added to the map later. Those are
+  // numbered after all the others, which so keep their numbers.)
+  const after = [];
+  for (let o = from; o < tmp.length + after.length; o++) {
+    const p = o < tmp.length ? o : after[o - tmp.length];
     const P = tmp[p];
     if (P.dead || !P.n) continue;
+    if (late && o < tmp.length && P.building >= 0 && late(B[P.building])) { after.push(p); continue; }
     const lx0 = x0 + P.i0 * cell, lz0 = z0 + P.j0 * cell, lx1 = x0 + (P.i1 + 1) * cell, lz1 = z0 + (P.j1 + 1) * cell;
     const area = P.n * cell * cell;
     const cx = (lx0 + lx1) / 2, cz = (lz0 + lz1) / 2;
@@ -692,29 +697,32 @@ function placeClasses(list, nList, bd, cls) {
 // their grass. Done after the lots are numbered: every other lot keeps its
 // number, and the new lots come last.
 const CARVE_FROM = new Set(['yard', 'plaza', 'grass', 'park', 'verge']);
-function carveParking(city, PS, list, nList, own, mainOf, byBuilding, parkingAt, remap, lots, G) {
+function carveParking(city, PS, own, mainOf, byBuilding, parkingAt, remap, lots, G) {
   const { W, lid, cls, tmp } = PS, cell = G.cell;
-  const n0 = tmp.length, cut = new Set();
-  for (let k = 0; k < nList; k++) {
-    const c = list[k];
-    if (cls[c] < 3 || cls[c] > 6 || lid[c] < 0) continue;
-    const i = c % W, j = (c - i) / W;
-    if (!parkingAt(G.x0 + (i + 0.5) * cell, G.z0 + (j + 0.5) * cell)) continue;
-    const lot = lots[remap[lid[c]]];
-    if (!lot || !CARVE_FROM.has(lot.type)) continue;
-    cut.add(lid[c]);
-    cls[c] = 9;
-    lid[c] = -1;
+  const n0 = tmp.length, cut = new Set(), mine = [];
+  const at = (v, o, n) => { const i = Math.floor((v - o) / cell); return i < 0 ? 0 : i >= n ? n - 1 : i; };
+  // (Only the cells in the parking areas' own boxes are asked.)
+  for (const q of parkingAt.boxes) {
+    const i0 = at(q[0], G.x0, W), i1 = at(q[2], G.x0, W), j0 = at(q[1], G.z0, PS.H), j1 = at(q[3], G.z0, PS.H);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const c = j * W + i;
+      if (cls[c] < 3 || cls[c] > 6 || lid[c] < 0) continue;
+      const lot = lots[remap[lid[c]]];
+      if (!lot || !CARVE_FROM.has(lot.type)) continue;
+      if (!parkingAt(G.x0 + (i + 0.5) * cell, G.z0 + (j + 0.5) * cell)) continue;
+      cut.add(lid[c]);
+      cls[c] = 9;
+      lid[c] = -1;
+      mine.push(c);
+    }
   }
-  if (!cut.size) return remap;
+  if (!mine.length) return remap;
+  const cells = Int32Array.from(mine).sort(); // row order, as piecesOf takes its list
   // What is left of the lots that gave land up: area and box.
-  for (const p of cut) { const P = tmp[p]; P.n = 0; P.i0 = W; P.i1 = -1; P.j0 = PS.H; P.j1 = -1; }
-  for (let k = 0; k < nList; k++) {
-    const c = list[k], p = lid[c];
-    if (p >= 0 && cut.has(p)) { const i = c % W; growAt(tmp[p], i, (c - i) / W); }
-  }
   for (const p of cut) {
-    const P = tmp[p], lot = lots[remap[p]];
+    const P = tmp[p], lot = lots[remap[p]], { i0, i1, j0, j1 } = P;
+    P.n = 0; P.i0 = W; P.i1 = -1; P.j0 = PS.H; P.j1 = -1;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (lid[j * W + i] === p) growAt(P, i, j);
     lot.area = P.n * cell * cell;
     if (P.n) {
       lot.x0 = G.x0 + P.i0 * cell; lot.z0 = G.z0 + P.j0 * cell;
@@ -726,7 +734,7 @@ function carveParking(city, PS, list, nList, own, mainOf, byBuilding, parkingAt,
     const sets = DRESS[lot.type][DRESS[lot.type][lot.district] ? lot.district : 'midtown'];
     lot.dress = sets[Math.floor(sets.length * firstNext(lot.seed))];
   }
-  piecesOf(PS, list, nList, own, mainOf, byBuilding, cell);
+  piecesOf(PS, cells, cells.length, own, mainOf, byBuilding, cell);
   const all = new Int32Array(tmp.length).fill(-1);
   all.set(remap);
   lotObjects(city, tmp, all, lots, G, cell, n0);
@@ -1074,8 +1082,8 @@ export function buildLots(city, inp) {
   lap('lots.pieces');
   // Lot objects; tiny or thin pieces become verge.
   let remap = new Int32Array(tmp.length).fill(-1);
-  lotObjects(city, tmp, remap, lots, G, cell);
-  if (inp.parkingAt) remap = carveParking(city, PS, list, nList, own, mainOf, byBuilding, inp.parkingAt, remap, lots, G);
+  lotObjects(city, tmp, remap, lots, G, cell, 0, inp.lateBuilding);
+  if (inp.parkingAt) remap = carveParking(city, PS, own, mainOf, byBuilding, inp.parkingAt, remap, lots, G);
   lap('lots.objects');
   const typeGrid = new Uint8Array(N);
   // Each lot's type code (+1), looked up once per lot, not per cell.
