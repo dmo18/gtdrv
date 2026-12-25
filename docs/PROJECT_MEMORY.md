@@ -21,6 +21,13 @@ merged/published, emulated/physical, implemented/verified.
   or rewarded-ad value.
 
 ## 2. Owner preferences and approved decisions
+- [rule, D 2026-12-25] Realism bar: the game must look like a real-life video,
+  not a game being played. Judge every visual against real footage of the place
+  (a filmed Miami sky, street, car), never against the previous game version.
+- [rule, D 2026-12-25] Realism comes from scripting and tools (Blender, baked
+  or photographed assets with a verified licence, GitHub Actions), not from
+  spending AI tokens hand-tuning shaders or regenerating by eye. Hand-drawn
+  procedural clouds were rejected twice as "choppy and fake" (PR 393).
 - [decision] South Beach is the only launch region; unfinished regions stay in
   the code but are unreachable in normal play. No separate starter map, no
   mandatory tutorial or registration; first drive within 30 s, with no visible

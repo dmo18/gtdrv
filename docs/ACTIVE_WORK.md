@@ -43,6 +43,11 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   drift faster, change shape, and keep moving with the time locked. Weather: `weatherOdds`
   (fog 3 to 9 h only, downpours mostly 13 to 19 h), spell lengths per weather (`SPELL_H`),
   wandering fair-weather cover (`game.weather.cover`), 45 s transitions.
+- 19:36 UTC: D rejected the procedural clouds ("too choppy and too fake") and set two
+  rules (PROJECT_MEMORY section 2). Proof made: the CC0 photo sky `DaySkyHDRI069A`
+  (ambientCG, 4K tonemapped JPG, upper half, 185 KB) shown on the dome reads as filmed
+  (`/mnt/project-files/sky-fix/real-photo-sky-proof.jpg`). Prototype only (uniforms
+  `uPhoto`, `uPhotoOn` in `DOME_FS`, not committed). Waiting on D's choice of method.
 - Open: every scene with sky differs from its visual baseline on purpose, so the
   baselines need a `mode: propose` run and D's look at the before and after sheet.
   Not published; the integration owner sets the version.
