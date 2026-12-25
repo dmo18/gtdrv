@@ -54,6 +54,7 @@ merged/published, emulated/physical, implemented/verified.
   without D's authorization.
 - Full history of owner asks: `docs/OWNER_REQUESTS.md`.
 - American units only (D 2026-12-25): no metric unit in any text a player reads. Math stays in meters; show with `src/core/units.js`. `test/imperial.test.js` fails on metric text.
+- [decision] Look (D 2026-12-25, permanent, all visual work): "The game needs to be ultra realistic and things need to look like a real life video, not a game being played"; and "realism must be accomplished by scripting and using things like blender, not by using tokens".
 
 ## 3. Architecture and stack
 - [fact] JS ES modules, three.js, esbuild to `dist/`; Capacitor wrapper in
