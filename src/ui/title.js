@@ -28,7 +28,7 @@ export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
 // Building heights OSM lacks (docs/MAP.md "Heights from open data").
 export const HEIGHT_CREDIT = 'Building heights and missing outlines: Miami-Dade County (Building Footprint 2D 2017, public record) and Overture Maps Foundation (USGS 3DEP lidar, public domain; Microsoft ML Buildings, ODbL).';
 // Real buildings (docs/REAL_BUILDINGS.md): use, year built, floors, roof forms and height steps.
-export const RECORD_CREDIT = 'Building types, years, roofs and shapes: Miami-Dade County property records and 3D building model (public records, provided as is). House shapes: U.S. Geological Survey lidar (public domain).';
+export const RECORD_CREDIT = 'Building types, years, roofs and shapes: Miami-Dade County property records and 3D building model (public records, provided as is).';
 export const PRIVACY_PAGE = 'privacy.html';
 
 export function fillAbout(doc, parent, opts = {}) {

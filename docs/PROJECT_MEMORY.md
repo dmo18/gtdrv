@@ -115,9 +115,6 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   (`src/world/sbsteps.gen.js`), `src/world/sbmatch.js` hand-matches Ocean Drive fronts, each row from
   Commons photos (`docs/REAL_BUILDINGS_PHOTOS.md`; rows from memory proved wrong) with a roof `deck` height;
   `compare.mjs` lays photo beside game. Photos are references only, never committed or shipped.
-- [decision] D 2026-12-25: buildings are made accurate by a free script, not by hand matching, with the entire map as
-  the goal. Houses: `scripts/real-buildings/lidar_homes.py` fits the USGS laser scan (public domain, covers the whole
-  map) into `src/world/homes.gen.js`; `world/homes.js` + `render/homemesh.js` draw them. Extend this method.
 - [fact] Region files sit at their 1,050,000 byte limit (`miami-beach.json` about 1.8 KB spare): new
   per-building data goes in `r` or a generated module, never as new keys or `parts` in the map file.
 - [decision] No Google Street View, 3D tiles or unlicensed photos as data or as a source to copy from.
