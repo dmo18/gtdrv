@@ -7,6 +7,7 @@ import { hudPlace } from './world/maps.js';
 import { createCollisionWorld } from './world/collision.js';
 import { buildCityMesh } from './render/citymesh.js';
 import { buildRealCity } from './render/realcity.js';
+import { tileFetch } from './render/tilefetch.js';
 import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
@@ -259,7 +260,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // A real map: the far level and the whole map's collision here, then only
   // the street tiles the first view stands on, one stage each (the rest
   // stream in round the camera, behind the title on a phone).
-  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), treeBatch: renderer.extensions.has('WEBGL_multi_draw'), startNear: -1, now: workNow }) : buildCityMesh(city, collision);
+  const cityMesh = city.landGrid ? buildRealCity(city, collision, { ...(textures ? { textures } : {}), treeBatch: renderer.extensions.has('WEBGL_multi_draw'), startNear: -1, now: workNow, tileFetch: fixedWork ? null : tileFetch() }) : buildCityMesh(city, collision);
   const stream0 = cityMesh.userData.stream;
   if (stream0) {
     // The tiles the first view sees close: round the title shot's camera
