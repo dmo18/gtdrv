@@ -183,6 +183,9 @@ function chosenMap() {
 
 // Test runs (scripts/seen.mjs): draw-time work counted, not timed (game.js fixedWork).
 const FIXED_WORK = new URLSearchParams(location.search).has('fixedwork');
+// ?tileworker=off: every street tile filled on the page (the picture captures:
+// what a worker has delivered by a given draw follows the runner's speed).
+const NO_TILE_WORKER = FIXED_WORK || new URLSearchParams(location.search).get('tileworker') === 'off';
 async function loadCity(gate) {
   migrateStoredMap();
   const id = chosenMap();
@@ -190,7 +193,7 @@ async function loadCity(gate) {
   try {
     // The street tiles' worker gets the same data and builds its own city
     // meanwhile (render/tilefetch.js); never in a fixed-work test run.
-    return await loadMapCity(id, gate, FIXED_WORK ? null : (mid, data, net) => startTileWorker(mid, data, net, startDevice()));
+    return await loadMapCity(id, gate, NO_TILE_WORKER ? null : (mid, data, net) => startTileWorker(mid, data, net, startDevice()));
   } catch (err) {
     // A device that cannot build the real map still gets the game: the island.
     console.error('Miami map failed, using the classic island', err);
