@@ -440,7 +440,9 @@ export async function run(h) {
 
     // 4. Getaway.
     const get = def('getaway');
-    if (wants('getaway')) await carAt(get.start.x, get.start.z, get.start.heading);
+    // --nudge=0.5: the car starts that many meters aside. The run must end well from any of them.
+    const nudge = +((process.argv.find((a) => a.startsWith('--nudge=')) || '').slice(8)) || 0;
+    if (wants('getaway')) await carAt(get.start.x + nudge, get.start.z, get.start.heading);
     await playJob('getaway', async () => {
       await h.steps(60, 6);
       const safe = get.stages[0];
@@ -449,7 +451,7 @@ export async function run(h) {
       let seen = 0;
       const cut = until(ahead(route, get.start.x, get.start.z), safe.x, safe.z);
       for (let i = 0; i < cut.length && (await info()).active; i += 15) {
-        await h.drive(cut.slice(i, i + 15), 36);
+        await h.drive(cut.slice(i, i + 15), 36, { around: true });
         const s = await info();
         numbers.getawayHeatMax = Math.max(numbers.getawayHeatMax || 0, s.heat);
         if (!seen && s.heat > 0) { seen = 1; await h.shot('getaway-chase-hud'); }
@@ -457,15 +459,46 @@ export async function run(h) {
       const s = await info();
       numbers.getawayHeatAtSafeHouse = s.heat;
       numbers.getawaySecondsLeftAtSafeHouse = s.active ? Math.round(s.active.left) : 0;
-      // Stars still up at the safe house: laps of the blocks to the west until they are lost, then back.
-      const m8 = J('Meridian Avenue', '8th Street');
-      const lap = laneRoute(drivePath(city, e7, m8).concat(drivePath(city, m8, e8).slice(1), [e7]));
-      numbers.getawayLaps = 0;
-      for (let i = 0; i < 4; i++) {
+      // Stars still up at the safe house: away from the police street by street, as a player does with
+      // the map, until they are lost, then back. At each corner the street that keeps the nearest
+      // police car farthest off and out of sight; never back the way it came, nor far from home.
+      numbers.getawayStreets = 0;
+      const next = (at, from) => city.edges
+        .filter((e) => !e.ped && !e.bridge && (e.a === at || (e.b === at && !e.oneway)) && (e.a === at ? e.b : e.a) !== from)
+        .map((e) => (e.a === at ? e.b : e.a))
+        .filter((n) => Math.hypot(city.nodes[n].x - safe.x, city.nodes[n].z - safe.z) < 300 && city.edges.some((e) => !e.ped && !e.bridge && ((e.a === n && e.b !== at) || (e.b === n && !e.oneway && e.a !== at))));
+      let from = e8, at = e7;
+      const head = ahead(laneRoute([e8, e7]), safe.x, safe.z);
+      if (s.active) await h.drive(head, 36, { around: true });
+      for (let i = 0; i < 60; i++) {
         const now = await info();
-        if (!now.active || now.heat === 0 || now.active.left < 30) break;
-        numbers.getawayLaps++;
-        for (let k = 0; k < lap.length && (await info()).active; k += 15) await h.drive(lap.slice(k, k + 15), 36);
+        if (!now.active) break;
+        const home = drivePath(city, at, e8);
+        if (now.heat === 0 && home[1] !== from) {
+          await h.drive(until(laneRoute(home.concat(at === e8 ? [e7] : e7)), safe.x, safe.z), 38, { around: true });
+          // The last meters, round whatever stands in front of the house.
+          if ((await info()).active) await h.drive([{ x: safe.x, z: safe.z }], 14, { around: true });
+          from = e8; at = e7;
+          const there = await info();
+          if (!there.active || there.heat === 0) break;
+          await h.drive(ahead(laneRoute([e8, e7]), safe.x, safe.z), 36, { around: true }); // wanted again: off once more
+          continue;
+        }
+        const ways = next(at, from);
+        if (!ways.length) break;
+        const pick = await g((q) => {
+          const w = window.__rw, cops = w.vehicles.filter((v) => !v.removed && v.spec && v.spec.police);
+          let best = 0, bs = -1e9;
+          q.forEach(([x, z, mx, mz], k) => {
+            let sc = 1e9;
+            for (const c of cops) sc = Math.min(sc, Math.hypot(c.x - x, c.z - z), Math.hypot(c.x - mx, c.z - mz) + 20) - (w.collision.lineClear(c.x, c.z, x, z) && Math.hypot(c.x - x, c.z - z) < 100 ? 40 : 0);
+            if (sc > bs) { bs = sc; best = k; }
+          });
+          return best;
+        }, ways.map((n) => [city.nodes[n].x, city.nodes[n].z, (city.nodes[n].x + city.nodes[at].x) / 2, (city.nodes[n].z + city.nodes[at].z) / 2]));
+        numbers.getawayStreets++;
+        await h.drive(laneRoute([at, ways[pick]]), 55, { around: true });
+        from = at; at = ways[pick];
       }
       if ((await info()).active) await stopAt(safe.x, safe.z, 18, 5);
       // In the ring: the job ends the step the stars are gone, or the clock runs out.
