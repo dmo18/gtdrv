@@ -8,6 +8,9 @@ Verify everything below against GitHub before acting on it.
 **Last updated:** 2026-12-25 03:20 UTC, release record 0.58.87 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
+**Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
+branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
+
 ## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
   agent, every thread, every handoff.
@@ -71,6 +74,18 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   promo words never do; it reads `?code=`, this branch reads `?go=`. Only `src/game.js` is shared.
 - For the integration owner: not released. Android: a link opens the web game, not the app (no app
   link is declared); in the app a friend types the code. [open] app links need a verified domain.
+
+## Promo codes and the developer code (thread "Add promo codes for free rewards", 2026-12-25)
+- Branch `claude/project-thread-0sfz05`, PR 381. Owns `src/core/promo.js`, `src/systems/codes.js`,
+  `scripts/promo-code.mjs`, `test/promo.test.js`, and the code box in `src/ui/title.js` (`addCodeBox`).
+  Small edits in `src/ui/menu.js` (About options, CSS), `src/core/save.js` (`promo`), `src/game.js` (two lines).
+- D 2026-12-25 04:22 UTC: keep the two starter promo codes (answer A), and put the box in About behind
+  five taps on the version line (no Codes row in the pause hub, so the hub picture is unchanged).
+- The spots thread (PR 379, `claude/project-thread-g46hxf`) supplies `game.spots.tryCode`; the box calls it first.
+- Code words are never in the repo: D has the two starter promo words and the developer code in the thread.
+  A new promo: D names the word and the gift, `node scripts/promo-code.mjs` makes the row, next release ships it.
+- Checked: lint, test:ci, smoke, the box driven at 915x412. Not checked on a phone.
+  Owner communication rule applies.
 
 ## Tuning screen: brand restyle, turn and zoom, hold to rev (thread "Compare garage UI to car tuner", 2026-12-21)
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,

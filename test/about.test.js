@@ -32,7 +32,8 @@ test('privacy page shows the public contact email', () => {
 
 // ---- the hidden full reset ----
 import { isGameKey, wipeGameData, requestFullReset, applyPendingReset, RESET_FLAG } from '../src/core/reset.js';
-import { RESET_TAPS } from '../src/ui/title.js';
+import { DEV_KEY } from '../src/core/devtools.js';
+import { CODE_TAPS } from '../src/ui/title.js';
 
 function memStore(init = {}) {
   const m = new Map(Object.entries(init));
@@ -88,16 +89,57 @@ const byRole = (root, role) => {
   return null;
 };
 
-test('the reset is hidden until the version line is tapped, then asks before erasing', () => {
+test('five taps on the version line show the code box; the reset stays hidden until the developer code, and asks before erasing', () => {
   const doc = domDoc();
-  const root = doc.createElement('div');
+  let root = doc.createElement('div');
   let resets = 0;
-  fillAbout(doc, root, { version: '1.0.0', onReset: () => resets++ });
+  const mem = new Map();
+  const storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
+  fillAbout(doc, root, { version: '1.0.0', storage, onReset: () => resets++ });
   assert.equal(byRole(root, 'about-reset'), null);
   const ver = byRole(root, 'about-version');
-  for (let i = 1; i < RESET_TAPS; i++) ver.click();
-  assert.equal(byRole(root, 'about-reset'), null);
+  for (let i = 1; i < CODE_TAPS; i++) ver.click();
+  assert.equal(byRole(root, 'about-code-h'), null);
   ver.click();
+  assert.ok(byRole(root, 'about-code-h'), 'the fifth tap shows the code box');
+  for (let i = 0; i < 12; i++) ver.click();
+  assert.equal(root.children.filter((c) => c.dataset.role === 'about-code-row').length, 1, 'more taps add no second box');
+  assert.equal(byRole(root, 'about-reset'), null);
+  assert.equal(storage.getItem(DEV_KEY), null, 'the taps alone never open the developer tools');
+  // On the title (no game) a promo code is sent to the pause menu and a wrong code opens nothing.
+  const row = byRole(root, 'about-code-row');
+  const box = row.children.find((c) => c.dataset.role === 'about-code-in');
+  const redeem = row.children.find((c) => c.dataset.role === 'about-code-redeem');
+  box.value = 'SOMEPROMO';
+  redeem.click();
+  assert.match(byRole(root, 'about-code-msg').textContent, /^Start playing first/);
+  assert.equal(byRole(root, 'about-reset'), null);
+  // With a game, the box hands the text to game.codes; the developer code shows the developer section at once.
+  root = doc.createElement('div');
+  const seen = [];
+  const codes = { enter(text) { seen.push(text); if (text === 'DEV') { storage.setItem(DEV_KEY, '1'); return { ok: true, kind: 'dev', message: 'on' }; } return { ok: true, kind: 'promo', message: 'Gift: +5 points.' }; } };
+  const codeState = { open: false, last: null };
+  const done = [];
+  fillAbout(doc, root, { version: '1.0.0', storage, codes, codeState, onCode: (r) => done.push(r.kind), onReset: () => resets++ });
+  assert.equal(byRole(root, 'about-code-h'), null, 'hidden again on a new visit until the taps');
+  for (let i = 0; i < CODE_TAPS; i++) byRole(root, 'about-version').click();
+  const row2 = byRole(root, 'about-code-row');
+  const box2 = row2.children.find((c) => c.dataset.role === 'about-code-in');
+  const redeem2 = row2.children.find((c) => c.dataset.role === 'about-code-redeem');
+  box2.value = 'GIFT';
+  redeem2.click();
+  assert.equal(byRole(root, 'about-code-msg').textContent, 'Gift: +5 points.');
+  assert.equal(box2.value, '');
+  assert.equal(byRole(root, 'about-reset'), null);
+  box2.value = 'DEV';
+  redeem2.click();
+  assert.deepEqual(seen, ['GIFT', 'DEV']);
+  assert.deepEqual(done, ['promo', 'dev']);
+  assert.ok(byRole(root, 'about-dev-h'));
+  // A redraw of the same About keeps the box open with its last answer.
+  const again = doc.createElement('div');
+  fillAbout(doc, again, { version: '1.0.0', storage, codes, codeState });
+  assert.equal(byRole(again, 'about-code-msg').textContent, 'on');
   byRole(root, 'about-reset').click();
   assert.equal(resets, 0);
   byRole(root, 'about-reset-cancel').click();
@@ -105,6 +147,5 @@ test('the reset is hidden until the version line is tapped, then asks before era
   byRole(root, 'about-reset').click();
   byRole(root, 'about-reset-confirm').click();
   assert.equal(resets, 1);
-  ver.click(); // more taps add no second reset section
   assert.equal(root.children.filter((c) => c.dataset.role === 'about-reset-row').length, 1);
 });
