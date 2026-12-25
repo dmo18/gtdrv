@@ -28,6 +28,8 @@ merged/published, emulated/physical, implemented/verified.
   or photographed assets with a verified license, GitHub Actions), not from
   spending AI tokens hand-tuning shaders or regenerating by eye. Hand-drawn
   procedural clouds were rejected twice as "choppy and fake" (PR 393).
+- [decision, D 2026-12-25] The sky is real photographed CC0 panoramas
+  (`public/sky/`, `scripts/cc0/sky.py`, `src/core/skyphotos.js`), not drawn clouds.
 - [decision] South Beach is the only launch region; unfinished regions stay in
   the code but are unreachable in normal play. No separate starter map, no
   mandatory tutorial or registration; first drive within 30 s, with no visible

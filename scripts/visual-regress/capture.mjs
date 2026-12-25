@@ -83,7 +83,9 @@ async function settle(page, what, failures) {
   let last = null, same = 0;
   while (Date.now() - t0 < SETTLE_MS) {
     const f = await page.evaluate(() => window.__vr.footprint());
-    same = f === last ? same + 1 : 0;
+    // The sky pictures load on their own: not quiet while one is on its way.
+    const sky = await page.evaluate(() => { const d = window.__rw && window.__rw.daynight; return d && d.skyPending ? d.skyPending() : 0; });
+    same = f === last && sky === 0 ? same + 1 : 0;
     last = f;
     if (same >= QUIET_POLLS) return Date.now() - t0;
     await page.waitForTimeout(1000);

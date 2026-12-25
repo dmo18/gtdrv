@@ -44,10 +44,17 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   (fog 3 to 9 h only, downpours mostly 13 to 19 h), spell lengths per weather (`SPELL_H`),
   wandering fair-weather cover (`game.weather.cover`), 45 s transitions.
 - 19:36 UTC: D rejected the procedural clouds ("too choppy and too fake") and set two
-  rules (PROJECT_MEMORY section 2). Proof made: the CC0 photo sky `DaySkyHDRI069A`
-  (ambientCG, 4K tonemapped JPG, upper half, 185 KB) shown on the dome reads as filmed
-  (`/mnt/project-files/sky-fix/real-photo-sky-proof.jpg`). Prototype only (uniforms
-  `uPhoto`, `uPhotoOn` in `DOME_FS`, not committed). Waiting on D's choice of method.
+  rules (PROJECT_MEMORY section 2). 20:22 UTC: D chose "Real photographed skies".
+- Built: 9 CC0 sky photos (ambientCG, sky-only B variants) in `public/sky/` (852 KB, made by
+  `scripts/cc0/sky.py`, see `docs/CC0_ASSETS.md`); `src/core/skyphotos.js` (hours, blends,
+  tints, turn so the photo's sun stands at the game sun, 8 deg per hour drift);
+  `DOME_FS` shows them above the haze (`uPhA/B/O/S`), haze takes the photo's horizon color,
+  stars off under a photo, 2048 px on Low, drawn sky stays as the fallback until loaded
+  and in node. Captures wait on `daynight.skyPending()`. Review sheet:
+  `/mnt/project-files/sky-fix/real-sky-all-day.jpg`. Awaiting D's look; not published.
+- Known limits: clouds do not form or dissolve (a slow turn and cross-fades only); the
+  rainbow, lightning flash and moon are added over the photo; reflections on cars still
+  use the drawn sky map (`graphics.js` SKY_FS).
 - Open: every scene with sky differs from its visual baseline on purpose, so the
   baselines need a `mode: propose` run and D's look at the before and after sheet.
   Not published; the integration owner sets the version.

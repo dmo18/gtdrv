@@ -22,6 +22,7 @@ import { tierFor, tierName, TIERS } from '../core/tiers.js';
 import { CITY_U } from '../render/citypatch.js';
 import { setHazeGlow } from '../render/hazeglow.js';
 import { buildCloudField, CLOUD_FIELD_SIZE } from '../render/cloudfield.js';
+import { SKY_PHOTOS, SKY_WEATHER, skyPhotoMix, skyPhotoTurn } from '../core/skyphotos.js';
 
 // ---- keyframes --------------------------------------------------------------
 // sky = zenith, horizon = sky just above the horizon, fog = fog color
@@ -241,6 +242,18 @@ uniform float uShade; // 1: cumulus lit from the sun's side (Normal, High)
 uniform vec4 uStorm; // x storm deck, y lightning flash, z rainbow (the clear-up), w unused
 uniform vec3 uBoltDir; // toward the last lightning strike
 uniform sampler2D uField; // render/cloudfield.js: r cumulus, g edge detail, b cirrus
+// The photographed skies (core/skyphotos.js): the hour's picture, the next
+// one, the overcast one and the storm one. uPh: x on, y share of the next,
+// z overcast, w storm. uPhRot: turns. uPhGain: brightness.
+uniform sampler2D uPhA;
+uniform sampler2D uPhB;
+uniform sampler2D uPhO;
+uniform sampler2D uPhS;
+uniform vec4 uPh;
+uniform vec4 uPhRot;
+uniform vec4 uPhGain;
+uniform vec3 uPhTintA;
+uniform vec3 uPhTintB;
 varying vec3 vDir;
 float rwHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -289,7 +302,7 @@ void main() {
   // lumpy edges (the detail channel eats them), bright sunward sides and
   // blue-gray bellies; Normal and High take one more sample a step
   // toward the sun to shade the side away from it.
-  if (y > 0.004 && uCloud.x > 0.01) {
+  if (y > 0.004 && uCloud.x > 0.01 && uPh.x < 0.5) {
     float night = uCloud.w;
     float clear = 1.0 - uCloud.z;
     float warm = clamp(uAway * (0.35 + 0.65 * face), 0.0, 1.0);
@@ -370,6 +383,7 @@ void main() {
     col = mix(col, clH, a2 * (1.0 - a1));
     col = mix(col, cl, a1 * (0.92 + 0.08 * uCloud.y));
   }
+  vec3 plain = col;
   // The flash lights the whole sky a moment, most toward the bolt.
   col += vec3(0.5, 0.56, 0.8) * uStorm.y * (0.06 + 0.45 * pow(max(dot(d, uBoltDir), 0.0), 4.0)) * smoothstep(-0.05, 0.05, y);
   // The clear-up's rainbow: 40 to 42 degrees from the point opposite the
@@ -390,9 +404,24 @@ void main() {
   float m = dot(d, uMoonDir);
   // Moon: a disc with a soft halo and faint mottling.
   col += vec3(0.75, 0.8, 0.9) * uMoon * (smoothstep(0.99955, 0.9998, m) * (0.9 + 0.1 * rwNoise(d.xz * 400.0)) + pow(max(m, 0.0), 220.0) * 0.1 + pow(max(m, 0.0), 24.0) * 0.03);
+  vec3 fx = col - plain;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // The photographed sky: a real picture of the sky at this hour, as it
+  // was taken (no tone mapping), over everything above the horizon haze.
+  // The lightning, the rainbow and the moon show on top of it.
+  if (uPh.x > 0.5 && y > 0.0) {
+    float el = asin(clamp(y, 0.0, 1.0)) * 0.63662;
+    float az = atan(d.z, d.x) * 0.159155;
+    float v = clamp(el, 0.004, 0.998);
+    vec3 ph = texture2D(uPhA, vec2(az + uPhRot.x, v)).rgb * uPhTintA;
+    if (uPh.y > 0.003) ph = mix(ph, texture2D(uPhB, vec2(az + uPhRot.y, v)).rgb * uPhTintB, uPh.y);
+    if (uPh.z > 0.003) ph = mix(ph, texture2D(uPhO, vec2(az + uPhRot.z, v)).rgb * uPhGain.z, uPh.z);
+    if (uPh.w > 0.003) ph = mix(ph, texture2D(uPhS, vec2(az + uPhRot.w, v)).rgb * uPhGain.w, uPh.w);
+    ph += fx * 0.8;
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, ph, smoothstep(0.0, 0.045, el) * (1.0 - uCloud.z));
+  }
   // Tiny dither so the gradient does not band.
   float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   gl_FragColor.rgb += (n - 0.5) / 255.0;
@@ -811,6 +840,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   const crng = createRng(seed + 1543);
   let coverTarget = 0.4;
   const ODDS = [0, 0, 0, 0];
+  const PHOTO = { map: new Map(), pending: 0, on: false, frame: 0, mix: { a: 0, b: 0, t: 0 }, tB: 0, tO: 0, tS: 0, sky: {}, wt: [1, 1, 1] };
   // Lightning: its own seeded stream, so the weather's walk is unchanged.
   const lrng = createRng(seed + 977);
   const BOLT = { t: 99, next: 4, az: 0, dist: 500, seed: 0, n: 0, shaped: -1 };
@@ -915,6 +945,12 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         uDrift: { value: new THREE.Vector4() },
         uShade: { value: 1 },
         uField: { value: cloudFieldTexture() },
+        uPhA: { value: null }, uPhB: { value: null }, uPhO: { value: null }, uPhS: { value: null },
+        uPh: { value: new THREE.Vector4() },
+        uPhRot: { value: new THREE.Vector4() },
+        uPhGain: { value: new THREE.Vector4(1, 1, 1, 1) },
+        uPhTintA: { value: new THREE.Vector3(1, 1, 1) },
+        uPhTintB: { value: new THREE.Vector3(1, 1, 1) },
         uStorm: { value: new THREE.Vector4() },
         uBoltDir: { value: new THREE.Vector3(1, 0.2, 0) },
       },
@@ -1336,6 +1372,96 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     return c.setHex(hex, THREE.SRGBColorSpace);
   }
 
+  // ---- photographed skies ----
+  // Pictures load on demand (same origin, cached by the service worker)
+  // and decode off the main thread; until the hour's picture is in, the
+  // drawn sky shows. Low keeps them at 2048 px. Two hour pictures and the
+  // weather pictures in use stay loaded; the rest are released.
+  function loadPhoto(name) {
+    const e = { tex: null, name };
+    PHOTO.map.set(name, e);
+    if (typeof Image === 'undefined' || typeof document === 'undefined' || game.skyPhotos === false) return e;
+    PHOTO.pending++;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = 'sky/' + name + '.jpg';
+    const done = () => {
+      PHOTO.pending--;
+      if (PHOTO.map.get(name) !== e || !img.width) return;
+      let src = img;
+      const low = game.quality !== undefined && +game.quality < 1;
+      if (low && img.width > 2048) {
+        src = document.createElement('canvas');
+        src.width = 2048; src.height = Math.round((img.height * 2048) / img.width);
+        src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
+      }
+      const t = new THREE.Texture(src);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      t.minFilter = t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = false;
+      t.needsUpdate = true;
+      e.tex = t;
+    };
+    (img.decode ? img.decode() : Promise.reject()).then(done, () => {
+      img.onload = done;
+      img.onerror = () => { PHOTO.pending--; };
+      if (img.complete) done();
+    });
+    return e;
+  }
+  function photoTex(name) {
+    const e = PHOTO.map.get(name) || loadPhoto(name);
+    e.used = PHOTO.frame;
+    return e.tex;
+  }
+  // Every frame: which pictures show, their shares, turns and brightness.
+  function updatePhotos() {
+    const U = V.domeU, P = PHOTO;
+    P.frame++;
+    const hour = Number.isFinite(game.clock) ? game.clock : 12;
+    skyPhotoMix(hour, P.mix);
+    const A = SKY_PHOTOS[P.mix.a], B = SKY_PHOTOS[P.mix.b];
+    const ta = photoTex(A.name), tb = photoTex(B.name);
+    const ov = W.overcast * (1 - 0.9 * W.rain), rn = smoothstep(0.05, 0.8, W.rain);
+    const to = ov > 0.003 || P.map.has(SKY_WEATHER.overcast.name) ? photoTex(SKY_WEATHER.overcast.name) : null;
+    const ts = rn > 0.003 || P.map.has(SKY_WEATHER.rain.name) ? photoTex(SKY_WEATHER.rain.name) : null;
+    const on = !!ta;
+    if (on !== P.on) { P.on = on; forceApply = true; }
+    U.uPhA.value = ta; U.uPhB.value = tb || ta; U.uPhO.value = to || ta; U.uPhS.value = ts || ta;
+    P.tB = tb ? P.mix.t : 0; P.tO = to ? ov : 0; P.tS = ts ? rn : 0;
+    U.uPh.value.set(on ? 1 : 0, P.tB, P.tO, P.tS);
+    skyAt(hour, P.sky);
+    const az = Math.atan2(P.sky.sunZ, P.sky.sunX);
+    const drift = hour * 14 / 360;
+    U.uPhRot.value.set(skyPhotoTurn(P.mix.a, hour, az), skyPhotoTurn(P.mix.b, hour, az), drift, drift * 0.7 + 0.3);
+    const wg = 1 - 0.86 * P.sky.night;
+    U.uPhGain.value.set(1, 1, wg, wg * SKY_WEATHER.rain.gain);
+    U.uPhTintA.value.set(A.tint[0], A.tint[1], A.tint[2]);
+    U.uPhTintB.value.set(B.tint[0], B.tint[1], B.tint[2]);
+    // Release pictures not asked for in the last few seconds.
+    if (P.frame % 240 === 0) {
+      for (const e of P.map.values()) {
+        if (P.frame - e.used > 600 && e.tex) { e.tex.dispose(); P.map.delete(e.name); }
+      }
+    }
+  }
+  // The shown sky's color just above the horizon (linear), into `c`.
+  function photoHorizon(c) {
+    const P = PHOTO, A = SKY_PHOTOS[P.mix.a], B = SKY_PHOTOS[P.mix.b];
+    const wg = 1 - 0.86 * (P.sky.night || 0);
+    let r = 0, g = 0, b = 0;
+    const add = (h, t, w) => { r += (h[0] / 255) * t[0] * w; g += (h[1] / 255) * t[1] * w; b += (h[2] / 255) * t[2] * w; };
+    const rest = (1 - P.tO) * (1 - P.tS);
+    add(A.horizon, A.tint, (1 - P.tB) * rest);
+    add(B.horizon, B.tint, P.tB * rest);
+    P.wt[0] = P.wt[1] = P.wt[2] = wg;
+    add(SKY_WEATHER.overcast.horizon, P.wt, P.tO * (1 - P.tS));
+    P.wt[0] = P.wt[1] = P.wt[2] = wg * SKY_WEATHER.rain.gain;
+    add(SKY_WEATHER.rain.horizon, P.wt, P.tS);
+    return c.setRGB(r, g, b, THREE.SRGBColorSpace);
+  }
+
   // Sky, fog, lights and material tints: only when something moved.
   function applySky() {
     const ov = W.overcast, rn = W.rain, fg = W.fog, fl = W.flash;
@@ -1385,6 +1511,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     fogC.r += U.uCity.value.r * 0.7;
     fogC.g += U.uCity.value.g * 0.7;
     fogC.b += U.uCity.value.b * 0.7;
+    // Under a photographed sky the haze takes the picture's own horizon
+    // color, so the far city and sea sink into the sky that is shown.
+    if (PHOTO.on) {
+      photoHorizon(V.c1);
+      fogC.lerp(V.c1, 0.75 * (1 - fg));
+      U.uFog.value.copy(fogC);
+    }
 
     if (scene.fog) {
       scene.fog.color.copy(fogC);
@@ -1470,7 +1603,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     K.version++;
 
     // Stars only once the sky is dark: none in a pink dusk sky (0.13.5).
-    const starA = smoothstep(0.45, 0.95, night) * clearSky;
+    // The night picture has its own stars.
+    const starA = PHOTO.on ? 0 : smoothstep(0.45, 0.95, night) * clearSky;
     V.stars.material.opacity = starA;
     want(0, starA > 0.02);
 
@@ -2001,6 +2135,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     render(alpha, dt) {
       if (!V) return;
       const cam = game.camera || null;
+      updatePhotos();
       applySky();
       // The Low tier keeps the cheaper flat-lit cumulus (one noise field less).
       V.domeU.uShade.value = game.quality === undefined || +game.quality >= 1 ? 1 : 0;
@@ -2088,6 +2223,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     },
     get weather() {
       return W.name;
+    },
+    // Sky pictures still loading (captures wait for 0).
+    skyPending() {
+      return PHOTO.pending;
     },
     // Current sky colors and light state, refreshed whenever they change
     // (version counts the changes). Colors are linear.
