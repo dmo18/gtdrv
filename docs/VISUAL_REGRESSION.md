@@ -96,6 +96,10 @@ A scene **fails** past `share`, `region` (largest connected region, px) or
 **ambiguous**: listed under "For Claude or Codex to interpret" without failing.
 A scene with no baseline is **new** (listed, not failed).
 
+The capture page opens with `?tileworker=off`: street tiles are filled on the
+page, because what the tile worker has delivered by a given draw follows the
+runner's speed. Worker tiles equal page tiles (`test/tilefill.test.js`).
+
 ## Tolerances (evidence)
 Per area in `scenes.mjs` `TOLERANCE`. Measured on two captures of the same
 build (`--self-baseline`, the determinism check), locally (SwiftShader,

@@ -120,7 +120,10 @@ async function captureTier(browser, base, tier, failures) {
     });
   });
   const t0 = Date.now();
-  await page.goto(base + '/?autostart');
+  // tileworker=off: the street tiles filled on the page. What the worker has
+  // delivered by a given draw follows the runner's speed, and the pictures
+  // must not (worker tiles equal page tiles: test/tilefill.test.js).
+  await page.goto(base + '/?autostart&tileworker=off');
   await page.waitForFunction(() => window.__lab && window.__lab.ready() && window.__vr, null, { timeout: 300000 });
   await page.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 300000 });
   // No CSS motion or caret: a screenshot never lands mid-transition.
