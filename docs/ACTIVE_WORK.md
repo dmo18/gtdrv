@@ -33,8 +33,12 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Fix: the flight collides the whole body with vehicle.js `collideStatic` (exported; `bodyPush` new), keeps the
   bounce and the spin (`air.wy`), tumbles, one `vehicleImpact` and one hit of damage; `stepVehicle` skips static
   collision while `v.air.on`. A crashed jump that lands on its wheels keeps its speed ("Crashed: no points").
-- Checked: lint, unit tests, smoke. Not seen by anyone on a phone. No version change. Not changed: crashes
-  on the ground (they already bounce and spin, `contact()`).
+- Second part (D 03:38 UTC: a "locked" car is invincible and wrecks yours): the cars drawn in the parking lanes
+  and lot bays were wall shapes with no vehicle. Their shapes now carry `CAR_BRK` (collision.js); a vehicle that
+  meets one above 2 m/s gets a real car there (`systems/parked.js` shoveStatic through `collision.setCarBreak`),
+  which collideVehicles throws. At most 24 such places at once, given back 220 m away; the real cars are removed
+  far behind out of sight. Tests: `test/shove-static.test.js`. Not changed: car on car damage shares.
+- Checked: lint, unit tests, smoke. Not seen by anyone on a phone. No version change.
 
 ## Resume after Android remakes the screen (thread "Resume game after Android screen restart", 2026-12-23 19:00 UTC)
 - Branch `claude/project-thread-iawc9r`, D said yes 2026-12-23 18:21 UTC. New `src/core/resumenote.js`,
