@@ -59,6 +59,14 @@ const SPOTS = {
   '41st-street-drive-89': [4600.2, -3755.6, 2.796, 2.2, 60],
   '41st-street-drive-91': [4562.9, -3736.2, 2.727, 2.2, 60],
   // A real public parking lot, from the street beside it (37th Street and Alton Road).
+  // Where the owner flagged the houses (2026-12-25), and two side streets.
+  'homes-alton-20': [4107, -1925, -0.9, 0, 40],
+  'homes-alton-24': [4192, -2289, -1.5, 0, 40],
+  'homes-alton-30': [4208, -2958, -1.35, 0, 40],
+  'homes-prairie': [4560, -3300, 1.57, 0, 40],
+  'homes-w-37': [4300, -3380, 3.0, 5, 30],
+  'homes-side-29': [4120, -2860, -2.2, 6, 34],
+  'homes-air-alton': [4150, -2660, W, 34, 60],
   '37th-street-lot': [4505, -3500, -2.5, 3, 30],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
