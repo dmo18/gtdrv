@@ -471,7 +471,7 @@ test('nativeCloud: only in an app that has a Play Games id, and errors become co
 });
 
 test('the words for a save', () => {
-  assert.equal(saveLine({ points: 1200, score: 34000, cars: 1, medals: 2, km: 8 }), '1,200 points to spend, 34,000 lifetime, 1 car bought, 2 medals, 8 km driven');
+  assert.equal(saveLine({ points: 1200, score: 34000, cars: 1, medals: 2, miles: 5 }), '1,200 points to spend, 34,000 lifetime, 1 car bought, 2 medals, 5 miles driven');
 });
 
 test('a build with a Play Games id must say so where players and Google read it', () => {

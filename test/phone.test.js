@@ -72,8 +72,8 @@ test('phone: the jobs list is the open activities, nearest first', () => {
   assert.equal(list[0].meters, 50);
   assert.equal(jobTypeWord('delivery'), 'Delivery');
   assert.equal(jobTypeWord('nope'), 'Activity');
-  assert.equal(metersText(420), '420 m');
-  assert.equal(metersText(1300), '1.3 km');
+  assert.equal(metersText(120), '394 ft');
+  assert.equal(metersText(1300), '0.8 mi');
   assert.deepEqual(jobList(null, 0, 0), []);
 });
 

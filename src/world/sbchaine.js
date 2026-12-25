@@ -289,7 +289,7 @@ export function e2Stages(L) {
   return out;
 }
 export const e2Line = (rams, need) => 'Ram the smuggler: ' + rams + ' of ' + need;
-export const E2_AWAY = 'It got 200 m ahead';
+export const E2_AWAY = 'It got 650 ft ahead';
 export const E2_GONE = 'It got past 46th';
 
 // ---------------------------------------------------------------- E3 ----
