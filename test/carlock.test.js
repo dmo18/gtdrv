@@ -32,6 +32,8 @@ test('a premium street car is shut until its model is owned', () => {
   assert.equal(streetLocked(car('sports', { driver: {} }), w), true, 'a driven one cannot be jacked either');
   assert.equal(streetLocked(car('sedan'), w), false);
   assert.equal(streetLocked(car('convertible'), w), false);
+  assert.equal(streetLocked({ kind: 'car', spec: VEHICLE_SPECS.sports, parked: true, shoved: true }, w), true, 'a drawn parked car that a ram made real');
+  assert.equal(streetLocked({ kind: 'car', spec: VEHICLE_SPECS.suv, parked: true, shoved: true }, w), false);
   grantOwned(w, 'car-sports');
   assert.equal(streetLocked(car('sports'), w), false);
   assert.equal(streetLocked(car('muscle'), w), true, 'owning one model opens only that model');

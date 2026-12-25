@@ -31,7 +31,8 @@ export const PREMIUM_CARS = Object.keys(PRICES).filter((k) => k.startsWith('car-
  * With no wallet (a test world without a save) nothing is locked.
  */
 export function streetLocked(v, w) {
-  if (!v || v.streetCar !== true || !v.spec || !w) return false;
+  // `shoved`: a drawn parked car that a ram turned into a real one (systems/parked.js shoveStatic).
+  if (!v || (v.streetCar !== true && v.shoved !== true) || !v.spec || !w) return false;
   if (v.kind !== 'car' && v.kind !== 'bike') return false;
   return isPremiumCar(v.spec.id) && !owns(w, carKey(v.spec.id));
 }
