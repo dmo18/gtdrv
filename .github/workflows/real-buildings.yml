@@ -35,12 +35,36 @@ env:
   # USGS 3DEP lidar survey (flown 2024, published 2025, public domain).
   SCAN: FL_MiamiDade_D23
 jobs:
+  # The public laser scan as height grids: about 2 GB of tiles once, then from the cache.
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=real-buildings-grid-${SCAN}-${{ hashFiles('scripts/real-buildings/lidar_fetch.py', 'scripts/real-buildings/lidar_grid.py') }}" >> "$GITHUB_OUTPUT"
+      - id: scan
+        uses: actions/cache@v4
+        with:
+          path: build/real-buildings/grid
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/setup-python@v5
+        if: steps.scan.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.12'
+      - name: Download and grid the laser scan
+        if: steps.scan.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install laspy==2.7.0 lazrs==0.9.0
+          python scripts/real-buildings/lidar_fetch.py --grid --beach
   rebuild:
+    needs: scan
     runs-on: ubuntu-latest
     # 22 review spots (about a minute each) and the photo sheets (about 36 minutes, most of it waiting
     # between photo downloads) no longer fit in 60 minutes: the run of 2026-12-24 was cut off at the sheets.
-    # (110: the laser scan's 27 tiles, about 3 GB, on the first run; later runs reuse their grids.)
-    timeout-minutes: 110
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,19 +99,18 @@ jobs:
           node scripts/real-buildings/apply-shapes.mjs
           node scripts/split-map.mjs
           node scripts/real-buildings/report.mjs | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Laser scan grids (cached)
-        id: scan
-        uses: actions/cache@v4
+      - name: Laser scan grids (from the scan job)
+        uses: actions/cache/restore@v4
         with:
           path: build/real-buildings/grid
-          key: real-buildings-grid-${{ env.SCAN }}-${{ hashFiles('scripts/real-buildings/lidar_fetch.py', 'scripts/real-buildings/lidar_grid.py') }}
-      - name: Download and grid the laser scan
-        if: steps.scan.outputs.cache-hit != 'true'
-        run: python scripts/real-buildings/lidar_fetch.py --grid --beach
+          key: ${{ needs.scan.outputs.key }}
+          fail-on-cache-miss: true
       - name: Fit every house to the scan
         run: |
           node scripts/real-buildings/home-ids.mjs > build/real-buildings/home-ids.json
           python scripts/real-buildings/lidar_homes.py --ids build/real-buildings/home-ids.json --apply | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/real-buildings/home-trim.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          python scripts/real-buildings/lidar_homes.py
       - name: Tool and data tests
         run: node --test test/homes.test.js test/realbuildings.test.js test/mapdata.test.js test/mapheights.test.js
       - name: Street net pack still matches

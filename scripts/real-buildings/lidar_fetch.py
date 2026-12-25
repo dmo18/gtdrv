@@ -7,7 +7,7 @@ Never imported by src/, never run at runtime.
 
 A tile comes in ranges, a few at a time, and is checked for its length.
 --grid turns each into its grids (lidar_grid.py) and deletes it: 4.5 GB of
-tiles become about 0.6 GB. --beach takes only Miami Beach's 20 or so.
+tiles become about 0.6 GB. --beach takes only the 19 with a Miami Beach house.
 """
 import subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -20,8 +20,8 @@ AGENT = {'User-Agent': 'map-build-tool/0.1 (dev tool)'}
 # Every tile the map's data box touches (TNM product list, 2026-12-25).
 TILES = [t for r in ((317550, (0, 1, 2, 4, 5, 6)), (317850, (0, 1, 2, 4, 5, 6)), (318150, (0, 1, 2, 3, 4, 5)), (318450, (0, 1, 2, 3, 4, 5)),
                      (318750, (0, 1, 2, 3, 4, 5)), (319050, (0, 1, 2, 3, 4, 5)), (319350, (0, 1, 2, 3, 4))) for t in (r[0] + k for k in r[1])]
-# Those with a building the records cover (x from 1400).
-BEACH = [t for t in TILES if t % 50 in (2, 3, 4, 5, 6)]
+# Those with a house in the records (x from 1400).
+BEACH = [317554, 317555, 317556, 317854, 317855, 317856, 318153, 318154, 318155, 318453, 318454, 318455, 318753, 318754, 318755, 319053, 319054, 319055, 319354]
 PART = 6_000_000
 
 

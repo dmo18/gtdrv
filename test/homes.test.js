@@ -51,6 +51,29 @@ test('a house stands where its map outline does', () => {
   assert.ok(far <= homes.list.length * 0.002, `${far} houses away from their outline`);
 });
 
+test('no house reaches into a road, over its sidewalk or a roadside parking spot', () => {
+  for (const c of [city, regionCity('miami-beach')]) {
+    for (const H of homesOf(c).list) {
+      if (!H.real) continue;
+      for (const w of H.wings) {
+        for (const s of wingSides(w)) {
+          for (let a = 0; a <= s.L; a += 1) {
+            const u = s.u + s.tu * a + s.nu * 1.3, v = s.v + s.tv * a + s.nv * 1.3;
+            assert.ok(!c.onRoad(H.x + u * H.ca - v * H.sa, H.z + u * H.sa + v * H.ca), `${H.fp} at a road`);
+          }
+        }
+      }
+    }
+    for (const p of c.parkingSpots) {
+      for (const H of homesOf(c).list) {
+        if (Math.abs(H.cx - p.x) > 60 || Math.abs(H.cz - p.z) > 60) continue;
+        const u = (p.x - H.x) * H.ca + (p.z - H.z) * H.sa, v = -(p.x - H.x) * H.sa + (p.z - H.z) * H.ca;
+        for (const w of H.wings) assert.ok(u < w.u0 - 1.2 || u > w.u1 + 1.2 || v < w.v0 - 1.2 || v > w.v1 + 1.2, `${H.fp} on the parking spot ${p.x}, ${p.z}`);
+      }
+    }
+  }
+});
+
 test('the house rule: houses, small low flats and unrecorded ones; never hotels, towers or the mainland', () => {
   assert.ok(isHome({ r: packRecord(USE_HOUSE, 2, 1930) }, 8, 900));
   assert.ok(isHome({ r: packRecord(USE_CONDO, 2, 1940) }, 7, 300));

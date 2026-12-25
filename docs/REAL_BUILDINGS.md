@@ -120,7 +120,7 @@ color photo (`docs/REAL_BUILDINGS_PHOTOS.md`), no names, shape and height stay t
 | 4 | `apply-shapes.mjs` | `shapes.ndjson` | roof digit of `r` in `miami.json`, `src/world/sbsteps.gen.js` |
 | 5 | `scripts/split-map.mjs` | `miami.json` | the region files |
 | 6 | `report.mjs` | the map files, the reports | `build/real-buildings/summary.md` |
-| 7 | `lidar_fetch.py --grid --beach`, `home-ids.mjs`, `lidar_homes.py --apply` | the public laser scan, the house outlines | `src/world/homes.gen.js` ("The laser scan") |
+| 7 | `lidar_fetch.py --grid --beach`, `home-ids.mjs`, `lidar_homes.py --apply`, `home-trim.mjs`, `lidar_homes.py` | the public laser scan, the house outlines | `src/world/homes.gen.js` ("The laser scan") |
 | 8 | `shots.mjs` | the built game | review pictures from 15 fixed spots |
 
 Order matters: step 2 rewrites `r`, step 4 adds the roof to it. `build/` is
@@ -281,7 +281,9 @@ house was a staircase of boxes, its ground floor a blank service wall, with no d
 3. `lidar_homes.py` turns each outline to its main angle and splits it into up to 5 wings, each with the flat, hipped or
    gabled roof that fits the scan best (eave and rise in meters). Leaves over a roof are left out. A house on bare ground in
    the scan is torn down and is not drawn. All 4,630 take about a minute. It refuses to write a poor result.
-4. The game: `src/world/homes.js` (wings, front, garage, what is solid), `src/render/homemesh.js` (one recipe near and far).
+4. `home-trim.mjs` pulls a wing back where the game's road is wider than the real one or a roadside parking spot is there (58
+   houses), as the map build does for its boxes; `lidar_homes.py` without `--ids` then writes the game's copy.
+5. The game: `src/world/homes.js` (wings, front, garage, what is solid), `src/render/homemesh.js` (one recipe near and far).
    The boxes stay in `city.buildings` for lots and parking, so no map fingerprint moves. `clearHomes` opens a fence or hedge
    where a driveway crosses it.
 
