@@ -9,13 +9,14 @@
 //     node scripts/real-buildings/home-trim.mjs
 import fs from 'node:fs';
 import { createMiamiCity } from '../../src/world/miami.js';
+import { REGION_IDS } from '../../src/world/regions.js';
 
 const at = (f) => new URL('../../' + f, import.meta.url);
 const read = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8'));
 const FILE = 'build/real-buildings/homes.json';
 const res = read(FILE);
 const cities = [createMiamiCity(read('src/world/data/miami.json'))];
-for (const id of ['miami-beach', 'south-beach']) cities.push(createMiamiCity(read(`src/world/data/${id}.json`), { region: id }));
+for (const id of REGION_IDS) cities.push(createMiamiCity(read(`src/world/data/${id}.json`), { region: id }));
 const spots = new Map(), CELL = 64, cell = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
 for (const c of cities) for (const s of c.parkingSpots) { const k = cell(s.x, s.z); if (!spots.has(k)) spots.set(k, []); spots.get(k).push(s); }
 

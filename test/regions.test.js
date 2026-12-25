@@ -175,7 +175,7 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // use, floors, year and pitched roof (tag r), and 106 buildings stand in their real height steps (world/sbsteps.gen.js),
 // so buildings, lots and lot grids re-pin here, on the Beach and in the whole box; nodes and edges as before.
 // Was buildings fc0cab8f, lots 2546d791, lotGrid 2843052d (Beach 4ab072e0, 07aab861, b6722361; whole box 4743b8c7, adf28e32, 7da36487).
-const SB_PIN = { nodes: 'ab1c0fdb', edges: '777392a6', buildings: '3d812fc8', lots: '6a83fd6d', lotGrid: '0788eae1' };
+const SB_PIN = { nodes: 'ab1c0fdb', edges: '777392a6', buildings: 'cc978ed5', lots: '71258bec', lotGrid: '4cbb40a7' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -191,10 +191,10 @@ const PINNED = {
   // 0.46.2: open land with no building or mapped parking is grass (lots, lot grids).
   // 2026-12-22: boxes trimmed off strips drawn away from their node line (miami.js trimDrawn) re-pin the buildings
   // of the whole box and Downtown, and South Beach's buildings, lots and lot grid; nodes and edges as before.
-  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '39164dba', lots: 'cf97ad46', lotGrid: 'a8de181a' },
-  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: '0c935900', lots: '3a9deb1f', lotGrid: 'fb8b0a3f' },
+  [WHOLE_BOX]: { nodes: '7ba49ac3', edges: '29285a62', buildings: '44690212', lots: '8d5be530', lotGrid: 'b7add060' },
+  'miami-downtown': { nodes: 'ccda0dd9', edges: 'e8a97cfe', buildings: 'e7aac2f8', lots: 'e7958d50', lotGrid: '67c69fc7' },
   // #120 restores the westbound crossing and joins the Alton fork at West 34th.
-  'miami-beach': { nodes: '312896c1', edges: 'fee5e48e', buildings: '95b3c033', lots: '005f84c7', lotGrid: '089d46fb' },
+  'miami-beach': { nodes: '312896c1', edges: 'fee5e48e', buildings: '207ddf65', lots: 'd9b92e92', lotGrid: '14f98237' },
   'miami-north': { nodes: '4c1fb7ec', edges: '8835aebc', buildings: '6f241a4e', lots: 'c1003244', lotGrid: '98348061' },
   'miami-west': { nodes: 'bd9d82d4', edges: '49255847', buildings: '80cb0eb1', lots: '1f748476', lotGrid: '3bf794e5' },
   'miami-south': { nodes: '507315a3', edges: 'ec3ddb6e', buildings: '568c6269', lots: 'b2380741', lotGrid: '43aba5a4' },

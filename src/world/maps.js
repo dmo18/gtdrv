@@ -72,6 +72,20 @@ async function loadNet(id) {
   return u;
 }
 
+// The laser scan of the mainland's buildings (world/homes.js addScan), once,
+// for the maps that hold a part of it.
+const BEACH_ONLY = ['south-beach', 'miami-beach'];
+let scan = null;
+function loadScan(id) {
+  if (BEACH_ONLY.includes(id)) return null;
+  return scan || (scan = Promise.all([import('./homes.js'), import('./homes-main.gen.js'), import('./lidarshapes-main.gen.js')])
+    .then(([{ addScan }, { HOME_CODES }, { LIDAR_SHAPES, LIDAR_GONE }]) => {
+      const s = { HOME_CODES, LIDAR_SHAPES, LIDAR_GONE };
+      addScan(s, s);
+      return s;
+    }));
+}
+
 // The city of a map id, built from its own data chunk (the data is
 // bundled with the game and fetched from the page's own origin, never
 // from elsewhere): null for the island (createGame generates it), a
@@ -84,9 +98,10 @@ export async function loadMapCity(id, gate = null, tap = null) {
   if (id === 'island') return null;
   const region = regionFor(id);
   if (region) {
-    const [{ createMiamiCity }, data, net] = await Promise.all([import('./miami.js'), loadRegionData(id), loadNet(id), gate]);
+    const [{ createMiamiCity }, data, net, , scanned] = await Promise.all([import('./miami.js'), loadRegionData(id), loadNet(id), gate, loadScan(id)]);
     if (tap) {
-      try { tap(id, data, net); } catch { /* the page builds alone */ }
+      // (A worker builds its own copy of the city: the scan goes with the data.)
+      try { tap(id, scanned ? { ...data, scan: scanned } : data, net); } catch { /* the page builds alone */ }
     }
     const city = lockTravel(id, createMiamiCity(data, { region }));
     if (net) groundOf(city).usePack(net);
@@ -95,7 +110,7 @@ export async function loadMapCity(id, gate = null, tap = null) {
   // The whole box is for tests, benches and a development build only: the
   // production bundle (define __PROD__) never imports its data file.
   if (id === WHOLE_BOX && !(typeof __PROD__ !== 'undefined' && __PROD__)) {
-    const [{ createMiamiCity }, m] = await Promise.all([import('./miami.js'), import('./data/miami.json')]);
+    const [{ createMiamiCity }, m] = await Promise.all([import('./miami.js'), import('./data/miami.json'), loadScan(id)]);
     return createMiamiCity(m.default || m);
   }
   throw new Error('maps: unknown map ' + String(id).slice(0, 40));
