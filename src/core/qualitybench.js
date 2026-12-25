@@ -154,9 +154,22 @@ export function distrustLow(settings, dev) {
 // Lab: 102 s to a title that could not answer a tap): a browser that draws
 // in software has no graphics chip at all (dev.software, softwareRenderer
 // below). It starts on Low; no speed is measured for that.
+// Owner decision 2026-12-25 14:34 UTC ("Weak hardware starts lower"): two
+// more facts lower the start, again without measuring any speed
+// (startCeiling): 2 GB of memory or 2 cores start on Low, 4 GB or 6 cores
+// on Normal, every other device on High. A signal the browser does not
+// give lowers nothing.
+export function startCeiling(dev) {
+  const d = dev && typeof dev === 'object' ? dev : {};
+  if (d.software === true) return LOW;
+  const mem = num(d.memory), cores = num(d.cores);
+  if ((mem && mem <= 2) || (cores && cores <= 2)) return LOW;
+  if ((mem && mem <= 4) || (cores && cores <= 6)) return NORMAL;
+  return HIGH;
+}
 export function bootQuality(settings, dev) {
   const st = settings && typeof settings === 'object' ? settings : {};
-  if (st.qualityChosen !== true) return dev && dev.software === true ? LOW : HIGH;
+  if (st.qualityChosen !== true) return startCeiling(dev);
   return st.quality === LOW || st.quality === NORMAL || st.quality === HIGH ? st.quality : HIGH;
 }
 

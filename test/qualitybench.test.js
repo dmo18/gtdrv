@@ -40,7 +40,8 @@ test('a Low an older benchmark left on a strong phone is not believed; a chosen 
   assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true, qualityChosen: true }, strong), false);
   assert.equal(distrustLow({ quality: LOW, qualityChosen: true }, strong), false);
   assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true }, mid), false);
-  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, mid), HIGH);
+  // (Owner 2026-12-25 14:34 UTC: 4 GB starts on Normal.)
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, mid), NORMAL);
   assert.equal(distrustLow({ quality: NORMAL }, strong), false);
   assert.equal(distrustLow(null, null), false);
 });
@@ -170,17 +171,27 @@ test('bootQuality: the quality a page starts on, before the game is built', asyn
   // left (owner 2026-12-25: "It must no matter what always start on high
   // graphics mode"). Until then a weak phone started on Low, a strong one
   // on Normal, and a benchmark's Low was kept on a mid phone.
-  assert.equal(bootQuality({}, weak), HIGH);
+  // (Owner 2026-12-25 14:34 UTC, "Weak hardware starts lower": 2 GB or 2
+  // cores start on Low, 4 GB or 6 cores on Normal, all others on High.
+  // No speed is measured, and a missing signal lowers nothing.)
+  assert.equal(bootQuality({}, weak), LOW);
+  assert.equal(bootQuality({}, { memory: 8, cores: 2 }), LOW);
+  assert.equal(bootQuality({}, { memory: 4, cores: 8 }), NORMAL);
+  assert.equal(bootQuality({}, { memory: 8, cores: 6 }), NORMAL);
+  assert.equal(bootQuality({}, { memory: 8, cores: 8 }), HIGH);
+  assert.equal(bootQuality({}, { memory: 0, cores: 8 }), HIGH);
+  assert.equal(bootQuality({}, { memory: 8, cores: 0 }), HIGH);
+  assert.equal(bootQuality({}, { memory: 4, cores: 4 }), NORMAL);
   assert.equal(bootQuality({}, strong), HIGH);
   assert.equal(bootQuality(null, null), HIGH);
-  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, { memory: 4, cores: 8, width: 915, height: 412, dpr: 3 }), HIGH);
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, { memory: 4, cores: 8, width: 915, height: 412, dpr: 3 }), NORMAL);
   assert.equal(bootQuality({ quality: NORMAL, qualityBenchmarked: true }, strong), HIGH);
   // The one exception: no graphics chip at all (software WebGL) starts on
   // Low, unless the player picked a level.
   assert.equal(bootQuality({}, { ...strong, software: true }), LOW);
   assert.equal(bootQuality({ quality: HIGH, qualityBenchmarked: true }, { software: true }), LOW);
   assert.equal(bootQuality({ quality: HIGH, qualityChosen: true }, { software: true }), HIGH);
-  assert.equal(bootQuality({}, { ...weak, software: false }), HIGH);
+  assert.equal(bootQuality({}, { ...strong, software: false }), HIGH);
   // A chosen value that is not a tier reads as High.
   assert.equal(bootQuality({ quality: 3, qualityChosen: true }, strong), HIGH);
 });
