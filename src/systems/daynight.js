@@ -21,6 +21,7 @@ import { lampLevel, neonHalos, litFronts, frontHalos, HALO_DIM, lampIsLed, LAMP_
 import { tierFor, tierName, TIERS } from '../core/tiers.js';
 import { CITY_U } from '../render/citypatch.js';
 import { setHazeGlow } from '../render/hazeglow.js';
+import { buildCloudField, CLOUD_FIELD_SIZE } from '../render/cloudfield.js';
 
 // ---- keyframes --------------------------------------------------------------
 // sky = zenith, horizon = sky just above the horizon, fog = fog color
@@ -177,6 +178,21 @@ const W_NEXT = {
 };
 const TRANSITION_S = 20;
 
+// The dome's cloud field, built once and shared.
+let cloudField = null;
+function cloudFieldTexture() {
+  if (!cloudField) {
+    const t = new THREE.DataTexture(buildCloudField(), CLOUD_FIELD_SIZE, CLOUD_FIELD_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    cloudField = t;
+  }
+  return cloudField;
+}
+
 // ---- shaders ----------------------------------------------------------------
 const DOME_VS = `
 varying vec3 vDir;
@@ -201,6 +217,7 @@ uniform vec4 uDrift; // low layer xy, high layer zw (sky-plane offsets)
 uniform float uShade; // 1: cumulus lit from the sun's side (Normal, High)
 uniform vec4 uStorm; // x storm deck, y lightning flash, z rainbow (the clear-up), w unused
 uniform vec3 uBoltDir; // toward the last lightning strike
+uniform sampler2D uField; // render/cloudfield.js: r cumulus, g edge detail, b cirrus
 varying vec3 vDir;
 float rwHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -211,16 +228,6 @@ float rwNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rwHash(i), rwHash(i + vec2(1.0, 0.0)), f.x), mix(rwHash(i + vec2(0.0, 1.0)), rwHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float rwFbm(vec2 p) {
-  float a = 0.5, s = 0.0;
-  for (int i = 0; i < 4; i++) { s += a * rwNoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
-  return s;
-}
-float rwFbm3(vec2 p) {
-  float a = 0.5, s = 0.0;
-  for (int i = 0; i < 3; i++) { s += a * rwNoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
-  return s * 1.143;
 }
 void main() {
   vec3 d = normalize(vDir);
@@ -252,56 +259,80 @@ void main() {
   // so from the air the fogged far sea and land have no hard band (0.13.5).
   col = mix(col, uFog, exp(-max(y, 0.0) * 11.0) * 0.5 * smoothstep(-0.04, 0.0, y));
   col = mix(col, uFog, exp(-max(y, 0.0) * 30.0));
-  // Cloud layers: a low deck of fair-weather cumulus and a thin high veil,
-  // each a noise field on a sky plane (perspective squeezes it toward the
-  // horizon). The cumulus are lit from the sun's side: a second look at
-  // the field a step toward the sun (Normal and High only) darkens the
-  // parts that have more cloud between them and the sun.
-  if (y > 0.008 && uCloud.x > 0.01) {
-    vec2 pl = d.xz / (y + 0.09);
+  // Clouds, all read from one small tileable field (render/cloudfield.js):
+  // far banks of towering cumulus standing on the horizon, a thin high
+  // veil of cirrus and a deck of fair-weather cumulus on a sky plane
+  // (perspective packs it toward the horizon). The cumulus have crisp,
+  // lumpy edges (the detail channel eats them), bright sunward sides and
+  // blue-gray bellies; Normal and High take one more sample a step
+  // toward the sun to shade the side away from it.
+  if (y > 0.004 && uCloud.x > 0.01) {
     float night = uCloud.w;
-    vec2 lp = pl * 2.1 + uDrift.xy;
-    float low = rwFbm(lp);
-    float c0 = 0.6 - 0.32 * uCloud.x;
-    float dl = smoothstep(c0, c0 + 0.16 + 0.2 * uCloud.y, low);
-    float high = rwFbm3(pl * vec2(1.3, 3.4) + uDrift.zw + 40.0);
-    float dh = smoothstep(0.58 - 0.22 * uCloud.x, 0.95 - 0.2 * uCloud.x, high) * 0.45;
-    float edge = smoothstep(0.0, 0.45, dl) * (1.0 - smoothstep(0.45, 1.0, dl));
-    float lit = 0.62 + 0.38 * smoothstep(0.0, 0.8, dl);
-    if (uShade > 0.5 && dl > 0.0) {
-      vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * (0.16 + 0.1 * uAway);
-      float ls = rwFbm3(lp + toSun);
-      lit = clamp(0.85 - (ls - low) * 5.0, 0.35, 1.15);
-    }
-    // Day: bright white tops, blue-gray bellies; dusk: the sun color on
-    // the lit side, violet in the shade; night: dark blue lit from below
-    // by the city.
+    float clear = 1.0 - uCloud.z;
     float warm = clamp(uAway * (0.35 + 0.65 * face), 0.0, 1.0);
-    vec3 dayLit = mix(vec3(1.18, 1.16, 1.12), uSunCol * 1.35 + uHorizon * 0.4, warm);
-    vec3 dayDark = mix(uZenith * 0.9 + vec3(0.3, 0.33, 0.4), uZenith * 1.2 + vec3(0.22, 0.06, 0.16), uAway);
-    float shade = clamp((1.0 - lit) * 1.4 + 0.3 * dl * uCloud.y, 0.0, 1.0);
+    // Day: white tops, blue-gray bellies; dusk: the sun color on the lit
+    // side, violet in the shade; night: dark blue lit from below by the city.
+    vec3 dayLit = mix(vec3(1.2, 1.18, 1.14), uSunCol * 1.25 + uHorizon * 0.35, warm);
+    vec3 dayDark = mix(uZenith * 0.4 + vec3(0.2, 0.23, 0.31), uZenith * 0.8 + vec3(0.16, 0.06, 0.14), uAway);
+    vec3 nightLit = uZenith * 1.7 + uHorizon * 0.5 + uCity * 9.0 * exp(-y * 2.6);
+    float far = exp(-y * 9.0) * 0.75;
+    // Horizon banks.
+    if (y < 0.34) {
+      float az = atan(d.z, d.x) * 0.159155;
+      vec2 bu = vec2(az * 3.0 + uDrift.z * 0.02, y * 1.5 + 0.11);
+      float where = textureLod(uField, vec2(az + 0.3 + uDrift.z * 0.02, 0.71), 0.0).r;
+      float bs = textureLod(uField, bu, 0.0).r;
+      float bd = textureLod(uField, bu * 4.0, 0.0).g;
+      float body = bs * 0.5 + where * 0.7 - (1.0 - bd) * 0.1 - y * 2.6;
+      float th = 0.74 - 0.22 * uCloud.x;
+      float db = smoothstep(th, th + 0.035, body) * smoothstep(0.0, 0.035, y);
+      float inner = smoothstep(th, th + 0.3, body);
+      vec3 bc = mix(dayLit, dayDark, inner * 0.75);
+      bc = mix(bc, mix(dayDark, vec3(0.62, 0.64, 0.68), 0.5), uCloud.y * 0.55);
+      bc = mix(bc, nightLit, night);
+      bc = mix(bc, uFog, clamp(0.3 + exp(-y * 14.0) * 0.6, 0.0, 1.0));
+      col = mix(col, bc, db * clear * 0.9);
+    }
+    vec2 pl = d.xz / (y + 0.09);
+    vec2 uv = pl * 0.36 + uDrift.xy * 0.17;
+    float macro = texture2D(uField, uv * 0.21 + 0.37).r;
+    vec4 f = texture2D(uField, uv);
+    float det = texture2D(uField, uv * 3.3 + 0.5).g;
+    float low = f.r * 0.68 + macro * 0.45;
+    float c0 = 0.71 - 0.3 * uCloud.x;
+    float body = low - (1.0 - det) * 0.1;
+    float dl = smoothstep(c0, c0 + 0.06 + 0.2 * uCloud.y, body);
+    vec2 cu = vec2(pl.x * 0.8 + pl.y * 0.6, (pl.y * 0.8 - pl.x * 0.6) * 0.55) * 0.3;
+    float dh = smoothstep(0.25, 0.9, texture2D(uField, cu + uDrift.zw * 0.2 + 0.2).b) * smoothstep(0.4, 0.75, texture2D(uField, pl * 0.07 + 0.6).r) * (0.3 + 0.3 * uCloud.x);
+    float edge = smoothstep(0.0, 0.45, dl) * (1.0 - smoothstep(0.45, 1.0, dl));
+    float thick = smoothstep(c0, c0 + 0.3, body);
+    float lit = 1.0 - 0.6 * thick;
+    if (uShade > 0.5 && dl > 0.0) {
+      vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * (0.03 + 0.02 * uAway);
+      float ls = texture2D(uField, uv + toSun).r;
+      lit = clamp(0.92 - (ls - f.r) * 8.0 - 0.42 * thick, 0.15, 1.15);
+    }
+    float shade = clamp((1.0 - lit) * 1.3 + 0.3 * dl * uCloud.y, 0.0, 1.0);
     vec3 cl = mix(dayLit, dayDark, shade);
     cl += uSunCol * edge * pow(s, 4.0) * 0.9 * uGlow;
     // Gray, flatter decks under overcast.
     cl = mix(cl, mix(dayDark, vec3(0.62, 0.64, 0.68), 0.5), uCloud.y * 0.55);
-    vec3 nightLit = uZenith * 1.7 + uHorizon * 0.5 + uCity * 9.0 * exp(-y * 2.6) * (0.5 + 0.5 * dl);
-    cl = mix(cl, nightLit, night);
+    cl = mix(cl, nightLit * (0.75 + 0.25 * dl), night);
     vec3 clH = mix(dayLit, nightLit, night);
     // Far clouds sink into the horizon haze.
-    float far = exp(-y * 9.0) * 0.75;
     cl = mix(cl, uFog, far);
     clH = mix(clH, uFog, far);
-    float a1 = dl * smoothstep(0.008, 0.07, y) * (1.0 - uCloud.z);
-    float a2 = dh * smoothstep(0.03, 0.3, y) * (1.0 - uCloud.z);
+    float a1 = dl * smoothstep(0.008, 0.07, y) * clear;
+    float a2 = dh * smoothstep(0.06, 0.4, y) * clear;
     // Storm deck: a low, closed, rolling ceiling of dark slate cloud
     // with a gray-green cast, heavy bellies and paler seams between the
     // rolls, its seams and bellies lit from inside by the lightning.
     float st = uStorm.x;
     if (st > 0.01) {
       vec2 sp = pl * vec2(1.4, 2.6) + uDrift.xy * 1.6 + vec2(0.0, uDrift.x * 0.7);
-      float roll = rwFbm3(sp);
+      float roll = texture2D(uField, sp * 0.17).r;
       float band = 0.5 + 0.5 * sin(dot(pl, vec2(0.9, 2.3)) * 2.2 + roll * 5.0 + uDrift.y * 3.0);
-      float belly = smoothstep(0.35, 0.75, roll * 0.7 + low * 0.5) * (0.6 + 0.4 * band);
+      float belly = smoothstep(0.35, 0.75, roll * 0.7 + f.r * 0.5) * (0.6 + 0.4 * band);
       vec3 nightDeck = nightLit * vec3(0.7, 0.72, 0.9);
       vec3 seam = mix(vec3(0.21, 0.245, 0.235), nightDeck * 0.75 + vec3(0.01, 0.012, 0.02), night);
       vec3 dark = mix(vec3(0.045, 0.055, 0.055), nightDeck * 0.22, night);
@@ -852,6 +883,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         uCloud: { value: new THREE.Vector4(0.4, 0.3, 0, 0) },
         uDrift: { value: new THREE.Vector4() },
         uShade: { value: 1 },
+        uField: { value: cloudFieldTexture() },
         uStorm: { value: new THREE.Vector4() },
         uBoltDir: { value: new THREE.Vector3(1, 0.2, 0) },
       },

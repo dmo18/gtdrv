@@ -29,6 +29,17 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Sky clouds (thread "Fix the bad-looking sky", 2026-12-25 18:45 UTC)
+- Branch `claude/project-thread-hd2djd`. Owns `src/render/cloudfield.js` and the cloud
+  block of `DOME_FS` in `src/systems/daynight.js`. D said the sky looked bad: the
+  clouds were blurry noise blobs smeared into streaks. Now the dome reads one seeded
+  256 px tileable field (cumulus shape, edge detail, cirrus) instead of summing noise
+  per pixel: crisp shaded cumulus, sparse high wisps, cumulus banks on the horizon.
+  Same shader program, one texture; storm deck, rainbow, moon unchanged.
+- Open: every scene with sky differs from its visual baseline on purpose, so the
+  baselines need a `mode: propose` run and D's look at the before and after sheet.
+  Not published; the integration owner sets the version.
+
 ## Mid-air crashes (thread "Make crashes and jumps feel real", 2026-12-25)
 - Branch `claude/project-thread-uh276j`. D 2026-12-25: off the opening ramp into a tree "you just pause in the
   air and fall down". Cause: `systems/stunts.js` stepFlight took four fifths of the speed a step, and
