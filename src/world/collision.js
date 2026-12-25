@@ -41,6 +41,15 @@ const NO_ITEMS = [];
 // shape the quick test skips is one the exact test misses too.
 const SEG_EPS = 1e-3;
 
+// A static parked car's shapes (a lot bay's box, a curb car's circles) carry
+// this in `brk`: a vehicle that meets one faster than breakSpeed asks the
+// parked cars (systems/parked.js, setCarBreak) to put a real car there, which
+// the hit then throws like any other (the owner, 2026-12-25: "they're
+// invincible and your car gets destroyed"; a drawn car was a wall). Without
+// an answer (tests, a full street) it stays a wall.
+export const CAR_SHOVE_V = 2; // m/s
+export const CAR_BRK = Object.freeze({ breakSpeed: CAR_SHOVE_V, slow: 0, car: true });
+
 export function createCollisionWorld() {
   const cells = new Map();
   const boxes = [];
@@ -628,11 +637,15 @@ export function createCollisionWorld() {
   const breaks = [];
   for (let i = 0; i < BREAK_RING; i++) breaks.push({ seq: 0, type: '', x: 0, z: 0, h: 0, vx: 0, vz: 0, speed: 0, spray: 0, fall: '', by: null, shape: null });
   let breakSeq = 0;
+  let carBreak = null;
+  const setCarBreak = (fn) => { carBreak = typeof fn === 'function' ? fn : null; };
   const broken = []; // shapes off by a break: [shape, seconds since]
   const brokenT = [];
   // Breaks a breakable shape (and its group): off now, back later.
   function breakShape(shape, vx = 0, vz = 0, by = null) {
     if (!shape || !shape.brk || shape.off) return null;
+    // A static parked car: no break record (nothing falls); true when a real car took its place.
+    if (shape.brk.car) return carBreak && by && carBreak(shape, vx, vz, by) ? shape : null;
     const grp = shapeGroup(shape);
     let cx = 0, cz = 0, n = 0;
     if (grp) {
@@ -696,7 +709,7 @@ export function createCollisionWorld() {
 
   return {
     addBox, addCircle, addSegment, setEnabled, resolveCircle, resolveCorner, resolveLayer, raycast, lineClear, lineClearTry, warmLine, setDrawing, heightAt, addCanopy, canopyAt, setLotLayer, setLotHour, addLayer, layerNamed,
-    breakShape, stepBroken, isBroken, breaks,
+    breakShape, stepBroken, isBroken, breaks, setCarBreak,
     get breakSeq() { return breakSeq; },
     get brokenCount() { return broken.length; },
     get broken() { return broken.length; },
@@ -1093,7 +1106,7 @@ export function addBayCars(city, collision, feats, n, list = null, lot = null) {
       const ex = BAY_POSE.hl * c + BAY_POSE.hw * sn, ez = BAY_POSE.hl * sn + BAY_POSE.hw * c;
       const a = collision.addBox(BAY_POSE.x - ex, BAY_POSE.z - ez, BAY_POSE.x + ex, BAY_POSE.z + ez, 1.4, 'car');
       // The bay's hash: the lot layer turns the car off at a lower fill.
-      if (a) BAY_U.set(a, u);
+      if (a) { BAY_U.set(a, u); a.brk = CAR_BRK; }
       made++;
       if (list) list.push(a);
     });
@@ -1437,7 +1450,7 @@ export function createLotLayer(city, dress = dressLot, opts = {}) {
   const made = [];
   let dropAt = keepShapes;
   function holdsBreak(list) {
-    for (let i = 0; i < list.length; i++) if (list[i].brk && list[i].off) return true;
+    for (let i = 0; i < list.length; i++) if (list[i].brk && !list[i].brk.car && list[i].off) return true;
     return false;
   }
   // Lets go of the lots far from lot `near` (see LOT_KEEP_SHAPES).

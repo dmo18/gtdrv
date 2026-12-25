@@ -25,6 +25,11 @@ merged/published, emulated/physical, implemented/verified.
   the code but are unreachable in normal play. No separate starter map, no
   mandatory tutorial or registration; first drive within 30 s, with no visible
   world construction or model swaps at startup.
+- [decision] The opening is the tutorial (D 2026-12-25: "not a boring tutorial", learn by playing,
+  "earn your first new shiny car"). A1 Check-In's stages are its lessons (a progress bar on the
+  objective line); a run played to its end pays First Keys, a coral Shoreline in Room 6's bay
+  (`core/story.js` FIRST_KEYS, an `earned` reward: SKIP INTRO pays no car, a replay still can).
+  Still no forced reading, no registration, SKIP always on screen, driving in seconds.
 - [decision] Opening (D 2026-12-22): a fast, clear first one to two minutes. A1 Check-In has a
   getaway lap (Ocean Drive, 6th, Collins, 11th, the ramp twice); its one-lane streets stay free of
   traffic (`sbslice.js` LAP_ZONES). Check with `scripts/opening-film.mjs`.
@@ -48,6 +53,7 @@ merged/published, emulated/physical, implemented/verified.
 - [decision] Free infrastructure only: no paid services or external AI APIs
   without D's authorization.
 - Full history of owner asks: `docs/OWNER_REQUESTS.md`.
+- American units only (D 2026-12-25): no metric unit in any text a player reads. Math stays in meters; show with `src/core/units.js`. `test/imperial.test.js` fails on metric text.
 
 ## 3. Architecture and stack
 - [fact] JS ES modules, three.js, esbuild to `dist/`; Capacitor wrapper in
@@ -144,6 +150,13 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   locked previews and progress.
 - [fact] Player looks and the Seagrape Threads wardrobe (D 2026-12-22): `core/charlook.js`, `core/wardrobe.js`,
   `render/persongear.js`; sold outfits are in `VIDEO_KEYS`, story outfits never (ENGINEERING_NOTES).
+- [fact] Shared spots (2026-12-25): `GO-XXXX-XXXX` codes and `?go=` links land a friend at a place
+  (`core/spotcode.js`, `systems/spots.js`; docs/UI.md "Spot codes"). `SPOT_MAPS` is append only.
+- [decision] Premium street cars are locked until owned (D 2026-12-25, `src/core/carlock.js`): a model
+  priced at 80 minutes of play or more, or an achievement car, cannot be taken from a curb or a driver
+  (`streetCar`, set by parked.js and traffic.js); ordinary cars are stolen as before. Mission, job, garage,
+  showroom and saved cars are never locked. A Daily Three's premium car is lent for the run (`loan`).
+  Every locked model must be buyable or earnable: Vesper GT, Outlaw 728 and Harbor Patrol are on sale (D 2026-12-25).
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
 - [decision] Best car first (D 2026-12-22): a new game drives Check-In in a
@@ -151,8 +164,16 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   lends any car on sale for a 2 minute test drive: first per model free, then
   one optional video or points. Never the three achievement cars, never a
   crash penalty, nothing owned is taken (`src/core/loaner.js`).
-- [decision] Testing profile: five taps on the About/version line
-  (`src/ui/title.js`, `src/core/testmode.js`) give a separate save with
+- [decision] Codes (D 2026-12-25): five taps on About's version line show
+  one box for promo, place and developer codes (`src/ui/title.js`,
+  `src/systems/codes.js`, `src/core/promo.js`); not in the pause hub (D).
+  The table holds SHA-256 ids only: never write a code word in the repo
+  (public); new rows come from `scripts/promo-code.mjs` and need a release.
+  One use per save, no per-person limit possible offline. Never the three
+  achievement cars or story outfits. Links `?code=WORD` need no taps.
+- [decision] Testing profile: the developer code typed in that box (the
+  taps alone open nothing) shows About's developer section
+  (`src/core/testmode.js`): a separate save with
   unlimited points and fuel, plus an Unlimited money option (on by default,
   flag under `rustwater.test:`; `test/unlimited-money.test.js`). Isolated
   from saves, rewards, cloud sync, progression and entitlements. D

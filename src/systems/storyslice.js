@@ -20,8 +20,10 @@ import {
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
   ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, A3_PAR, BOARD_R, BAY_R,
-  RAMP_AIM_KEYS, RAMP_RING, A1_WANDER_S, a1Away,
+  RAMP_AIM_KEYS, RAMP_RING, A1_WANDER_S, a1Away, LAP_R, DRIFT_SPEED, DRIFT_GIVE_M, DRIFT_GIVE_S,
+  KEYS_LINE_S, KEYS_NUDGE_S, KEYS_END_S, KEYS_AWAY_M,
 } from '../world/sbslice.js';
+import { FIRST_KEYS } from '../core/story.js';
 import { makeSpot } from '../world/stunts.js';
 import { resetHeat } from '../core/heat.js';
 import { createVehicle } from '../entities/vehicle.js';
@@ -34,7 +36,7 @@ const GIFT_SPEED = 4, GIFT_WAIT = 12; // m/s, s: the welcome gift's line (stepGi
 const STEP = 1 / 60;
 const TANGERINE = 0xff9a3c;
 const DROPS = A2_DROPS.map((d) => d.lost);
-const LAP_KEYS = ['lap1', 'lap2', 'lap3', 'again'];
+const LAP_KEYS = ['lap1', 'drift', 'lap2', 'lap3', 'again'];
 const LAP_CLEAR = 'Lost them! Finish the lap';
 
 export function createStorySlice(game) {
@@ -64,6 +66,7 @@ export function createStorySlice(game) {
   let jumped = false, starSeen = false, hid = false, mapSeen = false, met = false;
   let hits = 0;
   let copSent = false; // the lap's first police car is out
+  let drifted = false; // the handbrake lesson: pulled at speed
   let wanderT = 0; // s the player has been away from every A1 place
   const wanderAt = [null, null, null]; // A1's start, the ramp, the bay (filled per step, no allocation)
   // Step timers in a typed array: a number kept in a closure variable and
@@ -172,6 +175,10 @@ export function createStorySlice(game) {
     else if (k === 'ramp') {
       if (v && v.air && v.air.on && v.air.spot === rampSpot && rampSpot) jumped = true;
       W.holdOk = (jumped && !(v && v.air && v.air.on)) || rampPassed();
+    } else if (k === 'drift') {
+      if (h) { h.ceiling = 1; if (h.level > 0) starSeen = true; }
+      if (v && W.speed >= DRIFT_SPEED && (v.handbrake || (v.controls && v.controls.handbrake))) drifted = true;
+      W.holdOk = drifted || stageT >= DRIFT_GIVE_S || !lap || Math.hypot(p.x - lap.b.x, p.z - lap.b.z) < DRIFT_GIVE_M;
     } else if (k === 'lap1' || k === 'lap2' || k === 'lap3') {
       // The star stays one star; a stop by the police only takes it (the lap goes on).
       if (h) { h.ceiling = 1; if (h.level > 0) starSeen = true; }
@@ -207,7 +214,7 @@ export function createStorySlice(game) {
       // start is over (the lap's own streets stay clear, setupA1).
       starSeen = false; hid = false; copSent = false; raiseHeat(1); toast(ODA.star);
       if (game.quietUntil > 0) game.quietUntil = 0;
-    } else if (s.key === 'lap2') toast(ODA.weave);
+    } else if (s.key === 'drift') { drifted = false; toast(ODA.drift); } else if (s.key === 'lap2') toast(ODA.weave);
     else if (s.key === 'lap3') { const h = heatOf(); toast(starSeen && h && h.level === 0 ? ODA.clear : ODA.lap); }
     else if (s.key === 'again') toast(ODA.again);
     else if (s.key === 'star') {
@@ -311,6 +318,7 @@ export function createStorySlice(game) {
   // and a ring: the hotel bay while the star is up (it hides a guest), and
   // the car to take (the van, the sports car).
   function goalOf(id, key, out) {
+    if (id === 'A1' && key === 'drift' && lap) { out.x = lap.b.x; out.z = lap.b.z; out.r = LAP_R; return true; } // the way on while the handbrake is taught
     if (id === 'A1' && key === 'star' && home) { out.x = home.bay.x; out.z = home.bay.z; out.r = BAY_R; return true; }
     // The opening beats point at the ramp truck ahead (owner, 2026-12-13: "you're
     // immediately sitting in traffic with a truck in front of you, no idea what
@@ -375,7 +383,7 @@ export function createStorySlice(game) {
     }, extra);
   }
   const why = {};
-  if (on && S1) why.A1 = story.register('A1', content('A1', S1, { par: A1_PAR, skipAlways: true, skipTo: S1.findIndex((s) => s.key === A1_SKIP_KEY), coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
+  if (on && S1) why.A1 = story.register('A1', content('A1', S1, { par: A1_PAR, steps: true, skipAlways: true, skipTo: S1.findIndex((s) => s.key === A1_SKIP_KEY), coldOpen: true, offer: (g) => !g.autostart, start: { street: 'Ocean Drive', cross: '11th Street' } }));
   if (on && S2) why.A2 = story.register('A2', content('A2', S2, { par: A2_PAR }));
   if (on && S3) why.A3 = story.register('A3', content('A3', S3, { par: A3_PAR }));
 
@@ -406,7 +414,7 @@ export function createStorySlice(game) {
   function deferA1() {
     wanderT = 0;
     const s = story.stage;
-    if (s && (s.key === 'star' || s.key === 'lap1' || s.key === 'lap2' || s.key === 'lap3' || s.key === 'again')) clearHeat();
+    if (s && (s.key === 'star' || LAP_KEYS.includes(s.key))) clearHeat();
     if (story.quit()) toast(ODA.later, 3);
   }
   function endMine() {
@@ -428,6 +436,37 @@ export function createStorySlice(game) {
     if ((v && Math.abs(v.speed || 0) > GIFT_SPEED) || giftT >= GIFT_WAIT) { giftT = -1; toast(ODA.gift, 3); }
   }
 
+  // ---- First Keys: the car the tutorial pays (core/story.js FIRST_KEYS, an `earned` reward of A1) ----
+  // It stands in Room 6's bay as the run ends, in place of the loaned car, which goes back to Coral
+  // Motors (systems/loaner.js turns the player to it). Then one last lesson, outside any mission:
+  // walk up, ENTER (a line only: the GPS pin is left alone, a shared spot may be on it). A skipped
+  // run pays no car and says how to win it.
+  let keysNew = false; // granted by the run that just ended
+  let keyCar = null, keysT = -1, keysSaid = 0;
+  if (on) story.onGrant(FIRST_KEYS, () => { keysNew = true; });
+  function deliverKeys() {
+    keysNew = false;
+    const p = game.player, lc = game.loaner && game.loaner.car;
+    if (lc && !lc.removed && p.vehicle !== lc && game.removeVehicle) game.removeVehicle(lc);
+    if (houses) houses.fill(true);
+    keyCar = houses ? houses.craftAt('room6', 0) : null;
+    if (keyCar && keyCar.reward !== FIRST_KEYS) keyCar = null; // a full house (a replay late in the story): the car is owned, the showroom delivers it
+    toast(ODA.keys, 4);
+    keysT = 0;
+    keysSaid = 0;
+  }
+  function stepKeys(dt) {
+    if (keysT < 0) return;
+    keysT += dt;
+    const p = game.player, c = keyCar;
+    if (c && p.vehicle === c) { keysT = -1; keyCar = null; toast(ODA.yours, 4); return; }
+    if (!c || c.removed || c.wrecked || p.vehicle || keysT >= KEYS_END_S || Math.hypot(c.x - p.x, c.z - p.z) > KEYS_AWAY_M) { keysT = -1; keyCar = null; return; }
+    if (keysT >= KEYS_LINE_S + keysSaid * KEYS_NUDGE_S) {
+      keysSaid++;
+      if (game.hud && game.hud.toast) game.hud.toast(ODA.enter, 4, 'hint');
+    }
+  }
+
   const events = game.events;
   if (on && events && events.on) {
     events.on('vehicleImpact', (v, impact) => hit(v, impact));
@@ -436,11 +475,13 @@ export function createStorySlice(game) {
       const id = e && e.id;
       if (id && id === mine) {
         endMine();
+        if (id === 'A1' && keysNew) deliverKeys();
+        else if (id === 'A1' && e.skipped && rewards && !rewards.has(FIRST_KEYS)) toast(ODA.replay, 4);
         if (id === 'A3' && houses && rewards.has('car-sports')) { houses.fill(false); if (houses.craftAt('room6', 0)) toast(ODA.bay); }
       }
     });
     events.on('storyQuit', () => endMine());
-    events.on('progressReset', () => { endMine(); if (houses) houses.kick(); });
+    events.on('progressReset', () => { endMine(); keysNew = false; keyCar = null; keysT = -1; if (houses) houses.kick(); });
   }
 
   // ---- the cold open ----
@@ -496,6 +537,8 @@ export function createStorySlice(game) {
     get rampSpot() { return rampSpot; },
     get hits() { return hits; },
     get mine() { return mine; },
+    /** The tutorial's car while its moment runs (it stands in the bay, the player not yet in it), or null. */
+    get keyCar() { return keysT >= 0 ? keyCar : null; },
     // Runs while paused too: the full map is open over a paused game.
     always() {
       if (mine === 'A1' && game.map && game.map.fullMap && game.map.fullMap.isOpen && game.map.fullMap.isOpen()) mapSeen = true;
@@ -508,6 +551,7 @@ export function createStorySlice(game) {
       if (mine === 'A1' && wanderT >= A1_WANDER_S) deferA1();
       waitSports(dt);
       stepGift(dt);
+      stepKeys(dt);
       if (rewards) rewards.step();
       if (houses) houses.step();
     },

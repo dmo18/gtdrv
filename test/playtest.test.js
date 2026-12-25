@@ -92,8 +92,8 @@ function toStar(f, jump) {
   // The lap: both gates driven through, the ramp a second time.
   const lap = lapPlace(g.city);
   place(g, lap.a.x, lap.a.z, 20); step(f, 2);
-  assert.equal(f.story.stage.key, 'lap2');
-  place(g, lap.b.x, lap.b.z, 20); step(f, 2);
+  assert.equal(f.story.stage.key, 'drift', 'the handbrake lesson at the next turn');
+  place(g, lap.b.x, lap.b.z, 20); step(f, 4); // given at the Collins gate, then the gate itself
   assert.equal(f.story.stage.key, 'lap3');
   place(g, lap.c.x, lap.c.z, 20); step(f, 2);
   assert.equal(f.story.stage.key, 'again');

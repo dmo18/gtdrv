@@ -208,8 +208,8 @@ test('system: a two-stage test mission starts at its pin, is missed, is back at 
   assert.equal(got.storyDone[0].id, 'A1');
   assert.ok(got.storyDone[0].first);
   assert.equal(game.progress.story.done.A1, got.storyDone[0].medal);
-  assert.deepEqual(sys.lastResult.rewards, ['safehouse-1', 'weapon-rattler', 'outfit-bowling']);
-  assert.equal(got.granted.length, 3);
+  assert.deepEqual(sys.lastResult.rewards, ['safehouse-1', 'weapon-rattler', 'outfit-bowling', 'car-firstkeys']);
+  assert.equal(got.granted.length, 4);
   assert.ok(got.progress && got.progress.length >= 1, 'saved at the result card');
   assert.ok(sys.resultOn);
   steps(game, sys, Math.ceil(RESULT_S / DT) + 1);

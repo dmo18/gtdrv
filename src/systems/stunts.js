@@ -269,7 +269,7 @@ export function createStunts(game, opts = {}) {
     // it does to one on the street: it used to stop a falling car like a wall.
     for (let tries = 0; tries < 3 && res.brk && col.breakShape; tries++) {
       const b = res.brk;
-      if (!(Math.sqrt(st.vx * st.vx + st.vz * st.vz) > b.brk.breakSpeed)) break;
+      if (b.brk.car || !(Math.sqrt(st.vx * st.vx + st.vz * st.vz) > b.brk.breakSpeed)) break;
       col.breakShape(b, st.vx, st.vz, v);
       const keep = 1 - (b.brk.slow || 0);
       st.vx *= keep;

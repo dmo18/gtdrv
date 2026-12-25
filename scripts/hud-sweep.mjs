@@ -104,7 +104,7 @@ const busy = () => {
   if (v) { v.speed = 18; }
   if (g.progress.fuel) g.progress.fuel.level *= 0.08;
   if (g.score && g.score.add) { g.score.add(250, 'Near miss', g.player.x, g.player.z); g.score.add(1200, 'Big air', g.player.x, g.player.z); }
-  h.toast('Fuel 8 percent. Refill in the pause menu (Fuel).', 6, 'warn');
+  h.toast('Fuel 8 percent. Tap REFUEL to fill up.', 6, 'warn');
   h.toast('New record: Pine Tree Dr speed trap', 6, 'info');
   h.toast('Stage 2 of 3: drive to Lummus Landing on Ocean Drive', 6, 'objective');
   h.toast('Drag the wheel to steer. Other ways in Settings.', 6);

@@ -10,6 +10,8 @@
 // RADIO of the MORE fan and in the pause menu.
 
 // Slower than this (m/s) counts as stopped.
+import { formatDistance } from './units.js';
+
 export const STOP_SPEED = 0.5;
 
 /**
@@ -100,10 +102,8 @@ export function jobList(courses, x, z, isOpenFn = null) {
 const TYPE_WORDS = { street: 'Street race', boat: 'Boat race', sky: 'Sky course', delivery: 'Delivery', valet: 'Valet', taxi: 'Taxi fare', race: 'Street race', photo: 'Photo hunt', getaway: 'Getaway' };
 export const jobTypeWord = (type) => TYPE_WORDS[type] || 'Activity';
 
-/** "420 m" or "1.3 km". */
-export function metersText(m) {
-  return m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(1) + ' km';
-}
+/** "420 ft" or "1.3 mi" (the map's meters, read out the American way). */
+export const metersText = (m) => formatDistance(m);
 
 // ---- the Jobs app in two groups (docs/DESIGN_PLAY.md 3.5, package 10) ----
 // "Contacts": the story people with a mission waiting (the gold pin's first,

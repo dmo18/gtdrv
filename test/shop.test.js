@@ -35,7 +35,7 @@ test('shops: every stock item has a price and a name', () => {
   }
   assert.equal(shopItems('nowhere').length, 0);
   assert.equal(CAR_PAINTS.length, 12);
-  assert.equal(CAR_IDS.length, 23); // 16 stock cars and 7 V5 cars
+  assert.equal(CAR_IDS.length, 26); // 16 stock cars and 10 V5 cars (Vesper GT, Outlaw 728 and Harbor Patrol on sale, D 2026-12-25)
   for (const id of CAR_IDS) assert.ok(VEHICLE_SPECS[id], id);
   for (let i = 1; i < CAR_IDS.length; i++) assert.ok(PRICES[carKey(CAR_IDS[i - 1])] <= PRICES[carKey(CAR_IDS[i])]);
 });

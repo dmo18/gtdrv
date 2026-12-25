@@ -64,7 +64,7 @@ export const SB_DISTRICTS = {
     name: 'Beach and Lummus Park', styles: ['stucco'], palette: [0xf2f0e6, 0xbfe3dc, 0xf6c9c0, 0xf9e2a8], maxH: 12, floors: [1, 2],
     fronts: ['stepped', 'streamline', 'mediterranean'],
     sign: 'painted board', tree: 'palm',
-    furniture: 'lifeguard towers, benches on the promenade, umbrellas and lounge chairs near the water', lighting: 'promenade lamps every 40 m',
+    furniture: 'lifeguard towers, benches on the promenade, umbrellas and lounge chairs near the water', lighting: 'promenade lamps every 130 ft',
   },
   collins: {
     name: 'Collins Avenue hotels', styles: ['stucco'], palette: [0xf7efe0, 0xf2f0e6, 0xfbe9d0, 0xcfeef5, 0xf4d3e2, 0xe9e2d0, 0xbfe3dc], maxH: 40, floors: [3, 10],
