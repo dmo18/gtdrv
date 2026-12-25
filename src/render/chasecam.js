@@ -14,7 +14,7 @@
 import { angleDiff, clamp } from '../core/rng.js';
 import { footEye, lookStep, bobPhase, bobHeight, toggleIndex } from '../core/fpview.js';
 import { followRate, followStep, zoomStep, zoomRoom, fanLimit, fanReach, leadLimit, swingStep, SWING, ZOOM, LEAD } from '../core/camfollow.js';
-import { SPEED_SENSE, speedFov, speedPull, speedDrop } from '../core/speedsense.js';
+import { SPEED_SENSE, speedFov, speedPull, speedDrop, camLagShare } from '../core/speedsense.js';
 import { attachInterior, carGeometry, measureCabin, eyePoint, hoodPoint, frontShell, COCKPIT_FOV_H } from './carinterior.js';
 
 // follow: position spring rate. turn: heading spring factor.
@@ -882,7 +882,8 @@ export function createChaseCamera(camera) {
       } else if (modeKey === 'car' && mode.dist > 0.5 && (target.speed || 0) > -2) {
         // Chase views: a fixed lag, so the car's yaw shows (0.12 s times the
         // car class's camLag, core/feelprofile.js: a heavy truck swings wider).
-        const tv = target.vehicle, lagK = (tv && tv.feel && tv.feel.camLag > 0 ? tv.feel.camLag : 1) * (mode.lag || 1);
+        // The calm views keep their whole lag; the others shed part of it at speed (camLagShare).
+        const tv = target.vehicle, lagK = (tv && tv.feel && tv.feel.camLag > 0 ? tv.feel.camLag : 1) * (mode.lag || 1) * (mode.calm ? 1 : camLagShare(spd));
         // In a slide (the power slide or the handbrake's) the camera looks
         // between the nose and the way the car is going (SLIDE_CAM of the
         // slide off the nose), so the road ahead stays in view.

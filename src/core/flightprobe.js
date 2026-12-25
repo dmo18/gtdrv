@@ -6,6 +6,7 @@
 import { createFlightRecorder, formatReport, summarize, TAG } from './flightrec.js';
 
 import { flagSnapshot, flagText, vehicleSnapshot } from './runreport.js';
+import { createSteerTrace, formatSteer } from './steertrace.js';
 
 const SCAN_EVERY = 3; // frames between scans for the nearest car and person
 export const SAMPLE_EVERY = 4; // drawn frames between timed ones (the system timers)
@@ -13,6 +14,7 @@ const TELEPORT_M = 30;
 
 export function createFlightProbe(game, opts = {}) {
   const rec = createFlightRecorder(opts);
+  const steer = createSteerTrace({ seconds: rec.seconds });
   const ev = game.events;
   let steps = 0, frame = 0, wasPaused = false;
   let lastX = 0, lastZ = 0, have = false;
@@ -143,7 +145,12 @@ export function createFlightProbe(game, opts = {}) {
     /** Every fixed step that ran (not paused). */
     step() {
       steps++;
+      // The steering trace (core/steertrace.js): the thumb and the car, each step in a road car.
+      const p = game.player, v = p && p.mode === 'car' ? p.vehicle : null;
+      if (v && v.kind === 'car' && game.input) steer.step(game.input.steer, v);
     },
+    /** The steering trace (tests, the feel scripts). */
+    steer,
     /** The slowest system call: { name, ms } of the window, { allName, allMs, allAt } since the start. */
     slowest: () => slow,
     /** Every drawn frame; dt is the frame's length in seconds. */
@@ -264,7 +271,8 @@ export function createFlightProbe(game, opts = {}) {
           programs: game.renderer && game.renderer.info && game.renderer.info.programs ? game.renderer.info.programs.length : 0,
         },
       });
-      return text + '\n\n' + flagText(flags);
+      const st = formatSteer(steer);
+      return text + (st ? '\n' + st : '') + '\n\n' + flagText(flags);
     },
   };
   return probe;

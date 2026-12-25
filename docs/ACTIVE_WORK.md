@@ -29,6 +29,18 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Steering at high speed (thread "Improve steering at high speed", 2026-12-25 16:20 UTC)
+- Branch `claude/project-thread-i63ce5`. D on 0.58.88: "Steering and response especially at higher speeds needs work."
+- Done: chase views shed half the heading lag from 45 to 85 mph (`camLagShare` in `src/core/speedsense.js`, one line
+  in `src/render/chasecam.js`); the feedback report records the steering (`src/core/steertrace.js`, new; three small
+  edits in `src/core/flightprobe.js`). Tests `test/steertrace.test.js`, `test/chasecam.test.js`. No version change.
+- Not changed: the speed curve (`arcShape` 1.4) and the power slide. Softer curves fail the anti-swerve guards of
+  2026-12-09 (`test/power-slide.test.js`, the 30-seed lane change in `test/thumb-driver.test.js`). D is asked in the
+  thread which way it feels wrong (answers too little, too jumpy, dull then sudden, stutters); silence is not an
+  answer. Tables: STATUS.md, top entry. Scratch scripts were in /tmp and are not kept.
+- Next: read D's answer and the steering lines of D's next report, then move `arcShape` / `psIn` and re-pin the
+  guards on purpose, or leave them. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
+
 ## Mid-air crashes (thread "Make crashes and jumps feel real", 2026-12-25)
 - Branch `claude/project-thread-uh276j`. D 2026-12-25: off the opening ramp into a tree "you just pause in the
   air and fall down". Cause: `systems/stunts.js` stepFlight took four fifths of the speed a step, and
