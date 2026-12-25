@@ -20,7 +20,7 @@ const beach = load('miami-beach');
 const ids = (city) => landmarkShapesOf(city).list.map((L) => L.shape.id).sort();
 
 test('M2 landmarks: South Beach draws the Deco Vault and Sound Garden Hall; Shaare Ezra is in the Beach region', () => {
-  assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'wolfsonian']);
+  assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'w41-stores', 'wolfsonian']);
   assert.deepEqual(ids(beach).filter((id) => ['new-world-center', 'wolfsonian', 'shaare-ezra'].includes(id)), ['new-world-center', 'shaare-ezra', 'wolfsonian']);
   for (const city of [sb, beach]) {
     const LM = landmarkShapesOf(city);
@@ -81,11 +81,11 @@ test('M2 landmarks: the collision is the drawn mass (roof heights, open street i
   assert.equal(col.heightAt(4695, -1298), 0);
   // Shaare Ezra on the Beach map.
   const colB = fillCollision(beach, createCollisionWorld());
-  assert.equal(colB.heightAt(4494, -3732), 9);
-  assert.equal(colB.heightAt(4499, -3720), 12.5);
+  assert.equal(colB.heightAt(4494, -3732), 8);
+  assert.equal(colB.heightAt(4499, -3720), 8);
   // ... and on South Beach, grown north to 46th Street (2026-12-06).
-  assert.equal(col.heightAt(4494, -3732), 9);
-  assert.equal(col.heightAt(4499, -3720), 12.5);
+  assert.equal(col.heightAt(4494, -3732), 8);
+  assert.equal(col.heightAt(4499, -3720), 8);
 });
 
 test('Grand Crescent and Palm Rock: their real footprints on Collins Avenue, the drawn masses solid', () => {

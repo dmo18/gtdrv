@@ -108,7 +108,7 @@ from the outline's OSM tags; the British spelled keys are written
 | `hi` | `historic` or `heritage` | 1 |
 | `y` | `start_date` | year |
 | `g` | (no `height`, no `building:levels`) | 1: `h` is the class default, a guess |
-| `hs` | (not OSM) | `h` comes from other open data: 1 Miami-Dade County, 2 Overture (USGS lidar), 3 Overture (Microsoft ML Buildings); see "Heights from open data" |
+| `hs` | (not OSM) | `h` comes from other open data: 1 Miami-Dade County, 2 Overture (USGS lidar), 3 Overture (Microsoft ML Buildings), 4 Miami-Dade County BuildingModel3D (Miami Beach only, a guessed height replaced by the model's roof: docs/REAL_BUILDINGS.md); see "Heights from open data" |
 
 `parts` (new list): one entry per `building:part` way or multipolygon
 (not `roof`, `balcony`, `canopy`, `column`, `steps`, `bridge`), in owner

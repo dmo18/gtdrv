@@ -30,6 +30,16 @@ export const LANDMARK_LOOK = new Map([
   [21246, { style: 'stucco', wall: 0xf4f4ef, trim: 0xffffff, balconies: 0, fins: 0 }],
   // The low white streamline one beside them.
   [21247, { style: 'stucco', wall: 0xf5f5f1, trim: 0xffffff, balconies: 0, fins: 0 }],
+  // The 1957 office building on 41st Street (975): a pale mint tile wall, white balcony slabs on every floor.
+  [18761, { style: 'stucco', wall: 0xcfe6d4, trim: 0xffffff, balconies: 2, fins: 0 }],
+  // The north side of 41st Street east of the 945 row, from the same 2017 street photos. The six floor office building at Meridian Avenue: white concrete bands, strip windows.
+  [21200, { style: 'office', wall: 0xf0efe9, trim: 0xffffff, balconies: 0, fins: 0 }],
+  // The four floor office building east of it: tan brown walls, bands of dark glass.
+  [21213, { style: 'office', wall: 0x9a8a74, trim: 0x6e6254, balconies: 0, fins: 0 }],
+  // The low white shops between the two rows, and the beige one with the red awnings.
+  [21205, { style: 'stucco', wall: 0xf1efe8, trim: 0xffffff, balconies: 0, fins: 0 }],
+  [21228, { style: 'stucco', wall: 0xefede6, trim: 0xffffff, balconies: 0, fins: 0 }],
+  [21344, { style: 'stucco', wall: 0xe9e0cc, trim: 0xf4eedf, balconies: 0, fins: 0 }],
   // The domed temple on Washington Avenue at 17th Street: cream walls, a green copper roof.
   [21379, { style: 'stucco', wall: 0xe8dcc0, trim: 0xf3ecd8, roof: 0x4f9a8a, tile: false, balconies: 0, fins: 0 }],
 ]);

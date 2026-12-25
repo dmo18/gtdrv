@@ -238,6 +238,11 @@ const NEW_WORLD = poly([[4638.5, -1342.9], [4640.9, -1251.6], [4684.4, -1252.7],
 // Shaare Ezra Sephardic Congregation (fp 18758, West 41st Street): its
 // second and third points are the 41st Street face.
 export const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3721.1], [4494.2, -3748.7]]);
+// The three stores east of it (fp 18755, 21346, 21345), their street faces in line with its own.
+const W41_MINT = poly([[4507, -3721.1], [4496.8, -3743.3], [4510.6, -3749.7], [4520.9, -3727.6], [4513.9, -3724.3]]);
+const W41_BEIGE = poly([[4510.6, -3749.7], [4520.9, -3727.6], [4534.7, -3734], [4520.5, -3761], [4508.1, -3755.2]]);
+// (The last runs a meter into its neighbor on the east, fp 21344, so no sliver of ground is shut in between the two.)
+const W41_SAGE = poly([[4534.7, -3734], [4525.5, -3753.7], [4540.5, -3760.5], [4549.6, -3740.8], [4541.8, -3737.2]]);
 
 // Mid-Beach (2026-12-06, the north strip of the map data): the two Morris
 // Lapidus hotels on Collins Avenue at 44th and 45th Street. Footprints
@@ -273,6 +278,11 @@ export function faceFrame(ax, az, bx, bz, cx, cz) {
 // A ground point [x, z] at height y, as [x, y, z].
 const up = (q, y) => [q[0], y, q[1]];
 
+// Street furniture of West 41st Street: a black lantern post.
+function lantern(K, x, z) {
+  K.cyl(x, z, 0, 4.3, 0.1, 0.07, 4, 0x1b1d1c, { solid: false, far: false, cap: false });
+  K.cyl(x, z, 4.3, 4.95, 0.2, 0.13, 4, 0xf3e9c0, { solid: false, far: false });
+}
 const WHITE = 0xf1efe9, STONE = 0xd8cbb4, ROOF = 0xb9bbbd, CONCRETE = 0xbdb8ae;
 
 // A wavy band over a path (the Brickell climate ribbon), on thin posts
@@ -537,40 +547,136 @@ export const LANDMARK_SHAPES = [
     },
   },
   {
-    // Shaare Ezra Sephardic Congregation on West 41st Street: a modest
-    // cream stucco house of prayer, its taller street front with three
-    // tall arched windows, the door under the middle one and a blue Star
-    // of David at the top.
-    id: 'shaare-ezra', name: 'Shaare Ezra Sephardic Congregation', fps: [18758], at: [4493.8, -3731.8], conf: 'low',
+    // 945 West 41st Street and its row, from 2017 street photos
+    // (docs/REAL_BUILDINGS_PHOTOS.md): four attached fronts right at the
+    // sidewalk. Shaare Ezra Sephardic Congregation (fp 18758) is the low
+    // flat one at the west end: slanted concrete fins, a pale stone band
+    // with the name, one long strip of mirror glass, a blank gray parapet.
+    // East of it three stores: a mint green one with a black awning and a
+    // louvered upper band (18755), a beige stucco one of three floors
+    // with a small dark awning over its door (21346) and a low gray green
+    // shop under a deep sloped fascia (21345). West of it the parking lot
+    // between its wall and the corner office building's white side wall.
+    // Royal palms and black lantern posts stand along the sidewalk.
+    id: 'shaare-ezra', name: 'Shaare Ezra Sephardic Congregation', fps: [18758, 18755, 21346, 21345], at: [4493.8, -3731.8], conf: 'medium',
     build(K) {
       const P = SHAARE_EZRA, [cx, cz] = centroid(P), S = faceFrame(P[2], P[3], P[4], P[5], cx, cz), m = S.len / 2;
-      // The mass runs a meter past both side lines of the footprint, into
-      // the neighbor on the east (fp 18755) and along the open side on the
-      // west, so no sliver of ground is shut in between the two. It starts
-      // behind the street front (d -4.5): a windowed face in the plane of
-      // the front flickered through it on a phone (D, 2026-12-09).
-      K.prism(S.rect(-1, S.len + 1, -30.4, -4.5), 0, 9, { mat: 'stucco', color: 0xf0e4c8, top: 0xa8a196, bay: 3.4, fh: 4.5 });
-      K.prism(S.rect(-1, S.len + 1, -4.5, 0), 0, 12.5, { color: 0xf6eed9, top: 0xb5ad9f });
-      K.prism(S.rect(-1.3, S.len + 1.3, -4.8, 0.3), 12.1, 12.7, { color: 0xffffff, top: 0xb5ad9f, under: 0xd9cfb8, solid: false, air: true });
+      const CONC = 0xc6beae, STONEB = 0xe9e4d8, GLASS = 0x4f6e7c, DARK = 0x24282a;
       const at = (s, y, d = 0.05) => { const q = S.at(s, d); return [q[0], y, q[1]]; };
       const out = { out: [S.nx, S.nz], far: false };
-      // Three arched windows: a stone surround, then the pane and its
-      // pointed head, lit warm at night.
-      for (const s of [m - 4.2, m, m + 4.2]) {
-        const y0 = s === m ? 5 : 2.2, y1 = 8.6;
-        K.face([at(s - 1.4, y0 - 0.3, 0.03), at(s + 1.4, y0 - 0.3, 0.03), at(s + 1.4, y1, 0.03), at(s - 1.4, y1, 0.03)], 0xfbf6e8, out);
-        K.face([at(s - 1.4, y1, 0.03), at(s + 1.4, y1, 0.03), at(s, y1 + 1.55, 0.03)], 0xfbf6e8, out);
-        K.face([at(s - 1.1, y0), at(s + 1.1, y0), at(s + 1.1, y1), at(s - 1.1, y1)], 0xd8e4f2, { ...out, lit: 'warm' });
-        K.face([at(s - 1.1, y1), at(s + 1.1, y1), at(s, y1 + 1.1)], 0xd8e4f2, { ...out, lit: 'warm' });
+      const quad = (s0, s1, y0, y1, color, d = 0.05, o = out) => K.face([at(s0, y0, d), at(s1, y0, d), at(s1, y1, d), at(s0, y1, d)], color, o);
+      const flat = (r, y, color) => K.face([[r[0], y, r[1]], [r[2], y, r[3]], [r[4], y, r[5]], [r[6], y, r[7]]], color, { two: true, far: false });
+      // The street faces of the four, s m along the row from Shaare Ezra's west corner.
+      const A = S.len;
+
+      // ---- Shaare Ezra ----
+      K.prism(SHAARE_EZRA, 0, 8, { color: CONC, top: 0xa8a196 });
+      // The dark recess of the ground floor, the door in its middle.
+      quad(0.3, A - 0.3, 0.05, 2.7, 0x3b3f40, 0.03);
+      quad(m - 1.2, m + 1.2, 0.05, 2.5, DARK, 0.06);
+      // The slanted fins, each turned the same way, on both sides of the door.
+      for (let s = 0.7; s + 0.6 < A; s += 0.95) {
+        if (s + 0.6 > m - 1.5 && s < m + 1.5) continue;
+        K.face([at(s, 0.05, 0.04), at(s + 0.55, 0.05, 0.38), at(s + 0.55, 2.7, 0.38), at(s, 2.7, 0.04)], 0xe4dfd3, { two: true, far: false });
       }
-      K.face([at(m - 1.2, 0.05), at(m + 1.2, 0.05), at(m + 1.2, 3.6), at(m - 1.2, 3.6)], 0x5a3b26, out);
-      // The name over the door, lit at night.
-      const c = S.at(m, 0.07);
-      K.letters('SHAARE EZRA', ...wallAt(c[0], c[1], S.nx, S.nz, 0), 0, 3.95, 0.55, 0x1f3f73);
-      // The star: two triangles over the middle window.
-      const r = 1.2, y = 10.85, BLUE = 0x2f5d9a, q = (a) => at(m + r * Math.sin(a), y + r * Math.cos(a));
-      K.face([q(0), q((2 * Math.PI) / 3), q((4 * Math.PI) / 3)], BLUE, { two: true, far: false });
-      K.face([q(Math.PI), q(Math.PI / 3), q(-Math.PI / 3)], BLUE, { two: true, far: false });
+      // The stone band with the name, a little proud of the wall.
+      K.prism(S.rect(0, A, 0, 0.4), 2.7, 3.9, { color: STONEB, top: 0xd8d2c4, under: 0xcfc9bb, solid: false, air: true });
+      const c = S.at(m, 0.43);
+      K.letters('SHAARE EZRA', ...wallAt(c[0], c[1], S.nx, S.nz, 0), 0, 3.05, 0.48, 0x3a3128);
+      // The strip of mirror glass and its mullions.
+      quad(0.5, A - 0.5, 3.95, 5.7, GLASS, 0.05);
+      for (let k = 1; k < 6; k++) { const s = 0.5 + ((A - 1) * k) / 6; quad(s - 0.04, s + 0.04, 3.95, 5.7, DARK, 0.07); }
+      // The panel joints of the parapet.
+      for (let k = 1; k < 5; k++) { const s = (A * k) / 5; quad(s - 0.03, s + 0.03, 5.75, 7.95, 0xaea695, 0.04); }
+
+      // ---- its sidewalk: paved from wall to curb strip, two lantern posts (the royal palms are the map's, data.palms) ----
+      flat(S.rect(-16.5, A, 0, 5.6), 0.13, 0xcbc6bb);
+      for (const s of [1.6, A - 1.6]) lantern(K, ...S.at(s, 4.6));
+
+      // ---- the parking lot on the west side ----
+      // Asphalt open to the street between this wall and the office
+      // building's; nose-in stalls against that building's white side
+      // wall, a low hedge at its foot, cars in three of them.
+      const COURT = [4478.6, -3708.2, 4473.2, -3721.5, 4486.6, -3727.9, 4492.7, -3714.9];
+      flat(COURT, 0.16, 0x47494d);
+      K.walk(COURT, () => 0);
+      const G = faceFrame(4478.6, -3708.2, 4473.2, -3721.5, 4455, -3715), rot = Math.atan2(G.nz, G.nx);
+      for (let k = 0; k <= 5; k++) {
+        const s = 0.6 + k * 2.7;
+        flat(G.rect(s - 0.06, s + 0.06, 0.9, 5.6), 0.19, 0xe8e8e4);
+        if (k < 5) K.prism(G.rect(s + 0.5, s + 2.2, 1.0, 1.22), 0, 0.16, { color: 0xb9b6ae, top: 0xc6c3bb, solid: false, air: true, far: false });
+      }
+      K.prism(G.rect(0.3, G.len - 0.3, 0.05, 0.75), 0, 0.9, { color: 0x2f6b34, top: 0x3a7a3e, solid: false, air: true, far: false });
+      for (const [k, body] of [[0, 0xd9dadc], [1, 0x2b3038], [3, 0xa32a2a]]) {
+        const [x, z] = G.at(0.6 + k * 2.7 + 1.35, 3.6);
+        K.prism(rect(x, z, 4.3, 1.8, rot), 0.22, 0.92, { color: body, top: body, under: 0x1a1a1c, far: false, solid: true });
+        K.prism(rect(x + Math.cos(rot) * 0.25, z + Math.sin(rot) * 0.25, 2.5, 1.62, rot), 0.92, 1.45, { color: 0x1f2a33, top: body, s1: 0.82, far: false, solid: false });
+      }
+      // That side wall: white, two shaded strip windows under their eyebrows.
+      K.face([up(G.at(0, 0.06), 0.9), up(G.at(G.len, 0.06), 0.9), up(G.at(G.len, 0.06), 13.5), up(G.at(0, 0.06), 13.5)], 0xf4f3ee, { out: [G.nx, G.nz], far: false });
+      for (const y of [4.4, 8.6]) {
+        K.face([up(G.at(7.5, 0.09), y), up(G.at(13.5, 0.09), y), up(G.at(13.5, 0.09), y + 0.9), up(G.at(7.5, 0.09), y + 0.9)], 0x2a333a, { out: [G.nx, G.nz], far: false });
+        K.prism(G.rect(7.2, 13.8, 0, 0.5), y + 0.95, y + 1.15, { color: 0xffffff, top: 0xffffff, under: 0xd9d9d4, solid: false, air: true, far: false });
+      }
+    },
+  },
+  {
+    // The three stores east of Shaare Ezra on West 41st Street, from the
+    // same 2017 street photos: a mint green one with a black awning and
+    // a louvered upper band (fp 18755), a beige stucco one of three
+    // floors with a small dark awning over its door (21346) and a low
+    // gray green shop under a deep sloped fascia (21345). Attached, right
+    // at the sidewalk, lantern posts in front.
+    id: 'w41-stores', name: 'West 41st Street stores', fps: [18755, 21346, 21345], at: [4521, -3741], conf: 'medium',
+    build(K) {
+      const P = SHAARE_EZRA, [cx, cz] = centroid(P), S = faceFrame(P[2], P[3], P[4], P[5], cx, cz);
+      const SHOP = 0x2c3840;
+      const at = (s, y, d = 0.05) => { const q = S.at(s, d); return [q[0], y, q[1]]; };
+      const out = { out: [S.nx, S.nz], far: false };
+      const quad = (s0, s1, y0, y1, color, d = 0.05, o = out) => K.face([at(s0, y0, d), at(s1, y0, d), at(s1, y1, d), at(s0, y1, d)], color, o);
+      const A = S.len, B = A + 15.3, C = B + 15.2, D = C + 15.4;
+      // ---- the mint green store (18755) ----
+      const MINT = 0x9fd2b6;
+      K.prism(W41_MINT, 0, 6.5, { color: MINT, top: 0xa8a69c });
+      // Shop windows and two glass doors under the black awning.
+      quad(A + 0.5, B - 0.5, 0.35, 2.7, SHOP, 0.04);
+      for (const s of [A + 4.2, A + 11]) quad(s - 0.9, s + 0.9, 0.05, 2.6, 0x1b2226, 0.06);
+      for (let s = A + 2.6; s < B - 1; s += 2.6) quad(s - 0.05, s + 0.05, 0.35, 2.7, 0xcfe6d8, 0.07);
+      K.face([at(A + 0.3, 3.45, 0.02), at(B - 0.3, 3.45, 0.02), at(B - 0.3, 2.85, 1.7), at(A + 0.3, 2.85, 1.7)], 0x1c1c1e, { two: true, far: false });
+      quad(A + 0.3, B - 0.3, 2.5, 2.85, 0x141416, 1.7, { two: true, far: false });
+      // The louvered band of the upper floor in its mint frame.
+      quad(A + 0.9, B - 0.9, 3.75, 5.15, 0xb9b4a4, 0.04);
+      for (let s = A + 1.6; s < B - 1; s += 0.9) quad(s - 0.07, s + 0.07, 3.75, 5.15, 0x8f8b7e, 0.06);
+      for (const s of [A + 5.6, A + 10.3]) quad(s - 0.12, s + 0.12, 3.75, 5.15, MINT, 0.08);
+      K.prism(S.rect(A + 0.6, B - 0.6, 0, 0.25), 5.15, 5.4, { color: 0xb9e2cb, top: 0xb9e2cb, under: 0x8fbfa4, solid: false, air: true, far: false });
+
+      // ---- the beige stucco store of three floors (21346) ----
+      const BEIGE = 0xe4dac4;
+      K.prism(W41_BEIGE, 0, 12, { color: BEIGE, top: 0xa9a59b });
+      // Tall narrow windows in threes on the two upper floors.
+      for (const y of [4.6, 8.3]) for (const s0 of [B + 2.2, B + 9.4]) for (let k = 0; k < 3; k++) quad(s0 + k * 1.25, s0 + k * 1.25 + 0.85, y, y + 2.5, 0x27323a, 0.04);
+      K.prism(S.rect(B + 0.2, C - 0.2, 0, 0.45), 7.5, 7.75, { color: 0xf1ead9, top: 0xf1ead9, under: 0xcfc6b0, solid: false, air: true, far: false });
+      // Shop windows at the sidewalk and the door under its small dark awning.
+      quad(B + 0.8, B + 5.6, 0.5, 3, SHOP, 0.04);
+      quad(B + 9.6, C - 0.8, 0.5, 3, SHOP, 0.04);
+      quad(B + 6.6, B + 8.6, 0.05, 2.6, 0x1b2226, 0.05);
+      K.face([at(B + 6.3, 3.5, 0.02), at(B + 8.9, 3.5, 0.02), at(B + 8.9, 2.7, 1.1), at(B + 6.3, 2.7, 1.1)], 0x3a1f22, { two: true, far: false });
+
+      // ---- the low gray green shop under its deep sloped fascia (21345) ----
+      const SAGE = 0xa9cdbc;
+      K.prism(W41_SAGE, 0, 5.2, { color: SAGE, top: 0xa7a59c });
+      quad(C + 0.5, D - 0.5, 0.3, 2.75, SHOP, 0.04);
+      for (let s = C + 3; s < D - 1; s += 3.1) quad(s - 0.05, s + 0.05, 0.3, 2.75, 0xd5e6dc, 0.06);
+      quad(C + 6.8, C + 8.6, 0.05, 2.6, 0x1b2226, 0.06);
+      K.face([at(C + 0.1, 5.2, 0.02), at(D - 0.1, 5.2, 0.02), at(D - 0.1, 2.9, 1.3), at(C + 0.1, 2.9, 1.3)], SAGE, { two: true, far: false });
+      quad(C + 0.1, D - 0.1, 2.75, 2.9, 0x8fb3a2, 1.3, { two: true, far: false });
+      // Its sign: gold letters over red ones, on a board at the fascia's foot.
+      const b0 = S.at(C + 5.2, 1.36);
+      K.letters('NAIL BAR', ...wallAt(b0[0], b0[1], S.nx, S.nz, 0), 0, 3.25, 0.5, 0xc23a2e);
+
+      // ---- the sidewalk ----
+      { const r = S.rect(A, D + 10, 0, 5.6); K.face([[r[0], 0.13, r[1]], [r[2], 0.13, r[3]], [r[4], 0.13, r[5]], [r[6], 0.13, r[7]]], 0xcbc6bb, { two: true, far: false }); }
+      for (const s of [B + 0.8, C + 0.8]) lantern(K, ...S.at(s, 4.6));
     },
   },
   {
