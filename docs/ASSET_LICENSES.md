@@ -28,6 +28,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |
 | src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
 | src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
+| src/world/homes.gen.js | House wings, wall heights and roof forms | USGS 3DEP lidar survey FL_MiamiDade_D23 (LID2024, published 2025) | U.S. Geological Survey | Public domain | 2026-12-25 |
 | src/world/data/ | Building use, year built, floor count (t.r) | Miami-Dade County Property Appraiser records, county GIS service MD_LandInformation | Miami-Dade County | Public domain | 2026-12-23 |
 | src/world/data/, src/world/sbsteps.gen.js | Pitched roofs (t.r) and height steps of 106 buildings | Miami-Dade County BuildingModel3D (ITD, lidar 2015) | Miami-Dade County | Public domain | 2026-12-23 |
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |

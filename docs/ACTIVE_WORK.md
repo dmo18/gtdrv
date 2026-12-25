@@ -225,7 +225,10 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   `miami.js` (one lookup, `deckOf`), `compare.mjs` sheets (photo beside game). Buildings pins re-pinned again.
 - Needs: a visual baseline proposal for the scenes that show South Beach buildings (D's review), D's eye on the
   Ocean Drive likeness (the comparison sheets).
-- Next: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
+- 2026-12-25: every Miami Beach house drawn from the laser scan (`docs/REAL_BUILDINGS.md` "The laser scan"); owns
+  `src/world/homes.js`, `homes.gen.js`, `src/render/homemesh.js`, `test/homes.test.js`. Next by the same method: other
+  low buildings, the scan's trees and hedges, then the mainland.
+- Older next steps: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
   county's 2021 lidar for newer buildings and finer steps. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
 - Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),

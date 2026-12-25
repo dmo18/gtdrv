@@ -19,6 +19,7 @@
 import { dressLot, clearWalkways, eachBay, lotDressCache, lotFill, FILL_MAX, blockedBays, bayScale, bayCount } from './lots.js';
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
+import { homesOf, eachHomeSolid } from './homes.js';
 import { PROP_SOLIDS, PROP_KEEP_SHAPES, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
 import { createEdgeLayer, EDGE_KEEP_SHAPES } from './edgelines.js';
 import { attachGround, groundOf } from './ground.js';
@@ -779,12 +780,13 @@ export function fillCollision(city, collision) {
   // A landmark building's collision is its drawn mass, not the boxes of
   // its footprints: those are switched off (one box per building stays)
   // and the lazy 'landmarks' layer stands in for them.
-  const lm = landmarkShapesOf(city).skip;
+  // (The real houses likewise: world/homes.js, their turned wings.)
+  const lm = landmarkShapesOf(city).skip, hm = homesOf(city).skip;
   for (const b of city.buildings) {
     const box = collision.addBox(b.x0, b.z0, b.x1, b.z1, b.h, b.kind);
-    if (lm.size && lm.has(b) && box) box.off = true;
+    if (box && (lm.has(b) || hm.has(b))) box.off = true;
   }
-  if (lm.size && collision.addLayer) {
+  if ((lm.size || hm.size) && collision.addLayer) {
     const layer = createLandmarkLayer(city);
     collision.addLayer(layer);
     collision.landmarkLayer = layer; // the loader fills it before play (render/realcity.js)
@@ -884,6 +886,7 @@ function createLandmarkLayer(city) {
       else if (kind) put(mkShape(1, 0, 0, 0, 0, a, b, c, h, 'building'), a - c, b - c, a + c, b + c);
       else put(mkShape(2, a, b, c, d, 0, 0, 0.3, h, 'building'), Math.min(a, c) - 0.3, Math.min(b, d) - 0.3, Math.max(a, c) + 0.3, Math.max(b, d) + 0.3);
     });
+    eachHomeSolid(city, (a, b, c, d, r, h) => put(mkShape(2, a, b, c, d, 0, 0, r, h, 'building'), Math.min(a, c) - r, Math.min(b, d) - r, Math.max(a, c) + r, Math.max(b, d) + r));
   };
   return {
     name: 'landmarks',
