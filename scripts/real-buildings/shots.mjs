@@ -47,6 +47,11 @@ const SPOTS = {
   '41st-street-945-front': [4504.2, -3708.4, -1.97, 3.2, 20],
   '41st-street-945-court': [4484.8, -3713.4, -1.94, 10, 20],
   '41st-street-945-air': [4500, -3722, -1.97, 45, 70],
+  // 41st Street as a driver heading west sees it, at the places of the 2017 street photos (frames 84, 87, 89, 91).
+  '41st-street-drive-84': [4721.8, -3779.3, 3.142, 2.2, 60],
+  '41st-street-drive-87': [4650.0, -3778.8, 3.142, 2.2, 60],
+  '41st-street-drive-89': [4600.2, -3755.6, 2.796, 2.2, 60],
+  '41st-street-drive-91': [4562.9, -3736.2, 2.727, 2.2, 60],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
 // --fronts 20855,20778 (or `matched`, or `all`): one picture a front, the

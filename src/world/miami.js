@@ -4361,6 +4361,8 @@ export function createMiamiCity(data, opts = {}) {
   const parkingSpots = [], props = [], furniture = [], signals = [];
   // The map's trees by MAP_TREE_CELL m cell (flat x, z pairs), for mapTreeNear.
   const MAP_TREE_CELL = 20, MAP_TREE_GAP = 12, mapTreeCells = new Map();
+  // Streets lined with royal palms on both curbs in the real city (2017 street photos, docs/REAL_BUILDINGS_PHOTOS.md), east of x PALM_AVENUE_WEST (Miami Beach).
+  const PALM_AVENUES = new Set(['41st Street']), PALM_AVENUE_WEST = 4300;
   const MAP_TREE_OFF = new Set(['carpark', 'works', 'beach', 'wateredge', 'site', 'airfield']);
   const mapTreeNear = (x, z, r) => {
     if (!mapTreeCells.size) return false;
@@ -4472,15 +4474,27 @@ export function createMiamiCity(data, opts = {}) {
       const half = e.width / 2;
       const rx = -e.uz, rzv = e.ux;
       const dEnd = e.length - trimAt(e, e.b); // (read once, not per step)
+      // A palm avenue (PALM_AVENUES): royal palms in a row down both curbs, as the real street has them, in place of the made-up street trees.
+      const palmRow = PALM_AVENUES.has(e.name) && a.x > PALM_AVENUE_WEST;
       for (let side = -1; side <= 1; side += 2) {
         const treeP = TREE_P[districtOf(a.x, a.z)] ?? 0.3;
+        if (palmRow) {
+          for (let d = trimAt(e, e.a) + 7; d + 7 <= dEnd; d += 12) {
+            const lo = (e.off || 0) + side * (half + 1.15);
+            const x = a.x + e.ux * d + rx * lo, z = a.z + e.uz * d + rzv * lo;
+            // (No block test: the blocks are boxes, and the curbs of this slanted street lie outside most of them.)
+            if (inBuilding(x, z, 1) || onOtherRoad(x, z, e, 0.5) || mapTreeNear(x, z, 6)) continue;
+            const h = Math.imul((Math.round(x * 10) * 73856093) ^ (Math.round(z * 10) * 19349663), 0x9e3779b1) >>> 0;
+            furniture.push({ type: 'palmtree', x, z, rot: (h % 6283) / 1000, q: 0, v: ((h >>> 13) % 1000) / 1000, osm: 1 });
+          }
+        }
         for (let d = trimAt(e, e.a) + 10; d + 10 <= dEnd; d += 24) {
           if (!dr.chance(treeP)) continue;
           const lo = (e.off || 0) + side * (half + 1.15);
           const x = a.x + e.ux * d + rx * lo, z = a.z + e.uz * d + rzv * lo;
           if (!blockAt(x, z) || inBuilding(x, z, 1) || onOtherRoad(x, z, e, 0.5)) continue;
           // (The draws a tree takes are still taken: the trees after it stay as they were.)
-          if (mapTreeNear(x, z, MAP_TREE_GAP)) { dr.range(0, TAU); dr.next(); continue; }
+          if (palmRow || mapTreeNear(x, z, MAP_TREE_GAP)) { dr.range(0, TAU); dr.next(); continue; }
           furniture.push(spec({ type: 'streettree', x, z, rot: dr.range(0, TAU), q: 0, v: dr.next() }, eIdx, side, d, 1.15));
         }
       }

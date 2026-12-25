@@ -90,7 +90,13 @@ side wall) and `w41-stores` (the three stores east of it: fp 18755, 21346, 21345
 are hand-placed entries at the end of the map file's `palms` list (from the photos and the aerial picture), so
 they are the game's own palm model; the
 earlier recipe (a cream temple front with arched windows and a star) was invented and is gone. The stores'
-signs are not copied: one generic sign (NAIL BAR) stands where the photo shows a nail bar. The federal
+signs are not copied: one generic sign (NAIL BAR) stands where the photo shows a nail bar.
+The rest of 41st Street (2026-12-25): the street's royal palm rows are a rule in `world/miami.js`
+(`PALM_AVENUES`: a palm every 12 m down both curbs); frames 82 to 91 of the same drive give the wall colors and
+facade type of five more buildings on the north side (fp 21200, 21213, 21205, 21228, 21344 in
+`world/sblandmarks.js`). Their fronts are still the generated ones: no shop fronts, awnings or signs yet. The
+south side shows only at the left edge of the frames and is unconfirmed, as is everything east of Pine Tree
+Drive that the frames do not reach. The federal
 aerial picture (USGS NAIP, public domain) checks footprints and parking from above. Coverage is thin: one
 drive on 41st Street, none found on the side streets. 960 West 41st Street: the Census Bureau's public
 geocoder puts it across the street from 945, on the south side, between two adjacent buildings (a three
