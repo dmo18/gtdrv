@@ -261,12 +261,19 @@ function yieldToBrowser() {
 // unless the player picked a level in Settings. startUp already stored it
 // before anything was built; this covers a game whose settings were read
 // before that (blocked or late storage).
-// The one device fact the start tier reads: is WebGL drawn in software?
+// The device facts the start tier reads (qualitybench.js startCeiling):
+// memory, cores, and whether WebGL is drawn in software.
 // Asked once from a throwaway context, which is given back at once.
 let startDev = null;
 function startDevice() {
   if (startDev) return startDev;
-  startDev = { software: false };
+  startDev = { software: false, memory: 0, cores: 0 };
+  try {
+    startDev.memory = Number(navigator.deviceMemory) || 0;
+    startDev.cores = Number(navigator.hardwareConcurrency) || 0;
+  } catch {
+    /* no navigator: nothing lowers the start */
+  }
   try {
     const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
     if (gl) {
