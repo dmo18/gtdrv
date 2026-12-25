@@ -43,7 +43,7 @@ export const CONTACT_COLORS = {
 // What the result card calls each reward (3.3). Every REWARD_ID has a name (test).
 export const REWARD_NAMES = {
   'safehouse-1': 'Room 6', 'weapon-rattler': 'Pocket Rattler', 'outfit-bowling': 'Bowling shirt',
-  'car-van': 'Hotel van', 'car-sports': 'Sports car', 'outfit-valet': 'Valet jacket',
+  'car-firstkeys': 'Shoreline', 'car-van': 'Hotel van', 'car-sports': 'Sports car', 'outfit-valet': 'Valet jacket',
   'weapon-buzzbox': 'Buzzbox', 'car-bigtide': 'The Big Tide', 'look-chrome': 'Chrome finish',
   'car-varga': 'Varga Special', 'look-varga': 'Varga paint', 'bike-sport': 'Sport bike',
   'car-sunchaser': 'Sunchaser', 'look-goldwheels': 'Gold wheels', 'car-ghostwake': 'Ghostwake',

@@ -90,6 +90,8 @@ const FLOW_CSS = `
 @keyframes rw-flow-call { 0% { opacity: 0.2; transform: scale(1.4); } 100% { opacity: 1; transform: none; } }
 .rw-flowflash { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 2; box-shadow: inset 0 0 70px 14px var(--flashc, #ffd34d); }
 .rw-prompt.rw-event { border-color: #ffd34d; background: rgba(20, 16, 6, 0.78); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* The tutorial's progress (setEventSteps): a coral bar along the bottom of the objective line. The line's rect does not change. */
+.rw-prompt.rw-event.rw-steps { background-image: linear-gradient(#ff6b5c, #ff6b5c); background-repeat: no-repeat; background-position: left bottom; background-size: var(--rw-step, 0%) 3px; }
 @media (prefers-reduced-motion: reduce) { .rw-msg.rw-k-score.rw-in { animation: none; } }
 @media (max-height: 300px) { .rw-money { background-size: var(--flow) 3px; } }
 /* three digits ("100 mph" and up) at 28 px cut the unit off in the 80 px box (748x360, 0.13.4 play test) */
@@ -610,6 +612,7 @@ export function createHud(root) {
     promptEl.classList.toggle('rw-none', !v);
     promptEl.classList.toggle('rw-alert', !!last.alert);
     promptEl.classList.toggle('rw-event', !last.alert && !!last.event);
+    promptEl.classList.toggle('rw-steps', !last.alert && !!last.event && last.steps >= 0);
     if (v) promptEl.textContent = v;
     paintRows();
   }
@@ -619,6 +622,15 @@ export function createHud(root) {
     const v = text || null;
     if (v === last.event) return;
     last.event = v;
+    if (!v) last.steps = -1;
+    paintPrompt();
+  }
+  // How far the event's lessons are (the opening's tutorial): `done` of `of`, shown as a bar on the line; below 0: none.
+  function setEventSteps(done, of) {
+    const v = of > 0 && done >= 0 ? Math.round(Math.min(1, done / of) * 100) : -1;
+    if (v === last.steps) return;
+    last.steps = v;
+    if (v >= 0) promptEl.style.setProperty('--rw-step', v + '%');
     paintPrompt();
   }
   // Flow feedback: 'feed' pops the meter, 'tier', 'bank', 'crash' and
@@ -703,6 +715,6 @@ export function createHud(root) {
     hud.remove();
   }
 
-  Object.assign(api, { update, toast, tick, setObjective, canHint: stack.canHint, stack, setPrompt, setAlert, setEvent, eventPop, flowPop, setNav, setStreet, setStreetLabel, setHudMode, dispose, minimapCanvas, getHudMode: () => (fullMode ? 'full' : 'minimal') });
+  Object.assign(api, { update, toast, tick, setObjective, canHint: stack.canHint, stack, setPrompt, setAlert, setEvent, setEventSteps, eventPop, flowPop, setNav, setStreet, setStreetLabel, setHudMode, dispose, minimapCanvas, getHudMode: () => (fullMode ? 'full' : 'minimal') });
   return api;
 }

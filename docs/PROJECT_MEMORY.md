@@ -25,6 +25,11 @@ merged/published, emulated/physical, implemented/verified.
   the code but are unreachable in normal play. No separate starter map, no
   mandatory tutorial or registration; first drive within 30 s, with no visible
   world construction or model swaps at startup.
+- [decision] The opening is the tutorial (D 2026-12-25: "not a boring tutorial", learn by playing,
+  "earn your first new shiny car"). A1 Check-In's stages are its lessons (a progress bar on the
+  objective line); a run played to its end pays First Keys, a coral Shoreline in Room 6's bay
+  (`core/story.js` FIRST_KEYS, an `earned` reward: SKIP INTRO pays no car, a replay still can).
+  Still no forced reading, no registration, SKIP always on screen, driving in seconds.
 - [decision] Opening (D 2026-12-22): a fast, clear first one to two minutes. A1 Check-In has a
   getaway lap (Ocean Drive, 6th, Collins, 11th, the ramp twice); its one-lane streets stay free of
   traffic (`sbslice.js` LAP_ZONES). Check with `scripts/opening-film.mjs`.
