@@ -38,28 +38,28 @@
    "previous": "cdab5764147115d7102e4136e7efdc42ea3a7ee58e2506f0d1f5999042f8e741"
   },
   "low/on-foot.png": {
-   "pixels": "23e96d299ab9ecc75706f5cf6439658f06619cdb971537c72208a1fddae4d4dc",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "c85ab3595a354287bdd95f767bc920b528ec0fb9785fbe73b1ed3d28ae6a6675",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:37.694Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.592Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "990fdf2b64014ef92a720dabbe237a29639779b42f8f828e1e6407c8249eab75"
+   "previous": "23e96d299ab9ecc75706f5cf6439658f06619cdb971537c72208a1fddae4d4dc"
   },
   "low/overhead-shadows.png": {
-   "pixels": "a7ee83e26e1d6e21ac194ad00de97e8cd97e5286767863a5187787cffea99ee1",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "ff947b6cacbfc9a344c436ebdb303d956733463aeec2470b5b051d684cc3ddfb",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:37.719Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.628Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "3d42537fd417cc43370f355703d9eb1f3df556f1573f01ec2ae59be54606d613"
+   "previous": "a7ee83e26e1d6e21ac194ad00de97e8cd97e5286767863a5187787cffea99ee1"
   },
   "low/pickup-studio-fq.png": {
    "pixels": "010b9f1f0070dfc057ce4d592c9b060677e13d535f51501dd750bf33510a05ff",
@@ -110,40 +110,40 @@
    "previous": "2c21fa63b9702dd1b81c61527249148524eb3e1351c03b981d0099074109ee74"
   },
   "low/starter-level-distant.png": {
-   "pixels": "f7cfe54aa1902978c764671de42401ab13eaf436faa7e2328aa363e898523f8a",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "f0b492460d86a8db57d38102984d4b15f078ead1d82adb4685525f5baa18ced0",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:37.820Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.718Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "88a6c00a03389bdee859756ca84fda26f57d021a72dc5ae2af9fca28be5cc6a7"
+   "previous": "f7cfe54aa1902978c764671de42401ab13eaf436faa7e2328aa363e898523f8a"
   },
   "low/starter-level-medium.png": {
-   "pixels": "e25abea51b3b7ad20ed51e83ad293c4880dee26bd9d29941e79e6110b4a10c2e",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "1c03a5843c9b855c9c6ca171484675d9dbb2676e0ab056d62ec3af4a9f5d603a",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:37.844Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.741Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "97ddf71516965003b20b44607c7adff6212d64e2fa71d5e0f2c0a20896885c36"
+   "previous": "e25abea51b3b7ad20ed51e83ad293c4880dee26bd9d29941e79e6110b4a10c2e"
   },
   "low/starter-level-near.png": {
-   "pixels": "4b7b921030c1cab45d7f7ecf1336833e0ec7cf5d0f625206560ea3811ee3a9cd",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "536fb05ad6e866046d3d08f66569aed123c4fb026305cc4f5a7eadee59b5e389",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:37.867Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.766Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "9c7de39f18ba822514c1e847f4640ccd5109ac4eee874035365ef8585f8c5fa6"
+   "previous": "4b7b921030c1cab45d7f7ecf1336833e0ec7cf5d0f625206560ea3811ee3a9cd"
   },
   "low/starter-night-rq.png": {
    "pixels": "838773860831e435851d751399c2f330180315effe235376f160cfddc4d83e71",
@@ -230,28 +230,28 @@
    "previous": "d41579cdddbc2bde7bdcead300fe0b79e75d2dcca3466f4c6080e12419fb02c2"
   },
   "normal/cockpit.png": {
-   "pixels": "6639bb121a7ec008107b987643e250d075faab17bf98bedb63c6af5857df43e0",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "557a2b770480f6104f595fc953d2fa7ae4aa1b473637740f378b217c01cb762b",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.028Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.905Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "babbe9ac883b6b4bd9b8be11dd50951580f53e3f9956cea4de97e3982c768e84"
+   "previous": "6639bb121a7ec008107b987643e250d075faab17bf98bedb63c6af5857df43e0"
   },
   "normal/hud-drive.png": {
-   "pixels": "fe97450d9d873565d9469876e8c44f28e71bd876a583105cf7bffe8643cb01bd",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "8285f853f897a203c8cb15d99e0abd96d53fdb9a7996f80b0210f18c78972734",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.052Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.927Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "609046c4969f366664b2daa13d1c24c8c509f3b10b1b0df8fda9b02dcb45e849"
+   "previous": "fe97450d9d873565d9469876e8c44f28e71bd876a583105cf7bffe8643cb01bd"
   },
   "normal/menu-pause.png": {
    "pixels": "042acf4fb090e315d3751ca4de8b1d9cafa89cfba98c4f7a1e00a3d96d477789",
@@ -266,28 +266,28 @@
    "previous": "23cba3da36a7eb09c75a33c7edd46e2c459bfa7ef5faccb8574cb3ffb8232fc8"
   },
   "normal/on-foot.png": {
-   "pixels": "7d65626b7f2fbb314d44d791fa1f5ce74b6c501a62c45a3f418cdca3ae6e77ba",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "c960b4c2c089b22cb6f202f3af37eaa7f3060377bb2afd8e804fadd03d5cfc1c",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.097Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.964Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "5a679ccf0419117ebbc9873a80a92da1e7044b6f79f4851293d6a9f7fbaef438"
+   "previous": "7d65626b7f2fbb314d44d791fa1f5ce74b6c501a62c45a3f418cdca3ae6e77ba"
   },
   "normal/overhead-shadows.png": {
-   "pixels": "26a71efdf613857c6993d24a552d5328b4933cefb46190d0940310cda3e7262a",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "150b9ba3724b1aaac0fe526b4e7cb73e99cfd140df98cff8f47ae0894606aba2",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.122Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:23.986Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "8df028b6300654e861afe06280981015badeb5bf386530a9c87c73fd3a75f9b0"
+   "previous": "26a71efdf613857c6993d24a552d5328b4933cefb46190d0940310cda3e7262a"
   },
   "normal/pickup-studio-fq.png": {
    "pixels": "086f5888b2190c4fff4d169692505b92d0abbc7d9a3d17d203dafde743bd0238",
@@ -338,40 +338,40 @@
    "previous": "a96c8f37afbc032ec0da25ee7a06b554a5adae51cb862db498f5c0282acec460"
   },
   "normal/starter-level-distant.png": {
-   "pixels": "91eb067a42eff3ac00431955cd122b222602884a91e8b7d226a3d7c0776af1da",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "8445b107aedfb7bde0b9a4878eab2d8d5eafa0fc965dce0dc8f6252c89b95e15",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.225Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.077Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "ec92449f727a39cc19f0b861a0ec6e547906dc6780d3fbfb3703cc4285f9a00e"
+   "previous": "91eb067a42eff3ac00431955cd122b222602884a91e8b7d226a3d7c0776af1da"
   },
   "normal/starter-level-medium.png": {
-   "pixels": "59b406a2397c827afdee486a3725ede8b9dd8dfc63777f749217050e2e45a3b6",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "e08aa5973ba8ee1ff845dce9ebb5e92367287a92417b7de4cd4eceb9c01379ad",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.248Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.109Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "1c76ba46d88100a663b5dfd8679694a7ca934ee397f94841003267f494a6d391"
+   "previous": "59b406a2397c827afdee486a3725ede8b9dd8dfc63777f749217050e2e45a3b6"
   },
   "normal/starter-level-near.png": {
-   "pixels": "51c301fa631fc79bf8f7846d1b1f8611e381e995a50dcbb26f243f707f010ed9",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "35142767a85dd250973fcbb590899f32b8fa86ae31d226b33f23be0357b27137",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.272Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.148Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "32a3160885000867fdb2614cd0a136836de0f134ccaf7130d4e9b48dc8e0cce6"
+   "previous": "51c301fa631fc79bf8f7846d1b1f8611e381e995a50dcbb26f243f707f010ed9"
   },
   "normal/starter-night-rq.png": {
    "pixels": "0649c9877d0590c06708e5e212749729f948ad63a4dddc06c406397826eb5627",
@@ -422,64 +422,64 @@
    "previous": "67a50eba680a6026661e946314718664da9544644916a3cd3e8e7de585a93983"
   },
   "normal/street-day.png": {
-   "pixels": "19e87355a4daadf0ec42bce7046d944a9fdf53400526e9911898708d1852cb98",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "e24d9feaffe143d2de6661854fbb81b177b572b4f1cf30b078a07a04d3454cb3",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.365Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.250Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "5b789a96a1789e4d3d4d52860e3595bf592e94faf51f5507e4fddd8caa428126"
+   "previous": "19e87355a4daadf0ec42bce7046d944a9fdf53400526e9911898708d1852cb98"
   },
   "normal/street-night.png": {
-   "pixels": "ff5c860bf419c3b67bb11314aba37f74959c880c4537ba40964be5bd3e686ee0",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "c5b5eb3dfe3d42da8eea4c17fbe9a680c3f04117920a0606a98e7faa36e209f4",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.389Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.274Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "e1afeb937531a1b9561f0956f52ffa45012299e3b1ba6b162dc893054f2cab03"
+   "previous": "ff5c860bf419c3b67bb11314aba37f74959c880c4537ba40964be5bd3e686ee0"
   },
   "normal/street-sunset.png": {
-   "pixels": "d2264c020d653978d92d00b24c51403128b2ce938832096929da98f0bd456bc5",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "8c5e779b77dfa690ab3ba951763821ffdc40d83d17c49492347de54fdf026d3a",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.413Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.297Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "c71facf1f163e236e31766c3722d6da0faf8d96bb78da34a8a95ffe76eaa7188"
+   "previous": "d2264c020d653978d92d00b24c51403128b2ce938832096929da98f0bd456bc5"
   },
   "high/cockpit.png": {
-   "pixels": "6ebfbaf09bdab89646feb7af838ca8b6ba0fe27b0132a0acf089b44199253ff1",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "9b969823104b456f2cc69ae8b180492bd94e27afe30dff94b2da99e300b6d5a9",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.436Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.318Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "320c81f918b7009a3d3a654698a57de3630107cd117189a515a46838ca05db82"
+   "previous": "6ebfbaf09bdab89646feb7af838ca8b6ba0fe27b0132a0acf089b44199253ff1"
   },
   "high/hud-drive.png": {
-   "pixels": "8ef3967f0ed68260a550d3c421cf99d49a21d55bc84a8417265ad19ec54447ab",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "5255274881d543dba53b69c970f96ff6bb36f2f9cc89adb9d00ca629352291d3",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.460Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.342Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "48509208d9ed4ae7cda4f2a55e729e0a7c26849098072ec543f3bae1bdf0c05c"
+   "previous": "8ef3967f0ed68260a550d3c421cf99d49a21d55bc84a8417265ad19ec54447ab"
   },
   "high/menu-pause.png": {
    "pixels": "368e4005a568e9382abfdc1469b0e99d4b936e2a3a0cf9b57d64004a60882706",
@@ -494,28 +494,28 @@
    "previous": "3307570248e9da4c2699f75772d6a327aa90106144fcd6757fcbd23ef6d7dd1a"
   },
   "high/on-foot.png": {
-   "pixels": "916fac421333b03ba9584b69488b092eb4b5cac4d76c963d60fb273305121ed8",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "ba3dfaac1be1e64f6a581a411f7b03920d2b2324685e430a401b9344f9e39785",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.505Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.381Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "25b98a17a6545b333bd82bd81db219cd016996f404a8d1912f406ecda7e86494"
+   "previous": "916fac421333b03ba9584b69488b092eb4b5cac4d76c963d60fb273305121ed8"
   },
   "high/overhead-shadows.png": {
-   "pixels": "59493e53943d5a927dd322eb918cfc22ce82c2b7409d77d0851f327621c6752e",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "8b36b3f9ddbf0d741b6378eca8ef906cbc30dd2d174cf6a8861153bd353ada9d",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.530Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.405Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "40192e93e8e00337f300bcdb1f689c81ca7bc2ae46d7c14184fb44360ebb8763"
+   "previous": "59493e53943d5a927dd322eb918cfc22ce82c2b7409d77d0851f327621c6752e"
   },
   "high/pickup-studio-fq.png": {
    "pixels": "d1ee3c7766c8a62e66724d35ae2ecc0f3a712ca4124d857836aade8ed5de83f9",
@@ -566,40 +566,40 @@
    "previous": "a6110b33feb78d2708daa6c3ba6724e14cad7c7c100e0d7b6f41f39e848573c6"
   },
   "high/starter-level-distant.png": {
-   "pixels": "b0b01f3080fb7c2aac4973e93b26deb6c251f8350d2ce0d75fc7cb32fd7905f5",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "0a69465a2ec4c0b108fdb926a6847e1674962c58ab0486778c0323d269af9691",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.630Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.497Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "189422f4b8a254b0d812ce93fcc9cf8dee95ac9c07cbdebde2d80476b6109408"
+   "previous": "b0b01f3080fb7c2aac4973e93b26deb6c251f8350d2ce0d75fc7cb32fd7905f5"
   },
   "high/starter-level-medium.png": {
-   "pixels": "0ec3654ec4017ef00216f1594362125d5b50f8f365f3d2fe0448258e41b25d40",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "2a439a4288ffdc6c4ebb383505bffe4d497d45bfb5ce913f8a642d4ad9c2c5b7",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.653Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.520Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "150b2fd3d65b3d2fb0a89cefeb53292942b932d373de8fba0043123999d53a88"
+   "previous": "0ec3654ec4017ef00216f1594362125d5b50f8f365f3d2fe0448258e41b25d40"
   },
   "high/starter-level-near.png": {
-   "pixels": "b3564fb8c846e35fb8489395e9727d281fba45477647033fb850dff33fd8b259",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "ff6703c99fcb272501b73e085161771a1584af5f828fef68418d594d5f60ab47",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.678Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.544Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "cc8dbdeea4b878415964663202bf4e9f7bdcc4a7f0b73f77b36e743689f838ee"
+   "previous": "b3564fb8c846e35fb8489395e9727d281fba45477647033fb850dff33fd8b259"
   },
   "high/starter-night-rq.png": {
    "pixels": "76b86e4833ff81f916f1dae95356913fa3816e586a0ae2dc3ddf3decdfae71d1",
@@ -650,41 +650,41 @@
    "previous": "973b930bf9d5d1d9cd8c38a37cef504871a5f3f3bed608de42141b14b53a3911"
   },
   "high/street-day.png": {
-   "pixels": "7c510ac313f0c4e4a4ddbf6b910fb330679bab35ed2b532e9911a4082c434fb1",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "06642acd191ccd6867fdddec0448eaa2ee11f2c1657c1600ed83ee6e2b90387a",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.770Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.632Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "4ddbb97aa65c22e34fd49ef2cf1fe81cbd8d226b9196ae5845358a30b52432b4"
+   "previous": "7c510ac313f0c4e4a4ddbf6b910fb330679bab35ed2b532e9911a4082c434fb1"
   },
   "high/street-night.png": {
-   "pixels": "d64f7839badebfb4d1efa6b3156a03d2743bb92430a4b12e330078a343314db1",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "a74b5cbccc38ff76a8df99cc058409aaffef5602c1e9eee30a92afc86d88c13d",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.794Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.655Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "fe1d352763ba2b09be973aa4ad6ff8baf0a14d3d9232b9256c81f7efcb9f7795"
+   "previous": "d64f7839badebfb4d1efa6b3156a03d2743bb92430a4b12e330078a343314db1"
   },
   "high/street-sunset.png": {
-   "pixels": "8d02560770618213e8c8fdbf1f96fde3c171d7abd204b71a3cc880493f99e444",
-   "review": "https://github.com/dmo18/gtdrv/pull/368",
-   "reason": "0.58.84: building shapes and street-level detail (PR 365), D answered A at 01:50 UTC 2026-12-24; 12 scenes change at building fronts, low walls and planters only",
+   "pixels": "a19972c69c2b5b75e6f7e8fc97c067664dc2dbdd108c0d2f86e9191ce547469b",
+   "review": "https://github.com/dmo18/gtdrv/pull/389",
+   "reason": "0.58.90: one Ocean Drive hotel roof takes its real color from the aerial (PR 377); D chose Yes, publish it at 15:11 UTC 2026-12-25; overhead-shadows on Low, Normal and High, nothing else fails",
    "by": "dmo18",
-   "at": "2026-12-24T03:05:38.817Z",
-   "commit": "5cb4dd4b6cea692a14e4d817bade88bfb91b95cd",
-   "version": "0.58.84",
+   "at": "2026-12-25T16:20:24.677Z",
+   "commit": "6ce27b0c041c06090612b513565dcb8044011776",
+   "version": "0.58.90",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "69f45fd7e92baeffdd1055228705ccd8827aa8e635e0ab37337c0638f9b99a94"
+   "previous": "8d02560770618213e8c8fdbf1f96fde3c171d7abd204b71a3cc880493f99e444"
   }
  },
- "source": "v0.58.84 5cb4dd4"
+ "source": "v0.58.90 6ce27b0"
 }
