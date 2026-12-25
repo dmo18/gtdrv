@@ -426,3 +426,92 @@ test('holdUp keeps steps up for later; steps down still happen', () => {
   d.holdUp(true);
   assert.ok(run(d, 1 / 40, 2) < 1.5, 'a slow spell still steps down');
 });
+
+// 0.58.85: the owner's High tier report. 42 fps with about 15 ms of
+// JavaScript a frame (8 ms of steps, 7 ms of draw calls): the ratio went
+// from 2.25 to 1.45 in three minutes for the same frame rate, and no
+// detail was shed.
+test('steps down that buy nothing on a loaded main thread are undone and a step of detail goes instead', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  const frames = [1 / 60, 0.025, 0.025, 1 / 30, 0.025]; // about 42 fps whatever the ratio
+  let t = 0, i = 0, lowest = 2.25;
+  while (c.noGain === 0 && t < 120) {
+    const dt = frames[i++ % frames.length];
+    c.update(dt, 0.0077, 0.007);
+    if (c.scale < lowest) lowest = c.scale;
+    t += dt;
+  }
+  assert.equal(c.noGain, 1, 'the verdict comes');
+  assert.ok(t < 40, `after ${t.toFixed(1)} s`);
+  assert.ok(lowest <= 1.95 && lowest >= 1.8, `the ratio went no lower than ${lowest}`);
+  assert.equal(c.scale, 2.25, 'back where the run began');
+  assert.equal(c.shed, 1);
+  assert.equal(c.cpuShed, 1);
+  assert.equal(c.good, 0, 'no worse level is remembered as good');
+  // Close to 60 on the lower tier (57 fps, inside the budget's margin):
+  // nothing else moves.
+  const changes = c.changes;
+  for (let k = 0; k < 57 * 100; k++) c.update(1 / 57, 0.006, 0.005);
+  assert.equal(c.scale, 2.25);
+  assert.equal(c.shed, 1);
+  assert.equal(c.changes, changes);
+});
+
+test('still short of the budget after the first step of detail: the second goes, the ratio stays, and it is kept', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  const slow = [1 / 60, 0.025, 0.025, 1 / 30, 0.025];
+  let t = 0, i = 0;
+  while (c.noGain === 0 && t < 120) { const dt = slow[i++ % slow.length]; c.update(dt, 0.0077, 0.007); t += dt; }
+  assert.equal(c.shed, 1);
+  // 46 fps on the Normal tier, 13 ms of JavaScript a frame.
+  let t2 = 0;
+  while (c.shed < 2 && t2 < 60) { c.update(1 / 46, 0.007, 0.006); t2 += 1 / 46; }
+  assert.equal(c.shed, 2);
+  assert.ok(t2 > 9 && t2 < 16, `after ${t2.toFixed(1)} s`);
+  assert.equal(c.scale, 2.25, 'the ratio is not what goes');
+  assert.equal(c.cpuShed, 2);
+  // Smooth now: kept for the session (no swinging back into the choppy tier).
+  for (let k = 0; k < 60 * 600; k++) c.update(1 / 60, 0.005, 0.004);
+  assert.equal(c.shed, 2);
+  assert.equal(c.scale, 2.25);
+});
+
+test('after such a verdict the detail comes back once, after a long calm spell, and then stays shed', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  const slow = [1 / 60, 0.025, 0.025, 1 / 30, 0.025];
+  const until = (stop, frame, work, draw, limit) => { let t = 0, i = 0; while (!stop() && t < limit) { const dt = frame[i++ % frame.length]; c.update(dt, work, draw); t += dt; } return t; };
+  until(() => c.noGain === 1, slow, 0.0077, 0.007, 120);
+  // Smooth on the lower tier: the step is given back no sooner than the hold.
+  const t = until(() => c.cpuShed === 0, [1 / 60], 0.006, 0.005, 400);
+  assert.ok(t > 115 && t < 130, `given back after ${t.toFixed(1)} s`);
+  assert.equal(c.shed, 0);
+  // It cannot hold it again: the second verdict keeps the step for the session.
+  const t2 = until(() => c.noGain === 2, slow, 0.0077, 0.007, 120);
+  assert.ok(t2 < 60, `second verdict after ${t2.toFixed(1)} s`);
+  assert.equal(c.shed, 1);
+  assert.equal(c.scale, 2.25);
+  until(() => c.cpuShed === 0, [1 / 60], 0.006, 0.005, 1200);
+  assert.equal(c.cpuShed, 1, 'kept');
+});
+
+test('a phone whose pixels are the cause still steps down: light JavaScript is no verdict', () => {
+  // Locked at 40 fps by the GPU, 5 ms of JavaScript a frame; a lower ratio
+  // does not help until it is well down (a vsync step), so the frame time
+  // stays put for the first steps exactly as in the case above.
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  let t = 0;
+  while (t < 120) { const dt = c.scale > 1.5 ? 0.025 : 1 / 60; c.update(dt, 0.003, 0.002); t += dt; }
+  assert.equal(c.noGain, 0);
+  assert.equal(c.shed, 0);
+  assert.ok(c.scale <= 1.5, `reached ${c.scale}`);
+});
+
+test('steps down that help are never undone', () => {
+  // Frame time follows the pixels: 23 ms at 2.25, on budget from 1.85 down.
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  let t = 0;
+  while (t < 120) { const dt = Math.max(1 / 60, 0.023 * (c.scale / 2.25) ** 2); c.update(dt, 0.0077, 0.007); t += dt; }
+  assert.equal(c.noGain, 0);
+  assert.equal(c.shed, 0);
+  assert.ok(c.scale < 2.25 && c.scale >= 1.7, `settled at ${c.scale}`);
+});

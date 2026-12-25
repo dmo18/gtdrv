@@ -1007,7 +1007,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createPhotoMode(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createHighlightSystem(game, typeof document !== 'undefined' ? document : null)); // after replay: keeps its clip
   game.addSystem(createChaseReport(game)); // game.chaseReport: how each chase went, and its records (core/chasereport.js)
-  game.flight = createFlightProbe(game);
+  if (!game.flight) game.flight = createFlightProbe(game); // the session system made it (systems/session.js)
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
@@ -1632,13 +1632,15 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // twice the GPU work (and heat, and battery) on in-between pictures of
   // 60 steps a second. High (a phone the first-run probe found fast) draws
   // on every refresh.
+  // High that has shed detail to hold its frame rate (render/adaptres.js)
+  // is not such a phone: it draws 60 a second like Normal.
   // The title (owner 2026-12-20, 0.58.46: "the opening screen is very very
   // choppy and slow") draws at most TITLE_FPS pictures a second: its slow
   // dolly or tour reads smooth at an even 30, and every other refresh is
   // left free for the work done behind it (street tiles, car and people
   // bodies, the sound bank), which made uneven 60 a second frames. Not
   // while the first-run probe times frames (main.js runQualityBench).
-  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (titleCam.state === 'title' && !game.benchActive ? 1 / TITLE_FPS : game.quality > 1 ? 0 : 1 / 60) });
+  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (titleCam.state === 'title' && !game.benchActive ? 1 / TITLE_FPS : game.quality > 1 && !(game.graphics && game.graphics.res && game.graphics.res.shed > 0) ? 0 : 1 / 60) });
   game.resize = resize;
   game.checkRotation = checkRotation; // start() re-runs it once the title is gone
   game.step = fixedUpdate; // for tests

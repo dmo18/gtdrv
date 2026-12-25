@@ -260,6 +260,13 @@ Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compac
 geometry, traffic LOD packs, Android pause, Low look pass, pop-free road
 detail, start time and window glass, car shadows).
 
+- Owner phone report 2026-12-25 (0.58.85, S24 Ultra, Edge, High): 42 fps, 15 ms of JavaScript a
+  frame (7 ms of it draw calls), the ratio walked 2.25 to 1.45 for no gain. The phone is main-thread
+  bound; `perf-phonecheck` at 4x is about 2.5 times slower than it, so a 25 ms median there does
+  not fit 60 on the phone. `adaptres.js` no-gain rule: steps down that buy nothing on a loaded main
+  thread are undone and detail goes instead (High to Normal tier, then Low's draw ranges at full
+  ratio). Normal costs nearly as much main thread as High; only Low's draw ranges save much.
+  One flight probe only (`session.js` makes it): two made the report's parts list empty.
 - Paced frames are never judged (owner 2026-12-23, S24 Ultra "starts on low resolution"): the title
   draws 30 pictures a second on purpose, so `graphics.js` feeds the adaptive resolution nothing
   behind the title or in the first 4 s of play, and the first-run probe picks Low only on a slow

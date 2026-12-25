@@ -635,7 +635,12 @@ export function createSession(game, storage) {
   loadGarage(game.progress.session ? sanitizeGarage(game.progress.session.garage) : []);
 
   // The flight recorder (core/flightrec.js): the last 20 s of play for the pause menu's SEND FEEDBACK card.
-  const flight = createFlightProbe(game);
+  // One probe for the whole game: game.js steps it and closes each drawn
+  // frame after the final draw (loopRender). Until 0.58.85 game.js made a
+  // second one and both ran; the system timers reported into this one and
+  // the feedback report was read from the other, so the report never said
+  // which system a slow frame's time went to.
+  const flight = game.flight || createFlightProbe(game);
   game.flight = flight;
 
   return {
@@ -655,14 +660,12 @@ export function createSession(game, storage) {
       held = !!on;
     },
     travelMarkers: () => padMarks,
-    render(alpha, dt) {
-      flight.frame(dt);
+    render() {
       if (!padMarks) return;
       const p = game.player;
       padMarks.update(p.x, p.z, game.time || 0);
     },
     fixedUpdate(dt) {
-      flight.step();
       clock += dt;
       padTimer -= dt;
       if (padTimer <= 0) {
