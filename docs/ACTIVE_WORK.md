@@ -8,6 +8,9 @@ Verify everything below against GitHub before acting on it.
 **Last updated:** 2026-12-25 03:20 UTC, release record 0.58.87 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
+**Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
+branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
+
 ## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
   agent, every thread, every handoff.
@@ -33,8 +36,24 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - Fix: the flight collides the whole body with vehicle.js `collideStatic` (exported; `bodyPush` new), keeps the
   bounce and the spin (`air.wy`), tumbles, one `vehicleImpact` and one hit of damage; `stepVehicle` skips static
   collision while `v.air.on`. A crashed jump that lands on its wheels keeps its speed ("Crashed: no points").
-- Checked: lint, unit tests, smoke. Not seen by anyone on a phone. No version change. Not changed: crashes
-  on the ground (they already bounce and spin, `contact()`).
+- Second part (D 03:38 UTC: a "locked" car is invincible and wrecks yours): the cars drawn in the parking lanes
+  and lot bays were wall shapes with no vehicle. Their shapes now carry `CAR_BRK` (collision.js); a vehicle that
+  meets one above 2 m/s gets a real car there (`systems/parked.js` shoveStatic through `collision.setCarBreak`),
+  which collideVehicles throws. At most 24 such places at once, given back 220 m away; the real cars are removed
+  far behind out of sight. Tests: `test/shove-static.test.js`. Not changed: car on car damage shares.
+- Checked: lint, unit tests, smoke. Not seen by anyone on a phone. No version change.
+
+## Premium street cars locked until owned (thread "Stop free theft of premium cars", 2026-12-25 04:15 UTC)
+- Branch `claude/project-thread-nqcr3y`. New `src/core/carlock.js`, `test/carlock.test.js`; small edits in
+  `src/game.js` (`tryEnterVehicle`, `game.carLocked`, the ENTER prompt), `src/systems/parked.js` and
+  `src/systems/traffic.js` (one `streetCar` tag per spawn), `src/systems/events.js` (a daily's premium car is lent).
+- Checked: lint, test:ci (2,830 pass), smoke, a phone-size run (Kestrel shut, sedan opens, owned Kestrel opens).
+- D 2026-12-25 03:54 UTC: "Absolutely add them for sale": Vesper GT (30,000), Outlaw 728 (26,300) and Harbor
+  Patrol (20,000) left `UNLISTED` in `src/core/wallet.js` and are sold at Coral Motors at their existing prices
+  (showroom-shots on the three: 0 failed). Solstice RS stays unlisted. The line (80 minutes of play) is the
+  coordinator's pick, D may change it. Not changed: mission cars (the hot car encounter, valet job).
+- A rammed drawn car made real by PR 375 (`v.shoved`) is covered by the lock; the two PRs ship in either order.
+- For the crashes thread: the lock is only a refusal at ENTER; a locked car's physics are untouched.
 
 ## Resume after Android remakes the screen (thread "Resume game after Android screen restart", 2026-12-23 19:00 UTC)
 - Branch `claude/project-thread-iawc9r`, D said yes 2026-12-23 18:21 UTC. New `src/core/resumenote.js`,
@@ -44,6 +63,29 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   the Android Play Lab lifecycle suite on the six profiles (dispatch on the release candidate).
 - Not covered: the opening's loaned car and a mission in progress are not saved places, so a remake
   there still shows the title. For the integration owner: ships in a release after 0.58.79.
+
+## Shared spots: links and codes to a place (thread "Share links to favorite spots", 2026-12-25 04:00 UTC)
+- Branch `claude/project-thread-g46hxf`. Owns `src/core/spotcode.js`, `src/systems/spots.js`,
+  `test/spotcode.test.js`; small blocks in `src/main.js` (Play and Continue with a link waiting),
+  `src/game.js` (`teleportPlayer` third argument, `game.spots`), `src/systems/mapui.js` and
+  `src/ui/minimap.js` (the map's Share spot button). Detail: `docs/UI.md` "Spot codes".
+- Agreed with the thread "Add promo codes for free rewards" (branch `claude/project-thread-0sfz05`):
+  it owns the one Codes screen and calls `game.spots.tryCode(text)` first; spot codes start with GO,
+  promo words never do; it reads `?code=`, this branch reads `?go=`. Only `src/game.js` is shared.
+- For the integration owner: not released. Android: a link opens the web game, not the app (no app
+  link is declared); in the app a friend types the code. [open] app links need a verified domain.
+
+## Promo codes and the developer code (thread "Add promo codes for free rewards", 2026-12-25)
+- Branch `claude/project-thread-0sfz05`, PR 381. Owns `src/core/promo.js`, `src/systems/codes.js`,
+  `scripts/promo-code.mjs`, `test/promo.test.js`, and the code box in `src/ui/title.js` (`addCodeBox`).
+  Small edits in `src/ui/menu.js` (About options, CSS), `src/core/save.js` (`promo`), `src/game.js` (two lines).
+- D 2026-12-25 04:22 UTC: keep the two starter promo codes (answer A), and put the box in About behind
+  five taps on the version line (no Codes row in the pause hub, so the hub picture is unchanged).
+- The spots thread (PR 379, `claude/project-thread-g46hxf`) supplies `game.spots.tryCode`; the box calls it first.
+- Code words are never in the repo: D has the two starter promo words and the developer code in the thread.
+  A new promo: D names the word and the gift, `node scripts/promo-code.mjs` makes the row, next release ships it.
+- Checked: lint, test:ci, smoke, the box driven at 915x412. Not checked on a phone.
+  Owner communication rule applies.
 
 ## Tuning screen: brand restyle, turn and zoom, hold to rev (thread "Compare garage UI to car tuner", 2026-12-21)
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,
@@ -87,6 +129,11 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 - PR 323 is live in 0.58.73. Follow-up PR (2026-12-23): the engine no longer chops at top speed (D: "at high speeds, sound cracks and freezes a bit"; the rev limiter never let go in top gear). If D still hears it, ask for a feedback report: its `audio:` line counts real underruns.
 - Next: idle level by ear (`IDLE_TICK`, `IDLE_LOAD`); music phone-band level; tire squeal in a clean slide.
   PR 231 (radio headroom) is still open and unowned.
+## Choppy sound (thread "Fix choppy game sound", 2026-12-25)
+- Branch `claude/project-thread-3gs9rr`, from 0.58.86. Touches `src/systems/audio.js` (`SHIFT_LOAD`, simRpm,
+  blow-off on upshift), `scripts/audio-drive.mjs` (upshift check), `test/audio-drive.test.js`, docs/AUDIO.md.
+- D's 0.58.86 phone report: 0 underruns, so not the frame-rate load. Cause measured: the engine load was cut to
+  zero at every gear change, 13 to 15 dB out of a phone speaker for 0.16 s. Not heard on a phone yet.
 ## Opening run: the getaway lap (thread "Make opening minutes fast and gripping", 2026-12-22)
 - Branch `claude/project-thread-qq2m2y`. A1 Check-In (the cold open) got a getaway lap after the first
   jump: star, on down Ocean Drive, right on 6th, up Collins through traffic, right on 11th, Ocean Drive
@@ -363,3 +410,31 @@ do not regenerate unchanged).
   `coupe.py` edits go through the Kestrel thread (claude/project-thread-t84a3a).
 - Visual regression will differ for these three (intended): needs a baseline proposal.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
+
+## REFUEL button under the fuel gauge (thread "Show players how to refuel", 2026-12-25)
+- Branch `claude/project-thread-j13496`. Touches `src/ui/fuelgauge.js` (the button), two toast texts in
+  `src/systems/fuel.js`, one line in `scripts/hud-sweep.mjs`. D 2026-12-25: nothing told a new player
+  they were out of gas or how to refill.
+- From 25 percent down a REFUEL button sits under the gauge; empty, it reads OUT OF FUEL, TAP TO
+  REFUEL and pulses. One tap opens the pause menu's Fuel screen. Checked: lint, test:ci, smoke, tap
+  on 915x412 and 568x320 (no overlap with controls). Changes no baseline scene (they run on a full tank).
+  No version change here: for the integration owner.
+
+## Opening as a playable tutorial, First Keys (thread "Turn opening into playable tutorial", 2026-12-25)
+- Branch `claude/project-thread-wg0bhe`. D 2026-12-25 03:21 UTC: the start is a tutorial played, not read, that ends
+  with the first new car earned. Not published; no version set; goes through the integration owner.
+- What changed: A1 Check-In counts its 12 stages as lessons (`hud.setEventSteps`, a coral bar on the objective
+  line, the line's rect unchanged); a handbrake lesson at the turn onto Collins (`drift`, given anyway near the
+  next gate or after 25 s); A1's reward list gains `car-firstkeys` (Shoreline, coral), an `earned` reward:
+  `createStory().finish` withholds it from a skipped run and pays it on any later full run (old saves can earn
+  it by replaying Check-In). `storyDone` carries `skipped`. As A1 ends the loaned Kestrel is taken away and the
+  Shoreline stands in Room 6's bay (`storyslice.js` deliverKeys, `storySlice.keyCar`; `loaner.js` handBack
+  turns the player to it and says nothing more), then one last lesson outside the mission: walk up, ENTER.
+- Hooks in files others own: `loaner.js` handBack (3 lines), `story.js` paintLine (1 line), `hud.js`
+  (setEventSteps and one CSS rule), `core/story.js` finish and REWARDS, `core/storyhost.js` REWARD_NAMES.
+- Checked: lint, test:ci, smoke, a headless full run at 915x412 (pictures: project files `first-keys/`).
+  Not checked: a phone; `scripts/seen/play-slice.mjs` (its stage numbers were already from before the lap).
+- Open for D: which car is the prize (one constant, FIRST_KEYS_SPEC); the swap of the Kestrel for the Shoreline
+  is a camera cut, not a scene. Not in it yet: a fuel lesson (PR 378 owns REFUEL), a showroom or garage lesson.
+- After A2 the hotel van takes Room 6's one bay (newest reward first); the Shoreline stays owned (showroom
+  delivers it free).

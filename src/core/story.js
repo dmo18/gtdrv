@@ -307,9 +307,15 @@ export function createStory(state = defaultStory(), emit = null) {
       if (first || upgraded) st.done[id] = medal;
       active = null;
       const rewards = [];
-      if (first) for (let i = 0; i < m.reward.length; i++) if (grant(m.reward[i])) rewards.push(m.reward[i]);
+      // An `earned` reward (the tutorial's car) is for a run played to its end: a skipped run
+      // leaves it for a later full one, first or not. Every other reward comes with the first finish.
+      for (let i = 0; i < m.reward.length; i++) {
+        const rid = m.reward[i];
+        if (REWARDS[rid] && REWARDS[rid].earned ? skipped : !first) continue;
+        if (grant(rid)) rewards.push(rid);
+      }
       const gain = setTurf(CHAINS[m.chain].district);
-      send('storyDone', { id, medal: st.done[id], time, first });
+      send('storyDone', { id, medal: st.done[id], time, first, skipped });
       return { id, medal: st.done[id], first, upgraded, turf: gain, rewards };
     },
 
@@ -414,6 +420,9 @@ export const propStands = (tier, turf) => turf < PROP_LEAVE[tier === 1 ? 1 : 0];
 //   radio                       the talk station's headlines (owner decision 4)
 //   zoom      { zoom }          photo mode zooms this far (core/photomode.js fovMinFor)
 // `code` names a story paint code of core/custom.js ('varga', 'bigtide').
+export const FIRST_KEYS = 'car-firstkeys';
+export const FIRST_KEYS_SPEC = 'convertible'; // the Shoreline
+export const FIRST_KEYS_COLOR = 0xff6b5c; // coral
 export const REWARDS = {
   'safehouse-1': { kind: 'safehouse', house: 'room6' },
   'safehouse-brine': { kind: 'safehouse', house: 'kiosk' },
@@ -424,6 +433,9 @@ export const REWARDS = {
   'weapon-fizzpop': { kind: 'weapon', weapon: 'fizz' },
   'weapon-mines': { kind: 'weapon', weapon: 'sticky' },
   'weapon-gull': { kind: 'weapon', weapon: 'lobber' },
+  // First Keys: the car the opening's tutorial pays (owner 2026-12-25: "learn and earn your first
+  // new shiny car"). `earned`: only a run played to its end hands it over (createStory finish).
+  'car-firstkeys': { kind: 'car', spec: FIRST_KEYS_SPEC, color: FIRST_KEYS_COLOR, earned: true },
   'car-van': { kind: 'car', spec: 'van', color: 0xff9a3c },
   'car-sports': { kind: 'car', spec: 'sports', color: 0x1d2a44 },
   'car-varga': { kind: 'car', spec: 'muscle', code: 'varga' },

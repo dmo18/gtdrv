@@ -22,7 +22,7 @@ import { mkShape } from '../world/shape.js';
 import { lotFill, lotDressCache, blockedBays, bayCount, bayScale } from '../world/lots.js';
 import { groundFn } from '../world/ground.js';
 import { rampUnder, RAMP_PARK_GAP, RAMP_RUN } from '../world/stunts.js';
-import { bayRooms, staticPosts } from '../world/collision.js';
+import { bayRooms, staticPosts, CAR_BRK } from '../world/collision.js';
 import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
 import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
 import { createVehicleMesh, fleetShell } from '../render/vehiclemesh.js';
@@ -438,6 +438,7 @@ const sh0r = 1.0; // the curb car circles' radius
 export function createCurbCarLayer() {
   const shapes = [];
   for (let i = 0; i < COL_MAX * 3; i++) shapes.push(mkShape(1, 0, 0, 0, 0, 0, 0, sh0r, 1.4, 'car'));
+  for (let i = 0; i < shapes.length; i++) shapes[i].brk = CAR_BRK; // a hit makes it a real car (shoveStatic)
   const lists = new Map();
   const used = [];
   const key = (cx, cz) => (cx + 32768) * 65536 + (cz + 32768);
@@ -480,6 +481,11 @@ export function createCurbCarLayer() {
   };
   return layer;
 }
+
+// Static cars a hit turned into real ones (shoveStatic): this many places at
+// once stay empty of their drawn car; a place is given back once the player
+// is TAKEN_FAR m away.
+export const TAKEN_MAX = 24, TAKEN_FAR = 220;
 
 export function createParkedCars(game) {
   // The designed start street's curb spaces (`start`, docs/REVAMP.md 6.8)
@@ -605,7 +611,7 @@ export function createParkedCars(game) {
     for (const si of order) game.later(() => lotView.warm(si));
     warmAt = LOT_CAR_SPECS.length;
   }
-  const blockers = new Float32Array(6 * 48);
+  const blockers = new Float32Array(6 * (48 + TAKEN_MAX));
   const nearEdges = [];
   // True when the curb spot s lies where its street has a parking lane. The
   // streets say so with parkL / parkR (the side the spot is on, left or
@@ -1011,6 +1017,7 @@ export function createParkedCars(game) {
       const v = createVehicle(game.rng.pick(kinds), s.x, s.z, s.heading, game.rng);
       v.parked = true;
       v.asleep = true;
+      v.streetCar = true; // a premium model stays shut until it is owned (core/carlock.js)
       s.vehicle = v;
       live.push(s);
       game.addVehicle(v);
@@ -1101,6 +1108,24 @@ export function createParkedCars(game) {
       blockers[o + 2] = Math.cos(v.heading); blockers[o + 3] = Math.sin(v.heading);
       blockers[o + 4] = (v.spec.length || 4.5) / 2; blockers[o + 5] = (v.spec.width || 1.8) / 2;
     }
+    // The places of the static cars a hit made real stay empty (their real cars drive or lie elsewhere).
+    releaseTaken(game.player.x, game.player.z);
+    for (let i = 0; i < nTaken; i++) {
+      // A lot whose shapes were made again (the lot layer lets far lots go, a new
+      // layer after a reset) has its bay box back: no wall where no car is drawn.
+      if (takenShape[i] && col) {
+        const hit = col.resolveCircle(takenX[i], takenZ[i], 0.3, 0).brk;
+        if (hit && hit !== takenShape[i] && hit.kind === 0 && hit.brk.car) {
+          takenShape[i] = hit;
+          takenH[i] = hit.h;
+          hit.h = 0;
+        }
+      }
+      const o = nb++ * 6;
+      blockers[o] = takenX[i]; blockers[o + 1] = takenZ[i];
+      blockers[o + 2] = takenC[i]; blockers[o + 3] = takenS[i];
+      blockers[o + 4] = 0.1; blockers[o + 5] = 0.1;
+    }
     lotWant = Math.max(8, lotCap - curb);
     // Every filled bay near the player is drawn, cap or not (they all collide).
     lotField.update(cx, cz, fx, fz, game.clock ?? 12, lotWant, blockers, nb, game.player.x, game.player.z);
@@ -1111,6 +1136,106 @@ export function createParkedCars(game) {
     }
     if (carField) mergeCars();
     if (lotView) lotView.sync();
+  }
+
+  // ---- A drawn car that is hit becomes a real one ----
+  // The owner, 2026-12-25: "you hit a car that's locked and unavailable,
+  // they're invincible and your car gets destroyed no matter how hard you
+  // hit them". The cars drawn in the lot bays and the parking lanes had no
+  // vehicle behind them: their shapes were walls. Now a vehicle that meets
+  // one above CAR_SHOVE_V (collision.js breakShape) gets a real car of the
+  // same model, paint and place, at rest and unlocked like any parked car;
+  // the drawn one and its shapes go, and the same step's collideVehicles
+  // throws the real one. It is taken away again far behind, out of sight.
+  const takenX = new Float32Array(TAKEN_MAX), takenZ = new Float32Array(TAKEN_MAX);
+  const takenC = new Float32Array(TAKEN_MAX), takenS = new Float32Array(TAKEN_MAX), takenH = new Float32Array(TAKEN_MAX);
+  const takenShape = new Array(TAKEN_MAX).fill(null);
+  let nTaken = 0;
+  const shoved = [];
+  function releaseTaken(px, pz) {
+    for (let i = nTaken - 1; i >= 0; i--) {
+      const dx = takenX[i] - px, dz = takenZ[i] - pz;
+      if (dx * dx + dz * dz < TAKEN_FAR * TAKEN_FAR) continue;
+      // A lot bay's box stands again (the curb field hands its cars their shapes itself).
+      const sh = takenShape[i];
+      if (sh && sh.h === 0) sh.h = takenH[i];
+      const l = --nTaken;
+      takenX[i] = takenX[l]; takenZ[i] = takenZ[l]; takenC[i] = takenC[l]; takenS[i] = takenS[l]; takenH[i] = takenH[l];
+      takenShape[i] = takenShape[l];
+      takenShape[l] = null;
+    }
+  }
+  // The field's car nearest (x, z) within 1 m: its index, or -1.
+  function fieldCarAt(f, x, z) {
+    let best = -1, bd = 1;
+    for (let i = 0; i < f.n; i++) {
+      const dx = f.x[i] - x, dz = f.z[i] - z, d = dx * dx + dz * dz;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best;
+  }
+  function shoveStatic(shape, vx, vz, by) {
+    if (!by || !by.spec || by.removed || !game.addVehicle) return false;
+    let f = null, at = -1, x, z, ci = -1;
+    if (shape.kind === 0 && lotField) {
+      x = (shape.x0 + shape.x1) / 2;
+      z = (shape.z0 + shape.z1) / 2;
+      f = lotField;
+      at = fieldCarAt(f, x, z);
+    } else if (shape.kind === 1 && curbLayer && curbField) {
+      const k = curbLayer.shapes.indexOf(shape);
+      if (k < 0 || k >= curbLayer.count) return false;
+      ci = (k / 3) | 0;
+      x = curbField.col[ci * 3];
+      z = curbField.col[ci * 3 + 1];
+      f = curbField;
+      at = fieldCarAt(f, x, z);
+    }
+    if (at < 0) return false;
+    const px = game.player.x, pz = game.player.z;
+    if (nTaken >= TAKEN_MAX) releaseTaken(px, pz);
+    if (nTaken >= TAKEN_MAX) return false;
+    if (!belowLiveCap(game, 0) && !evictFar(px, pz, 0)) return false;
+    const yaw = f.yaw[at];
+    const v = createVehicle(LOT_CAR_SPECS[f.spec[at]], f.x[at], f.z[at], yaw, null);
+    v.color = f.color[at];
+    if (f.y[at] > 0) v.y = f.y[at];
+    v.parked = true;
+    v.shoved = true;
+    game.addVehicle(v);
+    shoved.push(v);
+    takenX[nTaken] = f.x[at]; takenZ[nTaken] = f.z[at];
+    takenC[nTaken] = Math.cos(yaw); takenS[nTaken] = Math.sin(yaw);
+    if (ci >= 0) {
+      for (let h = 0; h < 3; h++) curbLayer.shapes[ci * 3 + h].off = true;
+      takenShape[nTaken] = null;
+      takenH[nTaken] = 0;
+    } else {
+      // Height 0: nothing meets it, and the lot layer's hour switch (shape.off) leaves it so.
+      takenShape[nTaken] = shape;
+      takenH[nTaken] = shape.h;
+      shape.h = 0;
+    }
+    nTaken++;
+    stats.shoved = (stats.shoved || 0) + 1;
+    lotTimer = 0; // the drawn car goes in this step's refresh
+    return true;
+  }
+  if (game.collision && typeof game.collision.setCarBreak === 'function' && lotField) game.collision.setCarBreak(shoveStatic);
+  // The real cars made by a hit: gone far behind and out of sight (a driver's car is theirs).
+  function sweepShoved(px, pz) {
+    for (let i = shoved.length - 1; i >= 0; i--) {
+      const v = shoved[i];
+      let drop = v.removed || !!v.driver || v === game.player.vehicle || !!v.garageEntry;
+      if (!drop && Math.hypot(v.x - px, v.z - pz) > DESPAWN_R && !seen(v.x, v.z)) {
+        game.removeVehicle(v);
+        drop = true;
+      }
+      if (drop) {
+        shoved[i] = shoved[shoved.length - 1];
+        shoved.length--;
+      }
+    }
   }
 
   return {
@@ -1147,6 +1272,7 @@ export function createParkedCars(game) {
       if (timer <= 0) {
         timer = 0.5;
         scan();
+        if (shoved.length) sweepShoved(game.player.x, game.player.z);
       } else if (garageWait) scanGarage();
       drain();
       updateLotCars(dt);

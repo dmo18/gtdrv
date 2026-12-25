@@ -54,7 +54,7 @@ Findings:
 | Tuning and kits | unchanged | unchanged | level 1 is 11 minutes of typical play, level 5 is 109 |
 
 Added:
-- Prices for the v5 models. The seven the 0.58 showroom sells (PR #129) are listed; the rest are in `UNLISTED`.
+- Prices for the v5 models. The ten the showroom sells are listed (seven from PR #129; Vesper GT 30,000, Outlaw 728 26,300 and Harbor Patrol 20,000 on the owner's word, 2026-12-25); Solstice RS is in `UNLISTED`.
 - Sunchaser, Tidewinder and Night Heron are achievement rewards only (owner decision, 2026-12-16). They have no
   price and no video path. `core/rewardcars.js` reports progress toward each from the adventure that awards it (the
   South Beach one when there is one) or a story grant, for the showroom's locked preview.

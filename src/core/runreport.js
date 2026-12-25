@@ -74,7 +74,7 @@ export function flagSnapshot(game, rec, id) {
 }
 
 export function flagText(flags) {
-  const lines = ['Run flags: ' + flags.length + ' (time played, map coordinates in meters)'];
+  const lines = ['Run flags: ' + flags.length + ' (time played, map coordinates in map units)'];
   for (const f of flags) {
     const s = f.before;
     lines.push('#' + f.id + ' at ' + (f.playedMs / 1000).toFixed(1) + 's ' + f.map +

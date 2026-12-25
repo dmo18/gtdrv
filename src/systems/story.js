@@ -538,6 +538,8 @@ export function createStorySystem(game, uiRoot = null, opts = {}) {
     lineKey = key;
     const t = alt || objectiveText(run);
     hud.setEvent(lim >= 0 ? t + ' · ' + clockText(lim).slice(0, -2) : t);
+    // A content that counts its stages as lessons (the opening's tutorial) shows how far it is.
+    if (hud.setEventSteps) hud.setEventSteps(cont && cont.steps ? run.stage : -1, def.stages.length);
     if (run.phase === 'retry' && s && hud.eventPop) hud.eventPop();
   }
 

@@ -16,6 +16,7 @@ import { storyHolds } from '../core/storyhost.js';
 import { loopOf, recordEvent, recordTry, noteBest } from '../core/records.js';
 import { resetHeat, MAX_HEAT } from './police.js';
 import { createVehicle, VEHICLE_SPECS } from '../entities/vehicle.js';
+import { streetLocked } from '../core/carlock.js';
 
 export const RETRY_S = 9; // seconds the RETRY button stays after an event
 // After a run that missed a medal (or the next one) RETRY stays longer: the player reads what fell
@@ -337,6 +338,11 @@ export function createStreetEvents(game, opts = {}) {
     let v = p.vehicle;
     if (specId && (!v || v.spec.id !== specId || v.wrecked) && Object.hasOwn(VEHICLE_SPECS, specId)) {
       const nv = createVehicle(specId, x, z, ev.heading, game.rng);
+      // A premium model the player does not own is lent for the run only (core/carlock.js):
+      // not kept in the garage, not tuned, and shut again once the run is over.
+      nv.streetCar = true;
+      if (streetLocked(nv, game.progress ? game.progress.wallet : null)) nv.loan = nv.eventCar = true;
+      else nv.streetCar = false;
       game.addVehicle(nv);
       if (v) { v.driver = null; p.vehicle = null; if (bus) bus.emit('exit', v); }
       game.enterVehicle(nv);

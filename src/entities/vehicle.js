@@ -1924,6 +1924,13 @@ export function collideStatic(v, col) {
       const into = -(pvx * res.bnx + pvz * res.bnz);
       const close = into > 0 ? Math.sqrt(pvx * pvx + pvz * pvz) : 0;
       if (!(close > b.brk.breakSpeed)) break;
+      // A static parked car (collision.js CAR_BRK): a real car takes its place and
+      // collideVehicles throws it; where none can, it stays the wall it was.
+      if (b.brk.car) {
+        if (!col.breakShape(b, v.vx, v.vz, v)) break;
+        res = col.resolveCircle(cx, cz, r, y);
+        continue;
+      }
       col.breakShape(b, v.vx, v.vz, v);
       const keep = 1 - (b.brk.slow || 0);
       v.vx *= keep;
@@ -2000,6 +2007,11 @@ export function bodyPush(v, col, y, out) {
     for (let tries = 0; tries < 3 && res.brk && col.breakShape; tries++) {
       const b = res.brk;
       if (!(Math.sqrt(v.vx * v.vx + v.vz * v.vz) > b.brk.breakSpeed)) break;
+      if (b.brk.car) {
+        if (!col.breakShape(b, v.vx, v.vz, v)) break;
+        res = col.resolveCircle(cx, cz, r, y);
+        continue;
+      }
       col.breakShape(b, v.vx, v.vz, v);
       const keep = 1 - (b.brk.slow || 0);
       v.vx *= keep;

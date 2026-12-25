@@ -1,7 +1,8 @@
 // The shared fuel reserve in the running game (rules: core/fuel.js). The
 // player's car draws from progress.fuel each fixed step; an empty reserve
 // makes the car limp (entities/vehicle.js reads v.fuelLimp). Toasts as it
-// falls past 25 and 10 percent and when it runs out. Refills live in the
+// falls past 25 and 10 percent and when it runs out; the gauge's REFUEL button
+// (ui/fuelgauge.js) is the one-tap way there. Refills live in the
 // pause menu's Fuel screen (points, an optional rewarded video, a free
 // emergency can), never during driving. The testing profile
 // (core/testmode.js) never burns and never shows videos.
@@ -114,10 +115,10 @@ export function createFuel(game) {
       const meters = Math.hypot(car.x - car.px, car.z - car.pz);
       const before = burn(f, meters, dt, true);
       const mark = crossedLow(before, f.level);
-      if (mark) { toast('Fuel ' + mark + ' percent. Refill in the pause menu (Fuel).', 3); saved(); }
+      if (mark) { toast('Fuel ' + mark + ' percent. Tap REFUEL to fill up.', 4); saved(); }
       if (isEmpty(f)) {
         if (limping !== car) setLimp(car);
-        if (!emptyTold) { emptyTold = true; toast('Out of fuel: the car crawls. Pause, Fuel: refill or take the free can.', 4); saved(); }
+        if (!emptyTold) { emptyTold = true; toast('Out of fuel. Tap REFUEL to fill up.', 6); saved(); }
       } else if (limping) setLimp(null);
     },
   };

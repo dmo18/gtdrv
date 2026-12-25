@@ -374,7 +374,7 @@ async function startUp() {
   /* global __PREVIEW__ */
   if (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__) import('./ui/labpicker.js').then((m) => { window.__labPicker = m.mountLabPicker(game); });
   // The brand line under the wordmark (the map button names the place).
-  msg.textContent = 'Paradise. With a wanted level.';
+  msg.textContent = (game.spots && game.spots.titleLine) || 'Paradise. With a wanted level.';
   // While the title shows, the saved place is kept as it is.
   const autostart = new URLSearchParams(location.search).has('autostart');
   // The automated checks never meet the cold open (no A1 start ring either).
@@ -453,10 +453,26 @@ async function startUp() {
     // Best effort: go full screen and lock sideways. Not every browser allows it.
     // The camera blend must not wait on this: some browsers never settle it.
     goFullscreen();
+    // A friend's link (systems/spots.js): the game starts at their spot, behind a short fade. A new game's
+    // opening mission plays first as always, and the spot waits as the GPS pin.
+    const sp = game.spots;
+    if (sp && sp.waiting && !sp.opensLater) { startAtSpot(); return; }
     if (game.daynight && game.daynight.leaveTitle) game.daynight.leaveTitle('start');
     game.session.startFresh();
     start(game, true);
+    if (sp && sp.waiting) sp.arrive({ opening: true });
   });
+  async function startAtSpot() {
+    const veil = fadeVeil();
+    await veil.to(1);
+    if (game.daynight && game.daynight.leaveTitle) game.daynight.leaveTitle('start');
+    game.session.startFresh();
+    start(game);
+    game.spots.arrive();
+    await arrivalDrawn(game);
+    await veil.to(0);
+    veil.remove();
+  }
   // Continue, and the arrival after travel (a fresh page in the target
   // region: no tap, so no full screen). `link`: the pad the player came
   // through, for the exact arrival pose.
@@ -485,6 +501,8 @@ async function startUp() {
     else if ((link || traveled) && game.session.arrive) game.session.arrive(link);
     start(game);
     if (!ok && game.hud && game.hud.toast) game.hud.toast(link ? 'Arrived at the start place' : 'Could not restore your place', 3);
+    // A friend's link: on to their spot before the fade lifts (not after travel or a remade screen).
+    if (tapped && game.spots && game.spots.waiting) game.spots.arrive();
     await arrivalDrawn(game);
     // The player did not ask for this start: the game waits for them in the pause menu.
     if (pauseOnArrival && !game.paused) {

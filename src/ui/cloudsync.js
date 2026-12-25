@@ -26,9 +26,9 @@ const NOTE_TEXT = {
   other: STATUS_TEXT.other,
 };
 
-/** '12,300 points to spend, 45,000 lifetime, 3 cars bought, 12 medals, 80 km driven' */
+/** '12,300 points to spend, 45,000 lifetime, 3 cars bought, 12 medals, 50 miles driven' */
 export function saveLine(s) {
-  return `${n(s.points)} points to spend, ${n(s.score)} lifetime, ${n(s.cars)} ${s.cars === 1 ? 'car' : 'cars'} bought, ${n(s.medals)} ${s.medals === 1 ? 'medal' : 'medals'}, ${n(s.km)} km driven`;
+  return `${n(s.points)} points to spend, ${n(s.score)} lifetime, ${n(s.cars)} ${s.cars === 1 ? 'car' : 'cars'} bought, ${n(s.medals)} ${s.medals === 1 ? 'medal' : 'medals'}, ${n(s.miles)} ${s.miles === 1 ? 'mile' : 'miles'} driven`;
 }
 export function statusLine(cloud) {
   if (cloud.status !== 'idle') return STATUS_TEXT[cloud.status] || '';
