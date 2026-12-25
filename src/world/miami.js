@@ -5446,9 +5446,8 @@ export function createMiamiCity(data, opts = {}) {
     // says so (world/lots.js lotObjects, city.parkingShare).
     if (data.footprintSources && Array.isArray(data.parking)) {
       city.parkingShare = mappedParking(data.parking);
-      // On Miami Beach every open real parking area is a lot of its own (world/lots.js parkingClasses).
+      // On Miami Beach every open real parking area is a lot of its own (world/lots.js carveParking).
       const open = mappedParking(data.parking.filter((q) => (!q.kind || q.kind === 'surface') && q.p[0] > BEACH_LOTS_WEST * 10));
-      city.parkingShare.beach = BEACH_LOTS_WEST;
       lotIn.parkingAt = (x, z) => x > BEACH_LOTS_WEST && open.at(x, z);
       // The service homes' hand-placed bays keep their paved lots.
       city.pavedSpots = SERVICE_SPOTS;

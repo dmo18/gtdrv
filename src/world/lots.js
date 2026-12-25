@@ -566,12 +566,12 @@ function holdsSpot(spots, x0, z0, x1, z1) {
 }
 
 // Lot objects from the pieces (tiny or thin pieces become verge).
-function lotObjects(city, tmp, remap, lots, G, cell) {
+function lotObjects(city, tmp, remap, lots, G, cell, from = 0) {
   const B = city.buildings;
   const x0 = G.x0, z0 = G.z0;
   const EN = [];
   const seed = city.seed >>> 0;
-  for (let p = 0; p < tmp.length; p++) {
+  for (let p = from; p < tmp.length; p++) {
     const P = tmp[p];
     if (P.dead || !P.n) continue;
     const lx0 = x0 + P.i0 * cell, lz0 = z0 + P.j0 * cell, lx1 = x0 + (P.i1 + 1) * cell, lz1 = z0 + (P.j1 + 1) * cell;
@@ -591,7 +591,7 @@ function lotObjects(city, tmp, remap, lots, G, cell) {
     // a third covered by one is a parking lot whatever the rules say (the
     // rules still type the land the map leaves open).
     if (city.parkingShare && type !== 'verge' && type !== 'site' && type !== 'airfield' && P.cls >= 5 && area >= CARPARK_MIN
-      && city.parkingShare(lx0, lz0, lx1, lz1) >= (city.parkingShare.beach && cx > city.parkingShare.beach ? 0.3 : 0.34)) type = 'carpark'; // (beach: the real lots were cut out of these pieces, so what is left counts a little sooner)
+      && city.parkingShare(lx0, lz0, lx1, lz1) >= 0.34) type = 'carpark';
     // (0.46.2) Open land the map leaves open, with no building of its own
     // and no parking area on it, is an open grass lot there (a vacant lot,
     // as in Overtown), not a made-up parking lot.
@@ -686,17 +686,51 @@ function placeClasses(list, nList, bd, cls) {
     if (cls[c] === 7) cls[c] = bd[c] !== 255 ? 5 : 6;
   }
 }
-// Cells in a real surface parking area (inp.parkingAt(x, z), Miami Beach):
-// lots of their own, class 9, always a parking lot. Without this a real
-// lot shared by the buildings round it was mostly drawn as their grass.
-function parkingClasses(list, nList, parkingAt, G, cls) {
-  const W = G.w, cell = G.cell;
+// The real surface parking areas (inp.parkingAt(x, z), Miami Beach) cut out
+// of the lots round them, as parking lots of their own (class 9). Without
+// this a real lot shared by the buildings round it was mostly drawn as
+// their grass. Done after the lots are numbered: every other lot keeps its
+// number, and the new lots come last.
+const CARVE_FROM = new Set(['yard', 'plaza', 'grass', 'park', 'verge']);
+function carveParking(city, PS, list, nList, own, mainOf, byBuilding, parkingAt, remap, lots, G) {
+  const { W, lid, cls, tmp } = PS, cell = G.cell;
+  const n0 = tmp.length, cut = new Set();
   for (let k = 0; k < nList; k++) {
     const c = list[k];
-    if (cls[c] < 3 || cls[c] > 6) continue;
+    if (cls[c] < 3 || cls[c] > 6 || lid[c] < 0) continue;
     const i = c % W, j = (c - i) / W;
-    if (parkingAt(G.x0 + (i + 0.5) * cell, G.z0 + (j + 0.5) * cell)) cls[c] = 9;
+    if (!parkingAt(G.x0 + (i + 0.5) * cell, G.z0 + (j + 0.5) * cell)) continue;
+    const lot = lots[remap[lid[c]]];
+    if (!lot || !CARVE_FROM.has(lot.type)) continue;
+    cut.add(lid[c]);
+    cls[c] = 9;
+    lid[c] = -1;
   }
+  if (!cut.size) return remap;
+  // What is left of the lots that gave land up: area and box.
+  for (const p of cut) { const P = tmp[p]; P.n = 0; P.i0 = W; P.i1 = -1; P.j0 = PS.H; P.j1 = -1; }
+  for (let k = 0; k < nList; k++) {
+    const c = list[k], p = lid[c];
+    if (p >= 0 && cut.has(p)) { const i = c % W; growAt(tmp[p], i, (c - i) / W); }
+  }
+  for (const p of cut) {
+    const P = tmp[p], lot = lots[remap[p]];
+    lot.area = P.n * cell * cell;
+    if (P.n) {
+      lot.x0 = G.x0 + P.i0 * cell; lot.z0 = G.z0 + P.j0 * cell;
+      lot.x1 = G.x0 + (P.i1 + 1) * cell; lot.z1 = G.z0 + (P.j1 + 1) * cell;
+    }
+    if (lot.area < LOT_MIN_AREA || Math.min(lot.x1 - lot.x0, lot.z1 - lot.z0) < LOT_MIN_WIDTH) lot.type = 'verge';
+    // (The seed follows the lot's center and type, as in lotObjects.)
+    lot.seed = lotSeed(city.seed >>> 0, (lot.x0 + lot.x1) / 2, (lot.z0 + lot.z1) / 2, lot.type);
+    const sets = DRESS[lot.type][DRESS[lot.type][lot.district] ? lot.district : 'midtown'];
+    lot.dress = sets[Math.floor(sets.length * firstNext(lot.seed))];
+  }
+  piecesOf(PS, list, nList, own, mainOf, byBuilding, cell);
+  const all = new Int32Array(tmp.length).fill(-1);
+  all.set(remap);
+  lotObjects(city, tmp, all, lots, G, cell, n0);
+  return all;
 }
 // The main box of each box's footprint: the largest box of the same `fp`.
 function mainBoxes(B) {
@@ -1004,7 +1038,7 @@ export function buildLots(city, inp) {
   const stripSteps = Math.ceil(SHORE_STRIP / cell - 0.5); // cells whose center is < 8 m in
   const beachSteps = Math.ceil(BEACH_DEPTH / cell - 0.5);
   // Class per free cell: 1 beach, 2 water edge, 3 park, 4 grass, 5 to a
-  // building, 6 open, 9 a real parking area.
+  // building, 6 open.
   const cls = inp.scratch8 ? inp.scratch8.fill(0) : new Uint8Array(N);
   classify(list, nList, water, park, inBeach, beachSteps, stripSteps, cls);
   // The beach strip (South Beach, world/sbbeach.js): its cells are park
@@ -1019,7 +1053,6 @@ export function buildLots(city, inp) {
   const bd = water; // reused: the water steps are no longer needed
   stepDistance(W, H, owner, cls, Math.floor(LOT_REACH / cell), bd, own, queue, list, nList, SRC_ID, 7);
   placeClasses(list, nList, bd, cls);
-  if (inp.parkingAt) parkingClasses(list, nList, inp.parkingAt, G, cls);
   lap('lots.classes');
   // Main box of each footprint: the largest box of the same `fp`.
   const B = city.buildings;
@@ -1040,8 +1073,9 @@ export function buildLots(city, inp) {
   piecesOf(PS, list, nList, own, mainOf, byBuilding, cell);
   lap('lots.pieces');
   // Lot objects; tiny or thin pieces become verge.
-  const remap = new Int32Array(tmp.length).fill(-1);
+  let remap = new Int32Array(tmp.length).fill(-1);
   lotObjects(city, tmp, remap, lots, G, cell);
+  if (inp.parkingAt) remap = carveParking(city, PS, list, nList, own, mainOf, byBuilding, inp.parkingAt, remap, lots, G);
   lap('lots.objects');
   const typeGrid = new Uint8Array(N);
   // Each lot's type code (+1), looked up once per lot, not per cell.

@@ -246,7 +246,7 @@ National Map, NAIP, public domain) and the county records settle without a stree
   shows (`src/world/aerial.gen.js`, 11 colors, read as the `rc` tag). Checked by eye on an overlay round 41st Street
   (`aerial.py overlay`). The picture itself is never kept or shipped.
 - **Parking lots.** The map file had the real lots all along, but a lot shared by the buildings round it was drawn as their
-  lawn. On Miami Beach every open parking area is now a paved lot of its own (`parkingClasses` in `src/world/lots.js`): within a mile
+  lawn. On Miami Beach every open parking area is now a paved lot of its own (`carveParking` in `src/world/lots.js`): within a mile
   of Shaare Ezra 78 % of the real parking area is paved, was 62 %; nearly all of the rest is garages, drawn as buildings.
   The lot's ground is a neutral gray (it read as sand).
 - **Heights from the floor count.** `apply-floors.py`: 18 hotels, apartment, shop and office blocks with an unmeasured height far
