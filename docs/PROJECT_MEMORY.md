@@ -260,6 +260,11 @@ Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compac
 geometry, traffic LOD packs, Android pause, Low look pass, pop-free road
 detail, start time and window glass, car shadows).
 
+- Start tier (owner 2026-12-25: "It must no matter what always start on high graphics mode"):
+  every start is High on every device unless the player picked a level in Settings
+  (`qualityChosen`); `qualitybench.js` `bootQuality`/`applyStartTier`, no title probe, no device
+  ceiling. Scripts that need a tier store `qualityChosen: true` with it. The Ocean Drive title tour
+  is held at its first key (`main.js` `HOLD_TITLE_TOUR`): flying, it had streets built in view.
 - Owner phone report 2026-12-25 (0.58.85, S24 Ultra, Edge, High): 42 fps, 15 ms of JavaScript a
   frame (7 ms of it draw calls), the ratio walked 2.25 to 1.45 for no gain. The phone is main-thread
   bound; `perf-phonecheck` at 4x is about 2.5 times slower than it, so a 25 ms median there does

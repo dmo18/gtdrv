@@ -22,7 +22,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 const context = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true });
 // --quality 0.75: boot at that saved graphics setting (0.75: Low), as a slow phone's first-run probe stores it.
 const quality = arg('quality', '');
-if (quality) await context.addInitScript((q) => { if (!localStorage.getItem('rustwater.save.v1')) localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })); }, Number(quality));
+if (quality) await context.addInitScript((q) => { if (!localStorage.getItem('rustwater.save.v1')) localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } })); }, Number(quality));
 const report = { runner: 'desktop-chromium', size: `${W}x${H}`, suites, checks: {}, failures: [], results: [], pageErrors: [] };
 const check = (ok, name) => {
   report.checks[name] = Boolean(ok);

@@ -63,7 +63,7 @@ async function shoot(scene) {
     const page = await ctx.newPage(), errors = [];
     page.setDefaultTimeout(240000);
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.addInitScript(() => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 1.25, qualityBenchmarked: true } })));
+    await page.addInitScript(() => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 1.25, qualityBenchmarked: true, qualityChosen: true } })));
     await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&fixedwork&map=south-beach`);
     // The game's own loop never runs a wall-clock step: the scene has the clock.
     await page.waitForFunction(() => { const g = window.__rw; if (!g || !g.loop.running) return false; g.loop.stop(); return true; }, null, { polling: 'raf' });

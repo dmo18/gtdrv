@@ -579,7 +579,7 @@ export async function hunt(flags = {}) {
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 300)); });
   // The Low tier as a phone that chose it starts: from the saved setting, so the warm-up compiles the Low set.
-  if (tier === 'low') await page.addInitScript(() => { try { localStorage.setItem('rustwater.save.v1', JSON.stringify({ version: 4, settings: { quality: 0.75, qualityBenchmarked: true } })); } catch { /* no storage */ } });
+  if (tier === 'low') await page.addInitScript(() => { try { localStorage.setItem('rustwater.save.v1', JSON.stringify({ version: 4, settings: { quality: 0.75, qualityBenchmarked: true, qualityChosen: true } })); } catch { /* no storage */ } });
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart&map=south-beach`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 150000 });
   // The game builds its car shapes in idle slots behind the title (render/graphics.js prebuild); a player

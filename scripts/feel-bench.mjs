@@ -357,7 +357,7 @@ async function main() {
   const QUALITY = arg('quality', '');
   // --people v2: the People v2 lab style (core/peoplestyle.js), for a before and after.
   if (arg('people', '') === 'v2') await page.addInitScript(() => { globalThis.__pjPeopleV2 = true; });
-  if (QUALITY) await page.addInitScript((q) => { try { localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })); } catch { /* none */ } }, Number(QUALITY));
+  if (QUALITY) await page.addInitScript((q) => { try { localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } })); } catch { /* none */ } }, Number(QUALITY));
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__rw.player.vehicle, null, { timeout: 120000 });
   await page.waitForTimeout(3000);
