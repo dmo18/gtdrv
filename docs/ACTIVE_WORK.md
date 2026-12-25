@@ -26,6 +26,15 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Premium street cars locked until owned (thread "Stop free theft of premium cars", 2026-12-25 04:15 UTC)
+- Branch `claude/project-thread-nqcr3y`. New `src/core/carlock.js`, `test/carlock.test.js`; small edits in
+  `src/game.js` (`tryEnterVehicle`, `game.carLocked`, the ENTER prompt), `src/systems/parked.js` and
+  `src/systems/traffic.js` (one `streetCar` tag per spawn), `src/systems/events.js` (a daily's premium car is lent).
+- Checked: lint, test:ci (2,830 pass), smoke, a phone-size run (Kestrel shut, sedan opens, owned Kestrel opens).
+- Open for D: the line (80 minutes of play), and Vesper GT, Outlaw 728 and Harbor Patrol stand on the street
+  but are not sold, so they read "Not for sale yet". Not changed: mission cars (the hot car encounter, valet job).
+- For the crashes thread: the lock is only a refusal at ENTER; a locked car's physics are untouched.
+
 ## Resume after Android remakes the screen (thread "Resume game after Android screen restart", 2026-12-23 19:00 UTC)
 - Branch `claude/project-thread-iawc9r`, D said yes 2026-12-23 18:21 UTC. New `src/core/resumenote.js`,
   `AppLifePlugin.java`; edits in `src/main.js` (start-up only), `MainActivity.java`, the manifest's

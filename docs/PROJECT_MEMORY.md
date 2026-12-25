@@ -144,6 +144,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   locked previews and progress.
 - [fact] Player looks and the Seagrape Threads wardrobe (D 2026-12-22): `core/charlook.js`, `core/wardrobe.js`,
   `render/persongear.js`; sold outfits are in `VIDEO_KEYS`, story outfits never (ENGINEERING_NOTES).
+- [decision] Premium street cars are locked until owned (D 2026-12-25, `src/core/carlock.js`): a model
+  priced at 80 minutes of play or more, or an achievement car, cannot be taken from a curb or a driver
+  (`streetCar`, set by parked.js and traffic.js); ordinary cars are stolen as before. Mission, job, garage,
+  showroom and saved cars are never locked. A Daily Three's premium car is lent for the run (`loan`).
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
 - [decision] Best car first (D 2026-12-22): a new game drives Check-In in a

@@ -1676,6 +1676,7 @@ export function createTraffic(game, { max = 14 } = {}) {
     v.ai = dr;
     v.driver = dr;
     v.traffic = true;
+    v.streetCar = true; // core/carlock.js
     v.asleep = false;
     game.addVehicle(v);
     cars.push(v);
@@ -1755,6 +1756,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       v.ai = dr;
       v.driver = dr;
       v.traffic = true;
+      v.streetCar = true; // core/carlock.js
       v.asleep = false;
       game.addVehicle(v);
       cars.push(v);
@@ -1881,6 +1883,7 @@ export function createTraffic(game, { max = 14 } = {}) {
         v.ai = dr;
         v.driver = dr;
         v.traffic = true;
+        v.streetCar = true; // core/carlock.js
         v.staged = true;
         dr.steady = true;
         dr.stageX = STAGE_LP.x;
