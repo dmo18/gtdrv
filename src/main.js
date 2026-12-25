@@ -8,7 +8,7 @@ import { createTitle } from './ui/title.js';
 import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
 import { migrateMapChoice, loadProgress, saveProgress } from './core/save.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
-import { bootQuality, applyStartTier, NORMAL } from './core/qualitybench.js';
+import { bootQuality, applyStartTier, softwareRenderer, NORMAL } from './core/qualitybench.js';
 import { writeResumeNote, takeResumeNote, askRemade } from './core/resumenote.js';
 import { nativeBridge } from './ui/fileout.js';
 import { setPaintQuality } from './render/vehiclemats.js';
@@ -261,9 +261,28 @@ function yieldToBrowser() {
 // unless the player picked a level in Settings. startUp already stored it
 // before anything was built; this covers a game whose settings were read
 // before that (blocked or late storage).
+// The one device fact the start tier reads: is WebGL drawn in software?
+// Asked once from a throwaway context, which is given back at once.
+let startDev = null;
+function startDevice() {
+  if (startDev) return startDev;
+  startDev = { software: false };
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      startDev.software = softwareRenderer(String(gl.getParameter(gl.RENDERER))) || (!!ext && softwareRenderer(String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))));
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+    }
+  } catch {
+    /* no WebGL to ask: the default */
+  }
+  return startDev;
+}
 function applyStartQuality(game) {
   const st = game.progress && game.progress.settings;
-  if (!st || !applyStartTier(st)) return;
+  if (!st || !applyStartTier(st, startDevice())) return;
   if (game.economy && game.economy.applySettings) game.economy.applySettings();
   game.events.emit('progress');
 }
@@ -288,8 +307,8 @@ async function startUp() {
     // Every start is on High unless the player picked a level (owner
     // 2026-12-25): stored before anything is built, so this very start and
     // the whole opening are drawn on it.
-    if (applyStartTier(st0)) saveProgress(window.localStorage, p0);
-    lowBoot = bootQuality(st0) < NORMAL;
+    if (applyStartTier(st0, startDevice())) saveProgress(window.localStorage, p0);
+    lowBoot = bootQuality(st0, startDevice()) < NORMAL;
   } catch {
     /* blocked storage: the default */
   }
@@ -309,7 +328,7 @@ async function startUp() {
   // coarser spheres: decided before any car or person is made.
   try {
     const st = loadProgress(window.localStorage).settings;
-    const low = bootQuality(st) < NORMAL;
+    const low = bootQuality(st, startDevice()) < NORMAL;
     setPaintQuality(!low);
     // Low: the big pictures (the sign atlas) uploaded at half size.
     setTextureCap(low ? TIERS.Low.textureCap : 0);

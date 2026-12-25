@@ -150,17 +150,21 @@ export function distrustLow(settings, dev) {
 // cannot hold High sheds detail while it plays (render/adaptres.js), and
 // that is taken back. The probe and the device ceiling above stay as pure
 // functions (tests, and the report's device line) but choose nothing.
-export function bootQuality(settings) {
+// One fact is the exception (0.58.87, the Android emulators of the Play
+// Lab: 102 s to a title that could not answer a tap): a browser that draws
+// in software has no graphics chip at all (dev.software, softwareRenderer
+// below). It starts on Low; no speed is measured for that.
+export function bootQuality(settings, dev) {
   const st = settings && typeof settings === 'object' ? settings : {};
-  if (st.qualityChosen !== true) return HIGH;
+  if (st.qualityChosen !== true) return dev && dev.software === true ? LOW : HIGH;
   return st.quality === LOW || st.quality === NORMAL || st.quality === HIGH ? st.quality : HIGH;
 }
 
 // Puts that start tier into the stored settings; true when they changed
 // (the caller saves). A level left by an old benchmark is not a pick.
-export function applyStartTier(settings) {
+export function applyStartTier(settings, dev) {
   if (!settings || typeof settings !== 'object') return false;
-  const q = bootQuality(settings);
+  const q = bootQuality(settings, dev);
   if (settings.quality === q && (settings.qualityChosen === true || settings.qualityBenchmarked === undefined)) return false;
   settings.quality = q;
   if (settings.qualityChosen !== true) delete settings.qualityBenchmarked;
@@ -174,4 +178,11 @@ export function readDevice(nav, win) {
     memory: num(n.deviceMemory), cores: num(n.hardwareConcurrency),
     width: num(w.innerWidth), height: num(w.innerHeight), dpr: num(w.devicePixelRatio) || 1,
   };
+}
+
+// True when the WebGL renderer's name says the pictures are drawn by the
+// processor (SwiftShader, llvmpipe, softpipe, a "software" rasterizer): a
+// fact about the device, not a measurement.
+export function softwareRenderer(name) {
+  return typeof name === 'string' && /swiftshader|llvmpipe|softpipe|software/i.test(name);
 }
