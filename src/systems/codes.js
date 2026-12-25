@@ -1,9 +1,9 @@
 // Codes (D, 2026-12-25): the one place a player types a code. game.codes.enter(text)
 // tries, in order, a place code (systems/spots.js, when that system is there), a car
 // look code (core/lookcode.js: those load in Tuning, so it only says where), the
-// developer code and a promo code (core/promo.js). The pause menu's Codes screen is
-// registered below. A promo link (?code=WORD) is redeemed once the game runs.
-// No meshes; the screen is skipped without a menu or a document (node tests).
+// developer code and a promo code (core/promo.js). The box itself is in About, shown
+// after five taps on the version line (ui/title.js, D 2026-12-25). A promo link
+// (?code=WORD) needs no taps: it is redeemed once the game runs. No meshes, no DOM.
 import { findPromo, isDevCode, redeemPromo, promoUsed, normalizeCode, CODE_MAX_TEXT } from '../core/promo.js';
 import { decodeLook } from '../core/lookcode.js';
 import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
@@ -57,7 +57,7 @@ export function createCodes(game, opts = {}) {
     if (!normalizeCode(typed)) return result(false, 'none', 'That code is not known.');
     if (!fromLink && isDevCode(typed, opts.dev)) {
       setDevUnlocked(store(), true);
-      return result(true, 'dev', 'Developer code accepted. Teleport is on the map; the full reset is in About.');
+      return result(true, 'dev', 'Developer code accepted. The developer tools are below.');
     }
     const entry = findPromo(typed, opts.table);
     if (!entry) return result(false, 'none', 'That code is not known. Check the spelling.');
@@ -107,76 +107,4 @@ export function createCodes(game, opts = {}) {
   };
   game.codes = sys;
   return sys;
-}
-
-export const CODES_CSS = `
-.rw-codes-row { display: flex; gap: 8px; margin: 8px 0; }
-.rw-codes-row input { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 12px; border: 0; border-radius: 10px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); color: inherit; font: inherit; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.rw-codes-row input::placeholder { opacity: 0.6; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.rw-codes-row input:focus { outline: 2px solid #ffd2b5; outline-offset: -2px; }
-.rw-codes-row .rw-menu-btn { flex: 0 0 auto; margin: 0; min-width: 110px; }
-.rw-codes-msg { min-height: 24px; font-size: 16px; line-height: 1.4; }
-.rw-codes-msg.rw-codes-ok { color: #9cf0d8; font-weight: 700; }
-`;
-
-// The pause menu screen: one box, Redeem, and what happened. A no-op without a menu (node tests).
-export function registerCodesScreen(game) {
-  const menu = game.menu, codes = game.codes;
-  if (!menu || !menu.registerScreen || !codes || typeof document === 'undefined') return false;
-  if (!document.getElementById('rw-codes-css')) {
-    const st = document.createElement('style');
-    st.id = 'rw-codes-css';
-    st.textContent = CODES_CSS;
-    document.head.appendChild(st);
-  }
-  let last = null; // the last answer and a code that was refused, kept across a redraw
-  let typed = '';
-  menu.registerScreen({ id: 'codes', title: 'Codes', render(body, api) {
-    const { h, button } = api;
-    body.appendChild(h('p', 'rw-menu-dim', 'Got a promo code or a place code? Type it here.'));
-    const row = h('div', 'rw-codes-row');
-    const box = document.createElement('input');
-    box.type = 'text';
-    box.spellcheck = false;
-    box.autocomplete = 'off';
-    box.maxLength = CODE_MAX_TEXT;
-    box.placeholder = 'Code';
-    box.setAttribute('autocapitalize', 'characters');
-    box.setAttribute('enterkeyhint', 'done');
-    box.setAttribute('aria-label', 'Code');
-    box.dataset.role = 'codes-in';
-    box.value = typed;
-    const msg = h('p', 'rw-codes-msg', '');
-    msg.dataset.role = 'codes-msg';
-    msg.setAttribute('aria-live', 'polite');
-    const show = (r) => { msg.textContent = r ? r.message : ''; msg.className = 'rw-codes-msg' + (r && r.ok ? ' rw-codes-ok' : ''); };
-    const go = () => {
-      const r = codes.enter(box.value);
-      last = r;
-      typed = r.ok ? '' : box.value;
-      if (r.ok && r.kind === 'spot' && !r.stay) { last = null; api.close(); return; }
-      // Drawn again, not written into this message line: a redeemed code saves the progress,
-      // which redraws the menu, and the developer code adds the profile button.
-      api.rerender();
-    };
-    // Letters typed here are not the game's keys (P is the phone, E a punch).
-    for (const t of ['keydown', 'keyup']) box.addEventListener(t, (e) => {
-      e.stopPropagation();
-      if (t === 'keydown' && e.key === 'Enter') { box.blur(); go(); } else if (t === 'keydown' && e.key === 'Escape') box.blur();
-    });
-    const redeem = button('Redeem', '', go);
-    redeem.dataset.role = 'codes-redeem';
-    row.append(box, redeem);
-    body.append(row, msg);
-    show(last);
-    if (codes.devOn) {
-      body.appendChild(h('p', 'rw-menu-dim', codes.testing
-        ? 'Developer tools are on. You are in the testing profile; your normal save is put aside, untouched.'
-        : 'Developer tools are on. The testing profile is a separate save with unlimited points and fuel and everything unlocked.'));
-      const sw = button(codes.testing ? 'Back to my normal save' : 'Open the testing profile', '', () => { sw.disabled = true; codes.switchProfile(); });
-      sw.dataset.role = 'codes-profile';
-      body.appendChild(sw);
-    }
-  } });
-  return true;
 }

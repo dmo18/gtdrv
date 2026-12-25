@@ -1,5 +1,5 @@
 // The testing profile (docs/SOUTH_BEACH_LAUNCH.md 4): the hidden About
-// tools (the developer code in Pause, Codes; core/devtools.js) can switch the
+// tools (the developer code in About's code box; core/devtools.js) can switch the
 // game to a separate testing profile with unlimited points and fuel, every
 // vehicle, weapon and outfit unlocked, and no harm to the player. Its
 // Unlimited money option (on by default) keeps the points at the most a

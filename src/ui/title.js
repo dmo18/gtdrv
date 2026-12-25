@@ -21,6 +21,7 @@ import { nativeAds } from '../core/nativeads.js';
 import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
 import { devUnlocked, setDevUnlocked } from '../core/devtools.js';
+import { isDevCode, CODE_MAX_TEXT } from '../core/promo.js';
 import { testModeOn, setTestMode, profileStorage, unlimitedMoneyOn, setUnlimitedMoney } from '../core/testmode.js';
 
 export const MAP_CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -40,7 +41,7 @@ export function fillAbout(doc, parent, opts = {}) {
     return e;
   };
   add('div', 'rw-about-h', 'Palmjacked');
-  add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
+  const ver = add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
   add('div', 'rw-about-h', 'Credits');
   add('p', 'rw-about-p', 'Palmjacked is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
   // An app built with test ads (docs/ADS.md) says so; every other build has no ads at all.
@@ -68,16 +69,88 @@ export function fillAbout(doc, parent, opts = {}) {
   a.href = PRIVACY_PAGE;
   a.target = '_blank';
   a.rel = 'noopener';
-  addHiddenReset(doc, parent, add, opts.onReset || fullResetAndReload, opts.storage !== undefined ? opts.storage : store('localStorage'), opts.onUnlimitedMoney);
+  const storage = opts.storage !== undefined ? opts.storage : store('localStorage');
+  const revealDev = addHiddenReset(doc, parent, add, opts.onReset || fullResetAndReload, storage, opts.onUnlimitedMoney);
+  addCodeBox(doc, parent, add, ver, opts, storage, revealDev);
+}
+
+// The code box (D 2026-12-25: "put all this in the about, revealed after 5 taps on version"):
+// five taps on the version line show one box for promo, place and developer codes.
+// In the pause menu's About it hands the text to game.codes (systems/codes.js). On the
+// title, before a game runs, only the developer code can be taken; anything else is
+// sent to the pause menu. `opts.codeState` ({ open, last }) keeps the box open and its
+// last answer when the menu draws About again (a redeemed code saves, which redraws).
+export const CODE_TAPS = 5;
+function addCodeBox(doc, parent, add, ver, opts, storage, revealDev) {
+  if (!ver || typeof ver.addEventListener !== 'function') return;
+  const state = opts.codeState || { open: false, last: null };
+  const codes = opts.codes || {
+    enter(text) {
+      if (isDevCode(text)) { setDevUnlocked(storage, true); return { ok: true, kind: 'dev', message: 'Developer code accepted. The developer tools are below.' }; }
+      return { ok: false, kind: 'none', message: 'Start playing first, then enter this code in Pause, Help, About.' };
+    },
+  };
+  let shown = false;
+  const show = () => {
+    if (shown) return;
+    shown = true;
+    state.open = true;
+    add('div', 'rw-about-h', 'Codes', 'about-code-h');
+    add('p', 'rw-about-p', 'Type a promo code or a place code.', 'about-code-text');
+    // The answer sits above the box, so the keyboard and the sheet's edge never hide it.
+    const msg = add('p', 'rw-about-p rw-about-codemsg', state.last ? state.last.message : '', 'about-code-msg');
+    if (msg.setAttribute) msg.setAttribute('aria-live', 'polite');
+    const row = add('div', 'rw-about-resetrow rw-about-coderow', undefined, 'about-code-row');
+    const box = doc.createElement('input');
+    box.type = 'text';
+    box.className = 'rw-about-code';
+    box.spellcheck = false;
+    box.autocomplete = 'off';
+    box.maxLength = CODE_MAX_TEXT;
+    box.placeholder = 'Code';
+    box.dataset.role = 'about-code-in';
+    if (box.setAttribute) {
+      box.setAttribute('autocapitalize', 'characters');
+      box.setAttribute('enterkeyhint', 'done');
+      box.setAttribute('aria-label', 'Code');
+    }
+    row.appendChild(box);
+    const go = () => {
+      const r = codes.enter(box.value);
+      state.last = r;
+      if (r.ok) box.value = '';
+      msg.textContent = r.message;
+      if (r.ok && r.kind === 'dev') revealDev();
+      if (opts.onCode) opts.onCode(r);
+      // A redeemed code saves, and the save redrew the menu before this answer was known: draw it once more.
+      if (msg.isConnected === false && opts.redraw) opts.redraw();
+    };
+    // Letters typed here are not the game's keys (P is the phone, E a punch).
+    for (const t of ['keydown', 'keyup']) box.addEventListener(t, (e) => {
+      if (e && e.stopPropagation) e.stopPropagation();
+      if (t === 'keydown' && e && e.key === 'Enter') { if (box.blur) box.blur(); go(); } else if (t === 'keydown' && e && e.key === 'Escape' && box.blur) box.blur();
+    });
+    const b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'rw-about-reset';
+    b.textContent = 'Redeem';
+    b.dataset.role = 'about-code-redeem';
+    b.addEventListener('click', go);
+    row.appendChild(b);
+    if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+  };
+  if (state.open) show();
+  let taps = 0;
+  ver.addEventListener('click', () => { if (++taps === CODE_TAPS) show(); });
 }
 
 // The developer section at the bottom of About: the map's TELEPORT, the
 // testing profile and the full reset, whose button asks once more ("Yes,
 // erase everything" or "Cancel") before anything is erased. It is there only
 // while the developer tools are on (core/devtools.js). They are turned on by
-// the developer code typed in Pause, Codes (systems/codes.js; D 2026-12-25:
-// the code replaces the old five taps on the version line) and stay on across
-// reloads until a full reset or "Turn off dev tools".
+// the developer code typed in About's code box (below; D 2026-12-25: the five
+// taps on the version line show that box, the code opens the tools) and stay
+// on across reloads until a full reset or "Turn off dev tools".
 function addHiddenReset(doc, parent, add, onReset, storage, onMoney) {
   let shown = false;
   let off = null;
@@ -165,6 +238,7 @@ function addHiddenReset(doc, parent, add, onReset, storage, onMoney) {
     return row;
   };
   if (devUnlocked(storage)) reveal();
+  return reveal;
 }
 
 const store = (name) => {
@@ -198,6 +272,7 @@ const ABOUT_CSS = `
 #boot .rw-about-h:first-child { margin-top: 4px; }
 #boot .rw-about-dim { color: var(--ui-dim, #b9c3d1); }
 #boot .rw-about-resetrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+#boot .rw-about-coderow { flex-wrap: nowrap; } #boot .rw-about-code { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0,0,0,0.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); color: inherit; font: inherit; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; } #boot .rw-about-code::placeholder { opacity: 0.6; font-weight: 500; letter-spacing: 0; text-transform: none; } #boot .rw-about-code:focus { outline: 2px solid #ffd2b5; outline-offset: -2px; } #boot .rw-about-codemsg { min-height: 22px; font-weight: 700; }
 #boot .rw-about-reset { min-height: 48px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: #f4f6f9; cursor: pointer; touch-action: manipulation; }
 #boot .rw-about-reset-yes { background: var(--ui-bad, #d9443f); color: #fff; }
 #boot .rw-about-link, .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; padding: 0 4px; color: #ffc9b5; font-weight: 700; }

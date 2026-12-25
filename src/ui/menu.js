@@ -335,6 +335,7 @@ const CSS = `
 .rw-menu-body .rw-about-p { margin: 0 0 8px; font-size: 16px; line-height: 1.45; }
 .rw-about-dim { color: var(--rw-dim); }
 .rw-about-resetrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.rw-about-coderow { flex-wrap: nowrap; } .rw-about-code { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0,0,0,0.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); color: inherit; font: inherit; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; } .rw-about-code::placeholder { opacity: 0.6; font-weight: 500; letter-spacing: 0; text-transform: none; } .rw-about-code:focus { outline: 2px solid #ffd2b5; outline-offset: -2px; } .rw-about-codemsg { min-height: 22px; font-weight: 700; }
 .rw-about-reset { min-height: 48px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: var(--ui-text, #f4f6f9); cursor: pointer; touch-action: manipulation; }
 .rw-about-reset-yes { background: var(--ui-bad, #d9443f); color: #fff; }
 .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; padding: 0 4px; color: #ffc49e; font-weight: 700; }
@@ -429,7 +430,6 @@ const ICON = {
   bonus: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   resume: '<path d="M8 5.5v13l10.5-6.5z"/>',
   stats: '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
-  codes: '<path d="M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6z"/><path d="M14 6v2M14 11v2M14 16v2"/>',
   settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2-2.4 3.6"/><path d="M12 17.3v.2"/>',
   access: '<circle cx="12" cy="4.6" r="1.8"/><path d="M5 8.6l7 1.4 7-1.4M12 10v4.6M9 21l3-6.4 3 6.4"/>',
@@ -813,8 +813,6 @@ export function createMenu(root, game, economy) {
       if (tut.introOn) tile('intro', 'Skip intro', 'Guide lines off', () => { tut.skip(); render(); });
       else tile('intro', 'Replay intro', 'First five minutes', () => { tut.replay(); close(); });
     }
-    // Promo, place and developer codes (systems/codes.js).
-    if (game.codes && screens.has('codes')) tile('codes', 'Codes', v2 ? '' : 'Promo and place codes', () => go('codes'));
     const count = game.flight?.flags?.length || 0;
     if (!v2) tile('feedback', 'Report', count + (count === 1 ? ' flag' : ' flags') + ' this run', () => go('feedback'));
     if (v2) {
@@ -1201,6 +1199,7 @@ export function createMenu(root, game, economy) {
   }
 
   // ---------- About: version, credits, map license, names, privacy ----------
+  const aboutCodes = { open: false, last: null }; // the code box stays open, with its last answer, across redraws
   function renderAbout() {
     const box = h('div');
     fillAbout(document, box, {
@@ -1210,6 +1209,11 @@ export function createMenu(root, game, economy) {
       onReset: () => { if (game.session && game.session.hold) game.session.hold(true); fullResetAndReload(); },
       // The testing profile's Unlimited money option takes effect at once (never outside the profile).
       onUnlimitedMoney: (on) => { game.unlimitedMoney = !!game.testMode && !!on; },
+      // The code box (five taps on the version line): promo, place and developer codes (systems/codes.js).
+      codes: game.codes,
+      codeState: aboutCodes,
+      onCode: (r) => { if (r.ok && r.kind === 'spot' && !r.stay) close(); },
+      redraw: () => { if (opened && active === 'about') render(); },
     });
     body.appendChild(box);
   }

@@ -151,15 +151,16 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   lends any car on sale for a 2 minute test drive: first per model free, then
   one optional video or points. Never the three achievement cars, never a
   crash penalty, nothing owned is taken (`src/core/loaner.js`).
-- [decision] Codes (D 2026-12-25): Pause, Codes is the one box for promo,
-  place and developer codes (`src/systems/codes.js`, `src/core/promo.js`).
+- [decision] Codes (D 2026-12-25): five taps on About's version line show
+  one box for promo, place and developer codes (`src/ui/title.js`,
+  `src/systems/codes.js`, `src/core/promo.js`); not in the pause hub (D).
   The table holds SHA-256 ids only: never write a code word in the repo
   (public); new rows come from `scripts/promo-code.mjs` and need a release.
   One use per save, no per-person limit possible offline. Never the three
-  achievement cars or story outfits. Links: `?code=WORD`.
-- [decision] Testing profile: the developer code typed in Pause, Codes
-  (it replaced the five taps on the version line, D 2026-12-25) shows
-  About's developer section (`src/ui/title.js`, `src/core/testmode.js`): a separate save with
+  achievement cars or story outfits. Links `?code=WORD` need no taps.
+- [decision] Testing profile: the developer code typed in that box (the
+  taps alone open nothing) shows About's developer section
+  (`src/core/testmode.js`): a separate save with
   unlimited points and fuel, plus an Unlimited money option (on by default,
   flag under `rustwater.test:`; `test/unlimited-money.test.js`). Isolated
   from saves, rewards, cloud sync, progression and entitlements. D

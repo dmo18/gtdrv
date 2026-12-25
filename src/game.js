@@ -41,7 +41,7 @@ import { createFleet } from './systems/fleet.js';
 import { createEconomy } from './systems/economy.js';
 import { testModeOn, profileStorage, unlimitedMoneyOn } from './core/testmode.js';
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
-import { createCodes, registerCodesScreen } from './systems/codes.js';
+import { createCodes } from './systems/codes.js';
 import { nativeAds } from './core/nativeads.js';
 import { createAmmo } from './systems/ammo.js';
 import { registerOfferScreens } from './ui/offers.js';
@@ -1013,7 +1013,6 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
-  registerCodesScreen(game); // Pause, Codes: promo, place and developer codes (systems/codes.js)
   registerOfferScreens(game); // Ammo and Bonus (optional videos only where a provider is available)
 
   // --- Simulation step. ---

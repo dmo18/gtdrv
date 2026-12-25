@@ -12,7 +12,6 @@ import { balance, owns, GRANT_ONLY } from '../src/core/wallet.js';
 import { FUEL_MAX } from '../src/core/fuel.js';
 import { AMMO_MAX } from '../src/core/ammo.js';
 import { REWARD_CAR_KEYS } from '../src/core/rewardcars.js';
-import { HUB_IDS } from '../src/core/menuhub.js';
 import { createCodes, thingName } from '../src/systems/codes.js';
 import { devUnlocked, DEV_KEY } from '../src/core/devtools.js';
 import { TEST_FLAG } from '../src/core/testmode.js';
@@ -167,8 +166,4 @@ test('game.codes.enter: promo, developer, look and place codes through one door'
   assert.deepEqual(codes.enter('GO-1234-5678'), { ok: true, kind: 'spot', message: 'Off you go', stay: false });
   assert.equal(codes.enter('TESTGIFT').kind, 'promo');
   assert.deepEqual(seen, ['GO-1234-5678', 'TESTGIFT']);
-});
-
-test('the Codes entry has a place in the pause hub', () => {
-  assert.ok(HUB_IDS.includes('codes'));
 });

@@ -1,7 +1,8 @@
-// Promo codes (D, 2026-12-25): a word a player types in the pause menu's
-// Codes screen for a free thing (points, a car, an outfit, a weapon, a full
-// tank, full ammo), and the one private developer code that replaces the old
-// five taps on the About version line. Pure rules: no DOM, no clock (the day
+// Promo codes (D, 2026-12-25): a word a player types in About's code box
+// (five taps on the version line, ui/title.js) for a free thing (points, a
+// car, an outfit, a weapon, a full tank, full ammo), and the one private
+// developer code that opens the developer tools, which the taps alone no
+// longer do. Pure rules: no DOM, no clock (the day
 // is passed in), no randomness.
 //
 // The game makes no network requests, so every code is checked on the phone:

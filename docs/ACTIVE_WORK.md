@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-25 03:50 UTC, promo codes entry by thread "Add promo codes for free rewards",
+**Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 ## Standing rules (from D, 2026-12-20)
@@ -36,16 +36,16 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   there still shows the title. For the integration owner: ships in a release after 0.58.79.
 
 ## Promo codes and the developer code (thread "Add promo codes for free rewards", 2026-12-25)
-- Branch `claude/project-thread-0sfz05`. Owns `src/core/promo.js`, `src/systems/codes.js` (the Codes
-  screen, the one code box), `scripts/promo-code.mjs`, `test/promo.test.js`. Small edits in `src/ui/title.js`
-  (five taps removed; About's developer section shows only with the flag), `src/core/menuhub.js`,
-  `src/ui/menu.js` (tile and icon), `src/core/save.js` (`promo`), `src/game.js` (three lines).
-- The spots thread (PR 379, `claude/project-thread-g46hxf`) supplies `game.spots.tryCode`; this screen calls it first.
+- Branch `claude/project-thread-0sfz05`, PR 381. Owns `src/core/promo.js`, `src/systems/codes.js`,
+  `scripts/promo-code.mjs`, `test/promo.test.js`, and the code box in `src/ui/title.js` (`addCodeBox`).
+  Small edits in `src/ui/menu.js` (About options, CSS), `src/core/save.js` (`promo`), `src/game.js` (two lines).
+- D 2026-12-25 04:22 UTC: keep the two starter promo codes (answer A), and put the box in About behind
+  five taps on the version line (no Codes row in the pause hub, so the hub picture is unchanged).
+- The spots thread (PR 379, `claude/project-thread-g46hxf`) supplies `game.spots.tryCode`; the box calls it first.
 - Code words are never in the repo: D has the two starter promo words and the developer code in the thread.
   A new promo: D names the word and the gift, `node scripts/promo-code.mjs` makes the row, next release ships it.
-- Checked: lint, test:ci, smoke, the screen driven at 915x412 (promo, repeat, car, developer code, profile
-  switch, link). Not checked on a phone. Pause hub picture changes on purpose (one more row in You):
-  needs a baseline proposal if the `pause` scene covers it. Owner communication rule applies.
+- Checked: lint, test:ci, smoke, the box driven at 915x412. Not checked on a phone.
+  Owner communication rule applies.
 
 ## Tuning screen: brand restyle, turn and zoom, hold to rev (thread "Compare garage UI to car tuner", 2026-12-21)
 - Branch `claude/project-thread-c5d614`. Owns `src/ui/tuning.js`, `src/systems/tuning.js`,

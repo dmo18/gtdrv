@@ -9,7 +9,7 @@
 export const HUB_COLUMNS = [
   ['play', 'Play', ['quitmission', 'lastresult', 'jobs', 'daily', 'adventures', 'records']],
   ['shop', 'Shop', ['stores', 'shop', 'customize', 'garages', 'travel']],
-  ['you', 'You', ['bonus', 'fuel', 'ammo', 'stats', 'codes', 'respawn']],
+  ['you', 'You', ['bonus', 'fuel', 'ammo', 'stats', 'respawn']],
 ];
 
 // Entries that sit in the top row (never in a column).
