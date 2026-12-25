@@ -236,3 +236,25 @@ nor the model has (most are sheds, canopies and kiosks), and every color (no sou
 record calls 945 West 41st Street an office building of 1967; no address field is fetched, so 960 West 41st
 Street cannot be singled out, but both sides of that block now have real heights.
 
+
+## From the aerial picture (2026-12-25)
+
+Owner: the map around Shaare Ezra "is so wrong", work with the sources at hand. What the public aerial photo (USGS The
+National Map, NAIP, public domain) and the county records settle without a street photo, for all of Miami Beach:
+
+- **Roof colors.** `scripts/real-buildings/aerial.py fetch`, then `apply`: 6,632 of 6,714 buildings take the roof color the photo
+  shows (`src/world/aerial.gen.js`, 11 colors, read as the `rc` tag). Checked by eye on an overlay round 41st Street
+  (`aerial.py overlay`). The picture itself is never kept or shipped.
+- **Parking lots.** The map file had the real lots all along, but a lot shared by the buildings round it was drawn as their
+  lawn. On Miami Beach every open parking area is now a paved lot of its own (`carveParking` in `src/world/lots.js`): within a mile
+  of Shaare Ezra 78 % of the real parking area is paved, was 62 %; nearly all of the rest is garages, drawn as buildings.
+  The lot's ground is a neutral gray (it read as sand).
+- **Heights from the floor count.** `apply-floors.py`: 18 hotels, apartment, shop and office blocks with an unmeasured height far
+  under their recorded floors take floors x 3.2 m (`hs: 5`).
+
+- **Missing buildings.** 11 recorded buildings had no outline in the map file and nothing stood there (two of them shops on 41st
+  Street, at x 5137 and 5193). Each is now a rectangle of its recorded floor area, set on the roof the aerial shows inside its parcel
+  and checked by eye (last 11 entries of `buildings`, `hs: 5`).
+
+Still open: wall colors and fronts without a street photo stay a generic look by use and age. Of the 2,549 buildings in the mile,
+13 are matched to a photo, the Giller Building and the curved office block of the same day included.

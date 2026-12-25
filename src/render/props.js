@@ -1042,7 +1042,8 @@ export function addProps(C, own = null, side = true, lists = null) {
     P.add(t, x, gy - 0.04, z, k * TAU, h, h * (0.9 + hash(x, z + 1) * 0.2), h, v * warm, v * (warm > 1 ? 1.05 : 1), v * (warm > 1 ? 0.55 : 1));
     C.ao.at(x, z).aoDisc(x, z, h * (conifer ? 0.2 : 0.3), gy + 0.012, 0.6, 6);
   }
-  function palm(x, z, h, q) {
+  // `royal`: a row of royal palms, tall and all of one kind.
+  function palm(x, z, h, q, royal) {
     const k = hash(x, z);
     const v = 0.85 + hash(x + 3, z) * 0.3;
     const gy = C.groundY(x, z);
@@ -1053,9 +1054,9 @@ export function addProps(C, own = null, side = true, lists = null) {
       // QA 0.48.4: long rows read as one palm repeated. Rows now mix in a
       // few fan palms, a young short palm about one in seven, and a wider
       // spread of heights and crown widths.
-      const i = shore < 160 || h >= 11 ? (kk < 0.5 ? 0 : kk < 0.8 ? 1 : kk < 0.93 ? 2 : 3) : kk < 0.3 ? 0 : kk < 0.5 ? 1 : kk < 0.76 ? 2 : 3;
-      const young = i < 2 && hash(x - 13, z + 21) < 0.14;
-      h *= i === 3 ? 0.62 : i === 2 ? 1.08 : (young ? 0.68 : 0.88 + hash(x - 7, z) * 0.34);
+      const i = royal ? 2 : shore < 160 || h >= 11 ? (kk < 0.5 ? 0 : kk < 0.8 ? 1 : kk < 0.93 ? 2 : 3) : kk < 0.3 ? 0 : kk < 0.5 ? 1 : kk < 0.76 ? 2 : 3;
+      const young = !royal && i < 2 && hash(x - 13, z + 21) < 0.14;
+      if (!royal) h *= i === 3 ? 0.62 : i === 2 ? 1.08 : (young ? 0.68 : 0.88 + hash(x - 7, z) * 0.34);
       const s = h * (0.84 + hash(z, x) * 0.34) * (i === 3 ? 1.15 : young ? 1.12 : 1);
       if (C.treeSink) C.treeSink(SP_PALM + i, x, gy - 0.04, z, k * TAU, s, h, s, v);
       else {
@@ -1118,7 +1119,7 @@ export function addProps(C, own = null, side = true, lists = null) {
         if (y > 0) C.decal.at(x, z).flatRect(x - 0.7, z - 0.7, x + 0.7, z + 0.7, y + 0.015, 0x6a5a48, C.DR.stain1);
         break;
       case 'palmtree':
-        palm(x, z, 6.5 + v * 3, 0);
+        palm(x, z, f.royal ? 10.4 + v * 2.2 : 6.5 + v * 3, 0, f.royal);
         break;
       case 'bench': {
         // Street-level color (QA 0.48.5): about half the benches are painted
