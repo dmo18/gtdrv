@@ -35,11 +35,12 @@ test('a Low an older benchmark left on a strong phone is not believed; a chosen 
   const strong = { memory: 8, cores: 8, width: 915, height: 412, dpr: 3.5 };
   const mid = { memory: 4, cores: 8, width: 915, height: 412, dpr: 2.6 };
   assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true }, strong), true);
-  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, strong), NORMAL);
+  // (Owner 2026-12-25: an unchosen level starts on High on every device.)
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, strong), HIGH);
   assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true, qualityChosen: true }, strong), false);
   assert.equal(distrustLow({ quality: LOW, qualityChosen: true }, strong), false);
   assert.equal(distrustLow({ quality: LOW, qualityBenchmarked: true }, mid), false);
-  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, mid), LOW);
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, mid), HIGH);
   assert.equal(distrustLow({ quality: NORMAL }, strong), false);
   assert.equal(distrustLow(null, null), false);
 });
@@ -165,14 +166,32 @@ test('bootQuality: the quality a page starts on, before the game is built', asyn
   assert.equal(bootQuality({ quality: LOW, qualityChosen: true }, strong), LOW);
   assert.equal(bootQuality({ quality: HIGH, qualityChosen: true }, weak), HIGH);
   assert.equal(bootQuality({ quality: NORMAL, qualityChosen: true }, weak), NORMAL);
-  // Never chosen: a weak phone starts on Low at once, a strong one on Normal.
-  assert.equal(bootQuality({}, weak), LOW);
-  assert.equal(bootQuality({}, strong), NORMAL);
-  assert.equal(bootQuality(null, null), NORMAL);
-  // An earlier benchmark's Low is what the page starts on, except on a device whose
-  // signals allow High (owner 2026-12-23: the S24 Ultra kept starting on Low; distrustLow).
-  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, { memory: 4, cores: 8, width: 915, height: 412, dpr: 3 }), LOW);
-  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, strong), NORMAL);
-  // Anything that is not a tier reads as Normal.
-  assert.equal(bootQuality({ quality: 3, qualityChosen: true }, strong), NORMAL);
+  // Never chosen: High, whatever the device and whatever an old benchmark
+  // left (owner 2026-12-25: "It must no matter what always start on high
+  // graphics mode"). Until then a weak phone started on Low, a strong one
+  // on Normal, and a benchmark's Low was kept on a mid phone.
+  assert.equal(bootQuality({}, weak), HIGH);
+  assert.equal(bootQuality({}, strong), HIGH);
+  assert.equal(bootQuality(null, null), HIGH);
+  assert.equal(bootQuality({ quality: LOW, qualityBenchmarked: true }, { memory: 4, cores: 8, width: 915, height: 412, dpr: 3 }), HIGH);
+  assert.equal(bootQuality({ quality: NORMAL, qualityBenchmarked: true }, strong), HIGH);
+  // A chosen value that is not a tier reads as High.
+  assert.equal(bootQuality({ quality: 3, qualityChosen: true }, strong), HIGH);
+});
+
+test('applyStartTier: the stored settings are put on High unless the player picked a level', async () => {
+  const { applyStartTier } = await import('../src/core/qualitybench.js');
+  const fresh = {};
+  assert.equal(applyStartTier(fresh), true);
+  assert.deepEqual(fresh, { quality: HIGH });
+  assert.equal(applyStartTier(fresh), false, 'nothing to change the second time');
+  // What an old benchmark left is not a pick: High, and its mark goes.
+  const old = { quality: LOW, qualityBenchmarked: true };
+  assert.equal(applyStartTier(old), true);
+  assert.deepEqual(old, { quality: HIGH });
+  // A pick in Settings is kept, Low included.
+  const low = { quality: LOW, qualityChosen: true };
+  assert.equal(applyStartTier(low), false);
+  assert.equal(low.quality, LOW);
+  assert.equal(applyStartTier(null), false);
 });

@@ -38,7 +38,7 @@ await page.addInitScript(() => {
 if (process.env.RW_QUALITY && Number(process.env.RW_QUALITY) < 1) {
   await page.addInitScript((q) => {
     try {
-      localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } }));
+      localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } }));
     } catch {
       /* no storage: measured as set after load */
     }
