@@ -353,3 +353,12 @@ do not regenerate unchanged).
   `coupe.py` edits go through the Kestrel thread (claude/project-thread-t84a3a).
 - Visual regression will differ for these three (intended): needs a baseline proposal.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md); silence is never approval.
+
+## REFUEL button under the fuel gauge (thread "Show players how to refuel", 2026-12-25)
+- Branch `claude/project-thread-j13496`. Touches `src/ui/fuelgauge.js` (the button), two toast texts in
+  `src/systems/fuel.js`, one line in `scripts/hud-sweep.mjs`. D 2026-12-25: nothing told a new player
+  they were out of gas or how to refill.
+- From 25 percent down a REFUEL button sits under the gauge; empty, it reads OUT OF FUEL, TAP TO
+  REFUEL and pulses. One tap opens the pause menu's Fuel screen. Checked: lint, test:ci, smoke, tap
+  on 915x412 and 568x320 (no overlap with controls). Changes no baseline scene (they run on a full tank).
+  No version change here: for the integration owner.

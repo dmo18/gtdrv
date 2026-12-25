@@ -45,3 +45,12 @@ test('fuel gauge reads the real fuel system: ok, low, critical, empty at its own
   const sys = createFuelGauge(game, null);
   assert.doesNotThrow(() => { if (sys.render) sys.render(0); if (sys.fixedUpdate) sys.fixedUpdate(1 / 60); });
 });
+
+test('fuel gauge: the REFUEL button shows from 25 percent down and says so plainly when empty', async () => {
+  const { refuelText } = await import('../src/ui/fuelgauge.js');
+  assert.equal(refuelText({ percent: 60 }), '', 'hidden while the reserve is fine');
+  assert.equal(refuelText({ percent: 25 }), 'REFUEL');
+  assert.equal(refuelText({ percent: 4 }), 'REFUEL');
+  assert.match(refuelText({ percent: 0, empty: true }), /OUT OF FUEL\nTAP TO REFUEL/);
+  assert.ok(!/\d/.test(refuelText({ percent: 8 }) + refuelText({ percent: 0 })), 'no digits: the row above carries the percent');
+});
