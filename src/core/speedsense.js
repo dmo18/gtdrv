@@ -34,6 +34,19 @@ export const speedPull = (ms) => curve(SPEED_SENSE.pull, abs(ms) * MPH);
 export const speedDrop = (ms) => curve(SPEED_SENSE.drop, abs(ms) * MPH);
 export const speedLines = (ms) => smooth(curve(SPEED_SENSE.lines, abs(ms) * MPH));
 
+// The chase views' heading lag by speed (owner 2026-12-25, "steering and
+// response especially at higher speeds needs work"): the share of the lag
+// kept. All of it up to 45 mph, where the car's own turn shows on screen;
+// easing to CAM_LAG.share at 85 mph and above, where the camera has dropped
+// back, the car is small and turns a few degrees at most, so the view
+// swinging round is the only answer the player sees. A lag there only
+// delays it (0.14 s for an SUV) and makes the thumb over-correct.
+export const CAM_LAG = Object.freeze({ mph: [45, 85], share: 0.5 });
+export function camLagShare(ms) {
+  const m = abs(ms) * MPH;
+  return 1 - (1 - CAM_LAG.share) * smooth((m - CAM_LAG.mph[0]) / (CAM_LAG.mph[1] - CAM_LAG.mph[0]));
+}
+
 // Wind and tire noise (systems/audio.js): the gain of the wind rush and the
 // road roar by speed. The rush was 0.3 * (v / 42)^1.6 (0.14 at 60 mph); it
 // now reaches 0.22 at 60 mph and 0.43 at 100 mph, so 60 sounds like 75 did.

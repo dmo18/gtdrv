@@ -305,6 +305,11 @@ detail, start time and window glass, car shadows).
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
   input-to-response benchmark; keep normal cornering.
+- [fact] Steering (2026-12-25): the car answers in 50 ms and moves sideways
+  the same per thumb travel at any speed; the speed curve sits between the
+  owner's "not enough" and "trigger happy" (guards in power-slide and
+  thumb-driver tests). Do not retune it from words: read the steering lines
+  of the feedback report (`src/core/steertrace.js`) first.
 - [open] Memory +11.6% vs +10% target (code warm-up is most of it, see 13).
 - [open] Frame pacing: V8 full collections and first-run program compiles
   (ENGINEERING_NOTES).

@@ -490,3 +490,32 @@ test('the new car views: Cinematic low behind, Overhead high above, Bumper ahead
   again.setMode('car');
   assert.ok(again.viewNames().length >= 7, 'seven car views');
 });
+
+test('chase views shed half the heading lag at speed: whole up to 45 mph, half from 85 mph; the Cinematic view keeps it (owner 2026-12-25)', async () => {
+  const { LEAN } = await import('../src/render/chasecam.js');
+  const { camLagShare, CAM_LAG } = await import('../src/core/speedsense.js');
+  const MPH = 2.23694;
+  assert.equal(camLagShare(0), 1);
+  assert.equal(camLagShare(45 / MPH), 1);
+  assert.ok(Math.abs(camLagShare(65 / MPH) - 0.75) < 1e-9);
+  assert.ok(Math.abs(camLagShare(85 / MPH) - CAM_LAG.share) < 1e-9 && camLagShare(150 / MPH) === CAM_LAG.share && camLagShare(-150 / MPH) === CAM_LAG.share);
+  assert.equal(CAM_LAG.share, 0.5);
+  for (let m = 0, last = 1; m <= 120; m += 5) { const k = camLagShare(m / MPH); assert.ok(k <= last + 1e-12, `never longer with speed (${m} mph)`); last = k; }
+  // The camera itself: a heading step at 90 mph is 63 % followed after half the lag, an SUV's (camLag 1.2) after 1.2 times that.
+  const after = (speed, dt, feel, view = '') => {
+    const cam = new THREE.PerspectiveCamera(62, 2, 0.5, 1800);
+    const chase = createChaseCamera(cam);
+    chase.setMode('car');
+    if (view) assert.ok(chase.setView(view), view);
+    const t = { x: 0, z: 0, y: 0, heading: 0, pitch: 0, roll: 0, speed, height: 1.2, vehicle: feel ? { feel, steer: 0 } : null };
+    chase.snap(t);
+    t.heading = 0.2;
+    chase.update(t, dt, null, null);
+    return chase.getLean().heading / 0.2;
+  };
+  const one = 1 - Math.exp(-1);
+  assert.ok(Math.abs(after(90 / MPH, LEAN.yawLag * 0.5) - one) < 1e-6);
+  assert.ok(Math.abs(after(30 / MPH, LEAN.yawLag) - one) < 1e-6, 'town speeds: the lag as it was');
+  assert.ok(Math.abs(after(90 / MPH, LEAN.yawLag * 0.5 * 1.2, { camLag: 1.2 }) - one) < 1e-6, 'the class share still counts');
+  assert.ok(after(90 / MPH, LEAN.yawLag * 0.5, null, 'Cinematic') < 0.25, 'the calm view keeps its slow swing');
+});
