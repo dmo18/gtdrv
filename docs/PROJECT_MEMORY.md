@@ -25,7 +25,7 @@ merged/published, emulated/physical, implemented/verified.
   not a game being played. Judge every visual against real footage of the place
   (a filmed Miami sky, street, car), never against the previous game version.
 - [rule, D 2026-12-25] Realism comes from scripting and tools (Blender, baked
-  or photographed assets with a verified licence, GitHub Actions), not from
+  or photographed assets with a verified license, GitHub Actions), not from
   spending AI tokens hand-tuning shaders or regenerating by eye. Hand-drawn
   procedural clouds were rejected twice as "choppy and fake" (PR 393).
 - [decision] South Beach is the only launch region; unfinished regions stay in

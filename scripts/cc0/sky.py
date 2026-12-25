@@ -3,7 +3,7 @@
 For each sky id: check the asset page states CC0, download the 4K package,
 keep the upper half of the tone-mapped panorama (the ground is never shown),
 measure where the sun is, and write <out>/<slot>.jpg plus <out>/manifest.json
-(source, licence, check date, sun position, size).
+(source, license, check date, sun position, size).
 
 Usage: python3 -I scripts/cc0/sky.py <out dir> slot=AssetId [slot=AssetId ...]
        python3 -I scripts/cc0/sky.py assets/sky noon=DaySkyHDRI069A
