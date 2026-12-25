@@ -34,12 +34,12 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 - Done: chase views shed half the heading lag from 45 to 85 mph (`camLagShare` in `src/core/speedsense.js`, one line
   in `src/render/chasecam.js`); the feedback report records the steering (`src/core/steertrace.js`, new; three small
   edits in `src/core/flightprobe.js`). Tests `test/steertrace.test.js`, `test/chasecam.test.js`. No version change.
-- Not changed: the speed curve (`arcShape` 1.4) and the power slide. Softer curves fail the anti-swerve guards of
-  2026-12-09 (`test/power-slide.test.js`, the 30-seed lane change in `test/thumb-driver.test.js`). D is asked in the
-  thread which way it feels wrong (answers too little, too jumpy, dull then sudden, stutters); silence is not an
-  answer. Tables: STATUS.md, top entry. Scratch scripts were in /tmp and are not kept.
-- Next: read D's answer and the steering lines of D's next report, then move `arcShape` / `psIn` and re-pin the
-  guards on purpose, or leave them. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
+- D on the card 17:24 UTC: "Answers too little". Done: the middle of the wheel lifted at speed (`LIFT` in
+  `src/entities/vehicle.js` shapeSteerBySpeed; half a wheel at 100 mph 9 degrees in half a second, was 7; the first
+  tenth unchanged). Two pins moved on purpose (`test/power-slide.test.js`, `test/thumb-driver.test.js`); the
+  30-seed lane change is as before. `arcShape`, `psIn` and the full-wheel turn are unchanged. Tables: STATUS.md top.
+- Next: D plays it once released; read the steering lines of D's next report before any further change.
+  Owner communication rule: `docs/OWNER_COMMUNICATION.md`. Scratch scripts were in /tmp and are not kept.
 
 ## Sky clouds (thread "Fix the bad-looking sky", 2026-12-25 18:45 UTC)
 - Branch `claude/project-thread-hd2djd`. Owns `src/render/cloudfield.js` and the cloud

@@ -322,10 +322,12 @@ test('input shaping by speed: Arcade / Standard 1.4 at 70, Sharp 1.2; Sim 1 to 1
     const ai = fn(() => run(false), preset), me = fn(() => run(true), preset);
     assert.ok(Math.abs(ai - 0.3) < 1e-9 && me < 0.26 && me > 0.22, `${preset}: ai ${ai}, player ${me}`);
   }
-  // Arcade: Standard 0.3 of input at 65 mph is about 0.19 at the wheels (1.4), Relaxed less, Sharp more
+  // Owner 2026-12-25 ("answers too little" at speed), deliberate: the lifted middle of the wheel
+  // (vehicle.js LIFT) makes Standard's 0.3 of input at 65 mph about 0.24 at the wheels; it was 0.19.
+  // Arcade: Relaxed less, Sharp more
   // (about 0.24 at 1.2; owner 2026-12-09, deliberate: Sharp was linear, 0.3).
   const st = arcade(() => run(true)), rl = arcade(() => run(true), 'relaxed'), sp = arcade(() => run(true), 'sharp');
-  assert.ok(Math.abs(arcade(() => run(false)) - 0.3) < 1e-9 && st > 0.17 && st < 0.21 && rl < st && sp > st && sp < 0.3, `standard ${st}, relaxed ${rl}, sharp ${sp}`);
+  assert.ok(Math.abs(arcade(() => run(false)) - 0.3) < 1e-9 && st > 0.22 && st < 0.26 && rl < st && sp > st && sp < 0.3, `standard ${st}, relaxed ${rl}, sharp ${sp}`);
   // One step of the touch widget (0.08) at 65 mph: the lateral g it asks.
   const u = 65 / MPH, k = arcade(() => playerLockCurvature(V.VEHICLE_SPECS.sedan, u)) * u * u / 9.81;
   console.log(`# 65 mph sedan, Arcade / Standard: one 0.08 input step asks ${(shapeSteerBySpeed(0.08, u) * k).toFixed(3)} g; half input ${(shapeSteerBySpeed(0.5, u) * k).toFixed(3)} g; full ${k.toFixed(3)} g (the AI's full turn ${(fullLockCurvature(V.VEHICLE_SPECS.sedan, u) * u * u / 9.81).toFixed(3)} g)`);

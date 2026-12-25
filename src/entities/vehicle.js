@@ -1057,6 +1057,15 @@ export const MID = [0.25, 0.6];
 // Off since 0.31.5 (owner 2026-12-09: "trigger happy and impossible to control" at high speed): the
 // catch-up made a half wheel turn almost as a linear wheel, on top of the 34 degree wheel.
 export const MID_ON = false;
+// The middle of the wheel lifted (owner 2026-12-25, on the card after "steering and response especially at
+// higher speeds needs work": "Answers too little"). At 100 mph half a wheel turned the sedan 7 degrees in half
+// a second against 18 at 40 mph. From LIFT[0] of the input the curve leaves the speed exponent e and by LIFT[1]
+// follows the gentler 1 + (e - 1) * LIFT_K (Standard 1.12 for 1.4), so half a wheel sends 0.46 instead of 0.38
+// (9 degrees; the linear half wheel of 0.31.4, 12 degrees on a shorter wheel, was "trigger happy"). Under
+// LIFT[0] nothing changes: the thumb's own tremor stays as small as before, which is why the 30-seed lane
+// change (test/thumb-driver.test.js) still settles with one overshoot at most; a plain exponent of 1.15 for
+// the whole wheel overshot twice in one seed in ten. Full input is full lock as before.
+export const LIFT_ON = true, LIFT = [0.1, 0.4], LIFT_K = 0.3;
 export function shapeSteerBySpeed(x, u) {
   const e = steerShapeExp(u);
   if (e === 1 || x === 0) return x;
@@ -1069,10 +1078,26 @@ export function shapeSteerBySpeed(x, u) {
     const t = a1 >= MID[1] ? 1 : (a1 - MID[0]) / (MID[1] - MID[0]);
     y += (a1 - y) * t * t * (3 - 2 * t);
   }
+  if (H.planted && LIFT_ON && a1 > LIFT[0]) {
+    const t = a1 >= LIFT[1] ? 1 : (a1 - LIFT[0]) / (LIFT[1] - LIFT[0]);
+    y += (Math.pow(a1, 1 + (e - 1) * LIFT_K) - y) * t * t * (3 - 2 * t);
+  }
   return x < 0 ? -y : y;
 }
 
-// Move the steering value toward its target: away from the center at
+// The input that shapeSteerBySpeed turns into y at speed u (for a driver who knows the car: the thumb driver
+// of the tests, planners). Bisection on the rising curve; not for per-frame use.
+export function unshapeSteerBySpeed(y, u) {
+  const ay = y < 0 ? -y : y;
+  if (ay >= 1) return y < 0 ? -1 : 1;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (shapeSteerBySpeed(mid, u) < ay) lo = mid; else hi = mid;
+  }
+  return y < 0 ? -(lo + hi) / 2 : (lo + hi) / 2;
+}
+
 // `lockRate` full locks per second, toward it at `returnRate`, and through
 // the center at the return rate first when the target is on the other side.
 export function steerToward(cur, target, lockRate, returnRate, dt) {
