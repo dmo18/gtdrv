@@ -732,6 +732,8 @@ export const LANDMARK_SHAPES = [
         for (let s = 3; s < F.len - 1; s += 2.9) quad(s - 0.05, s + 0.05, 0.3, 3.1, 0xe9e9e4, 0.06);
         quad(0.6, F.len - 0.6, 3.15, 3.6, 0xb03a30, 0.05);
         K.prism(F.rect(-0.3, F.len + 0.3, 0, 0.6), 3.7, 5.4, { color: 0xfafaf6, top: 0xc9c7bf, under: 0xd9d8d2, solid: false, air: true, far: false });
+        // The clipped hedge along the curb side of its terrace and front (the photos show one down the whole block).
+        K.prism(F.rect(-7, F.len - 1.5, 3.9, 4.8), 0, 0.95, { color: 0x2f6b34, top: 0x3a7a3e, solid: false, air: true, far: false });
         // Green umbrellas on the terrace at its west corner.
         for (const [s, d] of [[-2.6, 2.4], [-5.6, 3.4], [-3.8, 6]]) {
           const [x, z] = F.at(s, d);
@@ -753,6 +755,8 @@ export const LANDMARK_SHAPES = [
         quad(7.1, 8.7, 0.05, 2.6, 0x1b2226, 0.05);
         awning(F, 1.5, 6, 5, 0x2a5fb0);
         awning(F, 9, 13.5, 5, 0x2a5fb0);
+        // The low hedge of the planting bed in front.
+        K.prism(F.rect(0.5, F.len - 0.5, 3.9, 4.8), 0, 0.95, { color: 0x2f6b34, top: 0x3a7a3e, solid: false, air: true, far: false });
       }
     },
   },
@@ -767,6 +771,8 @@ export const LANDMARK_SHAPES = [
       K.prism(P, 0, 4.4, { color: 0xe08a3c, top: 0xb7b5ad });
       K.prism(P, 4.4, 31, { mat: 'office', color: 0xf0efe9, top: 0xb7b5ad, bay: 3.2, fh: 4.4, solid: false });
       K.prism(scale(P, 1.03, cx, cz), 4.2, 4.7, { color: 0xfbfaf6, top: 0xdcdad3, under: 0xd3d1ca, solid: false, air: true });
+      // The hedge of the planting bed along its 41st Street face.
+      { const F = faceFrame(P[2], P[3], P[4], P[5], cx, cz); K.prism(F.rect(1, F.len - 6, 3.6, 4.5), 0, 0.95, { color: 0x2f6b34, top: 0x3a7a3e, solid: false, air: true, far: false }); }
       // Shop glass in the orange base, on the 41st Street and Meridian Avenue faces.
       for (const [i, j] of [[1, 2], [2, 3]]) {
         const F = faceFrame(P[2 * i], P[2 * i + 1], P[2 * j], P[2 * j + 1], cx, cz);
