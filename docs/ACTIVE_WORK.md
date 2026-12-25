@@ -129,6 +129,11 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 - PR 323 is live in 0.58.73. Follow-up PR (2026-12-23): the engine no longer chops at top speed (D: "at high speeds, sound cracks and freezes a bit"; the rev limiter never let go in top gear). If D still hears it, ask for a feedback report: its `audio:` line counts real underruns.
 - Next: idle level by ear (`IDLE_TICK`, `IDLE_LOAD`); music phone-band level; tire squeal in a clean slide.
   PR 231 (radio headroom) is still open and unowned.
+## Choppy sound (thread "Fix choppy game sound", 2026-12-25)
+- Branch `claude/project-thread-3gs9rr`, from 0.58.86. Touches `src/systems/audio.js` (`SHIFT_LOAD`, simRpm,
+  blow-off on upshift), `scripts/audio-drive.mjs` (upshift check), `test/audio-drive.test.js`, docs/AUDIO.md.
+- D's 0.58.86 phone report: 0 underruns, so not the frame-rate load. Cause measured: the engine load was cut to
+  zero at every gear change, 13 to 15 dB out of a phone speaker for 0.16 s. Not heard on a phone yet.
 ## Opening run: the getaway lap (thread "Make opening minutes fast and gripping", 2026-12-22)
 - Branch `claude/project-thread-qq2m2y`. A1 Check-In (the cold open) got a getaway lap after the first
   jump: star, on down Ocean Drive, right on 6th, up Collins through traffic, right on 11th, Ocean Drive

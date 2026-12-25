@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildAll } from '../scripts/audio-analyze.mjs';
 import { phoneBand, rmsDb } from '../src/audio/analyze.js';
-import { hitDip, HIT_DIP, IDLE_LOAD, FOOT_WORLD } from '../src/systems/audio.js';
+import { hitDip, HIT_DIP, IDLE_LOAD, FOOT_WORLD, SHIFT_LOAD } from '../src/systems/audio.js';
 
 const bank = buildAll(22050);
 
@@ -29,4 +29,10 @@ test('a hit dips the engine more the harder it is, never to silence', () => {
 test('an idling engine fires lightly; the street comes up on foot', () => {
   assert.ok(IDLE_LOAD > 0.1 && IDLE_LOAD < 0.35, 'idle stays well under a part-throttle load (0.35 and up)');
   assert.ok(FOOT_WORLD > 1 && FOOT_WORLD <= 1.6);
+});
+
+test('a gear change eases the engine load, it does not cut it', () => {
+  // (cut to nothing, every shift was a 0.16 s hole of 13 to 15 dB on a
+  // phone speaker: D, 0.58.86, "choppy sound")
+  assert.ok(SHIFT_LOAD >= 0.4 && SHIFT_LOAD < 0.8, 'at least 0.4 of the load stays, and the shift is still heard');
 });

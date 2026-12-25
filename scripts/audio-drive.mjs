@@ -252,6 +252,22 @@ if (flat) {
   const e = rec.busLog.filter((b) => b[0] >= flat.t0 && b[0] < flat.t1).map((b) => b[1 + bi('engine') * 2]).sort((x, y) => x - y);
   if (e.length > 10) flatDip = 10 * Math.log10((e[0] + 1e-12) / (e[e.length >> 1] + 1e-12));
 }
+// A gear change under power must not be a hole in the sound (0.58.86, D:
+// "choppy sound": the load layer was cut at every shift, 13 to 15 dB out
+// of a phone speaker for 0.16 s). The engine bus in the phone band, its
+// quietest block in the 0.35 s after each upshift with the gas down
+// against its median in the half second before.
+const ups = [];
+for (let i = 1; i < rec.log.length; i++) {
+  const a = rec.log[i - 1], b = rec.log[i];
+  if (!(b.gear > a.gear && a.gear >= 1 && b.th > 0.5 && a.th > 0.5)) continue;
+  const col = 2 + bi('engine') * 2;
+  const pre = rec.busLog.filter((r) => r[0] >= a.t - 0.6 && r[0] < a.t - 0.1).map((r) => r[col]).sort((x, y) => x - y);
+  const post = rec.busLog.filter((r) => r[0] >= a.t - 0.05 && r[0] < b.t + 0.35).map((r) => r[col]);
+  if (pre.length < 5 || post.length < 5) continue;
+  ups.push({ t: b.t, gear: b.gear, dip: 10 * Math.log10((Math.min(...post) + 1e-12) / (pre[pre.length >> 1] + 1e-12)) });
+}
+const shiftDip = ups.length ? Math.min(...ups.map((u) => u.dip)) : NaN;
 const md = [];
 md.push('## Drive recording (real game, South Beach start)', '');
 md.push(`Start: ${info.mode}, ${info.car || 'no car'}. ${(pcm.length / sr).toFixed(1)} s at ${sr} Hz.`, '');
@@ -279,6 +295,9 @@ if (row('idle') && row('launch')) {
 if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (median ${f1(hardOver)} dB against it, ${hard.length} hits to the player's car)`);
 else console.log('note: no hard hit in this drive');
 
+if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest ${f1(shiftDip)} dB under the note before it, ${ups.length} upshifts)`);
+else if (!flat) console.log('note: no upshift under power in this drive');
+
 if (flat) {
   const lim = rec.log.filter((l) => l.t >= flat.t0 && l.t < flat.t1 && l.lim).length;
   check(lim === 0, `flat out in top gear the limiter never cuts (${lim} readings)`);
@@ -287,6 +306,6 @@ if (flat) {
 
 md.push('', '```', ...lines, '```');
 await writeFile(path.join(out, 'drive.wav'), wav(pcm, sr));
-await writeFile(path.join(out, 'drive.json'), JSON.stringify({ info, sr, rows, busRows, hits, events: rec.events, marks: rec.marks, log: rec.log, health: rec.health }, null, 1));
+await writeFile(path.join(out, 'drive.json'), JSON.stringify({ info, sr, rows, busRows, hits, ups, events: rec.events, marks: rec.marks, log: rec.log, health: rec.health }, null, 1));
 await writeFile(path.join(out, 'drive.md'), md.join('\n') + '\n');
 process.exit(failed ? 1 : 0);
