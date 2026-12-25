@@ -29,6 +29,7 @@ import { limitMph, signalMainLen } from '../core/realfeel.js';
 import { REAL_STEPS } from './sbsteps.gen.js';
 import { deckOf, MATCH_STEPS } from './sbmatch.js';
 import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
+import { aerialRoof } from './aerial.gen.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -825,11 +826,13 @@ function mappedParking(list) {
     if (c) for (let k = 0; k < c.length; k++) if (inPolygon(polys[c[k]], x, z)) return true;
     return false;
   };
-  return (x0, z0, x1, z1) => {
+  const share = (x0, z0, x1, z1) => {
     let n = 0;
     for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++) if (at(x0 + ((a + 0.5) / 5) * (x1 - x0), z0 + ((b + 0.5) / 5) * (z1 - z0))) n++;
     return n / 25;
   };
+  share.at = at;
+  return share;
 }
 
 function inPolygon(pts, x, z) {
@@ -1386,6 +1389,7 @@ const bothCurbs = (S) => (S.curbParking || []).concat(CURB_BAY_STREETS, START_ST
 // The service homes' marked curb bays (x, z, heading; entities/
 // servicevehicles.js SERVICE_SPOTS with `curb: true`), kept as curb spots.
 const CURB_BAYS = [-1053.16, 948.3, -2.462, -964.83, -118.63, 3.1043, -1174.5, 1739.29, -2.9102];
+const BEACH_LOTS_WEST = 3000; // m east: Miami Beach's side of the bay
 // Marked bays of a real parking lot that a landmark recipe draws (world/landmarkshapes.js 'w41-giller'), nose in: [x, z, heading, ...].
 const LANDMARK_BAYS = [4481.05, -3711.18, 2.761, 4480.03, -3713.73, 2.761, 4476.97, -3721.39, 2.761, 4452.86, -3714.09, -0.415, 4449.54, -3721.64, -0.415];
 const laneKey = (v) => (v === undefined || v === null || v === 0 ? 0 : Number.isInteger(v) && v > 0 && v < 16 ? v : -1);
@@ -3771,7 +3775,10 @@ export function createMiamiCity(data, opts = {}) {
       const kindTag = b.kind || '';
       // (A Miami Beach building outside the South Beach strip has its county record in a module: world/mbrecords.gen.js.)
       const er = OUTSIDE_RECORDS.get(id);
-      const tags = er && !(b.t && b.t.r) ? { ...(b.t || null), r: er } : b.t || null;
+      let tags = er && !(b.t && b.t.r) ? { ...(b.t || null), r: er } : b.t || null;
+      // (A Miami Beach building's real roof color, read from the aerial photo: world/aerial.gen.js.)
+      const ar = aerialRoof(id);
+      if (ar >= 0 && !(tags && tags.rc !== undefined)) tags = { ...tags, rc: ar };
       // (A front matched to its photo stops at its roof deck, world/sbmatch.js.)
       const h = deckOf(id) || footprintHeight(b);
       // The map's own building parts, else the real height steps of the
@@ -5439,6 +5446,10 @@ export function createMiamiCity(data, opts = {}) {
     // says so (world/lots.js lotObjects, city.parkingShare).
     if (data.footprintSources && Array.isArray(data.parking)) {
       city.parkingShare = mappedParking(data.parking);
+      // On Miami Beach every open real parking area is a lot of its own (world/lots.js parkingClasses).
+      const open = mappedParking(data.parking.filter((q) => (!q.kind || q.kind === 'surface') && q.p[0] > BEACH_LOTS_WEST * 10));
+      city.parkingShare.beach = BEACH_LOTS_WEST;
+      lotIn.parkingAt = (x, z) => x > BEACH_LOTS_WEST && open.at(x, z);
       // The service homes' hand-placed bays keep their paved lots.
       city.pavedSpots = SERVICE_SPOTS;
     }

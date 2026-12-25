@@ -177,7 +177,10 @@ test('lots: the type rule table (6.2 step 5)', () => {
   for (const l of city.lots) {
     if (l.building < 0 || ['verge', 'beach', 'wateredge', 'park', 'grass', 'site'].includes(l.type)) continue;
     // (0.46.0: a lot the map's parking areas cover is a parking lot whatever the rule says.)
-    if (l.type === 'carpark' && city.parkingShare && city.parkingShare(l.x0, l.z0, l.x1, l.z1) >= 0.34) continue;
+    // (0.3 on Miami Beach, where the real parking areas are lots of their own and only the
+    // rest of the block is left to count.)
+    const beach = city.parkingShare && city.parkingShare.beach && (l.x0 + l.x1) / 2 > city.parkingShare.beach;
+    if (l.type === 'carpark' && city.parkingShare && city.parkingShare(l.x0, l.z0, l.x1, l.z1) >= (beach ? 0.3 : 0.34)) continue;
     assert.equal(l.type, lotTypeFor(city.buildings[l.building], l.district, l.area), `lot ${l.id}`);
   }
 });

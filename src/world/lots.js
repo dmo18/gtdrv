@@ -585,17 +585,18 @@ function lotObjects(city, tmp, remap, lots, G, cell) {
     else if (P.cls === 2) type = 'wateredge';
     else if (P.cls === 3) type = 'park';
     else if (P.cls === 4) type = 'grass';
+    else if (P.cls === 9) type = 'carpark';
     else type = lotTypeFor(b, district, area);
     // A map with its parking areas (city.parkingShare, real Miami): a lot
     // a third covered by one is a parking lot whatever the rules say (the
     // rules still type the land the map leaves open).
     if (city.parkingShare && type !== 'verge' && type !== 'site' && type !== 'airfield' && P.cls >= 5 && area >= CARPARK_MIN
-      && city.parkingShare(lx0, lz0, lx1, lz1) >= 0.34) type = 'carpark';
+      && city.parkingShare(lx0, lz0, lx1, lz1) >= (city.parkingShare.beach && cx > city.parkingShare.beach ? 0.3 : 0.34)) type = 'carpark'; // (beach: the real lots were cut out of these pieces, so what is left counts a little sooner)
     // (0.46.2) Open land the map leaves open, with no building of its own
     // and no parking area on it, is an open grass lot there (a vacant lot,
     // as in Overtown), not a made-up parking lot.
     // A lot that holds a service home's bays (city.pavedSpots) stays paved.
-    else if (city.parkingShare && type === 'carpark' && !b && !holdsSpot(city.pavedSpots, lx0, lz0, lx1, lz1)) type = 'grass';
+    else if (city.parkingShare && type === 'carpark' && P.cls !== 9 && !b && !holdsSpot(city.pavedSpots, lx0, lz0, lx1, lz1)) type = 'grass';
     // A seeded 2 % of the large grass lots are building sites.
     // (Not on South Beach: no fenced building site among the hotels.)
     if (type === 'grass' && area >= 1500 && !(city.beachStrip && inStripBox(cx, cz)) && lotSeed(seed, cx, cz, 'grass') % 50 === 0) type = 'site';
@@ -683,6 +684,18 @@ function placeClasses(list, nList, bd, cls) {
   for (let k = 0; k < nList; k++) {
     const c = list[k];
     if (cls[c] === 7) cls[c] = bd[c] !== 255 ? 5 : 6;
+  }
+}
+// Cells in a real surface parking area (inp.parkingAt(x, z), Miami Beach):
+// lots of their own, class 9, always a parking lot. Without this a real
+// lot shared by the buildings round it was mostly drawn as their grass.
+function parkingClasses(list, nList, parkingAt, G, cls) {
+  const W = G.w, cell = G.cell;
+  for (let k = 0; k < nList; k++) {
+    const c = list[k];
+    if (cls[c] < 3 || cls[c] > 6) continue;
+    const i = c % W, j = (c - i) / W;
+    if (parkingAt(G.x0 + (i + 0.5) * cell, G.z0 + (j + 0.5) * cell)) cls[c] = 9;
   }
 }
 // The main box of each box's footprint: the largest box of the same `fp`.
@@ -991,7 +1004,7 @@ export function buildLots(city, inp) {
   const stripSteps = Math.ceil(SHORE_STRIP / cell - 0.5); // cells whose center is < 8 m in
   const beachSteps = Math.ceil(BEACH_DEPTH / cell - 0.5);
   // Class per free cell: 1 beach, 2 water edge, 3 park, 4 grass, 5 to a
-  // building, 6 open.
+  // building, 6 open, 9 a real parking area.
   const cls = inp.scratch8 ? inp.scratch8.fill(0) : new Uint8Array(N);
   classify(list, nList, water, park, inBeach, beachSteps, stripSteps, cls);
   // The beach strip (South Beach, world/sbbeach.js): its cells are park
@@ -1006,6 +1019,7 @@ export function buildLots(city, inp) {
   const bd = water; // reused: the water steps are no longer needed
   stepDistance(W, H, owner, cls, Math.floor(LOT_REACH / cell), bd, own, queue, list, nList, SRC_ID, 7);
   placeClasses(list, nList, bd, cls);
+  if (inp.parkingAt) parkingClasses(list, nList, inp.parkingAt, G, cls);
   lap('lots.classes');
   // Main box of each footprint: the largest box of the same `fp`.
   const B = city.buildings;
@@ -1832,6 +1846,7 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
         const a = k % 2 ? span0 + 1.5 : span1 - 1.5;
         const d = depth0 + sgn * (4.5 + 16 * Math.floor(k / 2));
         const x = alongX ? a : d, z = alongX ? d : a;
+        if (closesBay(out, x, z, 1)) continue;
         if (set.district === 'downtown' || set.district === 'midtown' ? put('planter', x, z, 0, 0, 0, 0.9, 0.7, true, set.furn) : put('tree', x, z, 0, 0, 0, 7, 1.0, true, tree())) nt++;
       }
       if (!nt) scatter(1, 'planter', 0.7, 0.9, true, 1.5, null);
@@ -1847,7 +1862,8 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
       // A sign at the entrance of a big lot.
       if (area > 1200) {
         const run = sideRun(front);
-        if (run) { pointOnSide(front, run[0] + 2, run[2] - (front < 2 ? 0.6 : -0.6), P); put('sign', P[0], P[1], SIDE_HEADING[front] + Math.PI / 2, 0, 0, 2.3, 0.1, false, 1); }
+        // (Along the front until it stands clear of the bays.)
+        if (run) for (let a = run[0] + 2; a < run[1] - 1; a += 2) { pointOnSide(front, a, run[2] - (front < 2 ? 0.6 : -0.6), P); if (closesBay(out, P[0], P[1], 0.15)) continue; put('sign', P[0], P[1], SIDE_HEADING[front] + Math.PI / 2, 0, 0, 2.3, 0.1, false, 1); break; }
       }
       break;
     }
@@ -2274,6 +2290,18 @@ function fill(city, lot, cap, rng, put, putLong, clearAt, grateTree, cluster, be
     for (let k = n0; k < out.length; k++) u += unitOf(out[k]);
     miss = out.length > n0 ? 0 : miss + 1;
   }
+}
+
+// True when a thing of radius r at (x, z) would close a bay already laid
+// out in `list` (the rule of blockedBaysInto).
+function closesBay(list, x, z, r) {
+  for (let q = 0; q < list.length; q++) {
+    const f = list[q];
+    if (f.kind !== 'bay') continue;
+    const ca = Math.cos(f.heading), sa = Math.sin(f.heading), dx = x - f.x, dz = z - f.z;
+    if (Math.abs(dx * ca + dz * sa) < (bayCount(f) * 2.5) / 2 - 0.35 + r && Math.abs(dz * ca - dx * sa) < 2.2 + r) return true;
+  }
+  return false;
 }
 
 // True when no box-like feature already in `list` is within r of (x, z).

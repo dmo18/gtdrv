@@ -58,6 +58,8 @@ const SPOTS = {
   '41st-street-drive-87': [4650.0, -3778.8, 3.142, 2.2, 60],
   '41st-street-drive-89': [4600.2, -3755.6, 2.796, 2.2, 60],
   '41st-street-drive-91': [4562.9, -3736.2, 2.727, 2.2, 60],
+  // A real public parking lot, from the street beside it (37th Street and Alton Road).
+  '37th-street-lot': [4505, -3500, -2.5, 3, 30],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
 // --fronts 20855,20778 (or `matched`, or `all`): one picture a front, the
