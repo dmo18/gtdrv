@@ -36,6 +36,13 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   256 px tileable field (cumulus shape, edge detail, cirrus) instead of summing noise
   per pixel: crisp shaded cumulus, sparse high wisps, cumulus banks on the horizon.
   Same shader program, one texture; storm deck, rainbow, moon unchanged.
+- D's follow-up (18:50 UTC): "you see the stitching in the sky", clouds must move, weather
+  must be realistic. No seam shows in headless renders of the old or new sky (8 directions
+  and straight up, six hours); the old clouds came from per-pixel grid noise, the likely
+  source on a phone GPU, and that noise is gone. Not confirmed on D's phone. Clouds now
+  drift faster, change shape, and keep moving with the time locked. Weather: `weatherOdds`
+  (fog 3 to 9 h only, downpours mostly 13 to 19 h), spell lengths per weather (`SPELL_H`),
+  wandering fair-weather cover (`game.weather.cover`), 45 s transitions.
 - Open: every scene with sky differs from its visual baseline on purpose, so the
   baselines need a `mode: propose` run and D's look at the before and after sheet.
   Not published; the integration owner sets the version.

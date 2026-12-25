@@ -176,7 +176,30 @@ const W_NEXT = {
   rain: [['clear', 0.5], ['overcast', 0.35], ['rain', 0.15]],
   fog: [['clear', 0.65], ['overcast', 0.3], ['fog', 0.05]],
 };
-const TRANSITION_S = 20;
+const TRANSITION_S = 45;
+// The odds of the next weather at an hour of the day, as on this coast:
+// fog only from the small hours to mid morning, downpours mostly on
+// summer-like afternoons (13 to 19 h), the rest of the share to clear sky.
+// Fills `out` with the four odds in WEATHERS order (they sum to 1).
+export function weatherOdds(name, hour, out = [0, 0, 0, 0]) {
+  const row = W_NEXT[name] || W_NEXT.clear;
+  const foggy = hour >= 3 && hour < 9, stormy = hour >= 13 && hour < 19;
+  let sum = 0;
+  for (let i = 0; i < 4; i++) out[i] = 0;
+  for (let i = 0; i < row.length; i++) {
+    const k = WEATHERS.indexOf(row[i][0]);
+    const w = row[i][1] * (k === 3 ? (foggy ? 1.6 : 0) : k === 2 ? (stormy ? 2.2 : 0.6) : 1);
+    out[k] = w;
+    sum += w;
+  }
+  out[0] += Math.max(0, 1 - sum);
+  sum = Math.max(1, sum);
+  for (let i = 0; i < 4; i++) out[i] /= sum;
+  return out;
+}
+// How long a spell lasts, in game hours: fair weather holds for hours, a
+// downpour blows through, fog burns off.
+const SPELL_H = { clear: [3, 6], overcast: [1.5, 4], rain: [0.5, 1.5], fog: [1, 2.5] };
 
 // The dome's cloud field, built once and shared.
 let cloudField = null;
@@ -295,15 +318,17 @@ void main() {
     }
     vec2 pl = d.xz / (y + 0.09);
     vec2 uv = pl * 0.36 + uDrift.xy * 0.17;
-    float macro = texture2D(uField, uv * 0.21 + 0.37).r;
+    // The big pattern and the edge detail slide past the lumps, so the
+    // clouds build, change shape and thin out as they cross the sky.
+    float macro = texture2D(uField, uv * 0.21 + 0.37 - uDrift.xy * 0.011).r;
     vec4 f = texture2D(uField, uv);
-    float det = texture2D(uField, uv * 3.3 + 0.5).g;
+    float det = texture2D(uField, uv * 3.3 + 0.5 + uDrift.yx * 0.09).g;
     float low = f.r * 0.68 + macro * 0.45;
     float c0 = 0.71 - 0.3 * uCloud.x;
     float body = low - (1.0 - det) * 0.1;
     float dl = smoothstep(c0, c0 + 0.06 + 0.2 * uCloud.y, body);
     vec2 cu = vec2(pl.x * 0.8 + pl.y * 0.6, (pl.y * 0.8 - pl.x * 0.6) * 0.55) * 0.3;
-    float dh = smoothstep(0.25, 0.9, texture2D(uField, cu + uDrift.zw * 0.2 + 0.2).b) * smoothstep(0.4, 0.75, texture2D(uField, pl * 0.07 + 0.6).r) * (0.3 + 0.3 * uCloud.x);
+    float dh = smoothstep(0.25, 0.9, texture2D(uField, cu + uDrift.zw * 0.2 + 0.2).b) * smoothstep(0.4, 0.75, texture2D(uField, pl * 0.07 + 0.6).r) * (0.22 + 0.25 * uCloud.x);
     float edge = smoothstep(0.0, 0.45, dl) * (1.0 - smoothstep(0.45, 1.0, dl));
     float thick = smoothstep(c0, c0 + 0.3, body);
     float lit = 1.0 - 0.6 * thick;
@@ -779,7 +804,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   // Looks only (no effect on driving): wet, how wet the streets still are
   // (dries a few minutes after the rain); flash, the lightning now (0..1);
   // after, the clear-up after a downpour (wet streets in sunshine, a bow).
-  const W = (game.weather = { name: 'clear', rain: 0, fog: 0, wind: 3, windDir: 0.6, overcast: 0, wet: 0, flash: 0, after: 0 });
+  // cover, how much fair-weather cloud is up (0.15 a nearly bare sky ..
+  // 0.6 well scattered): it wanders slowly, so no two hours look alike.
+  const W = (game.weather = { name: 'clear', rain: 0, fog: 0, wind: 3, windDir: 0.6, overcast: 0, wet: 0, flash: 0, after: 0, cover: 0.4 });
+  // The cloud cover's own seeded stream, so the weather's walk is unchanged.
+  const crng = createRng(seed + 1543);
+  let coverTarget = 0.4;
+  const ODDS = [0, 0, 0, 0];
   // Lightning: its own seeded stream, so the weather's walk is unchanged.
   const lrng = createRng(seed + 977);
   const BOLT = { t: 99, next: 4, az: 0, dist: 500, seed: 0, n: 0, shaped: -1 };
@@ -845,13 +876,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     return Math.min(1, f);
   }
   function pickNext() {
-    const row = W_NEXT[W.name] || W_NEXT.clear;
+    weatherOdds(W.name, Number.isFinite(game.clock) ? game.clock : 12, ODDS);
     let r = rng.next();
-    for (let i = 0; i < row.length; i++) {
-      r -= row[i][1];
-      if (r <= 0) return row[i][0];
+    for (let i = 0; i < 4; i++) {
+      r -= ODDS[i];
+      if (r <= 0) return WEATHERS[i];
     }
-    return row[row.length - 1][0];
+    return 'clear';
   }
 
   // ---- drawing (only with a scene) ----
@@ -1309,7 +1340,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   function applySky() {
     const ov = W.overcast, rn = W.rain, fg = W.fog, fl = W.flash;
     const key = Math.round(game.clock * 150) * 1e6 + Math.round(ov * 60) * 1e4 + Math.round(rn * 60) * 100 + Math.round(fg * 60);
-    const key2 = Math.round(fl * 40) * 1e4 + Math.round(W.wet * 30) * 100 + Math.round(W.after * 30);
+    const key2 = Math.round(W.cover * 200) * 1e6 + Math.round(fl * 40) * 1e4 + Math.round(W.wet * 30) * 100 + Math.round(W.after * 30);
     if (key === lastKey && key2 === lastKey2 && !forceApply) return;
     lastKey = key;
     lastKey2 = key2;
@@ -1447,7 +1478,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     // not black blobs, grayer and denser when overcast.
     const cm = V.clouds.material;
     cm.opacity = (0.5 + 0.3 * ov) * (1 - 0.85 * fg);
-    U.uCloud.value.set(clamp(0.4 + 0.6 * ov + 0.15 * rn, 0, 1), clamp(0.25 + 0.75 * ov, 0, 1), clamp(fg * 0.8, 0, 0.9), night);
+    U.uCloud.value.set(clamp(W.cover + 0.6 * ov + 0.15 * rn, 0, 1), clamp(0.25 + 0.75 * ov, 0, 1), clamp(fg * 0.8, 0, 0.9), night);
     setLin(cm.emissive, S.sky).multiplyScalar(0.2 + 0.25 * night);
     cm.emissive.add(setLin(V.c1, S.horizon).multiplyScalar(0.18 * (1 - night)));
     cm.color.setScalar(1 - 0.35 * ov - 0.15 * rn);
@@ -1922,6 +1953,20 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       if (!(dt > 0)) return;
       // Wet streets and lightning run on whatever the clock does.
       stormStep(dt);
+      // The wind carries the clouds whatever the clock does (a locked time
+      // of day still has a moving sky).
+      W.windDir += clamp(((windDirTarget - W.windDir + Math.PI * 3) % TAU) - Math.PI, -1, 1) * dt * 0.01;
+      const drift = dt * (W.wind * 1.2 + 1.5);
+      cloudDrift += drift;
+      if (V) {
+        const reduced = !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);
+        const k = (reduced ? 0.15 : 1) * 0.006;
+        const dr = V.domeU.uDrift.value, wx = Math.cos(W.windDir), wz = Math.sin(W.windDir);
+        dr.x += wx * drift * k; dr.y += wz * drift * k;
+        dr.z += wx * drift * k * 0.45; dr.w += wz * drift * k * 0.45;
+        if (Math.abs(dr.x) + Math.abs(dr.y) > 500) dr.set(0, 0, 0, 0);
+      }
+      if (cloudDrift > 1e6) cloudDrift = 0;
       if (glide.on) {
         glide.t += dt;
         const k = glide.t >= TITLE_GLIDE_S ? 1 : glide.t / TITLE_GLIDE_S;
@@ -1937,27 +1982,21 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       if (hourHooks.length) runHooks(h0, game.clock);
       // Weather spells in game hours, transitions in seconds.
       spellLeft -= dh;
+      // Morning fog burns off once the sun is well up.
+      if (W.name === 'fog' && game.clock > 9.5 && game.clock < 20) spellLeft = 0;
       if (spellLeft <= 0) {
-        spellLeft = rng.range(3, 6);
         const next = pickNext();
+        const span = SPELL_H[next] || SPELL_H.clear;
+        spellLeft = rng.range(span[0], span[1]);
+        coverTarget = crng.range(0.15, 0.6);
         if (next !== W.name) startWeather(next, false);
       }
+      // Fair-weather cloud builds and thins over about ten minutes.
+      W.cover += clamp(coverTarget - W.cover, -dt / 1200, dt / 1200);
       if (wT < 1) {
         wT = Math.min(1, wT + dt / TRANSITION_S);
         applyWeatherBlend(smooth(wT));
       }
-      W.windDir += clamp(((windDirTarget - W.windDir + Math.PI * 3) % TAU) - Math.PI, -1, 1) * dt * 0.01;
-      const drift = dt * (W.wind * 1.2 + 1.5);
-      cloudDrift += drift;
-      if (V) {
-        const reduced = !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);
-        const k = (reduced ? 0.15 : 1) * 0.0035;
-        const dr = V.domeU.uDrift.value, wx = Math.cos(W.windDir), wz = Math.sin(W.windDir);
-        dr.x += wx * drift * k; dr.y += wz * drift * k;
-        dr.z += wx * drift * k * 0.45; dr.w += wz * drift * k * 0.45;
-        if (Math.abs(dr.x) + Math.abs(dr.y) > 500) dr.set(0, 0, 0, 0);
-      }
-      if (cloudDrift > 1e6) cloudDrift = 0;
     },
     render(alpha, dt) {
       if (!V) return;

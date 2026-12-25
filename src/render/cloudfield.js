@@ -17,10 +17,9 @@ function lattice(rng, p) {
 }
 
 // Smooth value noise with `px` by `py` cells across the tile.
-function valueLayer(rng, n, px, py = px) {
+function valueLayer(rng, n, out, w, px, py = px) {
   const g = new Float32Array(px * py);
   for (let i = 0; i < g.length; i++) g[i] = rng.next();
-  const out = new Float32Array(n * n);
   for (let y = 0; y < n; y++) {
     const fy = (y / n) * py, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty);
     const r0 = (y0 % py) * px, r1 = ((y0 + 1) % py) * px;
@@ -29,16 +28,14 @@ function valueLayer(rng, n, px, py = px) {
       const c0 = x0 % px, c1 = (x0 + 1) % px;
       const a = g[r0 + c0] + (g[r0 + c1] - g[r0 + c0]) * sx;
       const b = g[r1 + c0] + (g[r1 + c1] - g[r1 + c0]) * sx;
-      out[y * n + x] = a + (b - a) * sy;
+      out[y * n + x] += w * (a + (b - a) * sy);
     }
   }
-  return out;
 }
 
 // Cell noise: 1 at a cell's own point, falling to 0 a cell away (round lumps).
-function cellLayer(rng, n, p) {
+function cellLayer(rng, n, out, w, p) {
   const jx = lattice(rng, p), jy = lattice(rng, p);
-  const out = new Float32Array(n * n);
   for (let y = 0; y < n; y++) {
     const fy = (y / n) * p, cy = Math.floor(fy);
     for (let x = 0; x < n; x++) {
@@ -54,10 +51,9 @@ function cellLayer(rng, n, p) {
         }
       }
       const v = 1 - Math.sqrt(best);
-      out[y * n + x] = v < 0 ? 0 : v;
+      if (v > 0) out[y * n + x] += w * v;
     }
   }
-  return out;
 }
 
 function stretch(a) {
@@ -68,41 +64,42 @@ function stretch(a) {
   return a;
 }
 
-// RGBA bytes, n by n.
+// RGBA bytes, n by n. Every layer adds into one of two scratch arrays, so
+// the build leaves little behind for the garbage collector.
 export function buildCloudField(n = CLOUD_FIELD_SIZE, seed = 1987) {
   const rng = createRng(seed);
   const px = n * n;
-  // Cumulus shape.
-  const c1 = cellLayer(rng, n, 6), c2 = cellLayer(rng, n, 13), c3 = cellLayer(rng, n, 27);
-  const v1 = valueLayer(rng, n, 4), v2 = valueLayer(rng, n, 8), v3 = valueLayer(rng, n, 16), v4 = valueLayer(rng, n, 32);
-  const shape = new Float32Array(px);
-  for (let i = 0; i < px; i++) {
-    const lumps = c1[i] * 0.55 + c2[i] * 0.3 + c3[i] * 0.15;
-    const soft = v1[i] * 0.5 + v2[i] * 0.27 + v3[i] * 0.15 + v4[i] * 0.08;
-    shape[i] = lumps * 0.62 + soft * 0.5;
-  }
-  stretch(shape);
-  // Edge detail.
-  const d1 = cellLayer(rng, n, 10), d2 = cellLayer(rng, n, 21), d3 = cellLayer(rng, n, 43);
-  const detail = new Float32Array(px);
-  for (let i = 0; i < px; i++) detail[i] = d1[i] * 0.5 + d2[i] * 0.32 + d3[i] * 0.18;
-  stretch(detail);
-  // Cirrus: noise stretched along x, in patches.
-  const w1 = valueLayer(rng, n, 2, 14), w2 = valueLayer(rng, n, 5, 30), w3 = valueLayer(rng, n, 11, 62);
-  const patch = valueLayer(rng, n, 3);
-  const wisp = new Float32Array(px);
-  for (let i = 0; i < px; i++) {
-    const f = w1[i] * 0.5 + w2[i] * 0.32 + w3[i] * 0.18;
-    const v = f - 0.42;
-    wisp[i] = v > 0 ? v * (0.2 + 0.8 * patch[i]) : 0;
-  }
-  stretch(wisp);
+  const acc = new Float32Array(px), aux = new Float32Array(px);
   const out = new Uint8Array(px * 4);
+  const store = (c) => {
+    stretch(acc);
+    for (let i = 0; i < px; i++) out[i * 4 + c] = Math.round(acc[i] * 255);
+    acc.fill(0);
+  };
+  // Cumulus shape: lumps, then soft noise.
+  cellLayer(rng, n, acc, 0.62 * 0.55, 6);
+  cellLayer(rng, n, acc, 0.62 * 0.3, 13);
+  cellLayer(rng, n, acc, 0.62 * 0.15, 27);
+  valueLayer(rng, n, acc, 0.5 * 0.5, 4);
+  valueLayer(rng, n, acc, 0.5 * 0.27, 8);
+  valueLayer(rng, n, acc, 0.5 * 0.15, 16);
+  valueLayer(rng, n, acc, 0.5 * 0.08, 32);
+  store(0);
+  // Edge detail.
+  cellLayer(rng, n, acc, 0.5, 10);
+  cellLayer(rng, n, acc, 0.32, 21);
+  cellLayer(rng, n, acc, 0.18, 43);
+  store(1);
+  // Cirrus: noise stretched along x, in patches.
+  valueLayer(rng, n, acc, 0.5, 2, 14);
+  valueLayer(rng, n, acc, 0.32, 5, 30);
+  valueLayer(rng, n, acc, 0.18, 11, 62);
+  valueLayer(rng, n, aux, 1, 3);
   for (let i = 0; i < px; i++) {
-    out[i * 4] = Math.round(shape[i] * 255);
-    out[i * 4 + 1] = Math.round(detail[i] * 255);
-    out[i * 4 + 2] = Math.round(wisp[i] * 255);
-    out[i * 4 + 3] = 255;
+    const v = acc[i] - 0.42;
+    acc[i] = v > 0 ? v * (0.2 + 0.8 * aux[i]) : 0;
   }
+  store(2);
+  for (let i = 0; i < px; i++) out[i * 4 + 3] = 255;
   return out;
 }

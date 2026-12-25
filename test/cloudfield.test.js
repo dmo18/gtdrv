@@ -25,3 +25,19 @@ test('the cloud field is seeded, full range and wraps on both axes', () => {
     assert.ok(seam < inner * 2 + n, `channel ${c} seam ${seam} against ${inner}`);
   }
 });
+
+test('weather odds follow the hour: fog only around dawn, downpours mostly in the afternoon', async () => {
+  const { weatherOdds, WEATHERS } = await import('../src/systems/daynight.js');
+  const rain = WEATHERS.indexOf('rain'), fog = WEATHERS.indexOf('fog');
+  for (const from of WEATHERS) {
+    for (let h = 0; h < 24; h += 0.5) {
+      const o = weatherOdds(from, h);
+      assert.ok(Math.abs(o[0] + o[1] + o[2] + o[3] - 1) < 1e-9, `${from} at ${h} sums to 1`);
+      assert.ok(o.every((v) => v >= 0));
+      if (h < 3 || h >= 9) assert.equal(o[fog], 0, `no fog from ${from} at ${h}`);
+    }
+  }
+  assert.ok(weatherOdds('clear', 6)[fog] > 0.1);
+  assert.ok(weatherOdds('overcast', 16)[rain] > 2 * weatherOdds('overcast', 9.5)[rain]);
+  assert.ok(weatherOdds('clear', 12)[0] > 0.5, 'mostly fair');
+});
