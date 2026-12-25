@@ -54,6 +54,7 @@ merged/published, emulated/physical, implemented/verified.
   without D's authorization.
 - Full history of owner asks: `docs/OWNER_REQUESTS.md`.
 - American units only (D 2026-12-25): no metric unit in any text a player reads. Math stays in meters; show with `src/core/units.js`. `test/imperial.test.js` fails on metric text.
+- [decision] Look (D 2026-12-25, permanent, all visual work): "The game needs to be ultra realistic and things need to look like a real life video, not a game being played"; and "realism must be accomplished by scripting and using things like blender, not by using tokens".
 
 ## 3. Architecture and stack
 - [fact] JS ES modules, three.js, esbuild to `dist/`; Capacitor wrapper in
@@ -124,6 +125,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   palm frond keeps a 0.41 alpha film under its leaflets (`textures.js` 'frond') so it never goes bare.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only
   for an unbuilt tile under the car (PR 262); Stream audit workflow.
+- [fact] Street tiles are filled in a web worker (`src/render/tileworker.js`,
+  `tilefetch.js`) on phones with 4 cores and 4 GB or more; the page uploads the
+  packed arrays and keeps `fillTile`/`packTile` as the fallback. Worker tiles
+  must equal page tiles (`test/tilefill.test.js`). `?fixedwork` keeps it off.
 - [fact] Smoke's 80 m/s street check counts work, not time, and starts each drive cold: the same numbers on
   every machine, little headroom (detail in ENGINEERING_NOTES).
 
@@ -308,6 +313,11 @@ detail, start time and window glass, car shadows).
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
   gaps and about 200 KB allocation per frame. Needs an automated
   input-to-response benchmark; keep normal cornering.
+- [fact] Steering (2026-12-25): the car answers in 50 ms and moves sideways
+  the same per thumb travel at any speed; the speed curve sits between the
+  owner's "not enough" and "trigger happy" (guards in power-slide and
+  thumb-driver tests). Do not retune it from words: read the steering lines
+  of the feedback report (`src/core/steertrace.js`) first.
 - [open] Memory +11.6% vs +10% target (code warm-up is most of it, see 13).
 - [open] Frame pacing: V8 full collections and first-run program compiles
   (ENGINEERING_NOTES).

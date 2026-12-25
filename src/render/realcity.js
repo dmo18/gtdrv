@@ -234,7 +234,7 @@ function partsOf(cb, subs) {
 // One mesh from tier lists of builders. posOnly: positions and indices
 // only, and the builders are kept (a shadow proxy, made from builders
 // that a drawn mesh takes next); else every builder used is released.
-function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
+function* packParts(tiers, withUv, over, out, posOnly) {
   let nv = 0, ni = 0;
   for (const list of tiers) for (const p of list) { nv += p.count; ni += p.ni; }
   if (!nv) return;
@@ -272,31 +272,36 @@ function* buildParts(tiers, withUv, material, o, over, out, posOnly) {
     }
     counts[q] = k - k0;
   }
+  if (over()) yield 'mesh';
+  const bb = new Float64Array(7);
+  yield* boundsOf(pos, nv * 3, bb, over);
+  out[0] = { pos, col, nor, uvs, idx, nv, ni, counts: tiered ? counts : null, bb };
+}
+// The mesh of a pack (packParts): the arrays go on the GPU as they are.
+function meshOfPack(pk, material, o) {
+  const { pos, col, nor, uvs, idx, nv, ni, bb } = pk;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', pooledAttr(pos, nv * 3, 3));
-  if (!posOnly) {
+  if (col) {
     geo.setAttribute('color', pooledAttr(col, nv * 3, 3));
     geo.setAttribute('normal', pooledAttr(nor, nv * 3, 3));
   }
   if (uvs) geo.setAttribute('uv', pooledAttr(uvs, nv * 2, 2));
   geo.setIndex(pooledAttr(idx, ni, 1));
   geo.addEventListener('dispose', onTileGeoDispose);
-  if (over()) yield 'mesh';
-  const bb = new Float64Array(7);
-  yield* boundsOf(pos, nv * 3, bb, over);
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(bb[0], bb[1], bb[2]), new THREE.Vector3(bb[3], bb[4], bb[5]));
   geo.boundingSphere = new THREE.Sphere(geo.boundingBox.getCenter(new THREE.Vector3()), bb[6]);
   const m = new THREE.Mesh(geo, material);
   m.matrixAutoUpdate = false;
-  if (tiered) {
-    m.userData.tierRanges = tierRanges(counts);
+  if (pk.counts) {
+    m.userData.tierRanges = tierRanges(pk.counts);
     setTierRange(m, 1);
   }
   m.renderOrder = o.order || 0;
   m.castShadow = !!o.cast;
   m.receiveShadow = !!o.receive;
   if (o.name) m.name = o.name;
-  out[0] = m;
+  return m;
 }
 
 // A tile builder split in 2 by 2 quarters (150 m): the heavy meshes of a
@@ -700,14 +705,20 @@ export function buildRealCity(city, collision, opts = {}) {
   const sn = city.streetNames;
   const names = sn ? sn.plates || [...sn.x.slice(0, 16), ...sn.z.slice(0, 16)] : [];
   // opts.textures: a stand-in set (node timing runs have no canvas).
-  const T = opts.textures || createTextures(city.seed + 7, names);
-  const M = makeMaterials(T);
-  // Sand and dirt lots sit over the land: no push back (sandMat has one).
-  M.lotSandMat = M.sandMat.clone();
-  M.lotSandMat.polygonOffset = false;
-  // One program for the lit surfaces that share their maps (citypatch.js).
-  patchCityMaterials(M);
-  const DR = T.decals.rects, R = T.details.rects;
+  // opts.fillOnly (render/tileworker.js): only the tiles' vertex arrays are
+  // wanted, in a worker with no canvas and no collision world. The atlas
+  // rectangles come copied from the page (opts.rects); nothing is drawn.
+  const fillOnly = opts.fillOnly === true;
+  const T = fillOnly ? null : opts.textures || createTextures(city.seed + 7, names);
+  const M = fillOnly ? null : makeMaterials(T);
+  if (M) {
+    // Sand and dirt lots sit over the land: no push back (sandMat has one).
+    M.lotSandMat = M.sandMat.clone();
+    M.lotSandMat.polygonOffset = false;
+    // One program for the lit surfaces that share their maps (citypatch.js).
+    patchCityMaterials(M);
+  }
+  const DR = fillOnly ? opts.rects.DR : T.decals.rects, R = fillOnly ? opts.rects.R : T.details.rects;
   const timings = {};
   let tm = tStart;
   const lap = (k) => { const t = now(); timings[k] = Math.round(t - tm); tm = t; };
@@ -767,15 +778,17 @@ export function buildRealCity(city, collision, opts = {}) {
   const dress = opts.dressLot || dressLot;
 
   // ---- Whole map, once: collision, lamps, bulbs, glows. ----
-  fillCollision(city, collision);
-  if (collision.landmarkLayer) collision.landmarkLayer.warm();
+  if (collision) {
+    fillCollision(city, collision);
+    if (collision.landmarkLayer) collision.landmarkLayer.warm();
+  }
   lap('collision');
   // The lots' solid features (fences, walls, bins, cabins, parked cars):
   // a lazy layer of the collision world, filled cell by cell by the
   // simulation's own queries as a pure function of the city, so a run is
   // the same however the tiles stream. reset() swaps it when the lot list
   // is replaced. The tiles draw from the same dressing cache.
-  let lotLayer = attachLotCollision(city, collision, dress, LOT_KEEP);
+  let lotLayer = collision ? attachLotCollision(city, collision, dress, LOT_KEEP) : null;
   lap('lotCollision');
   const glows = [];
   const groundY = makeGroundY(city);
@@ -798,6 +811,37 @@ export function buildRealCity(city, collision, opts = {}) {
   for (const sg of city.signals || []) tiles[tileOf(sg.x, sg.z)].lists.signals.push(sg);
   for (let i = 0; i < palms.length; i += 3) tiles[tileOf(palms[i], palms[i + 1])].lists.palms.push(palms[i], palms[i + 1], palms[i + 2]);
   lap('global');
+
+  // Lots by tile (docs/REVAMP.md 6.2), worked out the first time a tile
+  // needs them and again if the city's lot list is replaced.
+  let lotTiles = null, lotSrc = null;
+  const lotStats = { lots: 0, features: 0, tris: {} };
+  function lotsOf(t) {
+    if (!city.lots) return [];
+    if (lotSrc !== city.lots) { lotSrc = city.lots; lotTiles = lotsByTile(city, tileOf, NT); }
+    return lotTiles[t.k];
+  }
+  // The shared dressing cache (lots.js lotDressCache): the collision
+  // layer and the tiles dress a lot once between them.
+  const dressCache = lotDressCache(city, dress);
+  // The beach strip's life (world/beachlife.js) by tile, worked out the first time a tile needs it.
+  let beachTiles = null;
+  const beachOf = (t) => {
+    if (!city.beachStrip) return [];
+    if (!beachTiles) beachTiles = beachByTile(city, tileOf, NT);
+    return beachTiles[t.k];
+  };
+  const cachedDress = (c, lot) => dressCache.get(lot);
+  const dressOf = () => cachedDress;
+
+  // The narrow-gap net quads of every box drawn so far (citymesh.js
+  // netRoads); the same answers as asking the ground again.
+  const netCache = new Map();
+  // Shadow proxies (see CAST_KEYS): on unless opts.shadowProxy is false.
+  const proxies = opts.shadowProxy !== false;
+  // (A worker has no materials: the plan's keys and options are all it reads.)
+  const plan = tileMeshPlan(M || {});
+  if (fillOnly) return { tiles, tileOf, fillTile, packTile, lotsOf, dressCache, NX, NZ };
 
   // ---- Far blocks: the whole map, coarse. ----
   // 1 where a tile is shown near (its far copy is left out).
@@ -964,15 +1008,12 @@ export function buildRealCity(city, collision, opts = {}) {
   // without multi-draw gets them stamped into the tiles instead
   // (setTreeBatch(false), graphics.js). ----
   let trees = null;
-  // Shadow proxies (see CAST_KEYS): on unless opts.shadowProxy is false.
-  const proxies = opts.shadowProxy !== false;
   if (city.map === 'miami' && R && R.frond && R.white && opts.treeBatch !== false) {
     trees = createTreeBatch(treeSpecies(city, R, rectColor(T.details && T.details.map, R.frond)), treeMaterial(M.detailMat));
     group.add(trees.mesh);
   }
 
   // ---- Near tiles. ----
-  const plan = tileMeshPlan(M);
   const tiered = [];
   const ud = {
     water, materials: M,
@@ -980,37 +1021,17 @@ export function buildRealCity(city, collision, opts = {}) {
     wet: M.wet, lamps, glows, signals, windsock, tiered, textures: T, buildMs: 0, timings,
   };
 
-  // Lots by tile (docs/REVAMP.md 6.2), worked out the first time a tile
-  // needs them and again if the city's lot list is replaced.
-  let lotTiles = null, lotSrc = null;
-  const lotStats = { lots: 0, features: 0, tris: {} };
-  function lotsOf(t) {
-    if (!city.lots) return [];
-    if (lotSrc !== city.lots) { lotSrc = city.lots; lotTiles = lotsByTile(city, tileOf, NT); }
-    return lotTiles[t.k];
-  }
-  // The shared dressing cache (lots.js lotDressCache): the collision
-  // layer and the tiles dress a lot once between them.
-  const dressCache = lotDressCache(city, dress);
-  // The beach strip's life (world/beachlife.js) by tile, worked out the first time a tile needs it.
-  let beachTiles = null;
-  const beachOf = (t) => {
-    if (!city.beachStrip) return [];
-    if (!beachTiles) beachTiles = beachByTile(city, tileOf, NT);
-    return beachTiles[t.k];
-  };
-  const cachedDress = (c, lot) => dressCache.get(lot);
-  const dressOf = () => cachedDress;
-
-  // The narrow-gap net quads of every box drawn so far (citymesh.js
-  // netRoads); the same answers as asking the ground again.
-  const netCache = new Map();
   // One tile, built a slice at a time: yields between pieces of work,
   // at the first break point after SLICE_MS of work.
   // sliced false (a flush: the start's tiles, built whole in a stage of
   // their own): no clock at all, the ground asked straight (0.13.9: the
   // clock reads of the slices were a tenth of the start tiles' cost).
-  function* tileJob(t, sliced = true) {
+  // The first half of a tile: its builders filled from the map (nothing
+  // of three.js; a worker runs it too, render/tileworker.js). batch: trees
+  // go to the tree batch's numbers; late(): see netLate, asked as the work
+  // goes on. Returns the
+  // builders, the trees' numbers and the triangle counts.
+  function* fillTile(t, sliced, batch, late) {
     let ts = workNow();
     const over = sliced ? () => workNow() - ts > SLICE_MS : NEVER;
     const sub = sliced ? over : null;
@@ -1020,7 +1041,6 @@ export function buildRealCity(city, collision, opts = {}) {
     const C = { city, collision: null, ...B, R, DR, glows: [], groundY };
     // Trees go to the batch (TREE_STRIDE numbers each) when there is one.
     const treeData = [];
-    const batch = trees;
     const treeSink = batch ? (sp, x, y, z, rot, sx, sy, sz, sh) => { treeData.push(sp, x, y, z, rot, sx, sy, sz, sh); } : null;
     const G = city.landGrid;
     const di = (v, o) => Math.max(0, Math.min(G.w - 1, Math.ceil((v - o) / G.cell - 0.5)));
@@ -1066,7 +1086,7 @@ export function buildRealCity(city, collision, opts = {}) {
     if (city.roadGeo) {
       nets: for (let z = t.z0; z < t.z1; z += NET_BOX) {
         for (let x = t.x0; x < t.x1; x += NET_BOX) {
-          if (sliced && netLate && !netCache.has(x + ',' + z + ',' + Math.min(t.x1, x + NET_BOX) + ',' + Math.min(t.z1, z + NET_BOX) + ',2')) { t.netLater = true; break nets; }
+          if (sliced && late() && !netCache.has(x + ',' + z + ',' + Math.min(t.x1, x + NET_BOX) + ',' + Math.min(t.z1, z + NET_BOX) + ',2')) { t.netLater = true; break nets; }
           // The flat and the raised net in slices of their own; the quads
           // are kept (netCache), so a tile drawn again does not flood again.
           for (let kind = 1; kind <= 2; kind++) {
@@ -1137,10 +1157,12 @@ export function buildRealCity(city, collision, opts = {}) {
     // now from the features just dressed (cached), so a step seldom has to.
     // The simulation answers the same with or without it.
     // (In pieces: one lot's shapes at a time, a big lot whole was a long slice.)
-    for (const lot of lotsOf(t)) {
-      if (lotLayer.prepareJob) for (const _ of lotLayer.prepareJob(lot.x0, lot.z0, lot.x1, lot.z1, over)) { yield 'lots'; ts = workNow(); }
-      else lotLayer.prepare(lot.x0, lot.z0, lot.x1, lot.z1);
-      if (over()) { yield 'lots'; ts = workNow(); }
+    if (lotLayer) {
+      for (const lot of lotsOf(t)) {
+        if (lotLayer.prepareJob) for (const _ of lotLayer.prepareJob(lot.x0, lot.z0, lot.x1, lot.z1, over)) { yield 'lots'; ts = workNow(); }
+        else lotLayer.prepare(lot.x0, lot.z0, lot.x1, lot.z1);
+        if (over()) { yield 'lots'; ts = workNow(); }
+      }
     }
     // Triangles the lots added, by builder (perf.mjs reports them).
     for (const [k] of TILE_KEYS) {
@@ -1150,19 +1172,15 @@ export function buildRealCity(city, collision, opts = {}) {
     const tileTris = {};
     for (const [k] of TILE_KEYS) tileTris[k] = idxOf(k) / 3;
     t.tris = tileTris;
-    const g = new THREE.Group();
-    g.name = 'tile';
-    const small = [], meshes = [];
-    const put = (m, isSmall) => {
-      if (!m) return;
-      g.add(m);
-      meshes.push(m);
-      if (isSmall) small.push(m);
-      if (m.userData.tierRanges) {
-        setTierRange(m, ud.tier ?? 1);
-        tiered.push(m);
-      }
-    };
+    return { B, treeData, tris: tileTris };
+  }
+  // The second half: the builders copied into arrays of the exact size, one
+  // pack a mesh (packParts), each handed to emit as it is ready:
+  // { pack, plan (the plan row; -1: a shadow proxy), key, small }.
+  // Still nothing of three.js.
+  function* packTile(B, sliced, emit) {
+    let ts = workNow();
+    const over = sliced ? () => workNow() - ts > SLICE_MS : NEVER;
     // Shadow proxies first (they read the casters' builders, which the
     // drawn meshes then take and release).
     if (proxies) {
@@ -1173,15 +1191,13 @@ export function buildRealCity(city, collision, opts = {}) {
           for (let k = 0; k < TIER_PARTS; k++) tiersQ[k].push(...pq[k]);
         }
         const holder = [];
-        for (const step of buildParts(tiersQ, false, proxyMat, { cast: true, name: 'shadow-proxy' }, over, holder, true)) { yield step; ts = workNow(); }
-        const m = holder[0];
-        if (m) m.layers.set(SHADOW_LAYER);
-        put(m, false);
+        for (const step of packParts(tiersQ, false, over, holder, true)) { yield step; ts = workNow(); }
+        if (holder[0]) emit({ pack: holder[0], plan: -1, key: 'shadow-proxy', small: false });
       }
     }
-    for (const [key, mat, opts0, isSmall] of plan) {
+    for (let ix = 0; ix < plan.length; ix++) {
+      const key = plan[ix][0], isSmall = plan[ix][3];
       if (proxies && MERGED.has(key)) continue;
-      const opts = proxies && CAST_KEYS.includes(key) ? { ...opts0, cast: false } : opts0;
       const one = ONE_MESH.has(key);
       const extra = proxies ? MERGE_INTO[key] || [] : [];
       for (let sub = 0; sub < (one ? 1 : B[key].subs || 1); sub++) {
@@ -1195,17 +1211,70 @@ export function buildRealCity(city, collision, opts = {}) {
           const up = e === 'trim' ? 1 : 0;
           for (let k = 0; k < TIER_PARTS; k++) parts[k === 3 ? k : Math.max(k, up)].push(...pe[k]);
         }
-        for (const step of buildParts(parts, B[key].withUv, mat, opts, over, holder, false)) { yield step; ts = workNow(); }
-        if (holder[0]) holder[0].userData.key = key; // (scripts/perf-views.mjs --breakdown)
-        // Low tier building shadows reach past the tile's own buildings (castshade.js).
-        if (key === 'aoCast' && holder[0] && holder[0].geometry.boundingSphere) holder[0].geometry.boundingSphere.radius += CAST_REACH;
-        put(holder[0], isSmall);
+        for (const step of packParts(parts, B[key].withUv, over, holder, false)) { yield step; ts = workNow(); }
+        if (holder[0]) emit({ pack: holder[0], plan: ix, key, small: !!isSmall });
       }
       for (const k of [key, ...extra]) {
         for (const p of B[k].map.values()) if (!p.count) p.release();
         B[k] = null;
       }
       if (over()) { yield 'mesh'; ts = workNow(); }
+    }
+  }
+  // The mesh of one pack (the page only).
+  function meshOf(d) {
+    if (d.plan < 0) {
+      const m = meshOfPack(d.pack, proxyMat, { cast: true, name: 'shadow-proxy' });
+      m.layers.set(SHADOW_LAYER);
+      return m;
+    }
+    const row = plan[d.plan], key = row[0];
+    const m = meshOfPack(d.pack, row[1], proxies && CAST_KEYS.includes(key) ? { ...row[2], cast: false } : row[2]);
+    m.userData.key = key; // (scripts/perf-views.mjs --breakdown)
+    // Low tier building shadows reach past the tile's own buildings (castshade.js).
+    if (key === 'aoCast' && m.geometry.boundingSphere) m.geometry.boundingSphere.radius += CAST_REACH;
+    return m;
+  }
+  // One tile, built a slice at a time (see above). A tile a worker has
+  // filled and packed already (prefilled, tilefetch below) only has its
+  // meshes made here.
+  function* tileJob(t, sliced = true) {
+    let ts = workNow();
+    const over = sliced ? () => workNow() - ts > SLICE_MS : NEVER;
+    const batch = trees;
+    const g = new THREE.Group();
+    g.name = 'tile';
+    const small = [], meshes = [];
+    const put = (m, isSmall) => {
+      g.add(m);
+      meshes.push(m);
+      if (isSmall) small.push(m);
+      if (m.userData.tierRanges) {
+        setTierRange(m, ud.tier ?? 1);
+        tiered.push(m);
+      }
+    };
+    const pre = takePrefill(t, !!batch);
+    let treeData;
+    if (pre) {
+      t.tris = pre.tris;
+      treeData = pre.trees;
+      // The lots the worker dressed for this tile: the collision warm-up
+      // below (and the lot layer later) reads them from the shared cache.
+      if (pre.lots) for (let i = 0; i < pre.lots.length; i += 2) dressCache.adopt(pre.lots[i], pre.lots[i + 1]);
+      for (let i = 0; i < pre.packs.length; i++) {
+        put(meshOf(pre.packs[i]), pre.packs[i].small);
+        if (over()) { yield 'mesh'; ts = workNow(); }
+      }
+      // (The lot collision warm-up of fillTile, which the worker cannot do,
+      // comes after the tile is in, a slice a frame: warmStep.)
+      if (lotLayer && sliced) warmQueue.push(t.k);
+      else if (lotLayer) for (const _ of warmLots(t, NEVER)) { /* whole */ }
+    } else {
+      const filled = yield* fillTile(t, sliced, !!batch, isNetLate);
+      treeData = Float32Array.from(filled.treeData);
+      yield* packTile(filled.B, sliced, (d) => put(meshOf(d), d.small));
+      ts = workNow();
     }
     // A rebuild (a prop broke or stood again): the old meshes go only now,
     // so the tile never shows a gap while the new one is made.
@@ -1220,7 +1289,7 @@ export function buildRealCity(city, collision, opts = {}) {
         dropOld(t);
       }
     }
-    if (batch && batch === trees) batch.addTile(t.k, Float32Array.from(treeData), treeData.length / TREE_STRIDE, t.x0, t.z0, TILE, was);
+    if (batch && batch === trees) batch.addTile(t.k, treeData, treeData.length / TREE_STRIDE, t.x0, t.z0, TILE, was);
     else if (trees) trees.removeTile(t.k);
     t.group = g;
     t.small = small;
@@ -1271,6 +1340,71 @@ export function buildRealCity(city, collision, opts = {}) {
 
   // ---- The streamer: called every drawn frame with the camera. ----
   let job = null, jobTile = null, jobUrgent = false;
+  // ---- Tiles filled ahead by a worker (opts.tileFetch, render/tilefetch.js).
+  // The worker has the same map and runs fillTile and packTile for a tile
+  // that will be wanted soon; tileJob then only makes its meshes. The page
+  // builds a tile itself, as ever, when it is wanted before the worker has
+  // it, when a prop on it ever broke (the worker's map knows nothing of
+  // that: touched), for a tile drawn again, in a flush, and wherever there
+  // is no worker (node tests, fixed-work runs, small phones). Same arrays
+  // either way (test/tilefill.test.js). ----
+  let fetcher = opts.tileFetch || null;
+  if (fetcher) fetcher.rects(R, DR, { shadowProxy: proxies });
+  const prefilled = new Map(), asked = new Map();
+  const touched = new Uint8Array(NT);
+  // Tiles kept ready, asked for at once, and updates a wanted tile waits for the worker.
+  const PREFILL_KEEP = 4, ASK_MAX = 2, ASK_WAIT = 240;
+  let askTick = 0;
+  function takePrefill(t, batch) {
+    if (t.group) return null;
+    const p = prefilled.get(t.k);
+    if (!p) return null;
+    prefilled.delete(t.k);
+    if (p.batch !== batch || touched[t.k]) return null;
+    stats.workerUsed++;
+    return p;
+  }
+  function askTile(t) {
+    if (!t || !fetcher || asked.size >= ASK_MAX || touched[t.k] || t.group || asked.has(t.k) || prefilled.has(t.k) || stale[t.k] || t === jobTile || t === parkedTile || !fetcher.ready()) return;
+    const k = t.k;
+    asked.set(k, askTick);
+    stats.workerAsked++;
+    fetcher.ask(k, !!trees, (res) => {
+      asked.delete(k);
+      if (!res || !fetcher || touched[k] || tiles[k].group || tiles[k] === jobTile || tiles[k] === parkedTile) return;
+      prefilled.set(k, res);
+      if (prefilled.size > PREFILL_KEEP) prefilled.delete(prefilled.keys().next().value);
+    });
+  }
+  // The lot collision warm-up of the tiles the worker filled (see tileJob):
+  // WARM_MS of it in an update that built nothing else, nearest asked first.
+  const warmQueue = [];
+  const WARM_MS = 0.9;
+  let warming = null;
+  function* warmLots(t, over) {
+    for (const lot of lotsOf(t)) {
+      if (lotLayer.prepareJob) yield* lotLayer.prepareJob(lot.x0, lot.z0, lot.x1, lot.z1, over);
+      else lotLayer.prepare(lot.x0, lot.z0, lot.x1, lot.z1);
+      if (over()) yield 'lots';
+    }
+  }
+  function warmStep(all) {
+    const t0 = workNow();
+    const over = all ? NEVER : () => workNow() - t0 > WARM_MS;
+    while (warming || warmQueue.length) {
+      if (!warming) {
+        const t = tiles[warmQueue.shift()];
+        if (!t.group || !lotLayer) continue;
+        warming = warmLots(t, over);
+      }
+      if (warming.next().done) warming = null;
+      if (over()) return;
+    }
+  }
+  function touchTile(k) {
+    touched[k] = 1;
+    prefilled.delete(k);
+  }
   // A new tile half built that is set aside while the street under or just
   // ahead of the car is built first (update): its work is kept and goes on
   // when the tile is chosen again.
@@ -1280,6 +1414,7 @@ export function buildRealCity(city, collision, opts = {}) {
   const stale = new Uint8Array(NT);
   // The road under or just ahead of the car is not built yet (see tileJob).
   let netLate = false;
+  const isNetLate = () => netLate;
   const brokenAt = [];
   // A shown tile stale from a break goes before every new tile (QA report
   // 0.48.2, PJ-REG-03): new tiles kept coming first while the street
@@ -1377,6 +1512,7 @@ export function buildRealCity(city, collision, opts = {}) {
   // Marks tile kb to be drawn again now (once per break), unless it is k.
   function breakTile(x, z, k, kb) {
     if (kb < 0 || kb >= NT || kb === k) return;
+    touchTile(kb);
     for (let i = brokenAt.length - 1; i >= 0 && brokenAt[i].x === x && brokenAt[i].z === z; i--) if (brokenAt[i].k === kb) return;
     if (tiles[kb].group) stale[kb] = URGENT;
     brokenAt.push({ x, z, k: kb });
@@ -1384,6 +1520,7 @@ export function buildRealCity(city, collision, opts = {}) {
   function propBreak(x, z) {
     const k = tileOf(x, z);
     if (k < 0 || k >= NT) return;
+    touchTile(k);
     if (tiles[k].group) stale[k] = URGENT;
     brokenAt.push({ x, z, k });
     parked = parkedTile = null; // (half built with the prop standing)
@@ -1405,7 +1542,7 @@ export function buildRealCity(city, collision, opts = {}) {
   // before each update; hold: new tiles are held back this frame.
   // frameSliceMs, frameSlice: the longest slice of the last update and its
   // kind (perf-phonecheck.mjs names the slow frames' tile work with it).
-  const stats = { built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1, netLater: 0, netRedone: 0 };
+  const stats = { workerAsked: 0, workerUsed: 0, workerWaits: 0, built: 0, dropped: 0, buildMs: 0, worstSliceMs: 0, near: 0, worst: {}, speed: 0, hold: false, revealBytes: 0, revealMaxBytes: 0, revealMaxMeshes: 0, frameSliceMs: 0, frameSlice: '', lastOne: -1, netLater: 0, netRedone: 0 };
   // Tree detail by distance: each quarter mesh on within r of the camera
   // (ground distance to its bounds, with a little hysteresis).
   // hy: the camera's height over the detail, so detail seen from the air
@@ -1493,6 +1630,8 @@ export function buildRealCity(city, collision, opts = {}) {
     lastCam.y = camera.position.y;
     lastCam.z = z;
     let changed = false, best = null, bd = Infinity, near = 0, redo = null, urgent = null, owed = null;
+    let best2 = null, bd2 = Infinity; // the next tile after best (asked of the worker too)
+    askTick++;
     if (parked && dist(parkedTile, x, z, hy) > LOD.drop) parked = parkedTile = null;
     // Broken props standing again: their tiles are drawn again with them.
     for (let i = brokenAt.length - 1; i >= 0; i--) {
@@ -1586,9 +1725,16 @@ export function buildRealCity(city, collision, opts = {}) {
         const route = forward && d < LOD.build ? dist(t, routeX, routeZ, 0) : Infinity;
         const sc = k === here ? -3 : k === next ? -2 : k === ahead ? -1 :
           Math.min(dl, approach, route + 60);
-        if ((d < buildR || dl < nearR || route < 100) && sc < bd) {
-          bd = sc;
-          best = t;
+        if (d < buildR || dl < nearR || route < 100) {
+          if (sc < bd) {
+            bd2 = bd;
+            best2 = best;
+            bd = sc;
+            best = t;
+          } else if (sc < bd2) {
+            bd2 = sc;
+            best2 = t;
+          }
         }
       }
     }
@@ -1625,6 +1771,14 @@ export function buildRealCity(city, collision, opts = {}) {
     stats.why = capped ? '' : urgent ? 'urgent' : jobTile && jobUrgent ? 'jobUrgent' : hereBare ? 'here' : !driving ? 'notDriving' : '?';
     // (Capped: no slice starts within SLICE_MS of the cap.)
     if (capped) budget = Math.min(budget, FAST_DRIVE.ms) - SLICE_MS;
+    // The worker fills the next tiles; one it is filling waits for it
+    // unless it should be showing already or is the street under the car.
+    let waitK = -1;
+    if (fetcher && budgetMs !== Infinity && !hold) {
+      askTile(best);
+      askTile(best2);
+      if (best && asked.has(best.k) && best.k !== here && askTick - asked.get(best.k) < ASK_WAIT && Math.min(dist(best, x, z, hy), dist(best, fx, fz, hy)) >= nearR) waitK = best.k;
+    }
     const t0 = workNow(), real0 = now();
     stats.frameSliceMs = 0;
     stats.frameSlice = '';
@@ -1660,6 +1814,7 @@ export function buildRealCity(city, collision, opts = {}) {
       }
       if (!job) {
         jobUrgent = false;
+        if (best && best.k === waitK) { best = null; stats.workerWaits++; }
         // A shown tile still owed its net (netLate) goes first once the road
         // under the car is built.
         if (owed && !netLate) { best = owed; owed = null; }
@@ -1716,6 +1871,8 @@ export function buildRealCity(city, collision, opts = {}) {
         }
       }
     }
+    // (The warm-up only in an update with time left that built nothing.)
+    if ((warming || warmQueue.length) && !job && (budgetMs === Infinity || workNow() - t0 < WARM_MS)) warmStep(budgetMs === Infinity);
     stats.buildMs += now() - real0;
     if (revealStep(budgetMs === Infinity)) changed = true;
     if (trees) {
@@ -1761,6 +1918,11 @@ export function buildRealCity(city, collision, opts = {}) {
     for (const t of tiles) {
       if (t.group) dropTile(t);
     }
+    // (The worker's map still has the old lots: the page builds from here on.)
+    fetcher = null;
+    prefilled.clear();
+    warmQueue.length = 0;
+    warming = null;
     lotSrc = null;
     // The old lots' layer goes, the new lots' layer comes in.
     lotLayer = attachLotCollision(city, collision, dress, LOT_KEEP);

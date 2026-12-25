@@ -342,6 +342,7 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
   if (info.parts) {
     const q = info.parts;
     L.push(`average frame since start: ${q.ms.toFixed(1)} ms, own work ${q.work.toFixed(1)} ms; largest parts (ms a frame): ${q.top.map((x) => `${x[0]} ${x[1].toFixed(1)}`).join(', ')}`);
+    if (q.steps > 0 || q.draw > 0) L.push(`of a frame: steps ${q.steps.toFixed(1)} ms, drawing ${q.draw.toFixed(1)} ms, all named parts ${q.parts.toFixed(1)} ms, in no part ${Math.max(0, q.steps + q.draw - q.parts).toFixed(1)} ms`);
   }
   if (info.slowsys) {
     const q = info.slowsys;

@@ -6,6 +6,7 @@
 import { createFlightRecorder, formatReport, summarize, TAG } from './flightrec.js';
 
 import { flagSnapshot, flagText, vehicleSnapshot } from './runreport.js';
+import { createSteerTrace, formatSteer } from './steertrace.js';
 
 const SCAN_EVERY = 3; // frames between scans for the nearest car and person
 export const SAMPLE_EVERY = 4; // drawn frames between timed ones (the system timers)
@@ -13,6 +14,7 @@ const TELEPORT_M = 30;
 
 export function createFlightProbe(game, opts = {}) {
   const rec = createFlightRecorder(opts);
+  const steer = createSteerTrace({ seconds: rec.seconds });
   const ev = game.events;
   let steps = 0, frame = 0, wasPaused = false;
   let lastX = 0, lastZ = 0, have = false;
@@ -55,7 +57,11 @@ export function createFlightProbe(game, opts = {}) {
   // per frame; `cur` holds the frame in progress, kept only if it was played.
   const PARTS = 96;
   const partName = ['final draw'], partSum = new Float64Array(PARTS), cur = new Float64Array(PARTS);
-  const avg = { frames: 0, partFrames: 0, ms: 0, work: 0 };
+  const avg = { frames: 0, partFrames: 0, ms: 0, work: 0, steps: 0, draw: 0 };
+  // The whole of a sampled frame's steps and of its drawing (game.js
+  // loopStep and loopRender), so the report can say how much of a frame no
+  // part accounts for.
+  let curSteps = 0, curDraw = 0;
   const partOf = (name) => {
     if (partName.length >= PARTS) return -1;
     partName.push(name);
@@ -129,11 +135,14 @@ export function createFlightProbe(game, opts = {}) {
   }
 
   // The report's "where a frame goes" numbers: frame and own work average,
-  // the 6 largest parts (ms a played frame). Only when the report is made.
+  // the 12 largest parts (ms a played frame), the whole of the steps and
+  // of the drawing, and the sum of every part. Only when the report is made.
   function partsAverage() {
     const n = avg.frames, pn = avg.partFrames || 1;
-    const top = partName.map((name, i) => [name, partSum[i] / pn]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    return { frames: n, ms: avg.ms / n, work: avg.work / n, top };
+    const all = partName.map((name, i) => [name, partSum[i] / pn]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    let sum = 0;
+    for (const x of all) sum += x[1];
+    return { frames: n, ms: avg.ms / n, work: avg.work / n, top: all.slice(0, 12), steps: avg.steps / pn, draw: avg.draw / pn, parts: sum };
   }
 
   const flags = [];
@@ -143,6 +152,26 @@ export function createFlightProbe(game, opts = {}) {
     /** Every fixed step that ran (not paused). */
     step() {
       steps++;
+      // The steering trace (core/steertrace.js): the thumb and the car, each step in a road car.
+      const p = game.player, v = p && p.mode === 'car' ? p.vehicle : null;
+      if (v && v.kind === 'car' && game.input) steer.step(game.input.steer, v);
+    },
+    /** The steering trace (tests, the feel scripts). */
+    steer,
+    /** True while this frame's parts are timed (game.js asks before it reads the clock). */
+    get sampling() { return sampling && !!now; },
+    /** A part of the frame that no system owns (game.js: the camera, the HUD, the street tiles): its index. */
+    part: (name) => partOf(name),
+    /** The time since t goes to part ix; returns the clock, for the next lap. */
+    lap(ix, t) {
+      const t1 = now();
+      if (ix >= 0) cur[ix] += t1 - t;
+      return t1;
+    },
+    /** The whole of this frame's steps (kind 0) or drawing (kind 1), ms. */
+    whole(kind, ms) {
+      if (kind === 0) curSteps += ms;
+      else curDraw += ms;
     },
     /** The slowest system call: { name, ms } of the window, { allName, allMs, allAt } since the start. */
     slowest: () => slow,
@@ -218,8 +247,11 @@ export function createFlightProbe(game, opts = {}) {
       if (sampling) {
         avg.partFrames++;
         for (let i = 0; i < partName.length; i++) partSum[i] += cur[i];
+        avg.steps += curSteps;
+        avg.draw += curDraw;
       }
       cur.fill(0);
+      curSteps = curDraw = 0;
       sampling = frame % every === 0;
       frameName = '';
       frameMs = 0;
@@ -264,7 +296,8 @@ export function createFlightProbe(game, opts = {}) {
           programs: game.renderer && game.renderer.info && game.renderer.info.programs ? game.renderer.info.programs.length : 0,
         },
       });
-      return text + '\n\n' + flagText(flags);
+      const st = formatSteer(steer);
+      return text + (st ? '\n' + st : '') + '\n\n' + flagText(flags);
     },
   };
   return probe;
