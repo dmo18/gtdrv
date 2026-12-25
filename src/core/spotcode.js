@@ -172,9 +172,13 @@ export function searchWithoutSpot(search) {
   }
 }
 
-/** The message a player sends: the place by name, the link, and the code for a friend already in the game. */
+/**
+ * The message a player sends: the place by name and the link (the code is in it). The box that takes a
+ * typed code sits behind the About screen's hidden unlock (D 2026-12-25), so the message does not send
+ * a friend looking for it.
+ */
 export function spotMessage(place, code) {
-  return 'Meet me ' + (place ? 'on ' + place : 'at my spot') + ' in Palmjacked: ' + spotLink(code) + ' (or type ' + code + ' under Codes in the game)';
+  return 'Meet me ' + (place ? 'on ' + place : 'at my spot') + ' in Palmjacked: ' + spotLink(code);
 }
 
 // ---- the name of a place ------------------------------------------------------
