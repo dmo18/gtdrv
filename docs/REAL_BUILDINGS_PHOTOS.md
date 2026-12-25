@@ -94,7 +94,9 @@ signs are not copied: one generic sign (NAIL BAR) stands where the photo shows a
 The rest of 41st Street (2026-12-25): the street's royal palm rows are a rule in `world/miami.js`
 (`PALM_AVENUES`: a palm every 12 m down both curbs); frames 82 to 91 of the same drive give the wall colors and
 facade type of five more buildings on the north side (fp 21200, 21213, 21205, 21228, 21344 in
-`world/sblandmarks.js`). Their fronts are still the generated ones: no shop fronts, awnings or signs yet. The
+`world/sblandmarks.js`). Four of them are landmark recipes since (`w41-shops`: the bank with red awnings and a
+glass drum, the coffee shop with green umbrellas, the tile panel store with blue awnings; `w41-office`: the
+white office building over its orange base); the brown glass office (fp 21213) is a look row only. The
 south side shows only at the left edge of the frames and is unconfirmed, as is everything east of Pine Tree
 Drive that the frames do not reach. The federal
 aerial picture (USGS NAIP, public domain) checks footprints and parking from above. Coverage is thin: one

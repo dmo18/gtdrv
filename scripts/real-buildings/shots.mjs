@@ -47,6 +47,10 @@ const SPOTS = {
   '41st-street-945-front': [4504.2, -3708.4, -1.97, 3.2, 20],
   '41st-street-945-court': [4484.8, -3713.4, -1.94, 10, 20],
   '41st-street-945-air': [4500, -3722, -1.97, 45, 70],
+  // The shops between the 945 row and Meridian Avenue, from across the street and from above.
+  '41st-street-shops': [4578, -3752, -2.0, 4, 26],
+  '41st-street-office': [4615, -3770, -2.0, 6, 40],
+  '41st-street-shops-air': [4590, -3775, -2.0, 55, 90],
   // 41st Street as a driver heading west sees it, at the places of the 2017 street photos (frames 84, 87, 89, 91).
   '41st-street-drive-84': [4721.8, -3779.3, 3.142, 2.2, 60],
   '41st-street-drive-87': [4650.0, -3778.8, 3.142, 2.2, 60],

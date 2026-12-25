@@ -20,7 +20,7 @@ const beach = load('miami-beach');
 const ids = (city) => landmarkShapesOf(city).list.map((L) => L.shape.id).sort();
 
 test('M2 landmarks: South Beach draws the Deco Vault and Sound Garden Hall; Shaare Ezra is in the Beach region', () => {
-  assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'w41-stores', 'wolfsonian']);
+  assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'w41-office', 'w41-shops', 'w41-stores', 'wolfsonian']);
   assert.deepEqual(ids(beach).filter((id) => ['new-world-center', 'wolfsonian', 'shaare-ezra'].includes(id)), ['new-world-center', 'shaare-ezra', 'wolfsonian']);
   for (const city of [sb, beach]) {
     const LM = landmarkShapesOf(city);

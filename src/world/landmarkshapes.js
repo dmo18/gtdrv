@@ -241,6 +241,12 @@ export const SHAARE_EZRA = poly([[4480.6, -3742.4], [4493.3, -3714.8], [4507, -3
 // The three stores east of it (fp 18755, 21346, 21345), their street faces in line with its own.
 const W41_MINT = poly([[4507, -3721.1], [4496.8, -3743.3], [4510.6, -3749.7], [4520.9, -3727.6], [4513.9, -3724.3]]);
 const W41_BEIGE = poly([[4510.6, -3749.7], [4520.9, -3727.6], [4534.7, -3734], [4520.5, -3761], [4508.1, -3755.2]]);
+// The shops and the office building further east on the same side (fp 21344, 21205, 21228, 21200).
+const W41_BANK = poly([[4570.5, -3750.4], [4575.7, -3751.9], [4576.5, -3756], [4562.9, -3779], [4557.6, -3776.5], [4560.2, -3770.7], [4545.1, -3763.8], [4542.3, -3769.9], [4536.4, -3767.2], [4548.7, -3740.4]]);
+const W41_COFFEE = poly([[4582.5, -3777.5], [4590, -3760.5], [4603.3, -3766.5], [4591.5, -3792.5], [4586.8, -3789.5], [4590.5, -3781]]);
+// (The tile store runs under two meters east, to the office building's wall, so no sliver of ground is shut in between the two.)
+const W41_TILE = poly([[4591.5, -3792.5], [4603.3, -3766.5], [4618.9, -3773.5], [4606.4, -3800.9], [4590.8, -3793.9]]);
+const W41_OFFICE = poly([[4607, -3798.9], [4617.5, -3776.4], [4646.7, -3789.9], [4636.2, -3812.4]]);
 // (The last runs a meter into its neighbor on the east, fp 21344, so no sliver of ground is shut in between the two.)
 const W41_SAGE = poly([[4534.7, -3734], [4525.5, -3753.7], [4540.5, -3760.5], [4549.6, -3740.8], [4541.8, -3737.2]]);
 
@@ -677,6 +683,98 @@ export const LANDMARK_SHAPES = [
       // ---- the sidewalk ----
       { const r = S.rect(A, D + 10, 0, 5.6); K.face([[r[0], 0.13, r[1]], [r[2], 0.13, r[3]], [r[4], 0.13, r[5]], [r[6], 0.13, r[7]]], 0xcbc6bb, { two: true, far: false }); }
       for (const s of [B + 0.8, C + 0.8]) lantern(K, ...S.at(s, 4.6));
+    },
+  },
+  {
+    // The shops on the north side of West 41st Street between the 945 row
+    // and Meridian Avenue, from the 2017 street photos: a beige stucco
+    // bank with stepped piers, three dark red awnings and a glass drum at
+    // its east corner (fp 21344); a low white coffee shop, all glass under
+    // a deep fascia with a red sign band, green umbrellas beside it
+    // (21205); a white store with patterned tile panels and blue awnings
+    // (21228).
+    id: 'w41-shops', name: 'West 41st Street shops', fps: [21344, 21205, 21228], at: [4585, -3772], conf: 'medium',
+    build(K) {
+      const SHOP = 0x2c3840;
+      const front = (P, i, j) => { const [cx, cz] = centroid(P); return faceFrame(P[2 * i], P[2 * i + 1], P[2 * j], P[2 * j + 1], cx, cz); };
+      const kit = (F) => {
+        const at = (s, y, d = 0.05) => { const q = F.at(s, d); return [q[0], y, q[1]]; };
+        const o = { out: [F.nx, F.nz], far: false };
+        return { at, quad: (s0, s1, y0, y1, color, d = 0.05, oo = o) => K.face([at(s0, y0, d), at(s1, y0, d), at(s1, y1, d), at(s0, y1, d)], color, oo) };
+      };
+      const awning = (F, s0, s1, y, color) => {
+        const { at, quad } = kit(F);
+        K.face([at(s0, y + 0.65, 0.02), at(s1, y + 0.65, 0.02), at(s1, y, 1.2), at(s0, y, 1.2)], color, { two: true, far: false });
+        quad(s0, s1, y - 0.22, y, color, 1.2, { two: true, far: false });
+      };
+
+      // ---- the bank (21344) ----
+      {
+        const BEIGE = 0xe6dcc8, F = front(W41_BANK, 9, 0), { quad } = kit(F);
+        K.prism(W41_BANK, 0, 5.6, { color: BEIGE, top: 0xa9a59b });
+        for (const s of [1.2, 8.6, 16]) {
+          K.prism(F.rect(s, s + 1.3, 0, 0.3), 0, 6.3, { color: 0xeee6d4, top: 0xb5b0a4, solid: false, air: true, far: false });
+          quad(s + 2.1, s + 6.6, 0.9, 2.7, SHOP, 0.04);
+          awning(F, s + 1.8, s + 6.9, 2.85, 0x7a2222);
+        }
+        // The glass drum of the entrance at the east corner.
+        K.cyl(4574.6, -3753.6, 0, 8.4, 3.1, 3.1, 8, 0x8fb9bf, { top: 0xdfe3e0, far: false });
+        K.cyl(4574.6, -3753.6, 8.4, 8.8, 3.4, 3.4, 8, 0xf1efe8, { top: 0xdfe3e0, solid: false, far: false });
+        // The hedge at the foot of the wall.
+        K.prism(F.rect(1, F.len - 4, 1.4, 2.3), 0, 0.9, { color: 0x2f6b34, top: 0x3a7a3e, solid: false, air: true, far: false });
+      }
+
+      // ---- the coffee shop (21205) ----
+      {
+        const WHITE_ = 0xf2f1ec, F = front(W41_COFFEE, 1, 2), { quad } = kit(F);
+        K.prism(W41_COFFEE, 0, 5.4, { color: WHITE_, top: 0xb0aea6 });
+        quad(0.6, F.len - 0.6, 0.3, 3.1, SHOP, 0.04);
+        for (let s = 3; s < F.len - 1; s += 2.9) quad(s - 0.05, s + 0.05, 0.3, 3.1, 0xe9e9e4, 0.06);
+        quad(0.6, F.len - 0.6, 3.15, 3.6, 0xb03a30, 0.05);
+        K.prism(F.rect(-0.3, F.len + 0.3, 0, 0.6), 3.7, 5.4, { color: 0xfafaf6, top: 0xc9c7bf, under: 0xd9d8d2, solid: false, air: true, far: false });
+        // Green umbrellas on the terrace at its west corner.
+        for (const [s, d] of [[-2.6, 2.4], [-5.6, 3.4], [-3.8, 6]]) {
+          const [x, z] = F.at(s, d);
+          K.cyl(x, z, 0, 2.3, 0.05, 0.05, 4, 0x3a3a3a, { solid: false, far: false, cap: false });
+          K.cyl(x, z, 2.3, 2.95, 1.6, 0.05, 6, 0x2f6b4a, { solid: false, far: false, cap: false, mass: false });
+        }
+      }
+
+      // ---- the tile panel store (21228) ----
+      {
+        const WHITE_ = 0xf0efe9, F = front(W41_TILE, 1, 2), { quad } = kit(F);
+        K.prism(W41_TILE, 0, 8, { color: WHITE_, top: 0xb0aea6 });
+        // Four patterned panels (a blue gray lattice on white) and the door between them.
+        for (const s of [0.8, 4.2, 9.2, 12.4]) {
+          quad(s, s + 2.4, 0.5, 4.2, 0xc3d2da, 0.04);
+          for (let k = 1; k < 4; k++) quad(s + 0.6 * k - 0.05, s + 0.6 * k + 0.05, 0.5, 4.2, 0xf4f3ee, 0.06);
+          for (let k = 1; k < 5; k++) quad(s, s + 2.4, 0.5 + 0.74 * k - 0.05, 0.5 + 0.74 * k + 0.05, 0xf4f3ee, 0.06);
+        }
+        quad(7.1, 8.7, 0.05, 2.6, 0x1b2226, 0.05);
+        awning(F, 1.5, 6, 5, 0x2a5fb0);
+        awning(F, 9, 13.5, 5, 0x2a5fb0);
+      }
+    },
+  },
+  {
+    // The office building at Meridian Avenue, north side of West 41st
+    // Street (fp 21200), from the 2017 street photos: six floors of white
+    // concrete bands and strip windows over an orange ground floor of
+    // shop glass.
+    id: 'w41-office', name: 'West 41st Street office building', fps: [21200], at: [4627, -3794], conf: 'medium',
+    build(K) {
+      const P = W41_OFFICE, [cx, cz] = centroid(P);
+      K.prism(P, 0, 4.4, { color: 0xe08a3c, top: 0xb7b5ad });
+      K.prism(P, 4.4, 31, { mat: 'office', color: 0xf0efe9, top: 0xb7b5ad, bay: 3.2, fh: 4.4, solid: false });
+      K.prism(scale(P, 1.03, cx, cz), 4.2, 4.7, { color: 0xfbfaf6, top: 0xdcdad3, under: 0xd3d1ca, solid: false, air: true });
+      // Shop glass in the orange base, on the 41st Street and Meridian Avenue faces.
+      for (const [i, j] of [[1, 2], [2, 3]]) {
+        const F = faceFrame(P[2 * i], P[2 * i + 1], P[2 * j], P[2 * j + 1], cx, cz);
+        for (let s = 1.5; s + 4.5 < F.len; s += 6) {
+          const a = F.at(s, 0.05), b = F.at(s + 4.5, 0.05);
+          K.face([[a[0], 0.4, a[1]], [b[0], 0.4, b[1]], [b[0], 3.5, b[1]], [a[0], 3.5, a[1]]], 0x2c3840, { out: [F.nx, F.nz], far: false });
+        }
+      }
     },
   },
   {
