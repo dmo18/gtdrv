@@ -105,3 +105,15 @@ geocoder puts it across the street from 945, on the south side, between two adja
 floor office building of 1961 and a one floor shop of 1941); which of the two it is cannot be settled without
 an address record, and both carry real heights and uses.
 
+Second correction (2026-12-25, after the owner's phone picture of the corner): Shaare Ezra's front was redrawn from the same
+frames (glass entrance between white posts, tilted concrete slabs beside it, pale name band with the full name, mirror glass strip,
+gray panel parapet, pale side wall). New recipes `w41-giller` (fp 18761: white front block with open balconies, blank white wall and
+strip windows over the lot, taller rear wing, the parking lot, the parking strip on its west side) and `w41-curve` (fp 18879, from the
+aerial: white block with one long arc of blue glass). The box cars are gone: the bays hold the game's own parked cars
+(`LANDMARK_BAYS` in `world/miami.js`). 41st Street's palms are tall royal palms of one kind. Guessed, not seen in a source: the
+Giller's west side and rear wing windows, the entrance's exact door. Hebrew letters on the band are left out (not readable in the frames).
+Curb-side parked cars are still missing: the map's road there has no parking lane.
+
+Count (2026-12-25): of 2,549 buildings within a mile of Shaare Ezra, 13 are matched to a photo. The rest have the real footprint,
+place and a sourced height, with a generic look.
+

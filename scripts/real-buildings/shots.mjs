@@ -46,6 +46,8 @@ const SPOTS = {
   '41st-street-945-drive': [4513, -3713, 2.727, 2.2, 60],
   '41st-street-945-front': [4504.2, -3708.4, -1.97, 3.2, 20],
   '41st-street-945-court': [4484.8, -3713.4, -1.94, 10, 20],
+  // The corner as a player on foot in the street sees it, facing the lot and the front.
+  '41st-street-945-corner': [4490.5, -3708.5, -2.12, 2.6, 17],
   '41st-street-945-air': [4500, -3722, -1.97, 45, 70],
   // The shops between the 945 row and Meridian Avenue, from across the street and from above.
   '41st-street-shops': [4578, -3752, -2.0, 4, 26],
@@ -144,6 +146,8 @@ for (const [name, [x, z, heading, lift, look]] of Object.entries(SPOTS)) {
       const v = g.vehicles.find((c) => c.kind === 'car' && !c.driver && !c.removed);
       if (v) g.enterVehicle(v);
     }
+    // First 90 m short of the spot: cars fill parking bays only out of the player's sight, as when driving up.
+    if (g.teleportPlayer && lift > 0) { g.teleportPlayer(x + Math.cos(heading) * -90, z + Math.sin(heading) * -90); await new Promise((r) => setTimeout(r, 6000)); }
     if (g.teleportPlayer) g.teleportPlayer(x, z);
     const v = g.player.vehicle;
     if (v && lift === 0) { v.heading = v.pheading = heading; v.vx = v.vz = 0; v.speed = 0; }

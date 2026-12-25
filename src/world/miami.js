@@ -1386,6 +1386,8 @@ const bothCurbs = (S) => (S.curbParking || []).concat(CURB_BAY_STREETS, START_ST
 // The service homes' marked curb bays (x, z, heading; entities/
 // servicevehicles.js SERVICE_SPOTS with `curb: true`), kept as curb spots.
 const CURB_BAYS = [-1053.16, 948.3, -2.462, -964.83, -118.63, 3.1043, -1174.5, 1739.29, -2.9102];
+// Marked bays of a real parking lot that a landmark recipe draws (world/landmarkshapes.js 'w41-giller'), nose in: [x, z, heading, ...].
+const LANDMARK_BAYS = [4481.05, -3711.18, 2.761, 4480.03, -3713.73, 2.761, 4476.97, -3721.39, 2.761, 4452.86, -3714.09, -0.415, 4449.54, -3721.64, -0.415];
 const laneKey = (v) => (v === undefined || v === null || v === 0 ? 0 : Number.isInteger(v) && v > 0 && v < 16 ? v : -1);
 function cachedProfile(R, r, downtown, curb) {
   const lanes = r.lanes === undefined ? 0 : laneKey(r.lanes), lf = r.lf === undefined ? 0 : laneKey(r.lf), lb = r.lb === undefined ? 0 : laneKey(r.lb);
@@ -4448,6 +4450,7 @@ export function createMiamiCity(data, opts = {}) {
         break;
       }
     }
+    for (let k = 0; k < LANDMARK_BAYS.length; k += 3) if (inCrop(LANDMARK_BAYS[k], LANDMARK_BAYS[k + 1])) parkingSpots.push({ x: LANDMARK_BAYS[k], z: LANDMARK_BAYS[k + 1], heading: LANDMARK_BAYS[k + 2], lot: false, bay: true });
     // Trees from the map (data.palms, data.trees: OpenStreetMap
     // natural=tree, scripts/fetch-pools.mjs) stand where they are: a palm
     // ('palmtree') or another tree ('streettree', osm 2: never drawn as a
@@ -4476,6 +4479,14 @@ export function createMiamiCity(data, opts = {}) {
       const dEnd = e.length - trimAt(e, e.b); // (read once, not per step)
       // A palm avenue (PALM_AVENUES): royal palms in a row down both curbs, as the real street has them, in place of the made-up street trees.
       const palmRow = PALM_AVENUES.has(e.name) && a.x > PALM_AVENUE_WEST;
+      if (palmRow) {
+        // The map's own palms along it are royal palms too (tall, one kind: render/props.js).
+        for (const f of furniture) {
+          if (f.type !== 'palmtree' || f.royal) continue;
+          const dx = f.x - a.x, dz = f.z - a.z, d = dx * e.ux + dz * e.uz;
+          if (d > -6 && d < e.length + 6 && Math.abs(dx * rx + dz * rzv - (e.off || 0)) < half + 7) f.royal = 1;
+        }
+      }
       for (let side = -1; side <= 1; side += 2) {
         const treeP = TREE_P[districtOf(a.x, a.z)] ?? 0.3;
         if (palmRow) {
@@ -4485,7 +4496,7 @@ export function createMiamiCity(data, opts = {}) {
             // (No block test: the blocks are boxes, and the curbs of this slanted street lie outside most of them.)
             if (inBuilding(x, z, 1) || onOtherRoad(x, z, e, 0.5) || mapTreeNear(x, z, 6)) continue;
             const h = Math.imul((Math.round(x * 10) * 73856093) ^ (Math.round(z * 10) * 19349663), 0x9e3779b1) >>> 0;
-            furniture.push({ type: 'palmtree', x, z, rot: (h % 6283) / 1000, q: 0, v: ((h >>> 13) % 1000) / 1000, osm: 1 });
+            furniture.push({ type: 'palmtree', x, z, rot: (h % 6283) / 1000, q: 0, v: ((h >>> 13) % 1000) / 1000, osm: 1, royal: 1 });
           }
         }
         for (let d = trimAt(e, e.a) + 10; d + 10 <= dEnd; d += 24) {

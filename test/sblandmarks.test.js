@@ -13,6 +13,8 @@ import { createCollisionWorld, fillCollision } from '../src/world/collision.js';
 import { landmarkShapesOf, landmarkHeight, inside, faceFrame } from '../src/world/landmarkshapes.js';
 import { landmarkTriangles } from '../src/render/landmarkmesh.js';
 import { createVehicle, stepVehicle } from '../src/entities/vehicle.js';
+import { footprintOnRoad } from '../src/world/footprint.js';
+import { spotKinds } from '../src/systems/parked.js';
 
 const load = (region) => createMiamiCity(JSON.parse(fs.readFileSync(new URL(`../src/world/data/${region}.json`, import.meta.url), 'utf8')), { region });
 const sb = load('south-beach');
@@ -20,7 +22,7 @@ const beach = load('miami-beach');
 const ids = (city) => landmarkShapesOf(city).list.map((L) => L.shape.id).sort();
 
 test('M2 landmarks: South Beach draws the Deco Vault and Sound Garden Hall; Shaare Ezra is in the Beach region', () => {
-  assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'w41-office', 'w41-shops', 'w41-stores', 'wolfsonian']);
+  assert.deepEqual(ids(sb), ['eden-roc', 'fontainebleau', 'new-world-center', 'shaare-ezra', 'w41-curve', 'w41-giller', 'w41-office', 'w41-shops', 'w41-stores', 'wolfsonian']);
   assert.deepEqual(ids(beach).filter((id) => ['new-world-center', 'wolfsonian', 'shaare-ezra'].includes(id)), ['new-world-center', 'shaare-ezra', 'wolfsonian']);
   for (const city of [sb, beach]) {
     const LM = landmarkShapesOf(city);
@@ -151,4 +153,17 @@ test('M2 landmarks: a car driven at the Sound Garden Hall park face stops at the
   const out = (v.x - fx) * E.nx + (v.z - fz) * E.nz;
   assert.ok(out > 0.5, `the car stays outside the face (${out.toFixed(2)} m out)`);
   assert.ok(out < 6, `the car reached the face (${out.toFixed(2)} m out)`);
+});
+
+test("the marked bays beside the Giller Building stand off the road, clear of every wall, and hold real cars", () => {
+  for (const [name, city] of [['south-beach', sb], ['miami-beach', beach]]) {
+    const bays = city.parkingSpots.filter((s) => s.bay);
+    assert.equal(bays.length, 5, name);
+    const list = landmarkShapesOf(city).list;
+    for (const s of bays) {
+      assert.ok(!footprintOnRoad(city, s.x, s.z, s.heading, 0.5, 0.5), `${name} bay ${s.x}, ${s.z} on a road`);
+      for (const L of list) assert.equal(landmarkHeight(L, s.x, s.z), 0, `${name} bay ${s.x}, ${s.z} in ${L.shape.id}`);
+      assert.ok(spotKinds(city, s).length > 0, `${name} bay ${s.x}, ${s.z}: no car fits`);
+    }
+  }
 });

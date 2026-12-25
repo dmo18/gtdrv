@@ -30,8 +30,6 @@ export const LANDMARK_LOOK = new Map([
   [21246, { style: 'stucco', wall: 0xf4f4ef, trim: 0xffffff, balconies: 0, fins: 0 }],
   // The low white streamline one beside them.
   [21247, { style: 'stucco', wall: 0xf5f5f1, trim: 0xffffff, balconies: 0, fins: 0 }],
-  // The 1957 office building on 41st Street (975): a pale mint tile wall, white balcony slabs on every floor.
-  [18761, { style: 'stucco', wall: 0xcfe6d4, trim: 0xffffff, balconies: 2, fins: 0 }],
   // The four floor office building on the north side of 41st Street east of Meridian Avenue, from the 2017 street photos: tan brown walls, bands of dark glass.
   [21213, { style: 'office', wall: 0x9a8a74, trim: 0x6e6254, balconies: 0, fins: 0 }],
   // The low white shops between the two rows, and the beige one with the red awnings.
