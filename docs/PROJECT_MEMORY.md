@@ -124,6 +124,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   palm frond keeps a 0.41 alpha film under its leaflets (`textures.js` 'frond') so it never goes bare.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only
   for an unbuilt tile under the car (PR 262); Stream audit workflow.
+- [fact] Street tiles are filled in a web worker (`src/render/tileworker.js`,
+  `tilefetch.js`) on phones with 4 cores and 4 GB or more; the page uploads the
+  packed arrays and keeps `fillTile`/`packTile` as the fallback. Worker tiles
+  must equal page tiles (`test/tilefill.test.js`). `?fixedwork` keeps it off.
 - [fact] Smoke's 80 m/s street check counts work, not time, and starts each drive cold: the same numbers on
   every machine, little headroom (detail in ENGINEERING_NOTES).
 
