@@ -30,6 +30,8 @@ import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './b
 import { CAST_REACH } from './castshade.js';
 import { landmarkShapesOf } from '../world/landmarkshapes.js';
 import { drawLandmark, drawLandmarkFar } from './landmarkmesh.js';
+import { homesOf } from '../world/homes.js';
+import { drawHome, drawHomeFar } from './homemesh.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
 import { addProps, treeSpecies, rectColor } from './props.js';
 import { createTreeBatch, TREE_STRIDE } from './treebatch.js';
@@ -742,8 +744,11 @@ export function buildRealCity(city, collision, opts = {}) {
   // Landmark buildings (world/landmarkshapes.js): each is drawn with the
   // tile its anchor is in, in place of the boxes of its footprints.
   const LM = landmarkShapesOf(city);
-  for (const b of city.buildings) if (!LM.skip.has(b)) tiles[tileOf((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)].buildings.push(b);
+  // Houses (world/homes.js): the real wings, in place of their boxes.
+  const HM = homesOf(city);
+  for (const b of city.buildings) if (!LM.skip.has(b) && !HM.skip.has(b)) tiles[tileOf((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)].buildings.push(b);
   for (const L of LM.list) { const t = tiles[tileOf(L.x, L.z)]; (t.landmarks || (t.landmarks = [])).push(L); }
+  for (const H of HM.list) { const t = tiles[tileOf(H.cx, H.cz)]; (t.homes || (t.homes = [])).push(H); }
   for (const b of city.blocks) tiles[tileOf((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2)].blocks.push(b);
   for (const n of city.nodes) tiles[tileOf(n.x, n.z)].nodes.push(n);
   {
@@ -872,6 +877,7 @@ export function buildRealCity(city, collision, opts = {}) {
         farBuilding(walls, lo ? plainD : plain, b, wall, roof, FAR_LAND_Y, house, plainP);
       }
       if (t.landmarks) for (const L of t.landmarks) drawLandmarkFar(plain, win, L, FAR_LAND_Y);
+      if (t.homes) for (const H of t.homes) drawHomeFar(smallD, plainD, city, H, FAR_LAND_Y);
       const sk = Math.floor((t.k % NX) / SUPER) + Math.floor(Math.floor(t.k / NX) / SUPER) * SX;
       supers[sk].push(plain, t.k, 0);
       supers[sk].push(win, t.k, 1);
@@ -1098,6 +1104,12 @@ export function buildRealCity(city, collision, opts = {}) {
     if (t.landmarks) {
       for (const L of t.landmarks) {
         drawLandmark(C, L);
+        if (over()) { yield 'buildings'; ts = workNow(); }
+      }
+    }
+    if (t.homes) {
+      for (const H of t.homes) {
+        drawHome(C, H);
         if (over()) { yield 'buildings'; ts = workNow(); }
       }
     }

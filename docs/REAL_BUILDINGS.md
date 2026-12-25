@@ -120,7 +120,8 @@ color photo (`docs/REAL_BUILDINGS_PHOTOS.md`), no names, shape and height stay t
 | 4 | `apply-shapes.mjs` | `shapes.ndjson` | roof digit of `r` in `miami.json`, `src/world/sbsteps.gen.js` |
 | 5 | `scripts/split-map.mjs` | `miami.json` | the region files |
 | 6 | `report.mjs` | the map files, the reports | `build/real-buildings/summary.md` |
-| 7 | `shots.mjs` | the built game | review pictures from 15 fixed spots |
+| 7 | `lidar_fetch.py --grid --beach`, `home-ids.mjs`, `lidar_homes.py --apply` | the public laser scan, the house outlines | `src/world/homes.gen.js` ("The laser scan") |
+| 8 | `shots.mjs` | the built game | review pictures from 15 fixed spots |
 
 Order matters: step 2 rewrites `r`, step 4 adds the roof to it. `build/` is
 git ignored. Only buildings east of x 2900 (the launch map) are touched.
@@ -147,7 +148,7 @@ fetched, cached or stored. Licenses: `docs/ASSET_LICENSES.md`.
 
 `Real buildings`, run by hand (workflow_dispatch) or by a pull request that
 touches the tools. It downloads the model once (cached), fetches the
-records, runs steps 1 to 7, checks the street net pack still matches, and
+records, runs steps 1 to 8, checks the street net pack still matches, and
 uploads one artifact: the reports, the pictures and the data as a patch.
 With `push_branch` it pushes the rebuilt data to
 `real-buildings/refresh-<run>` for a pull request. It never publishes and
@@ -258,3 +259,42 @@ National Map, NAIP, public domain) and the county records settle without a stree
 
 Still open: wall colors and fronts without a street photo stay a generic look by use and age. Of the 2,549 buildings in the mile,
 13 are matched to a photo, the Giller Building and the curved office block of the same day included.
+
+
+## The laser scan (2026-12-25)
+
+Owner: "many of the houses in the neighborhood do not look correct ... find a more accurate systematic token less way of
+doing this for free. We're going to need an entire map that's accurate." Hand matching from photos does not scale. This
+does: a script measures every house, no person or model looks at any of them.
+
+**Source.** USGS 3DEP lidar survey `FL_MiamiDade_D23` (flown 2024, published 2025, public domain, no key, no fee): about 8
+points a square meter over the entire game map, 41 tiles, 4.5 GB. Only 0.5 m height grids are kept (cached, never shipped).
+
+**Why the houses were wrong.** A house was drawn by the apartment recipe from square boxes cut out of its outline: a turned
+house was a staircase of boxes, its ground floor a blank service wall, with no door, garage, driveway or true roof.
+
+**Method.**
+
+1. `lidar_fetch.py --grid --beach` downloads a tile, grids it and deletes it. `--beach` is Miami Beach; without it, the map.
+2. `home-ids.mjs` lists the outlines `isHome` (`src/world/homes.js`) calls a house: a house by its record, or a small low
+   building recorded as flats or not at all.
+3. `lidar_homes.py` turns each outline to its main angle and splits it into up to 5 wings, each with the flat, hipped or
+   gabled roof that fits the scan best (eave and rise in meters). Leaves over a roof are left out. A house on bare ground in
+   the scan is torn down and is not drawn. All 4,630 take about a minute. It refuses to write a poor result.
+4. The game: `src/world/homes.js` (wings, front, garage, what is solid), `src/render/homemesh.js` (one recipe near and far).
+   The boxes stay in `city.buildings` for lots and parking, so no map fingerprint moves. `clearHomes` opens a fence or hedge
+   where a driveway crosses it.
+
+**Score** (share of a house's ground where the drawn height is within 1 m of the scan; "well placed" is over 80 %).
+
+| Houses | Median before | Median now | Well placed before | Well placed now |
+|---|---|---|---|---|
+| Within 1 km of Shaare Ezra (1,141) | 42 % | 86 % | 4 % | 76 % |
+| The South Beach map (3,056) | 42 % | 87 % | 13 % | 77 % |
+
+**What the scan does not know.** Position, angle, outline, wings, wall height and roof form are measured. Wall colors, windows,
+doors and which side the garage is on are in no free data: they follow the record's year, the nearest street and the
+aerial roof color. 201 of the 4,630 outlines had no usable fit and keep their boxes, drawn by the same recipe.
+
+**Next.** The same fit for every other low building, the scan's own trees and hedges, then the rest of the map (`HOME_WEST`
+moves west; the records join does not reach the mainland, so its houses would come from shape alone).

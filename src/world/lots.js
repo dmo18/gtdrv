@@ -8,6 +8,7 @@
 // Coordinates: x east, z south, meters. Heading 0 faces +x and grows
 // toward +z.
 import { walkBoxes, underWalk } from './landmarkshapes.js';
+import { clearHomes } from './homes.js';
 import { ROW_STEP, CURB_ROW, PROM_BAND, PROM_W, TOWER_EVERY, TOWER_BACK, SET_STEP, CROSS_EVERY, inStripBox, STRIP_BOX } from './sbbeach.js';
 import { createRng, firstNext } from '../core/rng.js';
 import { promOffset, promSlope } from './beachlife.js';
@@ -2537,6 +2538,7 @@ const dressCaches = new WeakMap();
 export function clearWalkways(city, lot, out) {
   if (out.length && city.pools && city.pools.length) clearPools(city, lot, out);
   if (out.length && city.secretSpots && city.secretSpots.length) clearAlleys(city, lot, out);
+  if (out.length) clearHomes(city, lot, out); // off a house's driveway, out of its walls
   // A lot tree within 3 m of one of the map's trees (city.mapTreeNear): the map's stands there.
   if (out.length && city.mapTreeNear) {
     let n = 0;
