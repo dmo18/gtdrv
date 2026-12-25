@@ -130,7 +130,7 @@ test('medals: best is kept, never lowered, first finish pays grants once', () =>
   const s = createStory();
   const r = play(s, 'A1', 'silver');
   assert.equal(r.first, true);
-  assert.deepEqual(r.rewards, ['safehouse-1', 'weapon-rattler', 'outfit-bowling']);
+  assert.deepEqual(r.rewards, ['safehouse-1', 'weapon-rattler', 'outfit-bowling', 'car-firstkeys']);
   assert.equal(s.medal('A1'), 'silver');
   const again = play(s, 'A1', 'bronze');
   assert.equal(again.first, false);
@@ -431,4 +431,19 @@ test('corrupt story data in a save is dropped and the rest of the save stays', (
 test('CONTACT_IDS and rewards are consistent', () => {
   assert.equal(CONTACT_IDS.length, 6);
   for (const m of MISSIONS) for (const r of m.reward) assert.ok(REWARD_IDS.includes(r));
+});
+
+test('First Keys: the tutorial car is earned by a full run only; a skipped run leaves it for a later one', () => {
+  const s = createStory();
+  s.start('A1');
+  assert.ok(s.skip(true));
+  const r = s.finish('gold', 60);
+  assert.deepEqual(r.rewards, ['safehouse-1', 'weapon-rattler', 'outfit-bowling'], 'skipped: no car');
+  assert.ok(!s.granted('car-firstkeys'));
+  s.start('A1');
+  const again = s.finish('bronze', 200);
+  assert.equal(again.first, false);
+  assert.deepEqual(again.rewards, ['car-firstkeys'], 'a replay played to its end pays it');
+  s.start('A1');
+  assert.deepEqual(s.finish('gold', 90).rewards, [], 'once');
 });

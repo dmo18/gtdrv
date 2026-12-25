@@ -14,6 +14,7 @@ import { createHeat } from '../src/core/heat.js';
 import { MAX_TEXT } from '../src/core/mission.js';
 import { MISSIONS } from '../src/world/sbstory.js';
 import { resolvePlace, frontDoor, STORY_PLACES, storyAlias } from '../src/world/storyplaces.js';
+import { FIRST_KEYS, FIRST_KEYS_SPEC } from '../src/core/story.js';
 import { sliceLines, homePlace, rampPlace, lapPlace, inZones, LAP_R, A2_DROPS, CAKE_HITS, ODA } from '../src/world/sbslice.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
@@ -210,7 +211,14 @@ test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in h
   const lap = lapPlace(city);
   assert.equal(f.story.objective.through, true, 'a gate is driven through: the GPS says no "You have arrived"');
   place(g, lap.a.x, lap.a.z, 20); step(f, 2);
-  assert.equal(f.story.stage.key, 'lap2');
+  assert.equal(f.story.stage.key, 'drift', 'the handbrake lesson at the turn onto Collins');
+  assert.ok(f.toasts.includes(ODA.drift));
+  assert.ok(Math.hypot(f.story.objective.x - lap.b.x, f.story.objective.z - lap.b.z) < 0.01, 'the arrow stays on the way');
+  step(f, 30);
+  assert.equal(f.story.stage.key, 'drift', 'it waits for the handbrake');
+  v.controls = { handbrake: true }; step(f, 2);
+  assert.equal(f.story.stage.key, 'lap2', 'a pull at speed does it');
+  v.controls.handbrake = false;
   place(g, lap.b.x, lap.b.z, 20); step(f, 2);
   assert.equal(f.story.stage.key, 'lap3');
   place(g, lap.c.x, lap.c.z, 20); step(f, 2);
@@ -234,6 +242,18 @@ test('A1 played through: floor it, skim, ramp, star, bay, map, door; pistol in h
   assert.ok(g.progress.wallet.owned.includes('weapon-pistol'), 'the pistol is owned');
   assert.equal(g.player.walker.arms.weapon, 'pistol', 'and in hand');
   assert.ok(g.progress.story.granted.includes('safehouse-1'));
+  // First Keys: the run played to its end pays a car, in the bay, and the last lesson is getting in.
+  assert.ok(g.progress.story.granted.includes(FIRST_KEYS), 'the tutorial pays its car');
+  assert.ok(g.progress.wallet.owned.includes('car-' + FIRST_KEYS_SPEC), 'owned in the wallet too');
+  const prize = f.slice.keyCar;
+  assert.ok(prize && prize.spec.id === FIRST_KEYS_SPEC && prize === f.slice.bayCar, 'it stands in the bay');
+  assert.ok(Math.hypot(prize.x - home.bay.x, prize.z - home.bay.z) < 0.01);
+  assert.ok(f.toasts.includes(ODA.keys));
+  step(f, Math.ceil(4.2 / DT));
+  assert.ok(f.toasts.includes(ODA.enter), 'how to get in');
+  g.enterVehicle(prize); step(f, 2);
+  assert.ok(f.toasts.includes(ODA.yours));
+  assert.equal(f.slice.keyCar, null, 'the moment is over');
   assert.ok(!g.stunts.spots.includes(ramp), 'the ramp is gone');
   const out = {};
   assert.ok(g.homeSpot(out) && Math.hypot(out.x - home.door.x, out.z - home.door.z) < 0.01, 'respawn at Room 6');
@@ -314,6 +334,11 @@ test('A1 SKIP is always on: to the bay, then the end (bronze)', () => {
   assert.equal(f.story.stage.key, 'park');
   assert.ok(f.story.skip());
   assert.equal(f.game.progress.story.done.A1, 'bronze');
+  // A skipped run pays no car, says how to win it, and a later full run can still pay it.
+  assert.ok(!f.game.progress.story.granted.includes(FIRST_KEYS), 'no car for a skipped tutorial');
+  assert.ok(f.game.progress.story.granted.includes('safehouse-1'), 'everything else comes as before');
+  assert.ok(f.toasts.includes(ODA.replay));
+  assert.equal(f.slice.keyCar, null);
 });
 
 function finishA1(f) {

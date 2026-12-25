@@ -109,7 +109,7 @@ for (const col of columns) {
   const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: Number(arg('dsf', '2')) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
-  await page.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })), Number(arg('quality', '1')));
+  await page.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } })), Number(arg('quality', '1')));
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__lab && window.__lab.ready(), null, { timeout: 120000 });
   await page.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 120000 });

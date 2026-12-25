@@ -4,6 +4,7 @@
 // markers' icons are, the shared person body, a car body), so no new shader program.
 // The fare and the rival are built the first time their job starts.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { createPersonMesh, updatePersonMesh } from './personmesh.js';
 import { createVehicleMesh, updateVehicleMesh } from './vehiclemesh.js';
@@ -77,33 +78,42 @@ export function makeCake() {
 // the car drives on; this only shows it). Pivot: the spot's middle on the ground,
 // local x along the ramp.
 export function makeRampTrailer(spot) {
-  const grp = new THREE.Group();
   const mat = (c) => new THREE.MeshBasicMaterial({ color: c, fog: true });
-  const deck = mat(0xff6b3d), dark = mat(0x2a2d31), pale = mat(0xffd23f), tire = mat(0x16181b); // sunset orange and brand yellow: reads as a ramp from 200 m (was a brown deck that read as a truck)
+  // One mesh a color (0.58.87: it was 16 meshes, 14 of them draw calls of
+  // their own in a street view; the parts never move against each other).
+  const parts = { deck: [], dark: [], pale: [], tire: [] };
+  const M = new THREE.Matrix4(), E = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+  // A part at (x, y, 0) turned `rz` about z, baked into its geometry.
+  const put = (list, geo, x = 0, y = 0, rz = 0) => {
+    if (x || y || rz) geo.applyMatrix4(M.compose(P.set(x, y, 0), Q.setFromEuler(E.set(0, 0, rz)), ONE));
+    list.push(geo);
+  };
   const w = spot.width, t2 = spot.top / 2, h = spot.height, sl = Math.hypot(spot.slope, h);
   const th = 0.12; // deck plate thickness
-  grp.add(new THREE.Mesh(new THREE.BoxGeometry(spot.top, th, w).translate(0, h - th / 2, 0), deck));
+  put(parts.deck, new THREE.BoxGeometry(spot.top, th, w).translate(0, h - th / 2, 0));
   for (const side of [-1, 1]) {
-    const plate = new THREE.Mesh(new THREE.BoxGeometry(sl, th, w), deck);
-    plate.position.set(side * (t2 + spot.slope / 2), h / 2 - th / 2, 0);
-    plate.rotation.z = -side * spot.angle;
-    grp.add(plate);
+    put(parts.deck, new THREE.BoxGeometry(sl, th, w), side * (t2 + spot.slope / 2), h / 2 - th / 2, -side * spot.angle);
     for (let k = 0; k < 2; k++) {
       const u = t2 + spot.slope * (0.3 + k * 0.35);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.03, w * 0.8), pale);
-      stripe.position.set(side * u, h * (1 - (u - t2) / spot.slope) + 0.01, 0);
-      stripe.rotation.z = -side * spot.angle;
-      grp.add(stripe);
+      put(parts.pale, new THREE.BoxGeometry(0.6, 0.03, w * 0.8), side * u, h * (1 - (u - t2) / spot.slope) + 0.01, -side * spot.angle);
     }
     // Side rails along the bed.
-    grp.add(new THREE.Mesh(new THREE.BoxGeometry(spot.top + 1.2, 0.18, 0.1).translate(0, h + 0.05, side * (w / 2 + 0.05)), dark));
+    put(parts.dark, new THREE.BoxGeometry(spot.top + 1.2, 0.18, 0.1).translate(0, h + 0.05, side * (w / 2 + 0.05)));
     // Wheels under the bed, both sides.
     for (const x of [-0.7, 0.7]) {
-      grp.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10).rotateX(Math.PI / 2).translate(x, 0.42, side * (w / 2 - 0.25)), tire));
+      put(parts.tire, new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10).rotateX(Math.PI / 2).translate(x, 0.42, side * (w / 2 - 0.25)));
     }
   }
   // The frame under the bed.
-  grp.add(new THREE.Mesh(new THREE.BoxGeometry(spot.top + 1.6, 0.3, w * 0.7).translate(0, h - th - 0.35, 0), dark));
+  put(parts.dark, new THREE.BoxGeometry(spot.top + 1.6, 0.3, w * 0.7).translate(0, h - th - 0.35, 0));
+  const grp = new THREE.Group();
+  // Sunset orange and brand yellow: reads as a ramp from 200 m.
+  const colors = { deck: 0xff6b3d, dark: 0x2a2d31, pale: 0xffd23f, tire: 0x16181b };
+  for (const k in parts) {
+    const geo = mergeGeometries(parts[k]);
+    for (const g of parts[k]) g.dispose();
+    grp.add(new THREE.Mesh(geo, mat(colors[k])));
+  }
   grp.position.set(spot.x, 0, spot.z);
   grp.rotation.y = -spot.heading;
   grp.name = 'story-ramp-trailer';

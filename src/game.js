@@ -10,11 +10,14 @@ import { buildRealCity } from './render/realcity.js';
 import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
-import { STARTER_SPEC } from './core/wallet.js';
+import { STARTER_SPEC, carKey } from './core/wallet.js';
+import { streetLocked, lockPrompt, lockHow } from './core/carlock.js';
+import { storyGift } from './core/story.js';
 import { respawnPlacement } from './core/health.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from './core/spawnclear.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { planTeleport } from './core/teleport.js';
+import { createSpots } from './systems/spots.js';
 import { createFlightProbe } from './core/flightprobe.js';
 import { createLoop, STEP } from './core/loop.js';
 import { loopOf } from './core/records.js';
@@ -41,6 +44,7 @@ import { createFleet } from './systems/fleet.js';
 import { createEconomy } from './systems/economy.js';
 import { testModeOn, profileStorage, unlimitedMoneyOn } from './core/testmode.js';
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
+import { createCodes } from './systems/codes.js';
 import { nativeAds } from './core/nativeads.js';
 import { createAmmo } from './systems/ammo.js';
 import { registerOfferScreens } from './ui/offers.js';
@@ -110,7 +114,7 @@ import { stepTank, collideTank } from './entities/tank.js';
 import { createTankMesh, updateTankMesh } from './render/tankmesh.js';
 import { createArmor } from './systems/armor.js';
 import { eyeBody, createPersonMesh, updatePersonMesh, dressPerson } from './render/personmesh.js';
-import { outfitLook } from './core/shopstock.js';
+import { outfitLook, CAR_IDS } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
 import { createSeatDriver } from './render/seatdriver.js';
 import { createOccupants } from './render/occupants.js';
@@ -562,7 +566,17 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.findRescueSpot = findRescueSpot;
   // ENTER on a craft: empty ones are entered at once, occupied ones are
   // carjacked (systems/carjack.js runs the sequence and enters at the end).
+  // A premium car the street put there stays shut until the player owns the
+  // model (core/carlock.js): the prompt strip says so, a tap says how it is had.
+  // (A daily's lent car opens again while its run is on: stepping out by mistake never ends the run.)
+  game.carLocked = (v) => streetLocked(v, game.progress ? game.progress.wallet : null) && !(v.eventCar && game.streetEvents && game.streetEvents.active);
   game.tryEnterVehicle = (v) => {
+    if (game.carLocked(v)) {
+      const key = carKey(v.spec.id);
+      const o = game.wallet && game.wallet.offer ? game.wallet.offer(key) : null;
+      hud.toast(lockHow(v.spec.id, { onSale: CAR_IDS.includes(v.spec.id), gift: storyGift(key), earn: o && o.lock ? o.lock : '' }), 4, 'hint');
+      return false;
+    }
     if (v.driver && v.driver !== 'player' && game.carjack) return game.carjack.start(v);
     game.enterVehicle(v);
     return true;
@@ -775,6 +789,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
   game.addSystem(createAmmo(game)); // game.ammo: the player's ammo reserves (core/ammo.js), after the wallet
+  game.addSystem(createCodes(game)); // game.codes: promo, place and developer codes (core/promo.js), after the wallet, fuel and ammo it gives to
   game.jobs = game.addSystem(createJobs(game, uiRoot)); // SB:D5 (after score, wallet and police: it pays and reads the heat)
   game.phone = game.addSystem(createPhone(game, uiRoot, storage)); // SB:D4
   game.addSystem(createStorySystem(game, uiRoot)); // game.story (docs/DESIGN_PLAY.md package 3): after events, jobs, crew and police, which it reads
@@ -941,7 +956,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // About): the player, and the craft they drive, land at the nearest safe
   // spot to (x, z) (core/teleport.js). Returns '' or the reason it did not.
   const tpSpot = { x: 0, z: 0, heading: 0, ok: false, mode: 'foot' };
-  game.teleportPlayer = (x, z) => {
+  // `say`: the toast on arrival (a shared spot names the place, systems/spots.js).
+  game.teleportPlayer = (x, z, say = 'Teleported') => {
     const p = game.player;
     const w = p.walker;
     if (game.interiors && game.interiors.world) return 'Step outside first';
@@ -987,9 +1003,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     p.z = tpSpot.z;
     snapCam = true;
     events.emit('teleport', tpSpot.x, tpSpot.z);
-    hud.toast('Teleported', 1.5);
+    if (say) hud.toast(say, say === 'Teleported' ? 1.5 : 3);
     return '';
   };
+  // Shared spots (core/spotcode.js): a link or a code lands the player at a friend's place.
+  game.spots = game.addSystem(createSpots(game, { location: typeof location !== 'undefined' ? location : null, history: typeof history !== 'undefined' ? history : null }));
   game.addSystem(createTutorial(game));
   game.addSystem(createIntroReelSystem(game, typeof document !== 'undefined' ? document : null)); // the guided start after Play (renders after the chase camera)
   game.objective = game.addSystem(createObjective(game, uiRoot));
@@ -1007,7 +1025,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.addSystem(createPhotoMode(game, typeof document !== 'undefined' ? document : null));
   game.addSystem(createHighlightSystem(game, typeof document !== 'undefined' ? document : null)); // after replay: keeps its clip
   game.addSystem(createChaseReport(game)); // game.chaseReport: how each chase went, and its records (core/chasereport.js)
-  game.flight = createFlightProbe(game);
+  if (!game.flight) game.flight = createFlightProbe(game); // the session system made it (systems/session.js)
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
@@ -1422,7 +1440,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       const want = (game.interiors && game.interiors.prompt) || (game.hiddenSpots && game.hiddenSpots.prompt) || p.near; // SB:D2 a door's or a counter's line, a hidden spot's door, else the craft in reach
       if (want !== promptFor) {
         promptFor = want;
-        hud.setPrompt(typeof want === 'string' ? want : want ? `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}` : null);
+        hud.setPrompt(typeof want === 'string' ? want : want ? (game.carLocked(want) ? lockPrompt(want.spec.label) : `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}`) : null);
       }
     }
     const camCol = (game.interiors && game.interiors.world && game.interiors.world.collision) || collision; // SB:D2 inside a room its walls hold the camera
@@ -1632,13 +1650,15 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // twice the GPU work (and heat, and battery) on in-between pictures of
   // 60 steps a second. High (a phone the first-run probe found fast) draws
   // on every refresh.
+  // High that has shed detail to hold its frame rate (render/adaptres.js)
+  // is not such a phone: it draws 60 a second like Normal.
   // The title (owner 2026-12-20, 0.58.46: "the opening screen is very very
   // choppy and slow") draws at most TITLE_FPS pictures a second: its slow
   // dolly or tour reads smooth at an even 30, and every other refresh is
   // left free for the work done behind it (street tiles, car and people
   // bodies, the sound bank), which made uneven 60 a second frames. Not
   // while the first-run probe times frames (main.js runQualityBench).
-  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (titleCam.state === 'title' && !game.benchActive ? 1 / TITLE_FPS : game.quality > 1 ? 0 : 1 / 60) });
+  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (titleCam.state === 'title' && !game.benchActive ? 1 / TITLE_FPS : game.quality > 1 && !(game.graphics && game.graphics.res && game.graphics.res.shed > 0) ? 0 : 1 / 60) });
   game.resize = resize;
   game.checkRotation = checkRotation; // start() re-runs it once the title is gone
   game.step = fixedUpdate; // for tests

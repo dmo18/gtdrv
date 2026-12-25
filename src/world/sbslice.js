@@ -16,7 +16,7 @@ export const LIFT = 'Varga\'s Lift';
 // Oda's lines: one short line each (at most 30 characters, no dashes).
 export const ODA = {
   hello: 'Oda here. Your room is ready.',
-  floor: 'Floor it. The season is open.',
+  floor: 'Floor it. Finish, win a car.',
   skim: 'Skim them. Do not kiss them.',
   ramp: 'Ramp ahead. Hit it fast.',
   star: 'Anchors called the cops. Rude.',
@@ -39,6 +39,12 @@ export const ODA = {
   stars: 'Two stars. Very fashionable.',
   free: 'Lost them. Now to Pip\'s lift.',
   bay: 'Sports car is in your bay.',
+  // The tutorial's lines (owner 2026-12-25): the handbrake lesson and the car the run pays.
+  drift: 'HAND brake whips the corner.',
+  keys: 'First keys! This one is yours.',
+  enter: 'Walk up to it. Tap ENTER.',
+  yours: 'Yours to keep. Go explore.',
+  replay: 'Replay Check-In to win a car.',
 };
 
 // A1: the cold open. Every stage waits for the player (no clock, no fail);
@@ -93,7 +99,15 @@ export const RAMP = { street: 'Ocean Drive', from: '9th Street', to: '8th Street
 export const RAMP_AIM_KEYS = ['floor', 'skim', 'ramp', 'again'];
 export const RAMP_RING = { r: 3.6, y: 4.6 }; // m: ring radius and center height over the road (the top deck is 1.5 m up)
 
-export const A1_KEYS = ['floor', 'skim', 'ramp', 'lap1', 'lap2', 'lap3', 'again', 'star', 'park', 'map', 'door'];
+export const A1_KEYS = ['floor', 'skim', 'ramp', 'lap1', 'drift', 'lap2', 'lap3', 'again', 'star', 'park', 'map', 'door'];
+// The handbrake lesson, at the lap's second right turn (6th Street onto Collins): done by a pull of
+// the handbrake at speed; given anyway near the next gate or after a while (it never holds the lap).
+export const DRIFT_SPEED = 8; // m/s
+export const DRIFT_GIVE_M = 70; // m from the Collins gate
+export const DRIFT_GIVE_S = 25; // s
+// The car's own moment after the run (systems/storyslice.js): how often the ENTER line comes, and
+// when the moment ends by itself (the player went elsewhere).
+export const KEYS_LINE_S = 4, KEYS_NUDGE_S = 15, KEYS_END_S = 75, KEYS_AWAY_M = 120;
 // The lap's three gates (each past a right turn, so the turn's arrow is
 // painted on the road on the way to it; the first is on 6th Street because the
 // GPS's shortest way to Collins is a turn at 8th, 30 m past the landing) and
@@ -134,6 +148,7 @@ export const A1_SKIP_KEY = 'park'; // SKIP goes to the park leg
 export function a1Stages(bay, door, lap = null) {
   const run = lap ? [
     { key: 'lap1', kind: 'go', text: 'Cops! Follow the arrows', x: lap.a.x, z: lap.a.z, r: LAP_R, nudge: A1_NUDGE, checkpoint: true },
+    { key: 'drift', kind: 'hold', text: 'Hold HAND into the turn', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },
     { key: 'lap2', kind: 'go', text: 'Right on Collins. Weave!', x: lap.b.x, z: lap.b.z, r: LAP_R, nudge: A1_NUDGE, checkpoint: true },
     { key: 'lap3', kind: 'go', text: 'Back to Ocean Drive. Fast!', x: lap.c.x, z: lap.c.z, r: LAP_R, nudge: A1_NUDGE, checkpoint: true },
     { key: 'again', kind: 'hold', text: 'Jump the ramp again', hold: 1 / 60, nudge: A1_NUDGE, checkpoint: true },

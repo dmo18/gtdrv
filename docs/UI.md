@@ -186,6 +186,21 @@ showing): every target stays on screen or in a list that scrolls to it.
   stronger engine climbs sooner. Locked story paints show a lock, explained
   as "Story reward" where the balance stands. Lists scroll on screens too
   short for them. The HUD and its messages are hidden while it is open.
+- Codes (2026-12-25): five taps on About's version line show one code box
+  (`src/ui/title.js` `addCodeBox`; D: "put all this in the about, revealed
+  after 5 taps on version"). In the pause menu's About (Pause, Help, About) it
+  takes a promo code (`src/core/promo.js`: points, a sold car, outfit or
+  weapon, a full tank, full ammo; once per save, the used list is in the save
+  and so in every cloud snapshot), a place code (`game.spots.tryCode`) or the
+  developer code, which shows the developer section (teleport, testing
+  profile, full reset) right under it. The taps alone open no tools. On the
+  title's About, before a game runs, only the developer code is taken. A car
+  look code typed there is pointed to Tuning. `?code=WORD` in the address
+  redeems a promo code with no taps (never the developer code). The table
+  holds only SHA-256 ids; rows are made with `node scripts/promo-code.mjs`.
+  Limits: a code works for anyone who learns it, a new or removed code needs
+  an update, an end date trusts the phone's date, and the developer flag is
+  plain local storage like before.
 - Look codes (2026-12-22): the Look code tile of Tuning shows this car's look as
   a code (`PJ-XXXXX-XXXXX`) with copy and share, and a box for a friend's code
   (typed, or a whole pasted message). The look is in the code itself
@@ -197,6 +212,16 @@ showing): every target stays on screen or in a list that scrolls to it.
   need, and no vehicle or performance level is in a code. The look and kit
   tables are append only, or old codes would change. `scripts/tune-shots.mjs`
   types and loads one at each phone size.
+- Spot codes (2026-12-25): the full map's Share spot button sends the place the player is at (or
+  the pin whose card is up) as a link and a code, `GO-XXXX-XXXX` (`core/spotcode.js`: map, x and z
+  in 2 m steps, facing, a check). Nothing is uploaded. A friend who opens the link
+  (`?go=`, read once and taken out of the address) starts there on Play or Continue, behind a short
+  fade; one already playing types the code in the code box of About (hidden until five taps on the version line; `game.spots.tryCode`,
+  `systems/spots.js`). The landing is `game.teleportPlayer`'s: the nearest road, sidewalk or open
+  water, never in a building, the player's own car coming along. A code never opens a map and never
+  reaches past the played map's edge. Refused while wanted, in a mission, job, race or street
+  event, and indoors. A new game's opening plays first as always: the spot is then the GPS pin
+  ("Shared spot"), said once the mission ends.
 - Coral Motors (2026-12-21, D: "you see a different kind of car"): one car
   everywhere. The tile, the picture, the turntable, the car at the door and
   Tuning all take it from `showColorOf` and `dressOf` (`src/systems/interiors.js`);

@@ -158,7 +158,7 @@ export function summarize(data) {
     score: p.score.total,
     points: balance(p.wallet, p.score.total),
     cars: p.wallet.owned.filter((k) => k.startsWith('car-')).length,
-    km: Math.round(p.stats.distance / 1000),
+    miles: Math.round(p.stats.distance / 1609.344),
     medals: Object.keys(p.medals).filter((k) => !/^(seen|hint)_/.test(k)).length + Object.values(p.loop.events).filter((e) => e.m).length,
   };
 }

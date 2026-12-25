@@ -118,9 +118,31 @@ export function createMapUi(game, uiRoot) {
     on: () => devUnlocked(localStore()),
     go: (x, z) => (game.teleportPlayer ? game.teleportPlayer(x, z) : 'Teleport is not ready'),
   };
+  // Share spot (systems/spots.js): the phone's own share sheet, or the message on the clipboard. Only on a tap.
+  const share = {
+    go(x, z) {
+      const at = game.spots ? game.spots.here(x, z) : null;
+      if (!at) return 'This place cannot be shared';
+      const nav = typeof navigator !== 'undefined' ? navigator : null;
+      try {
+        if (nav && nav.share) {
+          nav.share({ text: at.text }).catch(() => { /* closed without sending */ });
+          return 'Spot code ' + at.code;
+        }
+        if (nav && nav.clipboard && nav.clipboard.writeText) {
+          nav.clipboard.writeText(at.text).catch(() => { /* the code is on screen */ });
+          return 'Link copied. Spot code ' + at.code;
+        }
+      } catch {
+        // no share sheet and no clipboard: the code is on screen
+      }
+      return 'Spot code ' + at.code;
+    },
+  };
   const fullMap = createFullMap(uiRoot, renderer, {
     travel,
     teleport,
+    share,
     routeInfo,
     northUp: settings().mapNorthUp === true,
     onNorthUp(on) {

@@ -985,7 +985,7 @@ function buildStreetRuns(city) {
   return runs;
 }
 
-export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel = null, routeInfo = null, onNorthUp = null, northUp = false, teleport = null } = {}) {
+export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel = null, routeInfo = null, onNorthUp = null, northUp = false, teleport = null, share = null } = {}) {
   injectCss();
   const city = mapRenderer.city;
   const el = document.createElement('div');
@@ -1051,6 +1051,9 @@ export function createFullMap(root, mapRenderer, { onWaypoint, onClose, travel =
   mkBtn('rw-ui-primary rw-map-stores', dock, 'store', 'Stores', 'map-stores', 'Stores: the list, with a route to each', () => toggleSheet('stores'));
   // The Travel list (PLAN_V2 3.4): every region, tap to go. travel = { current, go(id) -> message or '' }.
   if (travel) mkBtn('rw-map-travelbtn', dock, 'travel', 'Travel', 'map-travel', 'Travel to another part of Miami', () => toggleSheet('travel'));
+  // Share spot (systems/spots.js): the link and code of the pin whose card is up, or of where the player is.
+  // share = { go(x, z) -> the line to show }; x and z undefined for the player's own place.
+  if (share) mkBtn('rw-map-sharebtn', dock, 'share', 'Share spot', 'map-share', 'Share this spot with a friend: a link and a code', () => showToast(sel ? share.go(sel.x, sel.z) : share.go(), 5000));
   // The card of the pin that was tapped: its name, what it is, how far, and SET GPS.
   let sel = null; // { x, z, name, kind, icon, color, dest }; dest: it is the GPS destination
   const card = mk('div', 'rw-map-card rw-ui-sheet', el);

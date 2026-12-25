@@ -167,7 +167,7 @@ try {
     await low.addInitScript(() => {
       if (!sessionStorage.getItem('smoke.low')) {
         sessionStorage.setItem('smoke.low', '1');
-        localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 0.75, qualityBenchmarked: true } }));
+        localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: 0.75, qualityBenchmarked: true, qualityChosen: true } }));
       }
     });
     await low.goto(`http://127.0.0.1:${port}/?autostart`, { waitUntil: 'commit', timeout: 120000 });

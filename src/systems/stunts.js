@@ -18,6 +18,8 @@ import { createAirState, beginAir, stepAir, judgeLanding, medalRank, STUNT_G } f
 import { createMarkers } from '../render/markers.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createGridIndex } from '../core/spatial.js';
+import { collideStatic, bodyPush, damageVehicle, impactDamage } from '../entities/vehicle.js';
+import { staticTouch } from '../core/contact.js';
 
 export const LAUNCH_VY = 1.6; // m/s climb rate at the crest that throws a craft into the air (about 23 km/h)
 export const BAD_LANDING_DAMAGE = 0.3; // share of full health
@@ -31,6 +33,13 @@ const SIDE_TURN = 2.5; // rad/s a craft driving into a side at an angle is turne
 const DROP_MIN = 0.3; // m: a craft that leaves a ramp higher than this falls to the ground
 const CLIMB_MIN = 3; // m/s a craft found below a ramp's surface climbs to it, at least
 const CENTER_Y = 0.7; // m: the craft turns about this height in the air
+// A hit in the air (carHit, hullHit):
+export const AIR_HIT_MIN = 1; // m/s of closing speed: under it a touch is a brush (no crash, the jump still counts)
+const AIR_HIT_FULL = 20; // m/s: the full tumble below from here up
+const AIR_HIT_ROLL = 2.6, AIR_HIT_PITCH = 2.2; // rad/s the hit rolls the car and dips its struck end
+const AIR_YAW_FADE = 0.5; // 1/s: how fast the spin of a hit dies in the air
+const HULL_BOUNCE = 0.15, HULL_SLIDE = 0.85; // a boat: share of the closing speed thrown back, of the sliding speed kept
+const PUSH = { x: 0, z: 0 };
 const MAP_COLOR = '#b48cff';
 
 const cap = (m) => m.charAt(0).toUpperCase() + m.slice(1);
@@ -140,7 +149,11 @@ export function createStunts(game, opts = {}) {
     if (Number.isFinite(v.pitchV)) v.pitchV -= Math.min(2, 0.4 + Math.abs(st.vy) * 0.15);
     if (v.suspension !== undefined) v.suspension = Math.max(v.suspension || 0, Math.min(1, Math.abs(st.vy) / 10));
     const player = !!game.player && v === game.player.vehicle;
-    if (!r.ok) {
+    if (!r.ok && !r.tipped && !v.wrecked) {
+      // It hit something in the air and came down on its wheels: the hit took its toll
+      // there (carHit). It keeps the speed it lands with and drives on.
+      if (player) toast('Crashed: no points', 1.8);
+    } else if (!r.ok) {
       v.vx *= 0.35;
       v.vz *= 0.35;
       const hp = (v.spec && v.spec.health) || 0;
@@ -180,6 +193,124 @@ export function createStunts(game, opts = {}) {
     v.stuntRamp = true;
   }
 
+  // A car in the air against the solids around it (the owner, 2026-12-25:
+  // off a ramp into a tree "you just pause in the air and fall down"; the
+  // flight took four fifths of its speed a step, with no bounce, no turn
+  // and no sound of its own). Now the hit is the street's own
+  // (vehicle.js collideStatic: the whole body, the bounce off the
+  // contact, the spin of an off-center hit, props that shear), and the
+  // car flies on with what the hit left it: a glancing tree turns it and
+  // lets it by, a square one throws it back a little, nose down. One hit
+  // makes one 'vehicleImpact' (the crash sound, the camera kick) and the
+  // damage of its closing speed.
+  function carHit(v, st, col, y0) {
+    const sx = st.vx, sz = st.vz;
+    v.x = st.x; v.z = st.z;
+    v.vx = sx; v.vz = sz;
+    v.heading = st.heading;
+    v.yawRate = st.wy;
+    let close = 0;
+    if (!st.easing) {
+      // What stands beside it: solids as tall as the higher of this step's two heights.
+      v.y = y0 > st.y ? y0 : st.y;
+      close = collideStatic(v, col);
+    }
+    v.y = st.y;
+    // Coming down onto a low solid it was clear above a step ago (a planter, a low
+    // wall): it is eased off it (FALL_EASE a step), not put beside it in one step
+    // (1.4 m in the burn-in soak). That crash takes its speed once.
+    if (st.easing || st.y < y0) {
+      const d = bodyPush(v, col, st.y, PUSH);
+      if (d > 0) {
+        const k = d > FALL_EASE ? FALL_EASE / d : 1;
+        v.x += PUSH.x * k;
+        v.z += PUSH.z * k;
+        if (!st.easing) {
+          st.easing = true;
+          v.vx *= 0.2;
+          v.vz *= 0.2;
+        }
+        st.crashed = true;
+      } else st.easing = false;
+    }
+    if (close > 0) {
+      const turned = v.yawRate - st.wy;
+      st.wy = v.yawRate;
+      if (close > AIR_HIT_MIN) {
+        st.crashed = true;
+        const k = close < AIR_HIT_FULL ? close / AIR_HIT_FULL : 1;
+        // It rolls away from the side that was struck and the struck end dips.
+        const side = turned > 0.05 ? 1 : turned < -0.05 ? -1 : v.id % 2 ? 1 : -1;
+        const fwd = sx * Math.cos(st.heading) + sz * Math.sin(st.heading);
+        st.wr += side * AIR_HIT_ROLL * k;
+        st.wp -= (fwd >= 0 ? 1 : -1) * AIR_HIT_PITCH * k;
+        // A hit that stops it stops its climb as well.
+        if (st.vy > 0) {
+          const was = sx * sx + sz * sz;
+          const keep = was > 0 ? Math.sqrt((v.vx * v.vx + v.vz * v.vz) / was) : 1;
+          st.vy *= keep < 1 ? 0.3 + 0.7 * keep : 1;
+        }
+        if (!v.wrecked) damageVehicle(v, impactDamage(close), 'crash', null);
+        v.impact = close;
+        if (events && staticTouch(v, game.time || 0, close)) events.emit('vehicleImpact', v, close);
+      }
+    }
+    st.x = v.x; st.z = v.z;
+    st.vx = v.vx; st.vz = v.vz;
+  }
+
+  // A boat (or a craft with no body size) in the air: one circle. It
+  // bounces off what it meets and slides along it; it used to lose four
+  // fifths of its speed a step there.
+  function hullHit(v, st, col, y0) {
+    const r = (v.radius || 2) * 0.5;
+    let res = col.resolveCircle(st.x, st.z, r, st.y);
+    // A prop that gives way (a bench, a fence, a sign) gives way to a craft in the air as
+    // it does to one on the street: it used to stop a falling car like a wall.
+    for (let tries = 0; tries < 3 && res.brk && col.breakShape; tries++) {
+      const b = res.brk;
+      if (b.brk.car || !(Math.sqrt(st.vx * st.vx + st.vz * st.vz) > b.brk.breakSpeed)) break;
+      col.breakShape(b, st.vx, st.vz, v);
+      const keep = 1 - (b.brk.slow || 0);
+      st.vx *= keep;
+      st.vz *= keep;
+      v.propHits = (v.propHits || 0) + 1;
+      res = col.resolveCircle(st.x, st.z, r, st.y);
+    }
+    if (res.x === st.x && res.z === st.z) {
+      st.easing = false;
+      return;
+    }
+    if (!st.easing && st.y < y0 && !col.resolveCircle(st.x, st.z, r, y0).hit) {
+      st.easing = true;
+      st.vx *= 0.2;
+      st.vz *= 0.2;
+    }
+    let ex = res.x - st.x, ez = res.z - st.z;
+    const d = Math.sqrt(ex * ex + ez * ez);
+    if (st.easing) {
+      if (d > FALL_EASE) {
+        ex *= FALL_EASE / d;
+        ez *= FALL_EASE / d;
+      }
+    } else if (d > 0) {
+      const nx = ex / d, nz = ez / d;
+      const vn = st.vx * nx + st.vz * nz;
+      if (vn < 0) {
+        const close = -vn;
+        const tx = -nz, tz = nx;
+        const vt = (st.vx * tx + st.vz * tz) * HULL_SLIDE;
+        st.vx = tx * vt + nx * close * HULL_BOUNCE;
+        st.vz = tz * vt + nz * close * HULL_BOUNCE;
+        v.impact = close;
+        if (events && close > AIR_HIT_MIN && staticTouch(v, game.time || 0, close)) events.emit('vehicleImpact', v, close);
+      }
+    }
+    st.x += ex;
+    st.z += ez;
+    st.crashed = true;
+  }
+
   function stepFlight(v, dt) {
     const st = v.air;
     const p = game.player;
@@ -193,44 +324,17 @@ export function createStunts(game, opts = {}) {
     }
     const y0 = st.y;
     stepAir(st, dt, inP, inR);
-    // Walls and buildings taller than the craft's height stop it.
+    // Walls, trees and buildings taller than the craft's height are hit, not flown through.
     const col = v.kind === 'boat' ? game.waterCollision : game.collision;
     if (col && col.resolveCircle) {
-      const r = (v.radius || 2) * 0.5;
-      let res = col.resolveCircle(st.x, st.z, r, st.y);
-      // A prop that gives way (a bench, a fence, a sign) gives way to a craft in the air as
-      // it does to one on the street: it used to stop a falling car like a wall.
-      for (let tries = 0; tries < 3 && res.brk && col.breakShape; tries++) {
-        const b = res.brk;
-        if (!(Math.sqrt(st.vx * st.vx + st.vz * st.vz) > b.brk.breakSpeed)) break;
-        col.breakShape(b, st.vx, st.vz, v);
-        const keep = 1 - (b.brk.slow || 0);
-        st.vx *= keep;
-        st.vz *= keep;
-        v.propHits = (v.propHits || 0) + 1;
-        res = col.resolveCircle(st.x, st.z, r, st.y);
-      }
-      if (res.x !== st.x || res.z !== st.z) {
-        const rx = res.x, rz = res.z;
-        // Coming down onto a low solid it was clear above a step ago (a planter, a low
-        // wall): it is eased off it (FALL_EASE a step), not put beside it in one step
-        // (1.4 m in the burn-in soak).
-        if (!st.easing && st.y < y0 && !col.resolveCircle(st.x, st.z, r, y0).hit) st.easing = true;
-        let ex = rx - st.x, ez = rz - st.z;
-        const d = Math.sqrt(ex * ex + ez * ez);
-        if (st.easing && d > FALL_EASE) {
-          ex *= FALL_EASE / d;
-          ez *= FALL_EASE / d;
-        }
-        st.x += ex;
-        st.z += ez;
-        // The crash takes its speed (once, while it is eased off).
-        if (!st.easing || !st.crashed) {
-          st.vx *= 0.2;
-          st.vz *= 0.2;
-        }
-        st.crashed = true;
-      } else if (st.easing) st.easing = false;
+      if (v.kind === 'car' && v.spec && v.spec.width > 0 && v.spec.length > 0) carHit(v, st, col, y0);
+      else hullHit(v, st, col, y0);
+    }
+    // The spin a hit gave it carries on through the air and fades slowly.
+    if (st.wy) {
+      st.heading += st.wy * dt;
+      st.wy *= 1 - AIR_YAW_FADE * dt;
+      if (st.wy < 0.01 && st.wy > -0.01) st.wy = 0;
     }
     v.x = st.x;
     v.z = st.z;
@@ -239,7 +343,7 @@ export function createStunts(game, opts = {}) {
     v.vx = st.vx;
     v.vz = st.vz;
     v.heading = st.heading;
-    v.yawRate = 0;
+    v.yawRate = st.wy; // it lands still turning
     v.speed = st.vx * Math.cos(st.heading) + st.vz * Math.sin(st.heading);
     v.airPitch = st.pitch;
     v.airRoll = st.roll;

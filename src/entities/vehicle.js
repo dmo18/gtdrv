@@ -1717,7 +1717,11 @@ export function stepVehicle(v, controls, dt, world) {
   const move = Math.hypot(v.vx, v.vz) * dt;
   const n = Math.min(40, Math.max(1, Math.ceil(move / MAX_SUBSTEP_MOVE)));
   const hs = dt / n;
-  const col = world && world.collision;
+  // A craft flying off a ramp is moved and collided by its flight
+  // (systems/stunts.js stepFlight, with collideStatic and bodyPush below):
+  // colliding it here as well hit one tree three steps running, each at
+  // the full flight speed, and the flight threw the bounce away.
+  const col = world && !(v.air && v.air.on) ? world.collision : null;
   let maxClose = 0;
   CN_X = 0; CN_Z = 0; CN_L = 0;
   for (let k = 0; k < n; k++) {
@@ -1899,7 +1903,7 @@ function bump(v, close) {
 // largest normal closing speed of this sub-step (0 if none). A breakable
 // prop met faster than its breakSpeed shears off (collision.breakShape):
 // the car loses its `slow` share of speed and goes on through.
-function collideStatic(v, col) {
+export function collideStatic(v, col) {
   const s = v.spec;
   const r = s.width / 2;
   const inertiaK = 12 / (s.length * s.length + s.width * s.width);
@@ -1920,6 +1924,13 @@ function collideStatic(v, col) {
       const into = -(pvx * res.bnx + pvz * res.bnz);
       const close = into > 0 ? Math.sqrt(pvx * pvx + pvz * pvz) : 0;
       if (!(close > b.brk.breakSpeed)) break;
+      // A static parked car (collision.js CAR_BRK): a real car takes its place and
+      // collideVehicles throws it; where none can, it stays the wall it was.
+      if (b.brk.car) {
+        if (!col.breakShape(b, v.vx, v.vz, v)) break;
+        res = col.resolveCircle(cx, cz, r, y);
+        continue;
+      }
       col.breakShape(b, v.vx, v.vz, v);
       const keep = 1 - (b.brk.slow || 0);
       v.vx *= keep;
@@ -1976,6 +1987,45 @@ function collideStatic(v, col) {
   return maxClose;
 }
 const CORNER_R = 0.08;
+
+// The push that frees the body circle deepest inside a solid at height y
+// (the car is not moved; props that give way are sheared and slow it):
+// its length, the push itself in out.x, out.z.
+// For a craft in the air (systems/stunts.js): what it came down onto.
+export function bodyPush(v, col, y, out) {
+  const s = v.spec;
+  const r = s.width / 2;
+  const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
+  const nc = bodyCircles(s);
+  let best = 0;
+  out.x = 0; out.z = 0;
+  for (let i = 0; i < nc; i++) {
+    const off = circleOffset(s, i, nc);
+    const cx = v.x + ch * off, cz = v.z + sh * off;
+    let res = col.resolveCircle(cx, cz, r, y);
+    // A prop that gives way does so to a car coming down onto it, as on the street.
+    for (let tries = 0; tries < 3 && res.brk && col.breakShape; tries++) {
+      const b = res.brk;
+      if (!(Math.sqrt(v.vx * v.vx + v.vz * v.vz) > b.brk.breakSpeed)) break;
+      if (b.brk.car) {
+        if (!col.breakShape(b, v.vx, v.vz, v)) break;
+        res = col.resolveCircle(cx, cz, r, y);
+        continue;
+      }
+      col.breakShape(b, v.vx, v.vz, v);
+      const keep = 1 - (b.brk.slow || 0);
+      v.vx *= keep;
+      v.vz *= keep;
+      v.propHits = (v.propHits || 0) + 1;
+      if (damageRule) damageVehicle(v, PROP_BREAK_DAMAGE, 'prop', b);
+      res = col.resolveCircle(cx, cz, r, y);
+    }
+    if (!res.hit) continue;
+    const dx = res.x - cx, dz = res.z - cz, d = dx * dx + dz * dz;
+    if (d > best) { best = d; out.x = dx; out.z = dz; }
+  }
+  return Math.sqrt(best);
+}
 // True when a sea wall or rail is listed in any edge cell the box within
 // reach of (x, z) touches. (Was the center's cell only: a long truck with
 // its center one cell back put its front corners 0.6 m past a bridge

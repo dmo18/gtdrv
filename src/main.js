@@ -8,7 +8,7 @@ import { createTitle } from './ui/title.js';
 import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
 import { migrateMapChoice, loadProgress, saveProgress } from './core/save.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
-import { createQualityBench, neverChosen, pickTier, preProbeTier, readDevice, bootQuality, distrustLow, NORMAL } from './core/qualitybench.js';
+import { bootQuality, applyStartTier, softwareRenderer, NORMAL } from './core/qualitybench.js';
 import { writeResumeNote, takeResumeNote, askRemade } from './core/resumenote.js';
 import { nativeBridge } from './ui/fileout.js';
 import { setPaintQuality } from './render/vehiclemats.js';
@@ -257,68 +257,38 @@ function yieldToBrowser() {
   });
 }
 
-// The first-run benchmark (core/qualitybench.js): about 3 s of real frames
-// behind the title, only when no quality was ever chosen. The result is
-// stored with the other settings; a failed or short run leaves things as they are.
-function runQualityBench(game) {
-  const st = game.progress && game.progress.settings;
-  if (!st || !neverChosen(st) || typeof requestAnimationFrame !== 'function') return;
-  const bench = createQualityBench();
-  // Device signals first (memory, cores, screen): a weak phone starts on
-  // Low at once, and the probe below can never pick above their ceiling.
-  const dev = readDevice(typeof navigator !== 'undefined' ? navigator : null, window);
-  const apply = (q) => {
-    if (st.quality === q && st.qualityBenchmarked === true) return;
-    st.quality = q;
-    st.qualityBenchmarked = true;
-    if (game.economy && game.economy.applySettings) game.economy.applySettings();
-    game.events.emit('progress');
-  };
-  // Stored before any frame only when the device alone decides; otherwise
-  // nothing is marked until the probe has a measurement (an early Play
-  // stops it, and the next start measures again).
-  // A Low that an older benchmark left on a strong phone is not believed
-  // (qualitybench.js distrustLow): back to Normal, unmeasured, and the
-  // probe below decides again.
-  if (distrustLow(st, dev)) {
-    st.quality = NORMAL;
-    delete st.qualityBenchmarked;
-    if (game.economy && game.economy.applySettings) game.economy.applySettings();
-    game.events.emit('progress');
+// The start tier (core/qualitybench.js bootQuality): High on every device
+// unless the player picked a level in Settings. startUp already stored it
+// before anything was built; this covers a game whose settings were read
+// before that (blocked or late storage).
+// The one device fact the start tier reads: is WebGL drawn in software?
+// Asked once from a throwaway context, which is given back at once.
+let startDev = null;
+function startDevice() {
+  if (startDev) return startDev;
+  startDev = { software: false };
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+    if (gl) {
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      startDev.software = softwareRenderer(String(gl.getParameter(gl.RENDERER))) || (!!ext && softwareRenderer(String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))));
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+    }
+  } catch {
+    /* no WebGL to ask: the default */
   }
-  const held = preProbeTier(dev, st.quality);
-  if (held !== null) apply(held);
-  let last = 0;
-  const tick = (now) => {
-    // Not while hidden, paused or still compiling the shaders behind the
-    // title (0.13.7: those frames sent fast phones to Low).
-    // Nor while car bodies are still built behind the title (game.js
-    // warmBehindTitle): those frames are not the device's real speed.
-    if (document.hidden || game.paused || (game.graphics && game.graphics.warmDone === false) || (game.traffic && !game.traffic.warmed)) {
-      last = 0;
-      requestAnimationFrame(tick);
-      return;
-    }
-    // While it measures, the title draws on every refresh as it used to
-    // (game.js TITLE_FPS), so the frames it times are the device's own.
-    game.benchActive = true;
-    const dt = last ? now - last : 0;
-    last = now;
-    if (dt > 0 && bench.push(dt)) {
-      game.benchActive = false;
-      const r = bench.result();
-      if (r) apply(pickTier(dev, r.quality));
-      return;
-    }
-    // Play began: no more measuring (the load changes).
-    if (!title.isShown()) {
-      game.benchActive = false;
-      return;
-    }
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
+  return startDev;
 }
+function applyStartQuality(game) {
+  const st = game.progress && game.progress.settings;
+  if (!st || !applyStartTier(st, startDevice())) return;
+  if (game.economy && game.economy.applySettings) game.economy.applySettings();
+  game.events.emit('progress');
+}
+
+// See startUp: the title tour holds its first view.
+const HOLD_TITLE_TOUR = true;
 
 // Offline support, and the look for a newer version, which begins now and is
 // settled before anything of the game is shown (pwa.js watchForUpdate).
@@ -334,16 +304,11 @@ async function startUp() {
   try {
     const p0 = loadProgress(window.localStorage);
     const st0 = p0.settings;
-    const dev0 = readDevice(typeof navigator !== 'undefined' ? navigator : null, window);
-    // A Low that an older benchmark left on a strong phone is taken back
-    // before anything is built (qualitybench.js distrustLow), so this very
-    // start is already drawn at Normal and then measured again.
-    if (distrustLow(st0, dev0)) {
-      st0.quality = NORMAL;
-      delete st0.qualityBenchmarked;
-      saveProgress(window.localStorage, p0);
-    }
-    lowBoot = bootQuality(st0, dev0) < NORMAL;
+    // Every start is on High unless the player picked a level (owner
+    // 2026-12-25): stored before anything is built, so this very start and
+    // the whole opening are drawn on it.
+    if (applyStartTier(st0, startDevice())) saveProgress(window.localStorage, p0);
+    lowBoot = bootQuality(st0, startDevice()) < NORMAL;
   } catch {
     /* blocked storage: the default */
   }
@@ -363,7 +328,7 @@ async function startUp() {
   // coarser spheres: decided before any car or person is made.
   try {
     const st = loadProgress(window.localStorage).settings;
-    const low = bootQuality(st, readDevice(typeof navigator !== 'undefined' ? navigator : null, window)) < NORMAL;
+    const low = bootQuality(st, startDevice()) < NORMAL;
     setPaintQuality(!low);
     // Low: the big pictures (the sign atlas) uploaded at half size.
     setTextureCap(low ? TIERS.Low.textureCap : 0);
@@ -409,7 +374,7 @@ async function startUp() {
   /* global __PREVIEW__ */
   if (typeof __PREVIEW__ !== 'undefined' && __PREVIEW__) import('./ui/labpicker.js').then((m) => { window.__labPicker = m.mountLabPicker(game); });
   // The brand line under the wordmark (the map button names the place).
-  msg.textContent = 'Paradise. With a wanted level.';
+  msg.textContent = (game.spots && game.spots.titleLine) || 'Paradise. With a wanted level.';
   // While the title shows, the saved place is kept as it is.
   const autostart = new URLSearchParams(location.search).has('autostart');
   // The automated checks never meet the cold open (no A1 start ring either).
@@ -423,7 +388,15 @@ async function startUp() {
     const st = game.progress && game.progress.settings;
     const reduced = !!(st && st.reduceMotion) || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (game.daynight && game.daynight.enterTitle) game.daynight.enterTitle(sv);
-    game.titleCam.start(sv, reduced);
+    // The Ocean Drive tour is held at its first key (the neon strip from the
+    // park edge) for now. Flying, it goes 280 m out over the beach and the
+    // streets it comes within NEAR distance of were built and skinned in
+    // view, 4 tiles at the title and 16 by the end of the loop (owner
+    // 2026-12-25: "the opening scene is very choppy and you can literally
+    // see [the] building"; project rule: no visible world construction at
+    // the start). It can fly again once the stream can have those tiles
+    // ready before the camera leaves (render/realcity.js).
+    game.titleCam.start(sv, reduced || HOLD_TITLE_TOUR);
     showUi(false);
     game.loop.start();
     game.draw(1, 0);
@@ -456,7 +429,7 @@ async function startUp() {
   // Idle work after the title is up: the first-run benchmark, then the map
   // raster (the minimap needs it once play begins; it is not drawn at start).
   if (!autostart) {
-    runQualityBench(game);
+    applyStartQuality(game);
     // A few ms a frame (it was 0.4 s in one piece on a slow phone, a
     // freeze of the title 3.6 s in).
     setTimeout(() => {
@@ -480,10 +453,26 @@ async function startUp() {
     // Best effort: go full screen and lock sideways. Not every browser allows it.
     // The camera blend must not wait on this: some browsers never settle it.
     goFullscreen();
+    // A friend's link (systems/spots.js): the game starts at their spot, behind a short fade. A new game's
+    // opening mission plays first as always, and the spot waits as the GPS pin.
+    const sp = game.spots;
+    if (sp && sp.waiting && !sp.opensLater) { startAtSpot(); return; }
     if (game.daynight && game.daynight.leaveTitle) game.daynight.leaveTitle('start');
     game.session.startFresh();
     start(game, true);
+    if (sp && sp.waiting) sp.arrive({ opening: true });
   });
+  async function startAtSpot() {
+    const veil = fadeVeil();
+    await veil.to(1);
+    if (game.daynight && game.daynight.leaveTitle) game.daynight.leaveTitle('start');
+    game.session.startFresh();
+    start(game);
+    game.spots.arrive();
+    await arrivalDrawn(game);
+    await veil.to(0);
+    veil.remove();
+  }
   // Continue, and the arrival after travel (a fresh page in the target
   // region: no tap, so no full screen). `link`: the pad the player came
   // through, for the exact arrival pose.
@@ -512,6 +501,8 @@ async function startUp() {
     else if ((link || traveled) && game.session.arrive) game.session.arrive(link);
     start(game);
     if (!ok && game.hud && game.hud.toast) game.hud.toast(link ? 'Arrived at the start place' : 'Could not restore your place', 3);
+    // A friend's link: on to their spot before the fade lifts (not after travel or a remade screen).
+    if (tapped && game.spots && game.spots.waiting) game.spots.arrive();
     await arrivalDrawn(game);
     // The player did not ask for this start: the game waits for them in the pause menu.
     if (pauseOnArrival && !game.paused) {

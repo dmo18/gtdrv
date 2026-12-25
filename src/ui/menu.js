@@ -335,6 +335,7 @@ const CSS = `
 .rw-menu-body .rw-about-p { margin: 0 0 8px; font-size: 16px; line-height: 1.45; }
 .rw-about-dim { color: var(--rw-dim); }
 .rw-about-resetrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
+.rw-about-coderow { flex-wrap: nowrap; } .rw-about-code { flex: 1 1 0; min-width: 0; height: 48px; padding: 0 14px; border: 0; border-radius: 999px; background: rgba(0,0,0,0.3); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); color: inherit; font: inherit; font-size: 18px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; } .rw-about-code::placeholder { opacity: 0.6; font-weight: 500; letter-spacing: 0; text-transform: none; } .rw-about-code:focus { outline: 2px solid #ffd2b5; outline-offset: -2px; } .rw-about-codemsg { min-height: 22px; font-weight: 700; }
 .rw-about-reset { min-height: 48px; padding: 0 18px; font: inherit; font-size: 16px; font-weight: 700; border-radius: 999px; border: 0; background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.16); color: var(--ui-text, #f4f6f9); cursor: pointer; touch-action: manipulation; }
 .rw-about-reset-yes { background: var(--ui-bad, #d9443f); color: #fff; }
 .rw-about-link { display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; padding: 0 4px; color: #ffc49e; font-weight: 700; }
@@ -1198,6 +1199,7 @@ export function createMenu(root, game, economy) {
   }
 
   // ---------- About: version, credits, map license, names, privacy ----------
+  const aboutCodes = { open: false, last: null }; // the code box stays open, with its last answer, across redraws
   function renderAbout() {
     const box = h('div');
     fillAbout(document, box, {
@@ -1207,6 +1209,11 @@ export function createMenu(root, game, economy) {
       onReset: () => { if (game.session && game.session.hold) game.session.hold(true); fullResetAndReload(); },
       // The testing profile's Unlimited money option takes effect at once (never outside the profile).
       onUnlimitedMoney: (on) => { game.unlimitedMoney = !!game.testMode && !!on; },
+      // The code box (five taps on the version line): promo, place and developer codes (systems/codes.js).
+      codes: game.codes,
+      codeState: aboutCodes,
+      onCode: (r) => { if (r.ok && r.kind === 'spot' && !r.stay) close(); },
+      redraw: () => { if (opened && active === 'about') render(); },
     });
     body.appendChild(box);
   }

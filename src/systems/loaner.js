@@ -138,7 +138,9 @@ export function createLoaner(game) {
       v.vx = v.vz = v.speed = 0;
       if (v.controls) { v.controls.throttle = 0; v.controls.brake = 1; v.controls.handbrake = true; }
     }
-    const own = gone && p.vehicle !== v ? null : bringOwn(v);
+    // The tutorial paid a car and put it in the bay as the loaned one left (systems/storyslice.js): that is the player's car now.
+    const prize = kind === LOAN_OPENING && game.storySlice ? game.storySlice.keyCar : null;
+    const own = prize || (gone && p.vehicle !== v ? null : bringOwn(v));
     if (p.vehicle === v) {
       if (!(game.exitVehicle && game.exitVehicle()) && p.vehicle === v) {
         // No room to step out: stand where the car is.
@@ -157,6 +159,7 @@ export function createLoaner(game) {
       if (game.snapCam) game.snapCam();
     }
     // Two short lines (a long one is cut off on a phone): what happened, then where the car can be had.
+    if (prize) { if (game.snapshotSession) game.snapshotSession(); saved(); return; } // the story says the rest
     toast((kind === LOAN_OPENING ? 'Loan over. ' : 'Test drive over. ') + (own ? 'Your car is here' : 'Take any car you like'), 4, 'hint');
     // A car the story gives says so (nobody saves 30,000 points for a gift three missions away).
     const gift = storyGift(carKey(v.spec.id));

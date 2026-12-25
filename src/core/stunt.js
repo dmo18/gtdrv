@@ -40,6 +40,7 @@ export function createAirState() {
     x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0,
     x0: 0, z0: 0, y0: 0, maxY: 0,
     pitch: 0, roll: 0, wp: 0, wr: 0,
+    wy: 0, // rad/s the craft turns about its up axis after a hit in the air (systems/stunts.js)
     turnP: 0, turnR: 0, // signed rotation summed over the flight
     spot: null, crashed: false,
     heading: 0, dir: 0, // set by the owner at launch (craft heading, ramp direction)
@@ -57,7 +58,7 @@ export function beginAir(st, x, y, z, vx, vy, vz, pitch = 0, roll = 0) {
   st.maxY = y;
   st.vx = vx; st.vy = vy; st.vz = vz;
   st.pitch = pitch; st.roll = roll;
-  st.wp = 0; st.wr = 0;
+  st.wp = 0; st.wr = 0; st.wy = 0;
   st.turnP = 0; st.turnR = 0;
   st.crashed = false;
   st.easing = false; // being moved off a low solid it fell onto (systems/stunts.js)
@@ -109,7 +110,7 @@ export function medalFor(points) {
   return null;
 }
 
-const RESULT = { ok: false, upsideDown: false, air: 0, dist: 0, height: 0, flips: 0, rolls: 0, points: 0, medal: null };
+const RESULT = { ok: false, upsideDown: false, tipped: false, air: 0, dist: 0, height: 0, flips: 0, rolls: 0, points: 0, medal: null };
 
 // Judge a landing. Returns a shared result object (read it, do not keep
 // it). Wrecked, crashed into something, sideways or on the roof: no points.
@@ -122,6 +123,7 @@ export function judgeLanding(st, wrecked = false) {
   r.flips = fullTurns(st.turnP);
   r.rolls = fullTurns(st.turnR);
   r.upsideDown = up < 0;
+  r.tipped = up < LAND_UP; // on its side or its roof
   r.ok = !wrecked && !st.crashed && up >= LAND_UP;
   r.points = r.ok ? stuntPoints(r.air, r.dist, r.height, r.flips, r.rolls) : 0;
   r.medal = r.points > 0 ? medalFor(r.points) : null;

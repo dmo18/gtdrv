@@ -37,6 +37,8 @@ const UPDATE_EVERY = 1 / 30; // seconds between parameter pushes
 // follows the gearbox rpm and the throttle (per second), and the time
 // constant of the pitch and level ramps on the audio thread (seconds).
 export const RPM_FOLLOW = 40, LOAD_FOLLOW = 24, ENGINE_TC = 0.022;
+// The share of its load an engine keeps while the gearbox changes gear.
+export const SHIFT_LOAD = 0.5;
 // An idling engine fires lightly; with no load at all it played only the
 // overrun (fuel cut) layer, 11 dB under the firing one and with nothing
 // over 300 Hz: on a phone speaker the car at the start line was silent
@@ -439,9 +441,14 @@ export function createAudio(game) {
     } else {
       st.limiting = false;
     }
+    // A gear change eases the load, it does not cut it (D, 0.58.86: "choppy
+    // sound"): at zero load only the overrun layer plays, which a phone
+    // speaker barely carries, so every shift was a hole of 13 to 15 dB for
+    // 0.16 s in everything heard. The falling revs and the clunk tell the
+    // shift; the engine keeps SHIFT_LOAD of its load through it.
     if (st.shiftT > 0) {
       st.shiftT -= dt;
-      lt = 0;
+      lt *= SHIFT_LOAD;
     }
     const prev = st.load;
     st.load += (lt - st.load) * Math.min(1, LOAD_FOLLOW * dt);
@@ -611,7 +618,15 @@ export function createAudio(game) {
       }
       pv.prevLoad = pv.sim.load;
       // a clunk through the body on each upshift
-      if (pv.sim.gear > pv.lastGear && pv.lastGear > 0 && level > 0) voices.raw('shift', bus.engine, 0.16, 0.9 + 0.2 * rng.next());
+      if (pv.sim.gear > pv.lastGear && pv.lastGear > 0 && level > 0) {
+        voices.raw('shift', bus.engine, 0.16, 0.9 + 0.2 * rng.next());
+        // the turbo still dumps its boost on an upshift (the load no longer
+        // falls far enough in a shift for the lift-off rule above)
+        if (r.turboG && pv.boost > 0.4 && now > pv.bovT) {
+          voices.raw('blowoff', bus.engine, 0.3 * e.turbo * pv.boost, 0.9 + 0.2 * rng.next());
+          pv.bovT = now + 0.6;
+        }
+      }
       // 0.58: a softer, lower clunk on a downshift off throttle, and a
       // crackle from the burble engines as the revs come up on the brake
       else if (pv.sim.gear < pv.lastGear && pv.sim.gear > 0 && level > 0 && pv.sim.load < 0.3) {

@@ -205,7 +205,7 @@ test('phone: Contacts then Odd jobs; one row per contact, the gold pin first', (
   const rows = contactRows(pins, { oda: 'Oda Ferro', pip: 'Pip Varga', kip: 'Kip Dufresne' }, { A2: 'Room Service', B1: 'Grid', C1: 'Ramp' }, 0, 0);
   assert.deepEqual(rows.map((r) => r.contact), ['oda', 'kip', 'pip']);
   assert.equal(rows[0].name, 'Oda Ferro');
-  assert.equal(contactLine(rows[0]), 'Next: Room Service · 900 m');
+  assert.equal(contactLine(rows[0]), 'Next: Room Service · 0.6 mi');
   assert.deepEqual(contactRows(null), []);
 });
 
