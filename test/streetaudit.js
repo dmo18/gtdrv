@@ -297,7 +297,7 @@ export function auditStreets(city) {
   if (city.parkingSpots && city.edgesNear) {
     const near = [];
     for (const s of city.parkingSpots) {
-      if (s.lot) continue;
+      if (s.lot || s.bay) continue; // (bay: a marked bay in a landmark's own lot, not a curb spot; test/sblandmarks.test.js)
       city.edgesNear(s.x, s.z, 12, near);
       let best = Infinity, bestE = null;
       for (const k of near) {
