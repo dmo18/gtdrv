@@ -13,7 +13,7 @@
 import { createRng } from '../core/rng.js';
 import { SB_DISTRICTS } from './sbstyle.js';
 import { BRAND_RENAMES } from './brandnames.js';
-import { frontMatch } from './sbmatch.js';
+import { frontMatch, registerRow } from './sbmatch.js';
 import { yearOf, useOf, floorsOf, USE_HOTEL, USE_CONDO, USE_SHOP, USE_FOOD, USE_MIXED } from './buildlook.js';
 
 export const STREET = 'Ocean Drive';
@@ -171,12 +171,17 @@ export function planFronts(city, opts = {}) {
         t0 = Math.min(t0, t); t1 = Math.max(t1, t);
       }
     }
-    const plane = maxN + 0.15;
     const roadN = dot2(rx, rz, nx, nz);
     const curb = roadN - (e.width / 2 + Math.abs(e.off || 0)); // n of the curb line on this side
+    // A matched front with a big rounded corner stands that radius in
+    // front of its boxes (their square corner must stay behind the
+    // curve), where the forecourt has the room.
+    const mm = frontMatch(fp);
+    const push = mm && mm.rounded && mm.roundR ? Math.max(0, Math.min(mm.roundR, curb - maxN - 0.15 - 2.6)) : 0;
+    const plane = maxN + 0.15 + push;
     const gap = curb - plane;
     if (gap > MAX_GAP || gap < 0.4 || t1 - t0 < MIN_W || h < MIN_H) continue;
-    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels: levels || floorsRec, year, use, depth: Math.max(1.2, maxN - minReach + 1.2), sidewalk: e.sidewalk || 1.8 });
+    raw.push({ fp, boxes, e, nx, nz, tx, tz, t0, t1, plane, h, lidar, gap, levels: levels || floorsRec, year, use, depth: Math.max(1.2, maxN - minReach + 1.2) + push, push, sidewalk: e.sidewalk || 1.8 });
   }
   // Nearest to the street first; a front hidden behind another footprint is dropped.
   raw.sort((p, q) => p.gap - q.gap || p.fp - q.fp);
@@ -234,8 +239,9 @@ export function planFronts(city, opts = {}) {
     }
     usedNames.add(name);
     const ox = f.t0 * f.tx + f.plane * f.nx, oz = f.t0 * f.tz + f.plane * f.nz;
-    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar, f.year, frontMatch(f.fp));
+    const recipe = makeRecipe(rng, w, f.h, f.gap, f.sidewalk, kind, name, f.levels, f.lidar, f.year, frontMatch(f.fp) || registerRow(f.fp));
     f.h = recipe.h;
+    if (recipe.roundR) recipe.roundR = f.push >= 0.6 ? f.push : 0; // the curve is as deep as the face stands out
     const front = {
       id: id++, fp: f.fp, name, real, kind, year: f.year, matched: !!frontMatch(f.fp), ox, oz, tx: f.tx, tz: f.tz, nx: f.nx, nz: f.nz, w, h: f.h, gap: f.gap, depth: f.depth,
       sidewalk: f.sidewalk, boxes: f.boxes, recipe, tables: [],
@@ -250,7 +256,7 @@ export function planFronts(city, opts = {}) {
         for (let k = 0; k < r.tables; k++) {
           const a = 1.5 + step * (k + 0.5), o = oMin + (oMax - oMin) * (r.tables > 1 && oMax - oMin > 2.2 ? (k % 2 ? 0.8 : 0.2) : 0.5);
           if (Math.abs(a - w / 2) < 1.3) continue; // keep the door path clear
-          front.tables.push({ x: ox + f.tx * a + f.nx * o, z: oz + f.tz * a + f.nz * o, a, o, color: UMBRELLA[(r.umbrella + (r.mixUmbrellas ? k : 0)) % UMBRELLA.length] });
+          front.tables.push({ x: ox + f.tx * a + f.nx * o, z: oz + f.tz * a + f.nz * o, a, o, color: r.court && r.court.umbrella !== undefined ? r.court.umbrella : UMBRELLA[(r.umbrella + (r.mixUmbrellas ? k : 0)) % UMBRELLA.length] });
         }
       }
     }
@@ -351,7 +357,7 @@ export function makeRecipe(rng, w, h, gap, sidewalk, kind, name, levels = 0, lid
 const MODERN_BODY = [0xf2f0e6, 0xfbf8f0, 0xf7f1e3]; // the whites and creams of the district's palette
 const MATCH_KEYS = ['body', 'trim', 'accent', 'accent2', 'neon', 'neon2', 'rounded', 'eyebrows', 'portholes', 'glassBlock', 'stripes', 'porch', 'awnings', 'awning',
   // The shape of the real front (world/sbmatch.js "Shape keys").
-  'brow', 'panel', 'ground', 'finBody', 'finEdge', 'finUp', 'finAt', 'finCap', 'crown', 'tint', 'pilasters', 'tower', 'center', 'roundSide', 'roundR', 'ribbon'];
+  'brow', 'panel', 'ground', 'finBody', 'finEdge', 'finUp', 'finAt', 'finCap', 'crown', 'tint', 'pilasters', 'tower', 'center', 'roundSide', 'roundR', 'ribbon', 'court', 'piers', 'tubes'];
 
 // ---- Stroke letters: segments on a 4 by 6 grid (x0, y0, x1, y1 per stroke). ----
 const G = {
@@ -388,6 +394,48 @@ const WARM = [0xffd9a0, 0xffe6b8, 0xffc98a, 0xfff0d0];
 const GLASS_DARK = 0x2c3e50;
 // A tube's glow band: its half width past the tube (m), and its shade at the tube and at the edge.
 const GLOW_W = 0.32, GLOW = 0.7, GLOW_EDGE = 0.04;
+
+const annexStart = (AX, w) => (AX.side === 'right' ? w : -AX.w);
+const annexDepth = (AX) => Math.min(AX.d || 8, 12);
+
+/**
+ * What a matched front's street level makes solid: the store beside the
+ * building and the low wall along the sidewalk, as boxes on the map's axes
+ * [x0, z0, x1, z1, h] for the collision world (the picture and the wall a
+ * car meets must agree).
+ */
+export function frontSolids(fronts) {
+  const out = [];
+  for (const f of fronts || []) {
+    const C = f.recipe && f.recipe.court;
+    if (!C) continue;
+    // A front may stand a little off the map's axes: short pieces keep each box tight.
+    const put = (a0, a1, o0, o1, h) => {
+      const n = Math.max(1, Math.ceil((a1 - a0) / 1.5));
+      for (let k = 0; k < n; k++) piece(a0 + ((a1 - a0) * k) / n, a0 + ((a1 - a0) * (k + 1)) / n, o0, o1, h);
+    };
+    const piece = (a0, a1, o0, o1, h) => {
+      const xa = f.ox + f.tx * a0 + f.nx * o0, za = f.oz + f.tz * a0 + f.nz * o0;
+      const xb = f.ox + f.tx * a1 + f.nx * o1, zb = f.oz + f.tz * a1 + f.nz * o1;
+      const xc = f.ox + f.tx * a0 + f.nx * o1, zc = f.oz + f.tz * a0 + f.nz * o1;
+      const xd = f.ox + f.tx * a1 + f.nx * o0, zd = f.oz + f.tz * a1 + f.nz * o0;
+      out.push([Math.min(xa, xb, xc, xd), Math.min(za, zb, zc, zd), Math.max(xa, xb, xc, xd), Math.max(za, zb, zc, zd), h, f.fp]);
+    };
+    let x0 = 0, x1 = f.w;
+    if (C.annex) {
+      const a0 = annexStart(C.annex, f.w);
+      x0 = Math.min(x0, a0); x1 = Math.max(x1, a0 + C.annex.w);
+      put(a0, a0 + C.annex.w, -annexDepth(C.annex), 0, C.annex.h || 4);
+    }
+    const wo = f.gap - f.sidewalk - 0.35, mid = f.w / 2;
+    if (C.wall && wo > 1.6) {
+      const wh = 0.14 + (C.wall.h || 0.9);
+      if (mid - 1.5 - (x0 + 0.2) >= 1) put(x0 + 0.2, mid - 1.5, wo - 0.28, wo, wh);
+      if (x1 - 0.2 - (mid + 1.5) >= 1) put(mid + 1.5, x1 - 0.2, wo - 0.28, wo, wh);
+    }
+  }
+  return out;
+}
 
 /**
  * Writes the geometry of `front` into sink.body, sink.win and sink.neon
@@ -595,10 +643,30 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       if (R.eyebrows === 'band' && !far) {
         // One eyebrow ledge across the floor, wrapping to the corners.
         const y = y1 + 0.1;
-        for (const [e0, e1] of R.fin ? [[crL * 0.4, finA0], [finA1, w - crR * 0.4]] : [[crL * 0.4, w - crR * 0.4]]) {
+        const wl = R.roundR ? crL : crL * 0.4, wr = R.roundR ? crR : crR * 0.4;
+        for (const [e0, e1] of R.fin ? [[wl, finA0], [finA1, w - wr]] : [[wl, w - wr]]) {
           face(B, e0, e1, y, y + 0.14, 0.7, BR);
           top(B, e0, e1, 0, 0.7, y + 0.14, BR, 1.05);
           under(B, e0, e1, 0, 0.7, y, BR, 0.55);
+          // The ledge follows a rounded corner back to the side wall (a matched front).
+          if (R.roundR && cr > 0) {
+            for (const side of [0, 1]) {
+              if ((side === 0 ? crL : crR) === 0 || (side === 0 ? e0 > crL : e1 < w - crR)) continue;
+              const n = detail === 0 ? 2 : 4, ro = cr + 0.7;
+              for (let k = 0; k < n; k++) {
+                const p0 = (k / n) * Math.PI / 2, p1 = ((k + 1) / n) * Math.PI / 2;
+                const a0 = cr - Math.sin(p0) * ro, o0 = -cr + Math.cos(p0) * ro, a1 = cr - Math.sin(p1) * ro, o1 = -cr + Math.cos(p1) * ro;
+                const i0 = cr - Math.sin(p0) * cr, j0 = -cr + Math.cos(p0) * cr, i1 = cr - Math.sin(p1) * cr, j1 = -cr + Math.cos(p1) * cr;
+                if (side === 0) {
+                  lq(B, a1, o1, y, a0, o0, y, a0, o0, y + 0.14, a1, o1, y + 0.14, BR, 0.9);
+                  lq(B, a1, o1, y + 0.14, a0, o0, y + 0.14, i0, j0, y + 0.14, i1, j1, y + 0.14, BR, 1.05);
+                } else {
+                  lq(B, w - a0, o0, y, w - a1, o1, y, w - a1, o1, y + 0.14, w - a0, o0, y + 0.14, BR, 0.95);
+                  lq(B, w - a0, o0, y + 0.14, w - a1, o1, y + 0.14, w - i1, j1, y + 0.14, w - i0, j0, y + 0.14, BR, 1.05);
+                }
+              }
+            }
+          }
           if (detail > 0) {
             // A second, shallower ledge under it in the accent color (layered eyebrows).
             face(B, e0 + 0.15, e1 - 0.15, y - 0.16, y, 0.4, R.accent);
@@ -622,6 +690,11 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       if (up > 0) {
         box(B, c0, c1, -Math.min(d, 2.5), 0.1, top0 - 0.22, top0 + up, R.center.color);
         if (!far) box(B, c0 - 0.1, c1 + 0.1, 0, 0.2, top0 + up - 0.12, top0 + up + 0.06, R.trim, true);
+        // A stepped top: narrower blocks over the raised bay (1 to 3).
+        for (let k = 1; k <= (R.center.steps || 0); k++) {
+          const hw = ((c1 - c0) / 2) * (1 - k * 0.24), y = top0 + up + (k - 1) * 0.7;
+          box(B, mid - hw, mid + hw, -Math.min(d, 2), 0.1, y, y + 0.7, R.center.color);
+        }
       }
       // Vertical stripes up the middle bay (2 to 4), in the accent color.
       for (let k = 0; k < (far ? 0 : R.center.stripes || 0); k++) {
@@ -692,8 +765,8 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       const lh = Math.min(R.finW * 0.5 * 1.5, avail / (R.blade.length * 1.27));
       text(N, R.blade, finMid, finTop - 0.4, lh, 0.5, R.neon, true);
       if (detail > 0) {
-        stroke(N, finA0 + 0.08, R.gf + 0.5, finA0 + 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
-        stroke(N, finA1 - 0.08, R.gf + 0.5, finA1 - 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
+        if (R.tubes !== false) stroke(N, finA0 + 0.08, R.gf + 0.5, finA0 + 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
+        if (R.tubes !== false) stroke(N, finA1 - 0.08, R.gf + 0.5, finA1 - 0.08, finTop - 0.15, 0.07, 0.5, R.neon2);
       }
     }
   }
@@ -794,8 +867,8 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
     }
     // Tubes: the parapet outlined (top and both edges), the crown steps,
     // the eyebrows, and round the door.
-    tube(N, cr + 0.1, top0 - 0.32, w - cr - 0.1, top0 - 0.32, 0.1, 0.22, R.neon2);
-    if (detail > 0) {
+    if (R.tubes !== false) tube(N, cr + 0.1, top0 - 0.32, w - cr - 0.1, top0 - 0.32, 0.1, 0.22, R.neon2);
+    if (detail > 0 && R.tubes !== false) {
       if (R.style !== 'mediterranean') {
         tube(N, cr + 0.1, R.gf + 0.1, cr + 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
         tube(N, w - cr - 0.1, R.gf + 0.1, w - cr - 0.1, top0 - 0.32, 0.08, 0.22, R.neon2);
@@ -830,6 +903,115 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       } else tube(N, 0.3, R.gf - 0.4, w - 0.3, R.gf - 0.4, 0.06, pd + 0.03, R.neon2);
     }
   }
+  // ---- Tall piers up the face and past the roof line, each with a cap
+  // (world/sbmatch.js `piers`): the vertical fins of a real front. ----
+  if (R.piers) {
+    const PR = R.piers, n = PR.n || 3, pw = PR.w || 0.9, span = w * (PR.span || 0.36), col = PR.color === undefined ? R.body : PR.color;
+    const yTop = top0 + (PR.up || 1.2);
+    for (let k = 0; k < n; k++) {
+      const c = mid + (n > 1 ? (k / (n - 1) - 0.5) * span : 0);
+      box(B, c - pw / 2, c + pw / 2, 0, 0.55, R.gf, yTop, col);
+      if (!far) box(B, c - pw / 2 - 0.12, c + pw / 2 + 0.12, 0, 0.7, yTop, yTop + 0.3, R.trim);
+    }
+  }
+  // ---- A matched front's street level: the low wall along the sidewalk,
+  // the store beside the building, a hedge (world/sbmatch.js `court`). ----
+  if (R.court && !far) {
+    const C = R.court, wo = front.gap - front.sidewalk - 0.35;
+    const AX = C.annex || null;
+    // The store beside the building: one low storey flush with the face,
+    // a glass front, a roof terrace with a rail.
+    let x0 = 0, x1 = w;
+    if (AX) {
+      const a0 = annexStart(AX, w), a1 = a0 + AX.w, ah = AX.h || 4, ad = annexDepth(AX);
+      x0 = Math.min(x0, a0); x1 = Math.max(x1, a1);
+      face(B, a0, a1, 0, ah, 0, AX.color);
+      left(B, a0, -ad, 0, 0, ah, AX.color);
+      right(B, a1, -ad, 0, 0, ah, AX.color);
+      top(B, a0, a1, -ad, 0, ah, mix(AX.color, 0x808080, 0.25), 1.05);
+      face(W, a0 + 0.5, a1 - 0.5, 0.5, ah - 0.9, 0.04, front.kind === 'hotel' ? 0xffe2b0 : 0xf4f6ff);
+      face(B, a0, a1, ah - 0.25, ah + 0.05, 0.12, R.trim);
+      if (detail > 0) {
+        const n = Math.max(2, Math.round(AX.w / 2.6));
+        for (let k = 1; k < n; k++) face(B, a0 + (AX.w * k) / n - 0.05, a0 + (AX.w * k) / n + 0.05, 0.5, ah - 0.9, 0.06, R.trim);
+        if (AX.terrace !== false) {
+          face(B, a0 + 0.1, a1 - 0.1, ah + 0.9, ah + 0.98, -0.1, R.trim);
+          for (let k = 0; k <= n; k++) face(B, a0 + 0.1 + ((AX.w - 0.2) * k) / n - 0.04, a0 + 0.1 + ((AX.w - 0.2) * k) / n + 0.04, ah, ah + 0.98, -0.09, R.trim);
+        }
+      }
+    }
+    // Wide steps up to the door, a slab narrower than the last each time.
+    if (C.steps && detail > 0) {
+      const n = Math.min(4, C.steps), so = R.porch ? R.porchD : 0.3;
+      for (let k = 0; k < n; k++) box(B, mid - 1.6 - k * 0.2, mid + 1.6 + k * 0.2, so, so + 0.34 * (k + 1), 0.14, 0.14 + 0.13 * (n - k), C.stepColor === undefined ? 0xd9d4c8 : C.stepColor);
+    }
+    // One long canopy over the forecourt on thin posts.
+    if (C.canopy) {
+      const K = C.canopy, ky = K.h || 3.2, kd = Math.min(K.d || 4, Math.max(1.5, wo - 0.2));
+      box(B, 0.3, w - 0.3, 0.05, kd, ky, ky + 0.16, K.color, true, K.color);
+      face(B, 0.3, w - 0.3, ky - 0.4, ky, kd, K.color, 0.9);
+      if (detail > 0) {
+        const n = Math.max(2, Math.round(w / 5));
+        for (let k = 0; k <= n; k++) { const c = 0.4 + ((w - 0.8) * k) / n; if (Math.abs(c - mid) > 0.8) face(B, c - 0.05, c + 0.05, 0.14, ky, kd - 0.1, 0x55585c); }
+      }
+    }
+    if (C.wall && wo > 1.6) {
+      const WL = C.wall, wh = WL.h || 0.9, col = WL.color === undefined ? R.trim : WL.color, th = 0.28;
+      const style = WL.style || 'plain';
+      // The wall along the sidewalk edge, open at the door path.
+      const yb = 0.14, yt = yb + wh;
+      for (const [e0, e1] of [[x0 + 0.2, mid - 1.5], [mid + 1.5, x1 - 0.2]]) {
+        if (e1 - e0 < 1) continue;
+        if (style === 'plain') box(B, e0, e1, wo - th, wo, yb, yt, col);
+        else if (style === 'rail' || style === 'lattice') {
+          // Posts and rails: a pipe or timber rail, or (lattice) a tall garden fence.
+          const rails = style === 'lattice' ? 4 : 2, sp = style === 'lattice' ? 0.9 : 1.7;
+          box(B, e0, e1, wo - 0.1, wo, yt - 0.09, yt, col);
+          if (detail > 0) {
+            for (let k = 1; k < rails; k++) face(B, e0, e1, yb + (wh * k) / rails - 0.04, yb + (wh * k) / rails + 0.04, wo - 0.02, col);
+            const n = Math.max(1, Math.round((e1 - e0) / sp));
+            for (let k = 0; k <= n; k++) { const c = e0 + ((e1 - e0) * k) / n; face(B, c - 0.06, c + 0.06, yb, yt, wo, col); }
+          }
+        } else {
+          // A base under a coping, piers between: a concrete fence of openings
+          // (pierced: narrow slots; arches: wide bays with haunches).
+          const base = Math.min(0.38, wh * 0.35), sp = style === 'pierced' ? 0.8 : 2.2, pw = style === 'pierced' ? 0.24 : 0.2;
+          box(B, e0, e1, wo - th, wo, yb, yb + base, col);
+          box(B, e0, e1, wo - th - 0.04, wo + 0.04, yt - 0.14, yt, col);
+          if (detail > 0) {
+            const n = Math.max(1, Math.min(9, Math.round((e1 - e0) / sp)));
+            for (let k = 0; k <= n; k++) {
+              const c = e0 + ((e1 - e0) * k) / n;
+              face(B, Math.max(e0, c - pw), Math.min(e1, c + pw), yb + base, yt - 0.14, wo, col);
+              if (style === 'arches' && k < n) {
+                const c1 = e0 + ((e1 - e0) * (k + 1)) / n, hh = Math.min(0.3, wh * 0.3), hw = Math.min(0.5, (c1 - c) * 0.25);
+                ltri(B, c + pw, wo, yt - 0.14 - hh, c + pw + hw, wo, yt - 0.14, c + pw, wo, yt - 0.14, col);
+                ltri(B, c1 - pw - hw, wo, yt - 0.14, c1 - pw, wo, yt - 0.14 - hh, c1 - pw, wo, yt - 0.14, col);
+              }
+            }
+          }
+        }
+        // End piers with a ball on top (a balustrade's urns).
+        if (WL.urns && detail > 0) {
+          const c = e1 < mid ? e1 - 0.25 : e0 + 0.25; // the pier beside the door path
+          face(B, c - 0.25, c + 0.25, yb, yt + 0.12, wo + 0.06, col);
+          box(B, c - 0.16, c + 0.16, wo - th * 0.5 - 0.16, wo - th * 0.5 + 0.16, yt + 0.12, yt + 0.5, WL.urn === undefined ? col : WL.urn);
+        }
+      }
+      // A round opening standing on the wall (a ring gate beside the door).
+      if (WL.ring && detail > 0) {
+        const rc = Math.max(x0 + 2, Math.min(x1 - 2, x0 + (x1 - x0) * WL.ring)), r1 = WL.ringR || 1.3, r0 = r1 * 0.68, cy = 0.14 + r1;
+        const n = 10;
+        for (let i = 0; i < n; i++) {
+          const p0 = (i / n) * 2 * Math.PI, p1 = ((i + 1) / n) * 2 * Math.PI;
+          lq(B, rc + Math.cos(p0) * r0, wo, cy + Math.sin(p0) * r0, rc + Math.cos(p0) * r1, wo, cy + Math.sin(p0) * r1, rc + Math.cos(p1) * r1, wo, cy + Math.sin(p1) * r1, rc + Math.cos(p1) * r0, wo, cy + Math.sin(p1) * r0, col);
+          lq(B, rc + Math.cos(p0) * r1, wo, cy + Math.sin(p0) * r1, rc + Math.cos(p0) * r1, wo - th, cy + Math.sin(p0) * r1, rc + Math.cos(p1) * r1, wo - th, cy + Math.sin(p1) * r1, rc + Math.cos(p1) * r1, wo, cy + Math.sin(p1) * r1, col, 0.85);
+        }
+      }
+      // A clipped hedge behind the wall.
+      if (C.hedge) for (const [e0, e1] of [[x0 + 0.4, mid - 1.7], [mid + 1.7, x1 - 0.4]]) if (e1 - e0 > 1) box(B, e0, e1, wo - th - 0.75, wo - th - 0.05, 0.14, 0.14 + Math.min(1.1, wh + 0.2), 0x3f7a3a, false, 0x4a8a44);
+    }
+  }
   // ---- Cafe tables, chairs and umbrellas. ----
   if (!far) {
     const GY = 0.16;
@@ -837,7 +1019,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
       const { a, o } = t;
       // Table: a square top; one post carries the table and the umbrella.
       box(B, a - 0.42, a + 0.42, o - 0.42, o + 0.42, GY + 0.7, GY + 0.76, 0xe8e2d4, false, 0xf4efe2);
-      const uy = GY + 2.15, ur = 1.25, peak = GY + 2.6;
+      const big = R.court && R.court.bigUmbrellas, uy = GY + (big ? 2.4 : 2.15), ur = big ? 1.9 : 1.25, peak = uy + (big ? 0.75 : 0.45);
       lq(B, a - 0.04, o, GY, a + 0.04, o, GY, a + 0.04, o, uy, a - 0.04, o, uy, 0x55585c);
       lq(B, a, o - 0.04, GY, a, o + 0.04, GY, a, o + 0.04, uy, a, o - 0.04, uy, 0x55585c, 0.85);
       // Umbrella: a low four-sided canopy with a scalloped valance.
@@ -867,7 +1049,7 @@ export function emitFront(front, sink, detail = 1, opts = {}) {
  */
 export function emitOutline(front, b) {
   const { ox, oz, tx, tz, nx, nz, w, h, recipe: R } = front;
-  if (!R) return;
+  if (!R || R.tubes === false) return;
   const top0 = h + R.parapet, y0 = R.style === 'mediterranean' ? top0 - 0.7 : R.gf, th = 0.2, o = 0.24, y1 = top0 - 0.3;
   const P = (a, y, i) => { _op[i * 3] = ox + tx * a + nx * o; _op[i * 3 + 1] = y; _op[i * 3 + 2] = oz + tz * a + nz * o; };
   const q = (a0, ya, a1, yb, color) => {
