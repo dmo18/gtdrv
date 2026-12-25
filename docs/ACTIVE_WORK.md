@@ -256,8 +256,9 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 - Needs: a visual baseline proposal for the scenes that show South Beach buildings (D's review), D's eye on the
   Ocean Drive likeness (the comparison sheets).
 - 2026-12-25: every Miami Beach house drawn from the laser scan (`docs/REAL_BUILDINGS.md` "The laser scan"); owns
-  `src/world/homes.js`, `homes.gen.js`, `src/render/homemesh.js`, `test/homes.test.js`. Next by the same method: other
-  low buildings, the scan's trees and hedges, then the mainland.
+  `src/world/homes.js`, `homes.gen.js`, `src/render/homemesh.js`, `test/homes.test.js`. Then (same branch, after PR 391)
+  every other wrong building and the mainland: `lidar_shapes.py`, `src/world/lidarshapes*.gen.js`, `homes-main.gen.js`;
+  GitHub's `Real buildings` run measures the whole map. Next: the scan's trees and hedges.
 - Older next steps: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
   county's 2021 lidar for newer buildings and finer steps. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)

@@ -120,7 +120,7 @@ color photo (`docs/REAL_BUILDINGS_PHOTOS.md`), no names, shape and height stay t
 | 4 | `apply-shapes.mjs` | `shapes.ndjson` | roof digit of `r` in `miami.json`, `src/world/sbsteps.gen.js` |
 | 5 | `scripts/split-map.mjs` | `miami.json` | the region files |
 | 6 | `report.mjs` | the map files, the reports | `build/real-buildings/summary.md` |
-| 7 | `lidar_fetch.py --grid --beach`, `home-ids.mjs`, `lidar_homes.py --apply`, `home-trim.mjs`, `lidar_homes.py` | the public laser scan, the house outlines | `src/world/homes.gen.js` ("The laser scan") |
+| 7 | `lidar_fetch.py --grid`, `home-ids.mjs`, `lidar_homes.py --apply`, `home-trim.mjs`, `lidar_homes.py`, `lidar_shapes.py` | the public laser scan, the building outlines | `src/world/homes*.gen.js`, `src/world/lidarshapes*.gen.js` ("The laser scan") |
 | 8 | `shots.mjs` | the built game | review pictures from 15 fixed spots |
 
 Order matters: step 2 rewrites `r`, step 4 adds the roof to it. `build/` is
@@ -268,14 +268,15 @@ doing this for free. We're going to need an entire map that's accurate." Hand ma
 does: a script measures every house, no person or model looks at any of them.
 
 **Source.** USGS 3DEP lidar survey `FL_MiamiDade_D23` (flown 2024, published 2025, public domain, no key, no fee): about 8
-points a square meter over the entire game map, 41 tiles, 4.5 GB. Only 0.5 m height grids are kept (cached, never shipped).
+points a square meter over the entire game map, 43 tiles, about 5 GB. Only 0.5 m height grids are kept (cached, never shipped).
 
 **Why the houses were wrong.** A house was drawn by the apartment recipe from square boxes cut out of its outline: a turned
 house was a staircase of boxes, its ground floor a blank service wall, with no door, garage, driveway or true roof.
 
 **Method.**
 
-1. `lidar_fetch.py --grid --beach` downloads a tile, grids it and deletes it. `--beach` is Miami Beach; without it, the map.
+1. `lidar_fetch.py --grid` downloads a tile, grids it and deletes it. `--beach` takes Miami Beach alone; `--part 2/3` a third
+   of the tiles (GitHub runs the three side by side and keeps the grids).
 2. `home-ids.mjs` lists the outlines `isHome` (`src/world/homes.js`) calls a house: a house by its record, or a small low
    building recorded as flats or not at all.
 3. `lidar_homes.py` turns each outline to its main angle and splits it into up to 5 wings, each with the flat, hipped or
@@ -298,5 +299,17 @@ house was a staircase of boxes, its ground floor a blank service wall, with no d
 doors and which side the garage is on are in no free data: they follow the record's year, the nearest street and the
 aerial roof color. 201 of the 4,630 outlines had no usable fit and keep their boxes, drawn by the same recipe.
 
-**Next.** The same fit for every other low building, the scan's own trees and hedges, then the rest of the map (`HOME_WEST`
-moves west; the records join does not reach the mainland, so its houses would come from shape alone).
+**The bigger buildings.** `lidar_shapes.py home-ids.json` holds every building that is not a house against the scan and
+gives a new base height and up to 6 boxes of a taller step to the ones the map has wrong (the mean height error must drop
+by 1 m and by a third). A shape keeps to the height a twelfth of its ground reaches, so a tower on a wide base is never
+flattened. Bare ground is torn down (`LIDAR_GONE`); mostly bare ground with a piece standing is a building site and keeps
+the map's building. The map's own parts, landmarks and hand-matched fronts are never touched. The rows are applied while
+the city is built (`src/world/miami.js`), so the map JSON does not change and a rerun starts from the same data. Steps that
+boxes cannot draw (a slanted slab) keep the outline at the map's height. The new heights move the building, lot and lot
+grid fingerprints of `test/regions.test.js` on purpose.
+
+**The mainland** (x under 1400) is a development map only. Its fits are in `homes-main.gen.js` and
+`lidarshapes-main.gen.js`, loaded by `src/world/maps.js` for a mainland map alone, so the launch map never downloads them.
+The records join does not reach it: its houses come from shape alone (a small low building the fit agrees with).
+
+**Next.** The scan's own trees and hedges; turned footprints for the larger low buildings.
