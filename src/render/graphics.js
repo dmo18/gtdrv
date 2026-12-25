@@ -988,7 +988,9 @@ export function createGraphics(game) {
     // shadow map and draw ranges.
     shedApplied = res ? res.shed : 0;
     // After a lost WebGL context the rest of the session draws at Low.
-    const q = shedApplied > 0 || safeLow ? Math.min(q0, 0.75) : q0;
+    // (High sheds its first step to the Normal tier, 0.58.86: on the owner's
+    // phone High could not hold 60 and the only step down was Low's look.)
+    const q = safeLow || shedApplied >= 2 || (shedApplied === 1 && q0 <= 1) ? Math.min(q0, 0.75) : shedApplied === 1 ? 1 : q0;
     const tier = q < 1 ? 0 : q > 1 ? 2 : 1;
     const d = tier === 2;
     if (d !== deep) {
@@ -1385,7 +1387,7 @@ export function createGraphics(game) {
       if (tc && tc.state === 'title') playT = 0;
       else if (playT < START_GRACE_S) playT += dt > 0 && dt < 0.25 ? dt : 0;
       const judged = playT >= START_GRACE_S || !tc;
-      if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork) !== resApplied || pressureChanged) && game.resize) {
+      if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
       }
@@ -1487,7 +1489,9 @@ export function createGraphics(game) {
       if (heldRatio > 0) return Math.max(res.scale, Math.min(max, heldRatio)); // the replay's sharper picture
       // At sustained maximum pressure draw one pixel per CSS pixel.
       // Preserve the controller's normal floor for recovery and replay.
-      if (sys.adaptive && shedApplied >= 2) return Math.min(1, res.scale);
+      // (Not when the controller found the pixels were not the cause: a
+      // softer picture would buy nothing, adaptres.js noGain.)
+      if (sys.adaptive && shedApplied >= 2 && !(res.noGain > 0)) return Math.min(1, res.scale);
       return sys.adaptive ? res.scale : max;
     },
     // The replay holds a pixel ratio while it plays (0 lets go); the
