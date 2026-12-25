@@ -84,8 +84,11 @@ wrong): open street level photos exist. KartaView (kartaview.org, CC BY-SA 4.0, 
 westbound drive along 41st Street. Its frames show Shaare Ezra (945) as a low flat two storey front in the
 attached row (slanted concrete fins, a stone name band, one strip of mirror glass, a blank parapet), the black
 awning and mint green wall next door, and the nose-in parking court between 945 and the Giller Building's
-white side wall. The landmark recipe `shaare-ezra` (`world/landmarkshapes.js`) is rebuilt from them; the
-earlier recipe (a cream temple front with arched windows and a star) was invented and is gone. The federal
+white side wall. The landmark recipes `shaare-ezra` (the building, its parking lot with parked cars, that
+side wall) and `w41-stores` (the three stores east of it: fp 18755, 21346, 21345) in
+`world/landmarkshapes.js` are built from them, with the royal palms and lantern posts of the sidewalk; the
+earlier recipe (a cream temple front with arched windows and a star) was invented and is gone. The stores'
+signs are not copied: one generic sign (NAIL BAR) stands where the photo shows a nail bar. The federal
 aerial picture (USGS NAIP, public domain) checks footprints and parking from above. Coverage is thin: one
 drive on 41st Street, none found on the side streets. 960 West 41st Street: the Census Bureau's public
 geocoder puts it across the street from 945, on the south side, between two adjacent buildings (a three
