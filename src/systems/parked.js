@@ -1017,6 +1017,7 @@ export function createParkedCars(game) {
       const v = createVehicle(game.rng.pick(kinds), s.x, s.z, s.heading, game.rng);
       v.parked = true;
       v.asleep = true;
+      v.streetCar = true; // a premium model stays shut until it is owned (core/carlock.js)
       s.vehicle = v;
       live.push(s);
       game.addVehicle(v);

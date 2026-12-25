@@ -40,6 +40,18 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
   far behind out of sight. Tests: `test/shove-static.test.js`. Not changed: car on car damage shares.
 - Checked: lint, unit tests, smoke. Not seen by anyone on a phone. No version change.
 
+## Premium street cars locked until owned (thread "Stop free theft of premium cars", 2026-12-25 04:15 UTC)
+- Branch `claude/project-thread-nqcr3y`. New `src/core/carlock.js`, `test/carlock.test.js`; small edits in
+  `src/game.js` (`tryEnterVehicle`, `game.carLocked`, the ENTER prompt), `src/systems/parked.js` and
+  `src/systems/traffic.js` (one `streetCar` tag per spawn), `src/systems/events.js` (a daily's premium car is lent).
+- Checked: lint, test:ci (2,830 pass), smoke, a phone-size run (Kestrel shut, sedan opens, owned Kestrel opens).
+- D 2026-12-25 03:54 UTC: "Absolutely add them for sale": Vesper GT (30,000), Outlaw 728 (26,300) and Harbor
+  Patrol (20,000) left `UNLISTED` in `src/core/wallet.js` and are sold at Coral Motors at their existing prices
+  (showroom-shots on the three: 0 failed). Solstice RS stays unlisted. The line (80 minutes of play) is the
+  coordinator's pick, D may change it. Not changed: mission cars (the hot car encounter, valet job).
+- A rammed drawn car made real by PR 375 (`v.shoved`) is covered by the lock; the two PRs ship in either order.
+- For the crashes thread: the lock is only a refusal at ENTER; a locked car's physics are untouched.
+
 ## Resume after Android remakes the screen (thread "Resume game after Android screen restart", 2026-12-23 19:00 UTC)
 - Branch `claude/project-thread-iawc9r`, D said yes 2026-12-23 18:21 UTC. New `src/core/resumenote.js`,
   `AppLifePlugin.java`; edits in `src/main.js` (start-up only), `MainActivity.java`, the manifest's

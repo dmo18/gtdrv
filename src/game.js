@@ -10,7 +10,9 @@ import { buildRealCity } from './render/realcity.js';
 import { createTextures } from './render/textures.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
-import { STARTER_SPEC } from './core/wallet.js';
+import { STARTER_SPEC, carKey } from './core/wallet.js';
+import { streetLocked, lockPrompt, lockHow } from './core/carlock.js';
+import { storyGift } from './core/story.js';
 import { respawnPlacement } from './core/health.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from './core/spawnclear.js';
 import { findRespawnSpot, respawnHeading } from './core/respawn.js';
@@ -111,7 +113,7 @@ import { stepTank, collideTank } from './entities/tank.js';
 import { createTankMesh, updateTankMesh } from './render/tankmesh.js';
 import { createArmor } from './systems/armor.js';
 import { eyeBody, createPersonMesh, updatePersonMesh, dressPerson } from './render/personmesh.js';
-import { outfitLook } from './core/shopstock.js';
+import { outfitLook, CAR_IDS } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
 import { createSeatDriver } from './render/seatdriver.js';
 import { createOccupants } from './render/occupants.js';
@@ -563,7 +565,17 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.findRescueSpot = findRescueSpot;
   // ENTER on a craft: empty ones are entered at once, occupied ones are
   // carjacked (systems/carjack.js runs the sequence and enters at the end).
+  // A premium car the street put there stays shut until the player owns the
+  // model (core/carlock.js): the prompt strip says so, a tap says how it is had.
+  // (A daily's lent car opens again while its run is on: stepping out by mistake never ends the run.)
+  game.carLocked = (v) => streetLocked(v, game.progress ? game.progress.wallet : null) && !(v.eventCar && game.streetEvents && game.streetEvents.active);
   game.tryEnterVehicle = (v) => {
+    if (game.carLocked(v)) {
+      const key = carKey(v.spec.id);
+      const o = game.wallet && game.wallet.offer ? game.wallet.offer(key) : null;
+      hud.toast(lockHow(v.spec.id, { onSale: CAR_IDS.includes(v.spec.id), gift: storyGift(key), earn: o && o.lock ? o.lock : '' }), 4, 'hint');
+      return false;
+    }
     if (v.driver && v.driver !== 'player' && game.carjack) return game.carjack.start(v);
     game.enterVehicle(v);
     return true;
@@ -1426,7 +1438,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       const want = (game.interiors && game.interiors.prompt) || (game.hiddenSpots && game.hiddenSpots.prompt) || p.near; // SB:D2 a door's or a counter's line, a hidden spot's door, else the craft in reach
       if (want !== promptFor) {
         promptFor = want;
-        hud.setPrompt(typeof want === 'string' ? want : want ? `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}` : null);
+        hud.setPrompt(typeof want === 'string' ? want : want ? (game.carLocked(want) ? lockPrompt(want.spec.label) : `Tap ENTER: ${want.driver && want.driver !== 'player' ? 'take ' : ''}${want.spec.label}`) : null);
       }
     }
     const camCol = (game.interiors && game.interiors.world && game.interiors.world.collision) || collision; // SB:D2 inside a room its walls hold the camera
