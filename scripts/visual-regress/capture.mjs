@@ -100,7 +100,7 @@ async function captureTier(browser, base, tier, failures) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message || e).slice(0, 200)));
   // The tier comes from the saved setting (no first-run quality probe).
-  await page.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })), TIERS[tier]);
+  await page.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } })), TIERS[tier]);
   // The world stands still from the moment the game exists until hold():
   // the steps a runner managed while it loaded (more on a fast one) moved the
   // traffic, and the same build's pictures differed by a car (PR 279

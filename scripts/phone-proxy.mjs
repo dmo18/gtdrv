@@ -26,7 +26,7 @@ const server = await serve(0, dir);
 const browser = await chromium.launch({ args: LAUNCH_ARGS });
 try {
   const ctx = await browser.newContext({ viewport: { width: 915, height: 412 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
-  await ctx.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } })), quality);
+  await ctx.addInitScript((q) => localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } })), quality);
   const page = await ctx.newPage();
   await page.goto(`http://127.0.0.1:${server.address().port}/?autostart`);
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 120000 });

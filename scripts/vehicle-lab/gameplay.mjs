@@ -62,7 +62,7 @@ async function open(quality) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
   await page.addInitScript((q) => {
-    localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true } }));
+    localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } }));
   }, quality);
   await page.goto(`http://127.0.0.1:${port}/?autostart`);
   await page.waitForFunction(() => window.__lab && window.__lab.ready(), null, { timeout: 120000 });

@@ -93,14 +93,45 @@ export const DEFAULTS = {
   shyWaitMax: 160,
   cpuShedAt: 2.4,
   cpuShedAfter: 3,
+  // A device that crawls (0.58.87, the Android 15 emulator on the High
+  // start: 4 pictures a second at ratio 2.5, and nothing was shed): after
+  // crawlRun drawn frames in a row of crawlAt seconds or more, every step
+  // of detail goes at once and the ratio goes to its floor. Steps of 3 s
+  // each would keep such a phone unplayable for its first half minute.
+  // The detail comes back by the CPU shed's rules, the ratio by the probes.
+  crawlAt: 0.2,
+  crawlRun: 6,
   cpuCalmAt: 1.3,
   cpuCalm: 30,
   cpuCalmMax: 240,
+  // Steps down that bought nothing (0.58.85, the owner's High tier report:
+  // 42 fps with 15 ms of JavaScript a frame; the ratio went from 2.25 to
+  // 1.45 in three minutes, a blurrier picture at the same frame rate, and
+  // no detail was shed because the frames were far under cpuShedAt). When
+  // a run of steps down has taken noGainDrop off the ratio and the real
+  // frame time is still at least noGainKeep of what it was, while the
+  // frame's JavaScript (steps and draw calls) averages budget * noGainJs
+  // or more and at least cpuShare of the frame (less is mostly a GPU
+  // wait), the pixels were not the cause: the ratio goes back to where
+  // the run began, one step of detail goes instead (the CPU shed's step,
+  // given back by its rules), and the ratio is not stepped down again for
+  // noGainHold seconds (doubling to noGainHoldMax each further time).
+  // If the frames stay over budget on a loaded main thread for noGainMore
+  // seconds of that hold, the next step of detail goes too. The second
+  // time either happens in a session, what is shed stays for the session.
+  noGainDrop: 0.3,
+  noGainKeep: 0.92,
+  noGainJs: 0.6,
+  noGainHold: 120,
+  noGainRun: 40, // seconds without a step down that end a run
+  noGainMore: 10, // seconds still over budget in the hold before the next step of detail goes
+  noGainHoldMax: 600,
 };
 
 export function createAdaptiveRes(opts = {}) {
   const o = { ...DEFAULTS, ...opts };
   const st = {
+    crawl: 0, crawls: 0,
     scale: 0, avg: o.budget, sinceChange: 0, sinceUp: 1e9, sinceDrop: 0,
     wait: o.firstWait > 0 ? o.firstWait : o.upWait, samples: 0, changes: 0, shed: 0, overFloor: 0, calmFloor: 0,
     sinceScale: 1e9, held: 0, good: 0, cpuFrames: 0,
@@ -115,6 +146,10 @@ export function createAdaptiveRes(opts = {}) {
     // Resize hitches seen (hitchAt), resize-shy since the first, and the
     // caller's hold on steps up (holdUp: fast driving, where a hitch hurts).
     hitches: 0, shy: false, holdUp: false,
+    // Steps down that bought nothing (noGainDrop): where the run of steps
+    // down began and the real frame time then, the frame's JavaScript
+    // averaged, the hold on further steps down, and how often it happened.
+    runFrom: 0, runReal: 0, runGood: 0, js: 0, overHold: 0, downHold: 0, downHoldFor: o.noGainHold, noGain: 0,
   };
   const q = (x) => Math.round(x * 20) / 20; // keep to steps of 0.05
   const clampS = (x) => Math.min(o.max, Math.max(Math.min(o.min, o.max), x));
@@ -160,7 +195,7 @@ export function createAdaptiveRes(opts = {}) {
       st.cpuOver = 0;
       st.cpuUnder = st.real < o.budget * o.cpuCalmAt ? st.cpuUnder + dt : 0;
       if (st.cpuShed && st.cpuUnder >= st.cpuWait) {
-        st.cpuShed = 0;
+        st.cpuShed--;
         if (st.shed > 0) st.shed--;
         st.cpuUnder = 0;
         st.sinceCpuBack = 0;
@@ -198,17 +233,45 @@ export function createAdaptiveRes(opts = {}) {
     },
     // Frames counted as the main thread's (late, with work over budget * cpuAt).
     get cpuFrames() { return st.cpuFrames; },
-    // Detail shed because the main thread stayed far behind (0 or 1).
+    // Steps of detail shed because the main thread, not the pixels, was behind (0 to shedMax).
     get cpuShed() { return st.cpuShed; },
     // How many times that happened.
     get cpuShedCount() { return st.cpuShedN; },
+    // Times a run of steps down was undone because it bought nothing.
+    get noGain() { return st.noGain; },
+    // Times a crawling device had everything shed at once (crawlAt).
+    get crawls() { return st.crawls; },
     // One drawn frame of `dt` seconds; `work` (optional, seconds): the
     // frame's own JavaScript time up to issuing its draw (the steps and
     // the systems' updates, never the draw calls, where a GPU-bound phone
-    // waits). Returns the scale to use.
-    update(dt, work) {
+    // waits). `draw` (optional, seconds): the JavaScript time of the draw
+    // calls themselves, used only for the no-gain rule (noGainJs).
+    // Returns the scale to use.
+    update(dt, work, draw) {
       // Pauses, hidden tabs and loading stalls tell nothing about load.
       if (!(dt > 0) || dt > 0.25) return st.scale;
+      // A crawl (crawlAt): everything goes at once.
+      if (dt >= o.crawlAt) {
+        if (++st.crawl >= o.crawlRun) {
+          st.crawl = 0;
+          const floor = clampS(o.min);
+          if (st.shed < o.shedMax || st.scale > floor) {
+            st.crawls++;
+            st.cpuShed += o.shedMax - st.shed;
+            if (st.shed < o.shedMax) st.cpuShedN++;
+            st.shed = o.shedMax;
+            st.cpuOver = 0;
+            st.cpuUnder = 0;
+            st.good = 0;
+            st.runFrom = 0;
+            st.changes++;
+            set(floor);
+            return st.scale;
+          }
+        }
+      } else st.crawl = 0;
+      if (work >= 0) st.js += ((work + (draw > 0 ? draw : 0)) - st.js) * o.smooth;
+      if (st.downHold > 0) st.downHold -= dt;
       // The GPU's hitch after a resize: not load (see hitchAt).
       if (st.sinceScale < o.hitchWindow && dt >= o.hitchAt && !(work >= dt * o.cpuShare) && st.samples >= 12 && st.avg <= o.budget * o.hitchCalm) {
         st.hitches++;
@@ -282,7 +345,54 @@ export function createAdaptiveRes(opts = {}) {
         if (st.shed > 0) return st.scale;
       }
       if (st.sinceScale < o.minGap) return st.scale;
+      if (!(st.avg > o.budget * o.downAt)) st.overHold = 0;
       if (st.avg > o.budget * o.downAt && st.scale > floor) {
+        if (st.downHold > 0) {
+          // Held after a no-gain verdict and still short of the budget on
+          // a loaded main thread: the next step of detail, the ratio stays.
+          const mine = st.js >= o.budget * o.noGainJs && st.js >= st.real * o.cpuShare;
+          st.overHold = mine ? st.overHold + dt : 0;
+          if (st.overHold >= o.noGainMore && st.shed < o.shedMax) {
+            st.overHold = 0;
+            st.noGain++;
+            st.cpuShed++;
+            st.cpuShedN++;
+            st.shed++;
+            st.cpuUnder = 0;
+            st.cpuWait = Infinity;
+            st.sinceChange = 0;
+            st.avg = o.budget;
+            st.samples = 0;
+            st.changes++;
+          }
+          return st.scale;
+        }
+        // (A run ends when the ratio has held for a while: what follows is a new one.)
+        if (st.sinceDrop > o.noGainRun) st.runFrom = 0;
+        // The steps down so far bought nothing and the main thread is
+        // loaded: back to where the run began, a step of detail instead.
+        if (st.runFrom > 0 && st.scale <= st.runFrom - o.noGainDrop + 1e-9 && st.real >= st.runReal * o.noGainKeep && st.js >= o.budget * o.noGainJs && st.js >= st.real * o.cpuShare) {
+          const back = st.runFrom;
+          st.runFrom = 0;
+          st.noGain++;
+          st.downHold = st.downHoldFor;
+          st.downHoldFor = Math.min(o.noGainHoldMax, st.downHoldFor * 2);
+          if (st.cpuShed === 0 && st.shed < o.shedMax) {
+            st.cpuShed = 1;
+            st.cpuShedN++;
+            st.shed++;
+            st.cpuUnder = 0;
+            st.changes++;
+          }
+          // Detail comes back no sooner than the ratio may move again; the
+          // second time it stays for the session.
+          st.cpuWait = st.noGain >= 2 ? Infinity : Math.max(st.cpuWait, st.downHold);
+          set(back);
+          // The levels in between were left for nothing: not a worse known good.
+          if (st.runGood > st.good) st.good = st.runGood;
+          return st.scale;
+        }
+        if (st.runFrom === 0) { st.runFrom = st.scale; st.runReal = st.real; st.runGood = st.good; }
         const far = st.avg > o.budget * 1.5;
         if (st.sinceUp < o.minGap + o.probeFail) {
           st.wait = Math.min(o.upWaitMax, st.wait * 2);
@@ -302,9 +412,9 @@ export function createAdaptiveRes(opts = {}) {
         // Steps up wait (holdUp): only a needed step down resizes now.
       } else if (st.avg < o.budget * o.roomAt && st.sinceChange >= o.settle * 2 && st.scale < o.max) {
         // Clear headroom (frames well under budget): climb faster.
-        if (set(up(o.stepDown))) st.sinceUp = 0;
+        if (set(up(o.stepDown))) { st.sinceUp = 0; st.runFrom = 0; }
       } else if (st.avg < o.budget * o.upAt && st.sinceChange >= st.wait && st.scale < o.max) {
-        if (set(up(o.stepUp))) st.sinceUp = 0;
+        if (set(up(o.stepUp))) { st.sinceUp = 0; st.runFrom = 0; }
       }
       return st.scale;
     },
