@@ -51,12 +51,17 @@ test('a tile filled and packed from a second copy of the map is the tile the pag
   };
   const b = quiet(() => buildRealCity(cityB, createCollisionWorld(), { textures, tileFetch })).userData.stream;
   const spawn = cityA.spawn;
-  // A drive north: each stream builds what it wants with a frame's budget.
+  // A drive north: each stream builds what it wants with a frame's budget,
+  // one stream after the other and on a counted clock. (Never two maps'
+  // builds between each other's slices, which the game never does, a map
+  // to a page or a worker: the page's tile 216 then read 618 or 1086
+  // asphalt triangles for 600 on a slow runner, one run in two; and the
+  // budget must not follow the runner's speed.)
   let builtBoth = 0;
-  for (let i = 0; i < 400; i++) {
-    const cam = camAt(spawn.x, spawn.z - i * 2);
-    a.update(cam, 3);
-    b.update(cam, 3);
+  for (const s of [a, b]) {
+    let work = 0;
+    s.setWorkClock(() => (work += 0.01));
+    for (let i = 0; i < 400; i++) s.update(camAt(spawn.x, spawn.z - i * 2), 3);
   }
   assert.ok(asked > 3, `the stand-in was asked (${asked})`);
   assert.ok(b.stats.workerUsed > 3, `and its tiles were used (${b.stats.workerUsed})`);
