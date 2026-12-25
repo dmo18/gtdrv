@@ -278,21 +278,11 @@ export function faceFrame(ax, az, bx, bz, cx, cz) {
 // A ground point [x, z] at height y, as [x, y, z].
 const up = (q, y) => [q[0], y, q[1]];
 
-// Street furniture of West 41st Street: a black lantern post, and a royal
-// palm (gray trunk, green crown shaft, six fronds; `turn` turns the crown).
+// Street furniture of West 41st Street: a black lantern post.
 function lantern(K, x, z) {
   K.cyl(x, z, 0, 4.3, 0.1, 0.07, 4, 0x1b1d1c, { solid: false, far: false, cap: false });
   K.cyl(x, z, 4.3, 4.95, 0.2, 0.13, 4, 0xf3e9c0, { solid: false, far: false });
 }
-function royalPalm(K, px, pz, turn) {
-  const h = 9.5 + (Math.abs(Math.round(turn * 7)) % 3) * 0.5;
-  K.cyl(px, pz, 0, h + 1.5, 0.3, 0.17, 5, 0xb9b3a7, { solid: false, cap: false, mass: false, far: false });
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * TAU + turn, ca = Math.cos(a), sa = Math.sin(a), wx = -sa * 0.6, wz = ca * 0.6;
-    K.face([[px + wx, h + 1.5, pz + wz], [px - wx, h + 1.5, pz - wz], [px + ca * 3.4 - wx, h + 0.7, pz + sa * 3.4 - wz], [px + ca * 3.4 + wx, h + 0.7, pz + sa * 3.4 + wz]], k % 2 ? 0x3f8a3c : 0x357a35, { two: true, far: false });
-  }
-}
-
 const WHITE = 0xf1efe9, STONE = 0xd8cbb4, ROOF = 0xb9bbbd, CONCRETE = 0xbdb8ae;
 
 // A wavy band over a path (the Brickell climate ribbon), on thin posts
@@ -599,10 +589,9 @@ export const LANDMARK_SHAPES = [
       // The panel joints of the parapet.
       for (let k = 1; k < 5; k++) { const s = (A * k) / 5; quad(s - 0.03, s + 0.03, 5.75, 7.95, 0xaea695, 0.04); }
 
-      // ---- its sidewalk: paved from wall to curb strip, two lantern posts, royal palms ----
+      // ---- its sidewalk: paved from wall to curb strip, two lantern posts (the royal palms are the map's, data.palms) ----
       flat(S.rect(-16.5, A, 0, 5.6), 0.13, 0xcbc6bb);
       for (const s of [1.6, A - 1.6]) lantern(K, ...S.at(s, 4.6));
-      for (const s of [-12, -3.8, 4.4, 12.6]) royalPalm(K, ...S.at(s, 4.9), s);
 
       // ---- the parking lot on the west side ----
       // Asphalt open to the street between this wall and the office
@@ -610,7 +599,7 @@ export const LANDMARK_SHAPES = [
       // wall, a low hedge at its foot, cars in three of them.
       const COURT = [4478.6, -3708.2, 4473.2, -3721.5, 4486.6, -3727.9, 4492.7, -3714.9];
       flat(COURT, 0.16, 0x47494d);
-      K.walk(COURT, () => 0, [...COURT, ...S.rect(-16.5, A + 1, 0, 5.6)]);
+      K.walk(COURT, () => 0);
       const G = faceFrame(4478.6, -3708.2, 4473.2, -3721.5, 4455, -3715), rot = Math.atan2(G.nz, G.nx);
       for (let k = 0; k <= 5; k++) {
         const s = 0.6 + k * 2.7;
@@ -637,7 +626,7 @@ export const LANDMARK_SHAPES = [
     // a louvered upper band (fp 18755), a beige stucco one of three
     // floors with a small dark awning over its door (21346) and a low
     // gray green shop under a deep sloped fascia (21345). Attached, right
-    // at the sidewalk, royal palms and lantern posts in front.
+    // at the sidewalk, lantern posts in front.
     id: 'w41-stores', name: 'West 41st Street stores', fps: [18755, 21346, 21345], at: [4521, -3741], conf: 'medium',
     build(K) {
       const P = SHAARE_EZRA, [cx, cz] = centroid(P), S = faceFrame(P[2], P[3], P[4], P[5], cx, cz);
@@ -688,7 +677,6 @@ export const LANDMARK_SHAPES = [
       // ---- the sidewalk ----
       { const r = S.rect(A, D + 10, 0, 5.6); K.face([[r[0], 0.13, r[1]], [r[2], 0.13, r[3]], [r[4], 0.13, r[5]], [r[6], 0.13, r[7]]], 0xcbc6bb, { two: true, far: false }); }
       for (const s of [B + 0.8, C + 0.8]) lantern(K, ...S.at(s, 4.6));
-      for (const s of [20.8, 29, 37.2, 45.4, 53.6, 61.8]) royalPalm(K, ...S.at(s, 4.9), s);
     },
   },
   {
