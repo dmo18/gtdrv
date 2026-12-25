@@ -588,6 +588,17 @@ async function checkRoad(browser, base) {
   for (const [name, q] of [['low', 0.75], ['normal', 1]]) {
     const { page, errors } = await drivePage(browser, base, q);
     const st = await page.evaluate(STREET_FN);
+    // No passers-by in these pictures: their walk moves on between two draws
+    // of the same moment, so a pair near the camera was up to 300 changed
+    // pixels with nothing switched, more on a slow runner (as the picture
+    // captures: visual-regress/entry.js hidePeople).
+    await page.evaluate(() => {
+      const g = window.__rw, r = g.renderer, real = r.render;
+      r.render = function (scene, camera) {
+        if (g.peds && g.peds.slots) for (const s of g.peds.slots) if (s.mesh) s.mesh.visible = false;
+        return real.call(this, scene, camera);
+      };
+    });
     const spots = [];
     for (const along of [0, 60, 120, 180, 240]) {
       const r = await page.evaluate(`(async () => {
