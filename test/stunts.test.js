@@ -292,3 +292,92 @@ test('regions: a hand ramp whose street is not in the region is left out; the wh
   const bare = { edges: [], nodes: [], isLand: () => true, shoreDist: () => 99 };
   assert.throws(() => placeRamps(bare, spec), /no straight stretch/);
 });
+
+// ---- A hit in the air (the owner, 2026-12-25: off a ramp into a tree "you
+// just pause in the air and fall down") ----
+import { createCollisionWorld } from '../src/world/collision.js';
+import { impactDamage } from '../src/entities/vehicle.js';
+
+// A sedan off the test ramp at 25 m/s with a palm trunk 14 m past it, `side` m off its line.
+function treeJump(side) {
+  const car = createVehicle('sedan', -60, 0, 0);
+  const collision = createCollisionWorld();
+  collision.addCircle(14, side, 0.3, 8);
+  const toasts = [], hits = [];
+  const game = {
+    events: createEvents(), vehicles: [car], progress: defaultProgress(), collision,
+    player: { vehicle: car, x: 0, z: 0 }, input: { steer: 0, throttle: 0, brake: 0 },
+    hud: { toast: (t) => toasts.push(t) }, time: 0,
+  };
+  const stunts = createStunts(game, { spots: [makeSpot('stunt_tree', 'Tree', 0, 0, 0)] });
+  game.events.on('vehicleImpact', (v, s) => hits.push(s));
+  const world = { collision };
+  car.vx = 25;
+  car.speed = 25;
+  const health0 = car.health;
+  // after: the first step after the hit; hang: steps in the air under 1 m/s over the ground.
+  let before = null, after = null, hang = 0, maxTilt = 0, landV = -1, landX = 0, flew = false;
+  for (let i = 0; i < 480; i++) {
+    car.px = car.x;
+    car.pz = car.z;
+    const air = !!(car.air && car.air.on);
+    game.input.throttle = air ? 0 : 0.6;
+    const vx0 = car.vx, vz0 = car.vz;
+    stepVehicle(car, game.input, DT, world);
+    stunts.fixedUpdate(DT);
+    game.time += DT;
+    const nowAir = !!(car.air && car.air.on);
+    if (nowAir) flew = true;
+    if (nowAir && car.air.crashed && !after) {
+      before = { vx: vx0, vz: vz0 };
+      after = { vx: car.vx, vz: car.vz, y: car.y, yaw: car.air.wy };
+    }
+    if (nowAir && after) {
+      if (Math.hypot(car.vx, car.vz) < 1) hang++;
+      maxTilt = Math.max(maxTilt, Math.abs(car.airRoll), Math.abs(car.airPitch));
+    }
+    if (air && !nowAir && landV < 0) { landV = Math.hypot(car.vx, car.vz); landX = car.x; }
+  }
+  return { car, toasts, hits, before, after, hang, maxTilt, landV, landX, flew, lost: health0 - car.health };
+}
+
+test('a car that flies into a tree bounces off it and tumbles: it does not stop in the air', () => {
+  const j = treeJump(0);
+  assert.ok(j.flew && j.after, 'it flew into the trunk');
+  assert.ok(j.after.y > 2, `hit in the air (${j.after.y.toFixed(2)} m up)`);
+  // Thrown back off the trunk, not held against it.
+  assert.ok(j.after.vx < -1.5, `speed after the hit ${j.after.vx.toFixed(2)}`);
+  assert.equal(j.hang, 0, 'no step in the air at a standstill');
+  assert.ok(j.maxTilt > 0.3, `it tumbles (${j.maxTilt.toFixed(2)} rad)`);
+  // One crash: one event and the damage of one hit at the flight speed (it was three hits and a wreck).
+  assert.equal(j.hits.length, 1);
+  assert.ok(Math.abs(j.hits[0] - j.before.vx) < 0.5, `closing speed ${j.hits[0]}`);
+  assert.ok(Math.abs(j.lost - impactDamage(j.hits[0])) < 1e-6, `lost ${j.lost}`);
+  assert.ok(!j.car.wrecked);
+  assert.equal(j.car.y, 0, 'and comes down');
+  assert.ok(j.toasts.includes('Crashed: no points'), j.toasts.join(' | '));
+});
+
+test('a glancing tree in the air turns the car and lets it by with most of its speed, down to the landing', () => {
+  for (const side of [1, -1]) {
+    const j = treeJump(side);
+    assert.ok(j.after, 'it clipped the trunk');
+    const v0 = Math.hypot(j.before.vx, j.before.vz), v1 = Math.hypot(j.after.vx, j.after.vz);
+    assert.ok(v1 > 0.55 * v0, `keeps ${v1.toFixed(1)} of ${v0.toFixed(1)} m/s`);
+    assert.ok(j.after.vx > 8, 'still going forward');
+    // Pushed away from the trunk's side and spun by the off-center hit.
+    assert.ok(j.after.vz * side < -2, `thrown to the far side (${j.after.vz.toFixed(1)})`);
+    assert.ok(Math.abs(j.after.yaw) > 0.5, `spins (${j.after.yaw.toFixed(2)} rad/s)`);
+    assert.equal(j.hits.length, 1);
+    // The landing keeps what the flight had (it used to drop to 35 percent there).
+    assert.ok(j.landV > 0.8 * v1, `lands at ${j.landV.toFixed(1)} of ${v1.toFixed(1)} m/s`);
+    assert.ok(j.landX > 20, `and comes down past the tree (${j.landX.toFixed(1)})`);
+  }
+});
+
+test('a jump with nothing in the way is as before: no hit, no spin, full points', () => {
+  const j = treeJump(30);
+  assert.ok(j.flew && !j.after && j.hits.length === 0 && j.lost === 0);
+  assert.equal(j.car.heading, 0);
+  assert.ok(j.toasts.some((t) => t.startsWith('Tree')), j.toasts.join(' | '));
+});
