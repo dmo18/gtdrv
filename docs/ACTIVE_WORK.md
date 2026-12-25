@@ -26,6 +26,16 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Mid-air crashes (thread "Make crashes and jumps feel real", 2026-12-25)
+- Branch `claude/project-thread-uh276j`. D 2026-12-25: off the opening ramp into a tree "you just pause in the
+  air and fall down". Cause: `systems/stunts.js` stepFlight took four fifths of the speed a step, and
+  `stepVehicle` hit the same tree three steps running (a wreck from full health).
+- Fix: the flight collides the whole body with vehicle.js `collideStatic` (exported; `bodyPush` new), keeps the
+  bounce and the spin (`air.wy`), tumbles, one `vehicleImpact` and one hit of damage; `stepVehicle` skips static
+  collision while `v.air.on`. A crashed jump that lands on its wheels keeps its speed ("Crashed: no points").
+- Checked: lint, unit tests, smoke. Not seen by anyone on a phone. No version change. Not changed: crashes
+  on the ground (they already bounce and spin, `contact()`).
+
 ## Resume after Android remakes the screen (thread "Resume game after Android screen restart", 2026-12-23 19:00 UTC)
 - Branch `claude/project-thread-iawc9r`, D said yes 2026-12-23 18:21 UTC. New `src/core/resumenote.js`,
   `AppLifePlugin.java`; edits in `src/main.js` (start-up only), `MainActivity.java`, the manifest's
