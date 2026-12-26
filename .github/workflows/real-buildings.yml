@@ -104,20 +104,26 @@ jobs:
           path: build/real-buildings/grid
           key: real-buildings-grid-${{ env.SCAN }}-${{ hashFiles('scripts/real-buildings/lidar_fetch.py', 'scripts/real-buildings/lidar_grid.py') }}-1
           fail-on-cache-miss: true
+      - run: mv build/real-buildings/grid build/real-buildings/grid-1
       - name: Laser scan grids, part 2
         uses: actions/cache/restore@v4
         with:
           path: build/real-buildings/grid
           key: real-buildings-grid-${{ env.SCAN }}-${{ hashFiles('scripts/real-buildings/lidar_fetch.py', 'scripts/real-buildings/lidar_grid.py') }}-2
           fail-on-cache-miss: true
+      - run: mv build/real-buildings/grid build/real-buildings/grid-2
       - name: Laser scan grids, part 3
         uses: actions/cache/restore@v4
         with:
           path: build/real-buildings/grid
           key: real-buildings-grid-${{ env.SCAN }}-${{ hashFiles('scripts/real-buildings/lidar_fetch.py', 'scripts/real-buildings/lidar_grid.py') }}-3
           fail-on-cache-miss: true
+      - run: mv build/real-buildings/grid build/real-buildings/grid-3
+      - name: Join the three parts
+        run: python scripts/real-buildings/lidar_merge.py build/real-buildings/grid-1 build/real-buildings/grid-2 build/real-buildings/grid-3 | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Fit every house and every wrong building to the scan
         run: |
+          set -o pipefail
           node scripts/real-buildings/home-ids.mjs > build/real-buildings/home-ids.json
           python scripts/real-buildings/lidar_homes.py --ids build/real-buildings/home-ids.json --apply | tee -a "$GITHUB_STEP_SUMMARY"
           node scripts/real-buildings/home-trim.mjs | tee -a "$GITHUB_STEP_SUMMARY"

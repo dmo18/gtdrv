@@ -276,7 +276,8 @@ house was a staircase of boxes, its ground floor a blank service wall, with no d
 **Method.**
 
 1. `lidar_fetch.py --grid` downloads a tile, grids it and deletes it. `--beach` takes Miami Beach alone; `--part 2/3` a third
-   of the tiles (GitHub runs the three side by side and keeps the grids).
+   of the tiles (GitHub runs the three side by side, keeps the grids and joins them with `lidar_merge.py`: a square on a
+   tile edge is in more than one part).
 2. `home-ids.mjs` lists the outlines `isHome` (`src/world/homes.js`) calls a house: a house by its record, or a small low
    building recorded as flats or not at all.
 3. `lidar_homes.py` turns each outline to its main angle and splits it into up to 5 wings, each with the flat, hipped or
