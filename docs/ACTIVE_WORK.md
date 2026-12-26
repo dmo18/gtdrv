@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-25 21:15 UTC, release record 0.58.91 by the integration owner,
+**Last updated:** 2026-12-25 22:40 UTC, release record 0.58.92 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 **Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
@@ -23,7 +23,7 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2026-12-25 16:55 UTC) | **0.58.90**, Android code 256, `e5914dab`, release PR 389: 377 at 0e23e7c0 (rebuilt Shaare Ezra corner, Miami Beach looks, 41st Street buildings; D "Yes, publish it" 15:11 UTC; overhead-shadows hotel roof baseline, PR 390). In checks: **0.58.91**, code 257: 388 at e8a8cbdc (chase view sheds half its heading lag at speed, steering trace in reports) and 386 at bb66f573 (tile equality test drives one map after the other on a counted clock: three maps interleaved in one process disturbed each other on a slow runner, shared scratch state not yet named, the game never has two maps in a process; picture captures fill tiles on the page with ?tileworker=off so the pictures do not follow runner speed; street tiles filled in a web worker, report "in no part" timing; about 30 MB more memory). 391 (every Miami Beach house from the laser scan; D "A" = "Yes, publish it" 19:33 UTC) was merged and taken out again (revert of merge 03c8d902 on this branch): with it the getaway mission run (`npm run seen -- d5 --only=getaway`) ends "Pulled over"; the houses are not at fault, the scripted driver passes only from one exact start (1 cm aside fails without houses too) and is being made robust by the houses thread, pass condition unchanged. NOTE: the release that brings 391 back must first revert that revert, or git drops its changes. Glitch Lab road check now hides passers-by in its draws (their walk moved between the two compared pictures: 0.06 % against 0.05 % twice on slow runners; limit unchanged; D is told in the release note). Held for D: H1 budget clock patch (`/mnt/project-files/perf/h1-budget-clock.patch`). Note: the six emulators draw in software and so start on Low; the High start is not exercised by Play Lab. Before it: 0.58.89 (code 255, `a00a60e3`, PR 387, live 16:11 UTC 12-25: weak hardware starts lower, 386 at ab6cd63f, D 14:34 UTC: software WebGL, 2 GB or 2 cores Low; 4 GB or 6 cores Normal; else High), 0.58.88 (code 254, `0cf93d5d`, PR 385, live 08:27 UTC 12-25: 375 part two, 378 REFUEL, 379 spot links, 380 opening tutorial, 381 promo codes in About, 382 premium car locks and three cars on sale, 383 American units, 384 engine sound), 0.58.87 (code 253, `b579f37f`, PR 376, live 07:09 UTC 12-25: smoothness fix 369 at b730fca8, always High unless chosen, title tour held, mid-air crash 375 at cb296644), 0.58.86 (code 252, `00067cf3`, PR 374, live 03:30 UTC 12-25: Miami Beach records, Shaare Ezra block, 41st Street palms, 373 at f78b1376), 0.58.85 (code 251, `199a1605`, PR 372, live 06:03 UTC 12-24: building fixes 371), 0.58.84 (code 250, `e0731819`, PR 368, live 03:46 UTC 12-24: building shapes, Collins hotels, 365 at 746c1aa1, baselines 370), 0.58.83 (code 249, `a28af2b6`, PR 367, live 02:55 UTC: factory paint warm-up, 366 at 659b8982), 0.58.82 (code 248, `a6152bd5`, PR 363, live 00:12 UTC: palms 355, real South Beach buildings 358, combined baselines 364) and, all 2026-12-23, 0.58.81 (code 247, `2001bed6`, PR 361: 356 kept test drive, 354 Android resume), 0.58.80 (code 246, `03b20422`, PR 357: 352 people with expressions, 350 VIEW under the photo button), 0.58.79 (code 245, `4738df42`, PR 351: 349 start fixes). Open from D's 17:22 UTC feedback: gameplay choppy (no main-thread cause found in software GL; D asked for a Report ZIP). |
+| Live (verified 2026-12-25 16:55 UTC) | **0.58.90**, Android code 256, `e5914dab`, release PR 389. Merged 22:27 UTC, publishing: **0.58.91**, code 257, `e917faae`, release PR 392: 388 at e8a8cbdc (chase view sheds half its heading lag at speed, steering trace in reports), 386 at bb66f573 (street tiles filled in a web worker; captures use ?tileworker=off; tile equality test on a counted clock), Glitch Lab road check hides passers-by (limit unchanged). In checks: **0.58.92**, code 258: 393 at de32e13c (photographed CC0 skies; D "A" 20:58 UTC; every sky scene needs a baseline proposal with PR 393 as the review), 391 at c839ae17 (Miami Beach houses from the laser scan, D "A" 19:33 UTC; brought back by reverting the revert; the getaway proof driver now passes cars and flees the police: 9 of 12 nudged starts finish against 1 of 8 before, the unmoved start is the gate), 388 at 26e3ef9b (stronger part-wheel turns above 60 mph, `LIFT` in src/entities/vehicle.js; D picked "Answers too little" 17:24 UTC; 0.58.91 carried only its first commit e8a8cbdc), 394 at 43824d23 (real-look test switch, only with ?look=real; D 21:58 UTC asked to test it). Held for D: H1 budget clock patch (`/mnt/project-files/perf/h1-budget-clock.patch`). Note: the six emulators draw in software and so start on Low; the High start is not exercised by Play Lab. Before it: 0.58.90 (code 256, `e5914dab`, PR 389, live 16:55 UTC 12-25: 377 at 0e23e7c0, rebuilt Shaare Ezra corner, Miami Beach looks, 41st Street buildings; baselines PR 390), 0.58.89 (code 255, `a00a60e3`, PR 387, live 16:11 UTC 12-25: weak hardware starts lower, 386 at ab6cd63f, D 14:34 UTC: software WebGL, 2 GB or 2 cores Low; 4 GB or 6 cores Normal; else High), 0.58.88 (code 254, `0cf93d5d`, PR 385, live 08:27 UTC 12-25: 375 part two, 378 REFUEL, 379 spot links, 380 opening tutorial, 381 promo codes in About, 382 premium car locks and three cars on sale, 383 American units, 384 engine sound), 0.58.87 (code 253, `b579f37f`, PR 376, live 07:09 UTC 12-25: smoothness fix 369 at b730fca8, always High unless chosen, title tour held, mid-air crash 375 at cb296644), 0.58.86 (code 252, `00067cf3`, PR 374, live 03:30 UTC 12-25: Miami Beach records, Shaare Ezra block, 41st Street palms, 373 at f78b1376), 0.58.85 (code 251, `199a1605`, PR 372, live 06:03 UTC 12-24: building fixes 371), 0.58.84 (code 250, `e0731819`, PR 368, live 03:46 UTC 12-24: building shapes, Collins hotels, 365 at 746c1aa1, baselines 370), 0.58.83 (code 249, `a28af2b6`, PR 367, live 02:55 UTC: factory paint warm-up, 366 at 659b8982), 0.58.82 (code 248, `a6152bd5`, PR 363, live 00:12 UTC: palms 355, real South Beach buildings 358, combined baselines 364) and, all 2026-12-23, 0.58.81 (code 247, `2001bed6`, PR 361: 356 kept test drive, 354 Android resume), 0.58.80 (code 246, `03b20422`, PR 357: 352 people with expressions, 350 VIEW under the photo button), 0.58.79 (code 245, `4738df42`, PR 351: 349 start fixes). Open from D's 17:22 UTC feedback: gameplay choppy (no main-thread cause found in software GL; D asked for a Report ZIP). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -34,12 +34,42 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 - Done: chase views shed half the heading lag from 45 to 85 mph (`camLagShare` in `src/core/speedsense.js`, one line
   in `src/render/chasecam.js`); the feedback report records the steering (`src/core/steertrace.js`, new; three small
   edits in `src/core/flightprobe.js`). Tests `test/steertrace.test.js`, `test/chasecam.test.js`. No version change.
-- Not changed: the speed curve (`arcShape` 1.4) and the power slide. Softer curves fail the anti-swerve guards of
-  2026-12-09 (`test/power-slide.test.js`, the 30-seed lane change in `test/thumb-driver.test.js`). D is asked in the
-  thread which way it feels wrong (answers too little, too jumpy, dull then sudden, stutters); silence is not an
-  answer. Tables: STATUS.md, top entry. Scratch scripts were in /tmp and are not kept.
-- Next: read D's answer and the steering lines of D's next report, then move `arcShape` / `psIn` and re-pin the
-  guards on purpose, or leave them. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
+- D on the card 17:24 UTC: "Answers too little". Done: the middle of the wheel lifted at speed (`LIFT` in
+  `src/entities/vehicle.js` shapeSteerBySpeed; half a wheel at 100 mph 9 degrees in half a second, was 7; the first
+  tenth unchanged). Two pins moved on purpose (`test/power-slide.test.js`, `test/thumb-driver.test.js`); the
+  30-seed lane change is as before. `arcShape`, `psIn` and the full-wheel turn are unchanged. Tables: STATUS.md top.
+- Next: D plays it once released; read the steering lines of D's next report before any further change.
+  Owner communication rule: `docs/OWNER_COMMUNICATION.md`. Scratch scripts were in /tmp and are not kept.
+
+## Sky clouds (thread "Fix the bad-looking sky", 2026-12-25 18:45 UTC)
+- Branch `claude/project-thread-hd2djd`. Owns `src/render/cloudfield.js` and the cloud
+  block of `DOME_FS` in `src/systems/daynight.js`. D said the sky looked bad: the
+  clouds were blurry noise blobs smeared into streaks. Now the dome reads one seeded
+  256 px tileable field (cumulus shape, edge detail, cirrus) instead of summing noise
+  per pixel: crisp shaded cumulus, sparse high wisps, cumulus banks on the horizon.
+  Same shader program, one texture; storm deck, rainbow, moon unchanged.
+- D's follow-up (18:50 UTC): "you see the stitching in the sky", clouds must move, weather
+  must be realistic. No seam shows in headless renders of the old or new sky (8 directions
+  and straight up, six hours); the old clouds came from per-pixel grid noise, the likely
+  source on a phone GPU, and that noise is gone. Not confirmed on D's phone. Clouds now
+  drift faster, change shape, and keep moving with the time locked. Weather: `weatherOdds`
+  (fog 3 to 9 h only, downpours mostly 13 to 19 h), spell lengths per weather (`SPELL_H`),
+  wandering fair-weather cover (`game.weather.cover`), 45 s transitions.
+- 19:36 UTC: D rejected the procedural clouds ("too choppy and too fake") and set two
+  rules (PROJECT_MEMORY section 2). 20:22 UTC: D chose "Real photographed skies".
+- Built: 9 CC0 sky photos (ambientCG, sky-only B variants) in `public/sky/` (852 KB, made by
+  `scripts/cc0/sky.py`, see `docs/CC0_ASSETS.md`); `src/core/skyphotos.js` (hours, blends,
+  tints, turn so the photo's sun stands at the game sun, 8 deg per hour drift);
+  `DOME_FS` shows them above the haze (`uPhA/B/O/S`), haze takes the photo's horizon color,
+  stars off under a photo, 2048 px on Low, drawn sky stays as the fallback until loaded
+  and in node. Captures wait on `daynight.skyPending()`. Review sheet:
+  `/mnt/project-files/sky-fix/real-sky-all-day.jpg`. Awaiting D's look; not published.
+- Known limits: clouds do not form or dissolve (a slow turn and cross-fades only); the
+  rainbow, lightning flash and moon are added over the photo; reflections on cars still
+  use the drawn sky map (`graphics.js` SKY_FS).
+- Open: every scene with sky differs from its visual baseline on purpose, so the
+  baselines need a `mode: propose` run and D's look at the before and after sheet.
+  Not published; the integration owner sets the version.
 
 ## Mid-air crashes (thread "Make crashes and jumps feel real", 2026-12-25)
 - Branch `claude/project-thread-uh276j`. D 2026-12-25: off the opening ramp into a tree "you just pause in the
@@ -225,7 +255,10 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   `miami.js` (one lookup, `deckOf`), `compare.mjs` sheets (photo beside game). Buildings pins re-pinned again.
 - Needs: a visual baseline proposal for the scenes that show South Beach buildings (D's review), D's eye on the
   Ocean Drive likeness (the comparison sheets).
-- Next: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
+- 2026-12-25: every Miami Beach house drawn from the laser scan (`docs/REAL_BUILDINGS.md` "The laser scan"); owns
+  `src/world/homes.js`, `homes.gen.js`, `src/render/homemesh.js`, `test/homes.test.js`. Next by the same method: other
+  low buildings, the scan's trees and hedges, then the mainland.
+- Older next steps: more hand rows (Collins, Washington, Lincoln, Espanola), landmark recipes for the best known hotels, the
   county's 2021 lidar for newer buildings and finer steps. Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
 ## World integrity, South Beach (thread "Fix buildings and streets that misbehave", 2026-12-22)
 - Branch `claude/project-thread-g4uf9j`. Touches `src/world/lots.js` (clearAlleys in clearWalkways),
@@ -450,3 +483,11 @@ do not regenerate unchanged).
   is a camera cut, not a scene. Not in it yet: a fuel lesson (PR 378 owns REFUEL), a showroom or garage lesson.
 - After A2 the hotel van takes Room 6's one bay (newest reward first); the Shoreline stays owned (showroom
   delivers it free).
+
+## Real-look test switch (thread "Prove realistic graphics on one block", 2026-12-25)
+- Branch `claude/project-thread-il59pc`. Owns `src/render/reallook.js`, `scripts/real-look/`, `public/real/`.
+  Touches `src/render/graphics.js` (a few lines in `renderFrame`). No version change.
+- Only with `?look=real` (`&wet=1` for a wet street): contact shade, CC0 asphalt grain, screen-space
+  wet reflections, street reflections on cars, bloom, motion blur, grade. A chip shows fps and toggles it.
+- D approved publishing it as a hidden test switch. Not approved as the default look. Frame rate not
+  yet measured on a phone.

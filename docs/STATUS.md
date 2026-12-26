@@ -4,8 +4,18 @@ Owner on 0.58.88 (phone, SUV, 60 to 98 mph): "Steering and response especially a
 Measured first (node, the real step function, speed held):
 - The car itself answers in 33 to 50 ms at every speed, and the same thumb move shifts it sideways the same distance at 40 and at 100 mph (half a wheel: 1.9 m and 1.6 m in half a second).
 - What falls with speed is the turn the player sees: half a wheel turns the car 18 degrees in half a second at 40 mph, 7 at 100 mph (lateral g is the limit), and the chase view followed the car's heading 0.12 s late (0.144 s for an SUV, 0.156 for a pickup). At speed the camera has dropped back, the car is small and turns a few degrees, so the view is the only answer on screen: half the turn rate showed after 150 ms and 90 percent after 400 ms (SUV, 80 mph).
-- The speed curve was left alone on purpose. A softer one (exponent 1.15 to 1.3 for 1.4) fails the guards written for the owner's "trigger happy and impossible to control" (2026-12-09): half a wheel at 90 mph over 9 degrees, and the 30-seed lane change overshoots twice. Which way to move it is the owner's call, asked in the thread.
+- A plain softer speed curve (exponent 1.15 to 1.3 for 1.4) fails the guards written for the owner's "trigger happy and impossible to control" (2026-12-09): the 30-seed lane change overshoots twice in one seed in ten, because the thumb's tremor near the center is amplified too.
 What:
+- Owner on the card, 17:24 UTC: at speed the steering "answers too little". The middle of the wheel is lifted (`LIFT`, `src/entities/vehicle.js` shapeSteerBySpeed): from 10 percent of the wheel the curve leaves the speed exponent and from 40 percent follows a gentler one (Standard 1.12 for 1.4; Relaxed and Sharp in step). Under 10 percent nothing changes, so the thumb's tremor is no larger. Degrees turned in the first half second, by tenth of the wheel:
+
+| | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80 | 90 | full |
+|---|---|---|---|---|---|---|---|---|---|---|
+| sedan 100 mph, before | 1 | 2 | 4 | 5 | 7 | 10 | 12 | 18 | 24 | 31 |
+| sedan 100 mph, after | 1 | 2 | 5 | 7 | 9 | 11 | 15 | 20 | 26 | 31 |
+| SUV 80 mph, before | 1 | 2 | 4 | 7 | 9 | 11 | 14 | 20 | 26 | 32 |
+| SUV 80 mph, after | 1 | 3 | 6 | 8 | 11 | 13 | 17 | 22 | 27 | 32 |
+
+  The 30-seed lane change at 65 and 90 mph settles as before (sedan 1.73 and 1.81 s, no seed with two overshoots). Two pins moved on purpose, with the reason in the test: half a wheel at 90 mph may now reach 10.5 degrees (was 9; the "trigger happy" build was 12) and must stay over 8; Standard's 0.3 of input at 65 mph is 0.24 at the wheels (was 0.19). The test thumb driver inverts the whole curve (`unshapeSteerBySpeed`).
 - Chase views shed half of the heading lag at speed (`camLagShare`, `src/core/speedsense.js`; `src/render/chasecam.js`): all of it up to 45 mph, half from 85 mph; the Cinematic view keeps its slow swing. SUV at 80 mph: 90 percent of the turn on screen after 250 ms (was 400), sedan 217 ms (was 333).
 - The feedback report now carries the steering (`src/core/steertrace.js`, fed by `flightprobe.js` each step in a car): by speed band the share of the wheel used, time at the stop, side to side swings a minute, hardest turn and slide, and the last 6 s as a series. The next report says what the thumb did, so the next steering change is measured, not guessed.
 - Also seen in the report, not this work: at 98 mph the phone drew 48 pictures a second with 67 to 133 ms stalls (thread "Fix choppy opening and gameplay on phone").

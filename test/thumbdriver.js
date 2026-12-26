@@ -134,8 +134,9 @@ export function createThumb(mod, seed = 7) {
       // stop (full input held, noise and all) rather than stopping at it.
       let share = kappa / (mod.playerLockCurvature || mod.fullLockCurvature)(v.spec, au);
       share = share > PAST ? PAST : share < -PAST ? -PAST : share;
+      // The inverse of the car's whole curve where the module has it (the lifted middle, 2026-12-25); past the stop as before.
       const e = shapeExp(au);
-      const want = Math.sign(share) * Math.pow(Math.abs(share), 1 / e);
+      const want = typeof mod.unshapeSteerBySpeed === 'function' && Math.abs(share) <= 1 ? mod.unshapeSteerBySpeed(share, au) : Math.sign(share) * Math.pow(Math.abs(share), 1 / e);
       const step = THUMB.rate * DT;
       thumb += Math.max(-step, Math.min(step, want - thumb));
       if (k++ % THUMB.noiseEvery === 0) noise = rng.range(-THUMB.noise, THUMB.noise);

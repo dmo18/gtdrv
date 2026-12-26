@@ -157,28 +157,89 @@ export async function openGame(opts = {}) {
      * Steers toward the next point and holds speed; returns meters driven and
      * the steps taken. Gives up after 3 minutes of game time.
      */
-    drive: (route, mph = 30) => page.evaluate(([route, mph]) => {
+    // around: past the cars in the way as a player would. Of the places across
+    // the street it takes the clear one nearest the route; with none clear it
+    // stops short, and backs off when it stands against something.
+    drive: (route, mph = 30, { around = false } = {}) => page.evaluate(([route, mph, around]) => {
       const g = window.__rw, v = g.player.vehicle;
       const target = mph * 0.44704;
       const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, handbrake: false });
       let i = 0, steps = 0, dist = 0, px = v.x, pz = v.z;
+      let off = 0, still = 0, back = 0, tries = 0, freed = 0;
+      // The route from the car's nearest place on it: a point every 3 m for
+      // `reach` m, with the direction there, as [x, z, ux, uz, meters].
+      const line = (reach) => {
+        const out = [];
+        let a = route[i - 1] || { x: v.x, z: v.z }, s = 0;
+        for (let k = i; k < route.length && s < reach; k++) {
+          const b = route[k], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+          const from = k === i ? Math.max(0, Math.min(L, (v.x - a.x) * ux + (v.z - a.z) * uz)) + 3 : 0;
+          for (let q = from; q < L && s < reach; q += 3) { s += 3; out.push([a.x + ux * q, a.z + uz * q, ux, uz, s]); }
+          a = b;
+        }
+        return out;
+      };
+      // How far along `pts`, `o` meters to the right, the way is clear.
+      const clear = (pts, o, now) => {
+        for (const [x, z, ux, uz, s] of pts) {
+          const cx = x - uz * o, cz = z + ux * o, t = s / Math.max(5, now);
+          if (g.collision.resolveCircle(cx, cz, 1.1, 0).hit) return s;
+          for (const c of g.vehicles) {
+            if (c === v || c.removed || Math.abs(c.x - cx) > 40 || Math.abs(c.z - cz) > 40) continue;
+            const hx = Math.cos(c.heading), hz = Math.sin(c.heading);
+            const dx = cx - c.x - (c.vx || 0) * t, dz = cz - c.z - (c.vz || 0) * t;
+            const u = Math.max(-1.6, Math.min(1.6, dx * hx + dz * hz));
+            if (Math.hypot(dx - hx * u, dz - hz * u) < 2.3) return s;
+          }
+        }
+        return 1e3;
+      };
       while (i < route.length && steps < 60 * 180) {
         const p = route[i];
-        if (Math.hypot(p.x - v.x, p.z - v.z) < 6) { i++; continue; }
-        let d = Math.atan2(p.z - v.z, p.x - v.x) - v.heading;
+        const away = Math.hypot(p.x - v.x, p.z - v.z);
+        if (away < 6) { i++; continue; }
+        let ax = p.x, az = p.z, room = 1e3, most = 1e3;
+        if (around) {
+          const now = Math.hypot(v.vx || 0, v.vz || 0);
+          const pts = line(10 + now * 2);
+          if (pts.length && away < 14 && (p.x - v.x) * pts[0][2] + (p.z - v.z) * pts[0][3] < 0 && i + 1 < route.length) { i++; continue; } // passed beside it
+          if (steps % 6 === 0 && pts.length) {
+            let best = -1e9, bo = 0;
+            for (let o = -6; o <= 6; o += 1) {
+              const score = Math.min(40, clear(pts, o, now)) * 2 - Math.abs(o) - Math.abs(o - off) * 0.7;
+              if (score > best) { best = score; bo = o; }
+            }
+            off = bo;
+          }
+          room = pts.length ? clear(pts, off, now) : 1e3;
+          // As fast as still lets it brake to 9 m/s for the next corner.
+          const c = Math.cos(v.heading), s = Math.sin(v.heading);
+          for (const q of pts) if (q[2] * c + q[3] * s < 0.8) { most = Math.sqrt(81 + 11 * Math.max(0, q[4] - 6)); break; }
+          const q = pts[Math.min(pts.length - 1, 1 + Math.round(now / 5))];
+          if (q) { ax = q[0] - q[3] * off; az = q[1] + q[2] * off; }
+          still = now < 1 ? still + 1 : 0;
+          // (Farther back each time it is stuck in the same place.)
+          if (still > 40 && !back) { back = 70 + 50 * Math.min(4, tries++); still = 0; }
+          freed = now > 6 ? freed + 1 : 0;
+          if (freed > 90) tries = 0;
+        }
+        let d = Math.atan2(az - v.z, ax - v.x) - v.heading;
         while (d > Math.PI) d -= 2 * Math.PI;
         while (d < -Math.PI) d += 2 * Math.PI;
         src.steer = Math.max(-1, Math.min(1, d * 2));
         const sp = Math.hypot(v.vx || 0, v.vz || 0) || Math.abs(v.speed || 0);
         src.throttle = sp < target ? 1 : 0;
         src.brake = sp > target * 1.15 ? 1 : 0;
+        if (room < 1e3 && sp > Math.max(3, Math.sqrt(12 * Math.max(0, room - 5)))) { src.throttle = 0; src.brake = 1; }
+        if (sp > most) { src.throttle = 0; src.brake = 1; }
+        if (back) { back--; src.throttle = 0; src.brake = 1; src.steer = -src.steer; }
         g.__tick(1, steps % 8 === 0 ? 1 : 0, true);
         dist += Math.hypot(v.x - px, v.z - pz); px = v.x; pz = v.z;
         steps++;
       }
       src.steer = src.throttle = src.brake = 0;
       return { reached: i >= route.length, meters: Math.round(dist), steps };
-    }, [route, mph]),
+    }, [route, mph, around]),
     /** Route of `meters` along the street the player's car is on, as {x, z} every 10 m. */
     routeAhead: (meters) => page.evaluate((meters) => {
       const g = window.__rw, c = g.city, v = g.player.vehicle, N = c.nodes, E = c.edges;

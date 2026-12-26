@@ -21,6 +21,8 @@ import { lampLevel, neonHalos, litFronts, frontHalos, HALO_DIM, lampIsLed, LAMP_
 import { tierFor, tierName, TIERS } from '../core/tiers.js';
 import { CITY_U } from '../render/citypatch.js';
 import { setHazeGlow } from '../render/hazeglow.js';
+import { buildCloudField, CLOUD_FIELD_SIZE } from '../render/cloudfield.js';
+import { SKY_PHOTOS, SKY_WEATHER, skyPhotoMix, skyPhotoTurn } from '../core/skyphotos.js';
 
 // ---- keyframes --------------------------------------------------------------
 // sky = zenith, horizon = sky just above the horizon, fog = fog color
@@ -175,7 +177,45 @@ const W_NEXT = {
   rain: [['clear', 0.5], ['overcast', 0.35], ['rain', 0.15]],
   fog: [['clear', 0.65], ['overcast', 0.3], ['fog', 0.05]],
 };
-const TRANSITION_S = 20;
+const TRANSITION_S = 45;
+// The odds of the next weather at an hour of the day, as on this coast:
+// fog only from the small hours to mid morning, downpours mostly on
+// summer-like afternoons (13 to 19 h), the rest of the share to clear sky.
+// Fills `out` with the four odds in WEATHERS order (they sum to 1).
+export function weatherOdds(name, hour, out = [0, 0, 0, 0]) {
+  const row = W_NEXT[name] || W_NEXT.clear;
+  const foggy = hour >= 3 && hour < 9, stormy = hour >= 13 && hour < 19;
+  let sum = 0;
+  for (let i = 0; i < 4; i++) out[i] = 0;
+  for (let i = 0; i < row.length; i++) {
+    const k = WEATHERS.indexOf(row[i][0]);
+    const w = row[i][1] * (k === 3 ? (foggy ? 1.6 : 0) : k === 2 ? (stormy ? 2.2 : 0.6) : 1);
+    out[k] = w;
+    sum += w;
+  }
+  out[0] += Math.max(0, 1 - sum);
+  sum = Math.max(1, sum);
+  for (let i = 0; i < 4; i++) out[i] /= sum;
+  return out;
+}
+// How long a spell lasts, in game hours: fair weather holds for hours, a
+// downpour blows through, fog burns off.
+const SPELL_H = { clear: [3, 6], overcast: [1.5, 4], rain: [0.5, 1.5], fog: [1, 2.5] };
+
+// The dome's cloud field, built once and shared.
+let cloudField = null;
+function cloudFieldTexture() {
+  if (!cloudField) {
+    const t = new THREE.DataTexture(buildCloudField(), CLOUD_FIELD_SIZE, CLOUD_FIELD_SIZE, THREE.RGBAFormat, THREE.UnsignedByteType);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    cloudField = t;
+  }
+  return cloudField;
+}
 
 // ---- shaders ----------------------------------------------------------------
 const DOME_VS = `
@@ -201,6 +241,19 @@ uniform vec4 uDrift; // low layer xy, high layer zw (sky-plane offsets)
 uniform float uShade; // 1: cumulus lit from the sun's side (Normal, High)
 uniform vec4 uStorm; // x storm deck, y lightning flash, z rainbow (the clear-up), w unused
 uniform vec3 uBoltDir; // toward the last lightning strike
+uniform sampler2D uField; // render/cloudfield.js: r cumulus, g edge detail, b cirrus
+// The photographed skies (core/skyphotos.js): the hour's picture, the next
+// one, the overcast one and the storm one. uPh: x on, y share of the next,
+// z overcast, w storm. uPhRot: turns. uPhGain: brightness.
+uniform sampler2D uPhA;
+uniform sampler2D uPhB;
+uniform sampler2D uPhO;
+uniform sampler2D uPhS;
+uniform vec4 uPh;
+uniform vec4 uPhRot;
+uniform vec4 uPhGain;
+uniform vec3 uPhTintA;
+uniform vec3 uPhTintB;
 varying vec3 vDir;
 float rwHash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -211,16 +264,6 @@ float rwNoise(vec2 p) {
   vec2 i = floor(p), f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
   return mix(mix(rwHash(i), rwHash(i + vec2(1.0, 0.0)), f.x), mix(rwHash(i + vec2(0.0, 1.0)), rwHash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float rwFbm(vec2 p) {
-  float a = 0.5, s = 0.0;
-  for (int i = 0; i < 4; i++) { s += a * rwNoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
-  return s;
-}
-float rwFbm3(vec2 p) {
-  float a = 0.5, s = 0.0;
-  for (int i = 0; i < 3; i++) { s += a * rwNoise(p); p = p * 2.03 + 17.1; a *= 0.5; }
-  return s * 1.143;
 }
 void main() {
   vec3 d = normalize(vDir);
@@ -252,56 +295,82 @@ void main() {
   // so from the air the fogged far sea and land have no hard band (0.13.5).
   col = mix(col, uFog, exp(-max(y, 0.0) * 11.0) * 0.5 * smoothstep(-0.04, 0.0, y));
   col = mix(col, uFog, exp(-max(y, 0.0) * 30.0));
-  // Cloud layers: a low deck of fair-weather cumulus and a thin high veil,
-  // each a noise field on a sky plane (perspective squeezes it toward the
-  // horizon). The cumulus are lit from the sun's side: a second look at
-  // the field a step toward the sun (Normal and High only) darkens the
-  // parts that have more cloud between them and the sun.
-  if (y > 0.008 && uCloud.x > 0.01) {
-    vec2 pl = d.xz / (y + 0.09);
+  // Clouds, all read from one small tileable field (render/cloudfield.js):
+  // far banks of towering cumulus standing on the horizon, a thin high
+  // veil of cirrus and a deck of fair-weather cumulus on a sky plane
+  // (perspective packs it toward the horizon). The cumulus have crisp,
+  // lumpy edges (the detail channel eats them), bright sunward sides and
+  // blue-gray bellies; Normal and High take one more sample a step
+  // toward the sun to shade the side away from it.
+  if (y > 0.004 && uCloud.x > 0.01 && uPh.x < 0.5) {
     float night = uCloud.w;
-    vec2 lp = pl * 2.1 + uDrift.xy;
-    float low = rwFbm(lp);
-    float c0 = 0.6 - 0.32 * uCloud.x;
-    float dl = smoothstep(c0, c0 + 0.16 + 0.2 * uCloud.y, low);
-    float high = rwFbm3(pl * vec2(1.3, 3.4) + uDrift.zw + 40.0);
-    float dh = smoothstep(0.58 - 0.22 * uCloud.x, 0.95 - 0.2 * uCloud.x, high) * 0.45;
-    float edge = smoothstep(0.0, 0.45, dl) * (1.0 - smoothstep(0.45, 1.0, dl));
-    float lit = 0.62 + 0.38 * smoothstep(0.0, 0.8, dl);
-    if (uShade > 0.5 && dl > 0.0) {
-      vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * (0.16 + 0.1 * uAway);
-      float ls = rwFbm3(lp + toSun);
-      lit = clamp(0.85 - (ls - low) * 5.0, 0.35, 1.15);
-    }
-    // Day: bright white tops, blue-gray bellies; dusk: the sun color on
-    // the lit side, violet in the shade; night: dark blue lit from below
-    // by the city.
+    float clear = 1.0 - uCloud.z;
     float warm = clamp(uAway * (0.35 + 0.65 * face), 0.0, 1.0);
-    vec3 dayLit = mix(vec3(1.18, 1.16, 1.12), uSunCol * 1.35 + uHorizon * 0.4, warm);
-    vec3 dayDark = mix(uZenith * 0.9 + vec3(0.3, 0.33, 0.4), uZenith * 1.2 + vec3(0.22, 0.06, 0.16), uAway);
-    float shade = clamp((1.0 - lit) * 1.4 + 0.3 * dl * uCloud.y, 0.0, 1.0);
+    // Day: white tops, blue-gray bellies; dusk: the sun color on the lit
+    // side, violet in the shade; night: dark blue lit from below by the city.
+    vec3 dayLit = mix(vec3(1.2, 1.18, 1.14), uSunCol * 1.25 + uHorizon * 0.35, warm);
+    vec3 dayDark = mix(uZenith * 0.4 + vec3(0.2, 0.23, 0.31), uZenith * 0.8 + vec3(0.16, 0.06, 0.14), uAway);
+    vec3 nightLit = uZenith * 1.7 + uHorizon * 0.5 + uCity * 9.0 * exp(-y * 2.6);
+    float far = exp(-y * 9.0) * 0.75;
+    // Horizon banks.
+    if (y < 0.34) {
+      float az = atan(d.z, d.x) * 0.159155;
+      vec2 bu = vec2(az * 3.0 + uDrift.z * 0.02, y * 1.5 + 0.11);
+      float where = textureLod(uField, vec2(az + 0.3 + uDrift.z * 0.02, 0.71), 0.0).r;
+      float bs = textureLod(uField, bu, 0.0).r;
+      float bd = textureLod(uField, bu * 4.0, 0.0).g;
+      float body = bs * 0.5 + where * 0.7 - (1.0 - bd) * 0.1 - y * 2.6;
+      float th = 0.74 - 0.22 * uCloud.x;
+      float db = smoothstep(th, th + 0.035, body) * smoothstep(0.0, 0.035, y);
+      float inner = smoothstep(th, th + 0.3, body);
+      vec3 bc = mix(dayLit, dayDark, inner * 0.75);
+      bc = mix(bc, mix(dayDark, vec3(0.62, 0.64, 0.68), 0.5), uCloud.y * 0.55);
+      bc = mix(bc, nightLit, night);
+      bc = mix(bc, uFog, clamp(0.3 + exp(-y * 14.0) * 0.6, 0.0, 1.0));
+      col = mix(col, bc, db * clear * 0.9);
+    }
+    vec2 pl = d.xz / (y + 0.09);
+    vec2 uv = pl * 0.36 + uDrift.xy * 0.17;
+    // The big pattern and the edge detail slide past the lumps, so the
+    // clouds build, change shape and thin out as they cross the sky.
+    float macro = texture2D(uField, uv * 0.21 + 0.37 - uDrift.xy * 0.011).r;
+    vec4 f = texture2D(uField, uv);
+    float det = texture2D(uField, uv * 3.3 + 0.5 + uDrift.yx * 0.09).g;
+    float low = f.r * 0.68 + macro * 0.45;
+    float c0 = 0.71 - 0.3 * uCloud.x;
+    float body = low - (1.0 - det) * 0.1;
+    float dl = smoothstep(c0, c0 + 0.06 + 0.2 * uCloud.y, body);
+    vec2 cu = vec2(pl.x * 0.8 + pl.y * 0.6, (pl.y * 0.8 - pl.x * 0.6) * 0.55) * 0.3;
+    float dh = smoothstep(0.25, 0.9, texture2D(uField, cu + uDrift.zw * 0.2 + 0.2).b) * smoothstep(0.4, 0.75, texture2D(uField, pl * 0.07 + 0.6).r) * (0.22 + 0.25 * uCloud.x);
+    float edge = smoothstep(0.0, 0.45, dl) * (1.0 - smoothstep(0.45, 1.0, dl));
+    float thick = smoothstep(c0, c0 + 0.3, body);
+    float lit = 1.0 - 0.6 * thick;
+    if (uShade > 0.5 && dl > 0.0) {
+      vec2 toSun = normalize(uSunDir.xz + vec2(1e-4)) * (0.03 + 0.02 * uAway);
+      float ls = texture2D(uField, uv + toSun).r;
+      lit = clamp(0.92 - (ls - f.r) * 8.0 - 0.42 * thick, 0.15, 1.15);
+    }
+    float shade = clamp((1.0 - lit) * 1.3 + 0.3 * dl * uCloud.y, 0.0, 1.0);
     vec3 cl = mix(dayLit, dayDark, shade);
     cl += uSunCol * edge * pow(s, 4.0) * 0.9 * uGlow;
     // Gray, flatter decks under overcast.
     cl = mix(cl, mix(dayDark, vec3(0.62, 0.64, 0.68), 0.5), uCloud.y * 0.55);
-    vec3 nightLit = uZenith * 1.7 + uHorizon * 0.5 + uCity * 9.0 * exp(-y * 2.6) * (0.5 + 0.5 * dl);
-    cl = mix(cl, nightLit, night);
+    cl = mix(cl, nightLit * (0.75 + 0.25 * dl), night);
     vec3 clH = mix(dayLit, nightLit, night);
     // Far clouds sink into the horizon haze.
-    float far = exp(-y * 9.0) * 0.75;
     cl = mix(cl, uFog, far);
     clH = mix(clH, uFog, far);
-    float a1 = dl * smoothstep(0.008, 0.07, y) * (1.0 - uCloud.z);
-    float a2 = dh * smoothstep(0.03, 0.3, y) * (1.0 - uCloud.z);
+    float a1 = dl * smoothstep(0.008, 0.07, y) * clear;
+    float a2 = dh * smoothstep(0.06, 0.4, y) * clear;
     // Storm deck: a low, closed, rolling ceiling of dark slate cloud
     // with a gray-green cast, heavy bellies and paler seams between the
     // rolls, its seams and bellies lit from inside by the lightning.
     float st = uStorm.x;
     if (st > 0.01) {
       vec2 sp = pl * vec2(1.4, 2.6) + uDrift.xy * 1.6 + vec2(0.0, uDrift.x * 0.7);
-      float roll = rwFbm3(sp);
+      float roll = texture2D(uField, sp * 0.17).r;
       float band = 0.5 + 0.5 * sin(dot(pl, vec2(0.9, 2.3)) * 2.2 + roll * 5.0 + uDrift.y * 3.0);
-      float belly = smoothstep(0.35, 0.75, roll * 0.7 + low * 0.5) * (0.6 + 0.4 * band);
+      float belly = smoothstep(0.35, 0.75, roll * 0.7 + f.r * 0.5) * (0.6 + 0.4 * band);
       vec3 nightDeck = nightLit * vec3(0.7, 0.72, 0.9);
       vec3 seam = mix(vec3(0.21, 0.245, 0.235), nightDeck * 0.75 + vec3(0.01, 0.012, 0.02), night);
       vec3 dark = mix(vec3(0.045, 0.055, 0.055), nightDeck * 0.22, night);
@@ -314,6 +383,7 @@ void main() {
     col = mix(col, clH, a2 * (1.0 - a1));
     col = mix(col, cl, a1 * (0.92 + 0.08 * uCloud.y));
   }
+  vec3 plain = col;
   // The flash lights the whole sky a moment, most toward the bolt.
   col += vec3(0.5, 0.56, 0.8) * uStorm.y * (0.06 + 0.45 * pow(max(dot(d, uBoltDir), 0.0), 4.0)) * smoothstep(-0.05, 0.05, y);
   // The clear-up's rainbow: 40 to 42 degrees from the point opposite the
@@ -334,9 +404,24 @@ void main() {
   float m = dot(d, uMoonDir);
   // Moon: a disc with a soft halo and faint mottling.
   col += vec3(0.75, 0.8, 0.9) * uMoon * (smoothstep(0.99955, 0.9998, m) * (0.9 + 0.1 * rwNoise(d.xz * 400.0)) + pow(max(m, 0.0), 220.0) * 0.1 + pow(max(m, 0.0), 24.0) * 0.03);
+  vec3 fx = col - plain;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // The photographed sky: a real picture of the sky at this hour, as it
+  // was taken (no tone mapping), over everything above the horizon haze.
+  // The lightning, the rainbow and the moon show on top of it.
+  if (uPh.x > 0.5 && y > 0.0) {
+    float el = asin(clamp(y, 0.0, 1.0)) * 0.63662;
+    float az = atan(d.z, d.x) * 0.159155;
+    float v = clamp(el, 0.004, 0.998);
+    vec3 ph = texture2D(uPhA, vec2(az + uPhRot.x, v)).rgb * uPhTintA;
+    if (uPh.y > 0.003) ph = mix(ph, texture2D(uPhB, vec2(az + uPhRot.y, v)).rgb * uPhTintB, uPh.y);
+    if (uPh.z > 0.003) ph = mix(ph, texture2D(uPhO, vec2(az + uPhRot.z, v)).rgb * uPhGain.z, uPh.z);
+    if (uPh.w > 0.003) ph = mix(ph, texture2D(uPhS, vec2(az + uPhRot.w, v)).rgb * uPhGain.w, uPh.w);
+    ph += fx * 0.8;
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, ph, smoothstep(0.0, 0.045, el) * (1.0 - uCloud.z));
+  }
   // Tiny dither so the gradient does not band.
   float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
   gl_FragColor.rgb += (n - 0.5) / 255.0;
@@ -748,7 +833,14 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   // Looks only (no effect on driving): wet, how wet the streets still are
   // (dries a few minutes after the rain); flash, the lightning now (0..1);
   // after, the clear-up after a downpour (wet streets in sunshine, a bow).
-  const W = (game.weather = { name: 'clear', rain: 0, fog: 0, wind: 3, windDir: 0.6, overcast: 0, wet: 0, flash: 0, after: 0 });
+  // cover, how much fair-weather cloud is up (0.15 a nearly bare sky ..
+  // 0.6 well scattered): it wanders slowly, so no two hours look alike.
+  const W = (game.weather = { name: 'clear', rain: 0, fog: 0, wind: 3, windDir: 0.6, overcast: 0, wet: 0, flash: 0, after: 0, cover: 0.4 });
+  // The cloud cover's own seeded stream, so the weather's walk is unchanged.
+  const crng = createRng(seed + 1543);
+  let coverTarget = 0.4;
+  const ODDS = [0, 0, 0, 0];
+  const PHOTO = { map: new Map(), pending: 0, on: false, frame: 0, mix: { a: 0, b: 0, t: 0 }, tB: 0, tO: 0, tS: 0, sky: {}, wt: [1, 1, 1] };
   // Lightning: its own seeded stream, so the weather's walk is unchanged.
   const lrng = createRng(seed + 977);
   const BOLT = { t: 99, next: 4, az: 0, dist: 500, seed: 0, n: 0, shaped: -1 };
@@ -814,13 +906,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     return Math.min(1, f);
   }
   function pickNext() {
-    const row = W_NEXT[W.name] || W_NEXT.clear;
+    weatherOdds(W.name, Number.isFinite(game.clock) ? game.clock : 12, ODDS);
     let r = rng.next();
-    for (let i = 0; i < row.length; i++) {
-      r -= row[i][1];
-      if (r <= 0) return row[i][0];
+    for (let i = 0; i < 4; i++) {
+      r -= ODDS[i];
+      if (r <= 0) return WEATHERS[i];
     }
-    return row[row.length - 1][0];
+    return 'clear';
   }
 
   // ---- drawing (only with a scene) ----
@@ -852,6 +944,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
         uCloud: { value: new THREE.Vector4(0.4, 0.3, 0, 0) },
         uDrift: { value: new THREE.Vector4() },
         uShade: { value: 1 },
+        uField: { value: cloudFieldTexture() },
+        uPhA: { value: null }, uPhB: { value: null }, uPhO: { value: null }, uPhS: { value: null },
+        uPh: { value: new THREE.Vector4() },
+        uPhRot: { value: new THREE.Vector4() },
+        uPhGain: { value: new THREE.Vector4(1, 1, 1, 1) },
+        uPhTintA: { value: new THREE.Vector3(1, 1, 1) },
+        uPhTintB: { value: new THREE.Vector3(1, 1, 1) },
         uStorm: { value: new THREE.Vector4() },
         uBoltDir: { value: new THREE.Vector3(1, 0.2, 0) },
       },
@@ -1273,11 +1372,101 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     return c.setHex(hex, THREE.SRGBColorSpace);
   }
 
+  // ---- photographed skies ----
+  // Pictures load on demand (same origin, cached by the service worker)
+  // and decode off the main thread; until the hour's picture is in, the
+  // drawn sky shows. Low keeps them at 2048 px. Two hour pictures and the
+  // weather pictures in use stay loaded; the rest are released.
+  function loadPhoto(name) {
+    const e = { tex: null, name };
+    PHOTO.map.set(name, e);
+    if (typeof Image === 'undefined' || typeof document === 'undefined' || game.skyPhotos === false) return e;
+    PHOTO.pending++;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = 'sky/' + name + '.jpg';
+    const done = () => {
+      PHOTO.pending--;
+      if (PHOTO.map.get(name) !== e || !img.width) return;
+      let src = img;
+      const low = game.quality !== undefined && +game.quality < 1;
+      if (low && img.width > 2048) {
+        src = document.createElement('canvas');
+        src.width = 2048; src.height = Math.round((img.height * 2048) / img.width);
+        src.getContext('2d').drawImage(img, 0, 0, src.width, src.height);
+      }
+      const t = new THREE.Texture(src);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.ClampToEdgeWrapping;
+      t.minFilter = t.magFilter = THREE.LinearFilter;
+      t.generateMipmaps = false;
+      t.needsUpdate = true;
+      e.tex = t;
+    };
+    (img.decode ? img.decode() : Promise.reject()).then(done, () => {
+      img.onload = done;
+      img.onerror = () => { PHOTO.pending--; };
+      if (img.complete) done();
+    });
+    return e;
+  }
+  function photoTex(name) {
+    const e = PHOTO.map.get(name) || loadPhoto(name);
+    e.used = PHOTO.frame;
+    return e.tex;
+  }
+  // Every frame: which pictures show, their shares, turns and brightness.
+  function updatePhotos() {
+    const U = V.domeU, P = PHOTO;
+    P.frame++;
+    const hour = Number.isFinite(game.clock) ? game.clock : 12;
+    skyPhotoMix(hour, P.mix);
+    const A = SKY_PHOTOS[P.mix.a], B = SKY_PHOTOS[P.mix.b];
+    const ta = photoTex(A.name), tb = photoTex(B.name);
+    const ov = W.overcast * (1 - 0.9 * W.rain), rn = smoothstep(0.05, 0.8, W.rain);
+    const to = ov > 0.003 || P.map.has(SKY_WEATHER.overcast.name) ? photoTex(SKY_WEATHER.overcast.name) : null;
+    const ts = rn > 0.003 || P.map.has(SKY_WEATHER.rain.name) ? photoTex(SKY_WEATHER.rain.name) : null;
+    const on = !!ta;
+    if (on !== P.on) { P.on = on; forceApply = true; }
+    U.uPhA.value = ta; U.uPhB.value = tb || ta; U.uPhO.value = to || ta; U.uPhS.value = ts || ta;
+    P.tB = tb ? P.mix.t : 0; P.tO = to ? ov : 0; P.tS = ts ? rn : 0;
+    U.uPh.value.set(on ? 1 : 0, P.tB, P.tO, P.tS);
+    skyAt(hour, P.sky);
+    const az = Math.atan2(P.sky.sunZ, P.sky.sunX);
+    const drift = hour * 14 / 360;
+    U.uPhRot.value.set(skyPhotoTurn(P.mix.a, hour, az), skyPhotoTurn(P.mix.b, hour, az), drift, drift * 0.7 + 0.3);
+    const wg = 1 - 0.86 * P.sky.night;
+    U.uPhGain.value.set(1, 1, wg, wg * SKY_WEATHER.rain.gain);
+    U.uPhTintA.value.set(A.tint[0], A.tint[1], A.tint[2]);
+    U.uPhTintB.value.set(B.tint[0], B.tint[1], B.tint[2]);
+    // Release pictures not asked for in the last few seconds.
+    if (P.frame % 240 === 0) {
+      for (const e of P.map.values()) {
+        if (P.frame - e.used > 600 && e.tex) { e.tex.dispose(); P.map.delete(e.name); }
+      }
+    }
+  }
+  // The shown sky's color just above the horizon (linear), into `c`.
+  function photoHorizon(c) {
+    const P = PHOTO, A = SKY_PHOTOS[P.mix.a], B = SKY_PHOTOS[P.mix.b];
+    const wg = 1 - 0.86 * (P.sky.night || 0);
+    let r = 0, g = 0, b = 0;
+    const add = (h, t, w) => { r += (h[0] / 255) * t[0] * w; g += (h[1] / 255) * t[1] * w; b += (h[2] / 255) * t[2] * w; };
+    const rest = (1 - P.tO) * (1 - P.tS);
+    add(A.horizon, A.tint, (1 - P.tB) * rest);
+    add(B.horizon, B.tint, P.tB * rest);
+    P.wt[0] = P.wt[1] = P.wt[2] = wg;
+    add(SKY_WEATHER.overcast.horizon, P.wt, P.tO * (1 - P.tS));
+    P.wt[0] = P.wt[1] = P.wt[2] = wg * SKY_WEATHER.rain.gain;
+    add(SKY_WEATHER.rain.horizon, P.wt, P.tS);
+    return c.setRGB(r, g, b, THREE.SRGBColorSpace);
+  }
+
   // Sky, fog, lights and material tints: only when something moved.
   function applySky() {
     const ov = W.overcast, rn = W.rain, fg = W.fog, fl = W.flash;
     const key = Math.round(game.clock * 150) * 1e6 + Math.round(ov * 60) * 1e4 + Math.round(rn * 60) * 100 + Math.round(fg * 60);
-    const key2 = Math.round(fl * 40) * 1e4 + Math.round(W.wet * 30) * 100 + Math.round(W.after * 30);
+    const key2 = Math.round(W.cover * 200) * 1e6 + Math.round(fl * 40) * 1e4 + Math.round(W.wet * 30) * 100 + Math.round(W.after * 30);
     if (key === lastKey && key2 === lastKey2 && !forceApply) return;
     lastKey = key;
     lastKey2 = key2;
@@ -1322,6 +1511,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     fogC.r += U.uCity.value.r * 0.7;
     fogC.g += U.uCity.value.g * 0.7;
     fogC.b += U.uCity.value.b * 0.7;
+    // Under a photographed sky the haze takes the picture's own horizon
+    // color, so the far city and sea sink into the sky that is shown.
+    if (PHOTO.on) {
+      photoHorizon(V.c1);
+      fogC.lerp(V.c1, 0.75 * (1 - fg));
+      U.uFog.value.copy(fogC);
+    }
 
     if (scene.fog) {
       scene.fog.color.copy(fogC);
@@ -1407,7 +1603,8 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     K.version++;
 
     // Stars only once the sky is dark: none in a pink dusk sky (0.13.5).
-    const starA = smoothstep(0.45, 0.95, night) * clearSky;
+    // The night picture has its own stars.
+    const starA = PHOTO.on ? 0 : smoothstep(0.45, 0.95, night) * clearSky;
     V.stars.material.opacity = starA;
     want(0, starA > 0.02);
 
@@ -1415,7 +1612,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     // not black blobs, grayer and denser when overcast.
     const cm = V.clouds.material;
     cm.opacity = (0.5 + 0.3 * ov) * (1 - 0.85 * fg);
-    U.uCloud.value.set(clamp(0.4 + 0.6 * ov + 0.15 * rn, 0, 1), clamp(0.25 + 0.75 * ov, 0, 1), clamp(fg * 0.8, 0, 0.9), night);
+    U.uCloud.value.set(clamp(W.cover + 0.6 * ov + 0.15 * rn, 0, 1), clamp(0.25 + 0.75 * ov, 0, 1), clamp(fg * 0.8, 0, 0.9), night);
     setLin(cm.emissive, S.sky).multiplyScalar(0.2 + 0.25 * night);
     cm.emissive.add(setLin(V.c1, S.horizon).multiplyScalar(0.18 * (1 - night)));
     cm.color.setScalar(1 - 0.35 * ov - 0.15 * rn);
@@ -1890,6 +2087,20 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       if (!(dt > 0)) return;
       // Wet streets and lightning run on whatever the clock does.
       stormStep(dt);
+      // The wind carries the clouds whatever the clock does (a locked time
+      // of day still has a moving sky).
+      W.windDir += clamp(((windDirTarget - W.windDir + Math.PI * 3) % TAU) - Math.PI, -1, 1) * dt * 0.01;
+      const drift = dt * (W.wind * 1.2 + 1.5);
+      cloudDrift += drift;
+      if (V) {
+        const reduced = !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);
+        const k = (reduced ? 0.15 : 1) * 0.006;
+        const dr = V.domeU.uDrift.value, wx = Math.cos(W.windDir), wz = Math.sin(W.windDir);
+        dr.x += wx * drift * k; dr.y += wz * drift * k;
+        dr.z += wx * drift * k * 0.45; dr.w += wz * drift * k * 0.45;
+        if (Math.abs(dr.x) + Math.abs(dr.y) > 500) dr.set(0, 0, 0, 0);
+      }
+      if (cloudDrift > 1e6) cloudDrift = 0;
       if (glide.on) {
         glide.t += dt;
         const k = glide.t >= TITLE_GLIDE_S ? 1 : glide.t / TITLE_GLIDE_S;
@@ -1905,31 +2116,26 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       if (hourHooks.length) runHooks(h0, game.clock);
       // Weather spells in game hours, transitions in seconds.
       spellLeft -= dh;
+      // Morning fog burns off once the sun is well up.
+      if (W.name === 'fog' && game.clock > 9.5 && game.clock < 20) spellLeft = 0;
       if (spellLeft <= 0) {
-        spellLeft = rng.range(3, 6);
         const next = pickNext();
+        const span = SPELL_H[next] || SPELL_H.clear;
+        spellLeft = rng.range(span[0], span[1]);
+        coverTarget = crng.range(0.15, 0.6);
         if (next !== W.name) startWeather(next, false);
       }
+      // Fair-weather cloud builds and thins over about ten minutes.
+      W.cover += clamp(coverTarget - W.cover, -dt / 1200, dt / 1200);
       if (wT < 1) {
         wT = Math.min(1, wT + dt / TRANSITION_S);
         applyWeatherBlend(smooth(wT));
       }
-      W.windDir += clamp(((windDirTarget - W.windDir + Math.PI * 3) % TAU) - Math.PI, -1, 1) * dt * 0.01;
-      const drift = dt * (W.wind * 1.2 + 1.5);
-      cloudDrift += drift;
-      if (V) {
-        const reduced = !!(game.progress && game.progress.settings && game.progress.settings.reduceMotion);
-        const k = (reduced ? 0.15 : 1) * 0.0035;
-        const dr = V.domeU.uDrift.value, wx = Math.cos(W.windDir), wz = Math.sin(W.windDir);
-        dr.x += wx * drift * k; dr.y += wz * drift * k;
-        dr.z += wx * drift * k * 0.45; dr.w += wz * drift * k * 0.45;
-        if (Math.abs(dr.x) + Math.abs(dr.y) > 500) dr.set(0, 0, 0, 0);
-      }
-      if (cloudDrift > 1e6) cloudDrift = 0;
     },
     render(alpha, dt) {
       if (!V) return;
       const cam = game.camera || null;
+      updatePhotos();
       applySky();
       // The Low tier keeps the cheaper flat-lit cumulus (one noise field less).
       V.domeU.uShade.value = game.quality === undefined || +game.quality >= 1 ? 1 : 0;
@@ -2017,6 +2223,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     },
     get weather() {
       return W.name;
+    },
+    // Sky pictures still loading (captures wait for 0).
+    skyPending() {
+      return PHOTO.pending;
     },
     // Current sky colors and light state, refreshed whenever they change
     // (version counts the changes). Colors are linear.

@@ -90,9 +90,20 @@ test('steering at speed is progressive: no snap from part of the wheel, a strong
       if (last > 0) assert.ok(h - last <= 8.5, `${mph} mph: ${s.toFixed(1)} adds ${(h - last).toFixed(1)} deg over the last tenth`);
       last = h;
     }
-    assert.ok(run('sedan', mph, 0.5, 0.6).head05 <= 9, `half a wheel at ${mph} mph stays a curve, not a swerve`);
+    // Owner 2026-12-25, on the card: at speed the steering "answers too little" (half a wheel was 7 degrees at
+    // 100 mph). Deliberate re-pin: the limit was 9; half a wheel is now 8 to 10 degrees, still under the 12 of
+    // the "trigger happy" build, and may not fall back under 8.
+    const half = run('sedan', mph, 0.5, 0.6).head05;
+    assert.ok(half <= 10.5, `half a wheel at ${mph} mph stays a curve, not a swerve (${half.toFixed(1)} deg)`);
+    assert.ok(half >= 8, `half a wheel at ${mph} mph answers (${half.toFixed(1)} deg)`);
     assert.ok(last >= 26, `a full wheel at ${mph} mph still turns hard (${last.toFixed(0)} deg)`);
   }
+  // The lifted middle (LIFT) starts past a tenth of the wheel and is the gentler exponent from 40 percent.
+  assert.ok(V.LIFT_ON && V.LIFT[0] === 0.1 && V.LIFT[1] === 0.4 && V.LIFT_K === 0.3);
+  const e40 = V.steerShapeExp(40);
+  assert.ok(Math.abs(V.shapeSteerBySpeed(0.5, 40) - Math.pow(0.5, 1 + (e40 - 1) * 0.3)) < 1e-12);
+  for (const y of [0.05, 0.2, 0.46, 0.9]) assert.ok(Math.abs(V.shapeSteerBySpeed(V.unshapeSteerBySpeed(y, 40), 40) - y) < 1e-9, `inverse at ${y}`);
+  assert.ok(Math.abs(V.unshapeSteerBySpeed(-0.46, 40) + V.unshapeSteerBySpeed(0.46, 40)) < 1e-12 && V.unshapeSteerBySpeed(1, 40) === 1);
   // Small corrections stay soft: a tenth of the wheel is still shaped down.
   assert.ok(Math.abs(V.shapeSteerBySpeed(0.1, 40) - Math.pow(0.1, V.steerShapeExp(40))) < 1e-12);
   assert.equal(V.shapeSteerBySpeed(1, 40), 1);

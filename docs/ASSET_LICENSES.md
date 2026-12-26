@@ -21,6 +21,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | scripts/brand/ | Brand kit sources | this repo | Palmjacked team | Original | 2026-12-09 |
 | public/fonts/ | Outfit font (woff2) and its license text | https://github.com/Outfitio/Outfit-Fonts | The Outfit Project Authors | OFL | 2026-12-09 |
 | assets/cc0/ | CC0 PBR textures and sky EXRs (Blender Lab only; per-asset list in assets/cc0/manifest.json) | https://ambientcg.com | ambientCG (Lennart Demes) | CC0 | 2026-12-20 |
+| public/sky/ | Real photographed skies (9 panoramas, upper half, with the per-picture source and license check in public/sky/manifest.json; made by scripts/cc0/sky.py) | https://ambientcg.com | ambientCG (Lennart Demes) | CC0 | 2026-12-25 |
+| public/real/ | Asphalt grain for the real-look test (baked by scripts/real-look/bake.py from ambientCG Asphalt031) | https://ambientcg.com/view?id=Asphalt031 | ambientCG (Lennart Demes) | CC0 | 2026-12-25 |
 | public/manifest.webmanifest | Web app manifest | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/privacy.html | Privacy page | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/sw.js | Offline worker | this repo | Palmjacked team | Original | 2026-12-08 |
@@ -28,6 +30,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |
 | src/world/data/ | Building heights | Miami-Dade County Building Footprint 2D 2017; Overture Maps (USGS 3DEP lidar) | Miami-Dade County; Overture Maps Foundation | Public domain | 2026-12-09 |
 | src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
+| src/world/homes.gen.js | House wings, wall heights and roof forms | USGS 3DEP lidar survey FL_MiamiDade_D23 (LID2024, published 2025) | U.S. Geological Survey | Public domain | 2026-12-25 |
 | src/world/data/ | Building use, year built, floor count (t.r) | Miami-Dade County Property Appraiser records, county GIS service MD_LandInformation | Miami-Dade County | Public domain | 2026-12-23 |
 | src/world/data/, src/world/sbsteps.gen.js | Pitched roofs (t.r) and height steps of 106 buildings | Miami-Dade County BuildingModel3D (ITD, lidar 2015) | Miami-Dade County | Public domain | 2026-12-23 |
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |

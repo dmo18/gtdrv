@@ -2,7 +2,8 @@ name: Real buildings
 # Rebuilds the South Beach building data from public records
 # (docs/REAL_BUILDINGS.md): each building's real use, year built and floor
 # count from the county property records, its real roof form and height
-# steps from the county's 3D building model. GitHub does the heavy work:
+# steps from the county's 3D building model, and every house's real wings
+# and roof from the public laser scan (USGS). GitHub does the heavy work:
 # the downloads (a 481 MB model, cached), the matching and the review
 # pictures. The result is an artifact (reports, pictures, the data as a
 # patch) and, when asked for, a branch to open a pull request from.
@@ -31,8 +32,35 @@ concurrency:
 env:
   # Miami-Dade County, BuildingModel3D (file geodatabase, last changed 2018).
   MODEL_ITEM: ab4d3a61e60c441bbfc1098d701fc991
+  # USGS 3DEP lidar survey (flown 2024, published 2025, public domain).
+  SCAN: FL_MiamiDade_D23
 jobs:
+  # The public laser scan as height grids: about 2 GB of tiles once, then from the cache.
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: key
+        run: echo "key=real-buildings-grid-${SCAN}-${{ hashFiles('scripts/real-buildings/lidar_fetch.py', 'scripts/real-buildings/lidar_grid.py') }}" >> "$GITHUB_OUTPUT"
+      - id: scan
+        uses: actions/cache@v4
+        with:
+          path: build/real-buildings/grid
+          key: ${{ steps.key.outputs.key }}
+      - uses: actions/setup-python@v5
+        if: steps.scan.outputs.cache-hit != 'true'
+        with:
+          python-version: '3.12'
+      - name: Download and grid the laser scan
+        if: steps.scan.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install laspy==2.7.0 lazrs==0.9.0
+          python scripts/real-buildings/lidar_fetch.py --grid --beach
   rebuild:
+    needs: scan
     runs-on: ubuntu-latest
     # 22 review spots (about a minute each) and the photo sheets (about 36 minutes, most of it waiting
     # between photo downloads) no longer fit in 60 minutes: the run of 2026-12-24 was cut off at the sheets.
@@ -47,7 +75,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --no-audit --no-fund
-      - run: python -m pip install pyogrio==0.13.0
+      - run: python -m pip install pyogrio==0.13.0 laspy==2.7.0 lazrs==0.9.0
       - name: County 3D building model (cached)
         id: model
         uses: actions/cache@v4
@@ -71,8 +99,20 @@ jobs:
           node scripts/real-buildings/apply-shapes.mjs
           node scripts/split-map.mjs
           node scripts/real-buildings/report.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Laser scan grids (from the scan job)
+        uses: actions/cache/restore@v4
+        with:
+          path: build/real-buildings/grid
+          key: ${{ needs.scan.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Fit every house to the scan
+        run: |
+          node scripts/real-buildings/home-ids.mjs > build/real-buildings/home-ids.json
+          python scripts/real-buildings/lidar_homes.py --ids build/real-buildings/home-ids.json --apply | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/real-buildings/home-trim.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          python scripts/real-buildings/lidar_homes.py
       - name: Tool and data tests
-        run: node --test test/realbuildings.test.js test/mapdata.test.js test/mapheights.test.js
+        run: node --test test/homes.test.js test/realbuildings.test.js test/mapdata.test.js test/mapheights.test.js
       - name: Street net pack still matches
         run: node scripts/bakenet.mjs --check
       - name: Review pictures
@@ -88,7 +128,7 @@ jobs:
           node scripts/real-buildings/compare.mjs --shots build/real-buildings/pictures --out build/real-buildings/pictures/compare
       - name: The data as a patch
         if: always()
-        run: git diff --binary -- src/world/data src/world/sbsteps.gen.js > build/real-buildings/data.patch || true
+        run: git diff --binary -- src/world/data src/world/sbsteps.gen.js src/world/homes.gen.js > build/real-buildings/data.patch || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -119,7 +159,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "real-buildings/refresh-${GITHUB_RUN_NUMBER}"
-          git add src/world/data src/world/sbsteps.gen.js
+          git add src/world/data src/world/sbsteps.gen.js src/world/homes.gen.js
           git commit -m "Real buildings: data rebuilt from public records (run ${GITHUB_RUN_NUMBER})"
           git push origin "real-buildings/refresh-${GITHUB_RUN_NUMBER}"
           echo "Pushed real-buildings/refresh-${GITHUB_RUN_NUMBER}. Open a pull request from it and re-pin test/regions.test.js there." | tee -a "$GITHUB_STEP_SUMMARY"
