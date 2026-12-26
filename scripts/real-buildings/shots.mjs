@@ -70,6 +70,11 @@ const SPOTS = {
   'homes-side-29': [4120, -2860, -2.2, 6, 34],
   'homes-air-alton': [4150, -2660, W, 34, 60],
   '37th-street-lot': [4505, -3500, -2.5, 3, 30],
+  // The walls the tilted public photos show: from the west, over 15th Street and over 20th Street, and from the ocean side.
+  'walls-ocean-15': [4855, -590, 0, 85, 105],
+  'walls-collins-20': [4900, -1180, 0, 95, 120],
+  'walls-washington-13': [4640, -400, 0, 60, 85],
+  'walls-collins-street': [4905, -470, -1.35, 6, 40],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
 // --fronts 20855,20778 (or `matched`, or `all`): one picture a front, the

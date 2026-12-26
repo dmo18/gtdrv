@@ -10,6 +10,7 @@
 // returns null there.
 
 import { landmarkLook } from '../world/sblandmarks.js';
+import { facadeOf } from '../world/facades.js';
 import {
   archOf, tagWall, tagRoof, yearOf, useOf, roofOf, ARCH_DECO, ARCH_MIMO, ARCH_MED, ARCH_MODERN,
   USE_HOUSE, USE_OFFICE, USE_CIVIC, USE_HOTEL, USE_CONDO, USE_PARKING, USE_SERVICE,
@@ -152,6 +153,7 @@ export function lookOf(city, b) {
   let L = cache.get(b);
   if (L) return L;
   L = computeLook(city, b);
+  measured(L, b);
   // A well known building: the real one's colors and facade type over
   // the seeded look (world/sblandmarks.js).
   const lm = b.fp >= 0 ? landmarkLook(b.fp) : null;
@@ -167,6 +169,19 @@ export function lookOf(city, b) {
   }
   cache.set(b, L);
   return L;
+}
+
+// What the photos show of the real walls over the seeded look: the paint,
+// balconies or none, a glass front (world/facades.js).
+function measured(L, b) {
+  const f = facadeOf(b.fp);
+  if (!f) return;
+  if (f.glass && L.style === 'stucco' && !L.deco && !L.mimo) { L.style = 'glass'; L.wall = L.tint = 0x8fb0bd; }
+  if (f.wall >= 0 && L.style !== 'glass') { L.wall = L.tint = f.wall; }
+  if (L.style === 'stucco' && !L.deco) {
+    if (f.balconies === 2) L.balconies = Math.max(2, L.balconies);
+    else if (f.balconies === 1) L.balconies = 0;
+  }
 }
 
 function computeLook(city, b) {

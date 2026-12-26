@@ -8,6 +8,7 @@ and everything tall leans away from the camera, so the walls facing it show.
   walls.py fetch [--box x0,z0,x1,z1]   tiles of every flight, cached
   walls.py lean                        how far each flight leans at each building
   walls.py read                        color, storeys and windows of each wall
+  walls.py apply                       src/world/facades.gen.js, with the city's recorded styles
   walls.py sheet --fp a,b,c --out f    the walls of some buildings, to look at
 
 Reads build/real-buildings/street/solids.json (street-solids.mjs). The
@@ -207,20 +208,54 @@ def lean_flight(job):
     return flight, out
 
 
+# The 2023 flight is the best exposed; the haze of 2025 and the teal shade of 2026 say little about a color.
+TRUE = {f: {'ec2301a-ob-n': 3, 'ec2501a-ob-n': 0.6, 'ec2601a-ob-n': 0.4}.get(f, 1) for f in FLIGHTS}
 STEP = 0.25  # meters a pixel of an unfolded wall
 
 
-def ahead(p, S, ids, v, y, own):
-    """Whether something taller stands between the wall point and the camera (which is the way the lean comes from)."""
+class Scan:
+    """The laser scan's heights over the ground, trees and all (lidar_grid.py), 0.5 m a cell."""
+
+    def __init__(self):
+        self.g = {}
+
+    def chunk(self, cx, cz):
+        k = (cx, cz)
+        if k not in self.g:
+            f = CACHE / 'grid' / f'{cx}_{cz}.npz'
+            if f.exists():
+                d = np.load(f)
+                t, g = d['top'].astype(np.float32), d['gnd'].astype(np.float32)
+                g[g < -30000] = np.nan
+                t[t < -30000] = np.nan
+                self.g[k] = np.nan_to_num((t - np.nanmedian(g)) / 100, nan=0.0).reshape(1024, 1024)
+            else:
+                self.g[k] = None
+        return self.g[k]
+
+    def at(self, a):
+        x, z = a[..., 0], a[..., 1]
+        cx, cz = np.floor(x / 512).astype(int), np.floor(z / 512).astype(int)
+        out = np.zeros(x.shape, np.float32)
+        for k in {*zip(cx.ravel().tolist(), cz.ravel().tolist())}:
+            c = self.chunk(*k)
+            if c is not None:
+                m = (cx == k[0]) & (cz == k[1])
+                out[m] = c[((z[m] - k[1] * 512) * 2).astype(int).clip(0, 1023), ((x[m] - k[0] * 512) * 2).astype(int).clip(0, 1023)]
+        return out
+
+
+SCAN = Scan()
+
+
+def ahead(p, v, y):
+    """Whether a tree or a building stands between the wall point and the camera (which is the way the lean comes from)."""
     hid = np.zeros(p.shape[:-1], bool)
-    for j in ids:
-        for k, (h, q, _) in enumerate(S[j]):
-            if j == own:
-                continue
-            # The view line of the point rises 1 m while it moves -v: find it inside the outline below its roof.
-            for t in np.linspace(0.5, max(h, 1), max(3, min(24, int(h * math.hypot(*v) / 1.5)))):
-                a = p - np.asarray(v) * t
-                hid |= inside(a, q) & (y + t < h - 0.3)
+    s = math.hypot(*v)
+    # The view line of the point rises 1 m while it moves -v.
+    for d in np.arange(1.2, 40 * s, 1.0):
+        a = p - np.asarray(v) / s * d
+        hid |= SCAN.at(a) > y + d / s + 0.4
     return hid
 
 
@@ -234,7 +269,7 @@ def inside(a, q):
     return c
 
 
-def walls(photo, S, i, lean, near):
+def walls(photo, S, i, lean):
     """The walls of a building this flight sees, each unfolded: rows from the roof down, columns left to right from the street."""
     vx, vz = lean[:2]
     out = []
@@ -261,22 +296,13 @@ def walls(photo, S, i, lean, near):
             if im is None:
                 continue
             t = bilinear(im.astype(np.float32), X - x0 - 0.5, Y - y0 - 0.5)
-            hid = ahead(g + n * 0.3, S, near, (vx, vz), y, i)
+            hid = ahead(g + n * 0.3, (vx, vz), y)
             out.append({'part': part, 'edge': k, 'n': n, 'see': see, 'h': h, 'foot': foot, 'L': L, 'im': t, 'hid': hid})
     return out
 
 
-def neighbors(S, ids):
-    c = np.array([S[i][0][1].mean(0) for i in ids])
-    r = np.array([np.hypot(*(S[i][0][1] - S[i][0][1].mean(0)).T).max() for i in ids])
-    top_h = np.array([max(s[0] for s in S[i]) for i in ids])
-    at = {i: n for n, i in enumerate(ids)}
-    return lambda i: [ids[j] for j in np.flatnonzero(np.hypot(*(c - c[at[i]]).T) < r + r[at[i]] + top_h * 0.9) if ids[j] != i]
-
-
 def sheet(S, ids, L, out):
     from PIL import ImageDraw
-    near = neighbors(S, list(S))
     W, x, y, row = Image.new('RGB', (1900, 1500), (40, 40, 40)), 4, 4, 0
     d = ImageDraw.Draw(W)
     P = {f: Photo(f) for f in FLIGHTS}
@@ -284,7 +310,7 @@ def sheet(S, ids, L, out):
         for f in FLIGHTS:
             if str(i) not in L[f]:
                 continue
-            for w in walls(P[f], S, i, L[f][str(i)], near(i)):
+            for w in walls(P[f], S, i, L[f][str(i)]):
                 if w['L'] < 8:
                     continue
                 t = w['im'].copy()
@@ -298,6 +324,249 @@ def sheet(S, ids, L, out):
     W.save(out, quality=90)
 
 
+SIDE = lambda n: int(round(math.atan2(n[1], n[0]) / math.pi * 2)) % 4  # 0 east, 1 south, 2 west, 3 north
+
+
+def period(prof, ok, lo, hi):
+    """Autocorrelation of a profile at every lag lo..hi (meters), or None: storeys down a wall, windows along it."""
+    n = len(prof)
+    lags = np.arange(int(lo / STEP), int(hi / STEP) + 1)
+    if ok.sum() < 1.6 * lo / STEP or n < lags[0] * 1.6:
+        return None
+    k = int(2.4 / STEP) | 1
+    q = np.where(ok, prof, prof[ok].mean())
+    e = np.pad(q, k, mode='edge')
+    q = q - np.convolve(e, np.hanning(2 * k + 1) / np.hanning(2 * k + 1).sum(), 'same')[k:-k]
+    q = np.where(ok, q, 0)
+    out = np.full(len(lags), np.nan)
+    for i, l in enumerate(lags):
+        m = ok[:-l] & ok[l:] if l < n else np.zeros(0, bool)
+        if m.sum() < 0.5 * l or m.sum() < 5:
+            continue
+        a, b = q[:-l][m], q[l:][m]
+        d = math.sqrt((a * a).sum() * (b * b).sum())
+        out[i] = (a * b).sum() / d if d > 0 else 0
+    return out
+
+
+def measure(w):
+    """The numbers of one unfolded wall: its paint in this light, how much of it is window, its row and column rhythm."""
+    im, ok = w['im'], ~w['hid']
+    H = im.shape[0]
+    # (The parapet row and the ground floor are something else than the wall.)
+    up = np.zeros(ok.shape, bool)
+    up[2:max(6, H - int((3.6 if w['foot'] == 0 and w['h'] > 5.5 else 0.5) / STEP))] = True
+    m = ok & up
+    r, g, b = im[..., 0], im[..., 1], im[..., 2]
+    leaf = (g > r * 1.06) & (g > b * 1.06) & (g < 120)
+    m &= ~leaf
+    if m.sum() < 60 or m.sum() < 0.35 * up.sum():
+        return None
+    lum = im.mean(2)
+    q = np.quantile(lum[m], [0.68, 0.95])
+    core = m & (lum >= q[0]) & (lum <= q[1])
+    paint = np.median(im[core], 0)
+    dark = m & (lum < 0.72 * paint.mean())
+    row = np.where(m.any(1), (lum * m).sum(1) / np.maximum(m.sum(1), 1), 0)
+    rok = m.sum(1) > 0.4 * m.shape[1]
+    col = np.where(m.any(0), (lum * m).sum(0) / np.maximum(m.sum(0), 1), 0)
+    cok = m.sum(0) > 0.4 * up.sum(0).max()
+    sm = lambda v, k: v[k].std() / (paint.mean() + 1) if k.sum() > 4 else 0
+    return {'paint': paint, 'dark': dark.sum() / m.sum(), 'area': m.sum() * STEP * STEP, 'see': w['see'], 'side': SIDE(w['n']),
+            'rows': period(row, rok, 2.5, 5), 'cols': period(col, cok, 1.5, 8), 'rv': sm(row, rok), 'cv': sm(col, cok), 'L': w['L'], 'h': w['h'], 'part': w['part']}
+
+
+def read_flight(job):
+    flight, ids, L = job
+    S, photo = load_solids(), Photo(flight)
+    out = {}
+    for i in ids:
+        if str(i) not in L or L[str(i)][2] < 1.2:
+            continue
+        ms = [m for m in map(measure, walls(photo, S, i, L[str(i)])) if m]
+        if ms:
+            out[i] = ms
+    # The light: what a white wall looks like on this side of a street in this flight. Most walls here are white or near it,
+    # so the bright ones around tell the color of the sun or the shade.
+    ks = [(i, k) for i in out for k in range(len(out[i]))]
+    C = np.array([S[i][0][1].mean(0) for i, _ in ks]).reshape(-1, 2)
+    P = np.array([out[i][k]['paint'] for i, k in ks]).reshape(-1, 3)
+    s = np.array([out[i][k]['side'] for i, k in ks])
+    for n, (i, k) in enumerate(ks):
+        d = np.hypot(*(C - C[n]).T)
+        j = np.flatnonzero((s == s[n]) & (d < max(150, np.sort(d[s == s[n]])[min(40, (s == s[n]).sum() - 1)])))
+        q = P[j]
+        l = q.mean(1)
+        b = q[l >= np.quantile(l, 0.7)]
+        w = np.median(b, 0)
+        out[i][k]['f'] = flight
+        out[i][k]['lit'] = float(w.mean())
+        out[i][k]['rel'] = P[n] / np.maximum(w, 1)
+    return flight, out
+
+
+def merge(S, i, reads):
+    """One building from every wall of every flight."""
+    ws = [(f, m) for f, o in reads.items() for m in o.get(i, [])]
+    if not ws:
+        return None
+    wt = lambda m: min(m['area'], 200) * m['see'] * (m['lit'] / 255) ** 2 * TRUE[m['f']]
+    # Paint: a wall as bright as a sunlit wall can be. A wall in shade or behind leaves reads dark and blue: no color from it.
+    lit = [(m, wt(m) * float(m['rel'].mean())) for _, m in ws if m['rel'].mean() >= 0.62 and m['lit'] >= 100]
+    med, err, sun = None, 1.0, 0.0
+    if lit:
+        r, w = np.array([m['rel'] for m, _ in lit]), np.array([v for _, v in lit])
+        med = np.array([weighted_median(r[:, c], w) for c in range(3)])
+        # How far the readings disagree on the hue.
+        hue = r / r.mean(1, keepdims=True)
+        err, sun = float(np.average(np.abs(hue - med / med.mean()).max(1), weights=w)), float(w.sum())
+    def lag(key, lo, need):
+        c = [(m[key], wt(m)) for _, m in ws if m[key] is not None]
+        if not c:
+            return None
+        A, W = np.array([a for a, _ in c]), np.array([b for _, b in c])[:, None]
+        k = ~np.isnan(A)
+        t = np.where(k, A, 0) * W
+        a = t.sum(0) / np.maximum((W * k).sum(0), 1e-6)
+        a[(W * k).sum(0) < 0.4 * W.sum()] = -1
+        n = int(a.argmax())
+        return (lo / STEP // 1 + n) * STEP, float(a[n]) if a[n] > need else 0.0
+    big = [m for _, m in ws]
+    W = np.array([wt(m) for m in big])
+    return {'n': len(ws), 'paint': None if med is None else [round(float(v), 3) for v in med], 'err': err, 'sun': sun, 'floor': lag('rows', 2.5, 0.2), 'bay': lag('cols', 1.5, 0.2),
+            'dark': float(np.average([m['dark'] for m in big], weights=W)), 'rv': float(np.average([m['rv'] for m in big], weights=W)),
+            'cv': float(np.average([m['cv'] for m in big], weights=W)), 'area': float(sum(m['area'] for m in big))}
+
+
+def weighted_median(v, w):
+    o = np.argsort(v)
+    c = np.cumsum(w[o])
+    return v[o][np.searchsorted(c, c[-1] / 2)]
+
+
+def read(ids, jobs):
+    L = json.loads((CACHE / 'street' / 'lean.json').read_text())
+    S = load_solids()
+    with cf.ProcessPoolExecutor(jobs) as ex:
+        R = dict(ex.map(read_flight, [(f, ids, L[f]) for f in FLIGHTS]))
+    out = {}
+    for i in ids:
+        m = merge(S, i, R)
+        if m:
+            out[i] = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in m.items()}
+            out[i]['h'], out[i]['r'] = max(s[0] for s in S[i]), S[i][0][2]
+    (CACHE / 'street' / 'walls.json').write_text(json.dumps(out))
+    print(f'{len(out)} of {len(ids)} buildings read')
+
+
+# The City of Miami Beach's own survey of its buildings (public record): the style and storeys it recorded. No owner,
+# folio, address or name is asked for.
+SURVEY = 'https://services3.arcgis.com/5KQFejGl1FEovEL6/arcgis/rest/services/Historic_Properties_Database/FeatureServer/0/query'
+DECO, MIMO, MED, MODERN = 1, 2, 3, 4  # world/buildlook.js ARCH_*
+STYLES = {'Art Deco': DECO, 'Streamline Moderne': DECO, 'Mediterranean Revival/Art Deco Transitional': DECO, 'Post War Modern': MIMO,
+          'Mediterranean Revival': MED, 'Mission Revival': MED, 'Moorish/Gothic Revival': MED, 'Contemporary': MODERN}
+
+
+def survey():
+    import urllib.parse
+    f = CACHE / 'street' / 'survey.json'
+    if not f.exists():
+        rows = []
+        while True:
+            q = urllib.parse.urlencode({'where': '1=1', 'outFields': 'Style,Stories', 'outSR': 4326, 'f': 'geojson', 'orderByFields': 'FID',
+                                        'resultOffset': len(rows), 'resultRecordCount': 500})
+            r = urllib.request.Request(SURVEY + '?' + q, headers={'User-Agent': 'map-build-tool/0.1 (dev tool)'})
+            d = json.load(urllib.request.urlopen(r, timeout=60))['features']
+            rows += d
+            if len(d) < 500:
+                break
+        f.write_text(json.dumps(rows))
+    out = []
+    for r in json.loads(f.read_text()):
+        g, a = r['geometry'], r['properties']
+        if not g:
+            continue
+        c = np.array(g['coordinates'][0] if g['type'] == 'Polygon' else g['coordinates'][0][0])
+        n = a['Stories'] or 0
+        out.append((np.stack([(c[:, 0] - LON0) * KX, -(c[:, 1] - LAT0) * KZ], 1), STYLES.get((a['Style'] or '').strip(), 0), n if 0 < n < 60 else 0))
+    return out
+
+
+def paint(m):
+    """The wall's own color as 5 bits a channel, or 0: not seen in the sun, or the photos disagree."""
+    if not m['paint'] or m['sun'] < 8 or m['err'] > 0.055:
+        return 0
+    c = np.clip(np.array(m['paint']), 0.3, 1.0)
+    r, g, b = c
+    # (Shade is blue, and most walls that look faintly blue are white ones in shade: only a clear blue or green is paint.)
+    if b >= r and max(c) / min(c) < 1.2:
+        c = np.full(3, float(c.mean()))
+    c = np.round(c * 0.95 * 31).astype(int).clip(1, 31)
+    return int(c[0]) << 10 | int(c[1]) << 5 | int(c[2])
+
+
+def storey(m, n):
+    """Storey height in meters from the photo's rhythm and the recorded floor count n, or 0."""
+    f, k = m['floor'] if m and m['floor'] else (0, 0)
+    rec = m['h'] / n if m and n >= 2 else 0
+    rec = rec if 2.6 <= rec <= 4.8 else 0
+    if k > 0.35 and 2.6 <= f <= 4.8 and m['h'] > 8 and not (rec and abs(rec - f) < 0.35):
+        return f
+    return rec or (f if k and 2.6 <= f <= 4.8 and m['h'] > 8 else 0)
+
+
+CODE = [chr(c) for c in range(35, 127) if chr(c) not in '\\"']  # 90 characters
+
+
+def digits(v, n):
+    o = ''
+    for _ in range(n):
+        o = CODE[v % 90] + o
+        v //= 90
+    return o
+
+
+def apply():
+    W = {int(k): v for k, v in json.loads((CACHE / 'street' / 'walls.json').read_text()).items()}
+    S, city = load_solids(), survey()
+    C = np.array([c[0].mean(0) for c in city])
+    out, last, n = '', 0, defaultdict(int)
+    for i in sorted(S):
+        q = S[i][0][1]
+        m = q.mean(0)
+        st = fl = 0
+        for j in np.argsort(np.hypot(*(C - m).T))[:8]:
+            if inside(m[None], city[j][0])[0]:
+                st, fl = city[j][1:]
+                break
+        w = W.get(i)
+        col = paint(w) if w else 0
+        rec = S[i][0][2] // 1000 % 100 or fl
+        sh = storey(w, rec) if w else 0
+        bay = w['bay'][0] if w and w['bay'] and w['bay'][1] > 0.25 and w['h'] > 6 else 0
+        while bay > 5.2:
+            bay /= 2
+        bay = bay if 2.2 <= bay else 0
+        # Rows far stronger than columns on a tall wall: a balcony or a ledge on every floor. Mostly dark: glass.
+        bal = 0
+        if w and w['h'] >= 12 and w['area'] > 80:
+            bal = 2 if w['rv'] > 0.13 and w['rv'] > 1.25 * w['cv'] else 1
+        glass = int(bool(w and w['h'] >= 15 and w['area'] > 150 and w['dark'] > 0.42))
+        if not (col or st or sh or bay or bal):
+            continue
+        v = col | (round((sh - 2.4) / 0.1) if sh else 0) << 15 | (round((bay - 1.8) / 0.4) if bay else 0) << 20 | st << 24 | bal << 27 | glass << 29
+        out += digits(i - last, 2) + digits(v, 5)
+        last = i
+        for k, x in (('color', col), ('style', st), ('storey', sh), ('windows', bay), ('balcony read', bal), ('glass', glass)):
+            n[k] += bool(x)
+    (ROOT / 'src' / 'world' / 'facades.gen.js').write_text(
+        '// Generated by scripts/real-buildings/walls.py from NOAA\'s public domain coastal photos and the\n'
+        '// City of Miami Beach\'s public building survey (docs/REAL_BUILDINGS.md "The walls"). Do not edit by\n'
+        '// hand. Pure data: no three.js, no DOM. world/facades.js reads it.\n'
+        f'export const FACADE_CODES = "{out}";\n')
+    print(len(S), 'buildings:', dict(n), len(out), 'bytes')
+
+
 def pick(S, box):
     x0, z0, x1, z1 = box
     return [i for i, s in S.items() if x0 <= s[0][1][:, 0].mean() <= x1 and z0 <= s[0][1][:, 1].mean() <= z1]
@@ -305,7 +574,7 @@ def pick(S, box):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['fetch', 'lean', 'read', 'sheet'])
+    ap.add_argument('cmd', choices=['fetch', 'lean', 'read', 'apply', 'sheet'])
     ap.add_argument('--box', default='1300,-6000,9000,6000')
     ap.add_argument('--fp', default='')
     ap.add_argument('--out', default=str(CACHE / 'street' / 'walls.jpg'))
@@ -332,6 +601,10 @@ def main():
         for f, l in L.items():
             v = np.array(list(l.values()))
             print(f, len(l), 'median lean', np.round(np.median(v[:, :2], 0), 2) if len(v) else '', 'peak', round(float(np.median(v[:, 2])), 2) if len(v) else '')
+    if o.cmd == 'read':
+        read(ids, o.jobs)
+    if o.cmd == 'apply':
+        apply()
     if o.cmd == 'sheet':
         L = json.loads((CACHE / 'street' / 'lean.json').read_text())
         sheet(S, [int(v) for v in o.fp.split(',')] if o.fp else ids[:12], L, o.out)

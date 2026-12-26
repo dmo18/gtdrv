@@ -7,6 +7,7 @@ import { SIDEWALK } from '../world/citygen.js';
 import { SHOP_NAMES } from './textures.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
 import { floorsOf } from '../world/buildlook.js';
+import { facadeOf } from '../world/facades.js';
 import { softStrip } from './lotmesh.js';
 import { LOW_ONLY } from './meshbuilder.js';
 
@@ -301,7 +302,7 @@ function tower(C, b) {
   const FR = C.city && C.city.frontBoxes ? C.city.frontBoxes.get(b) : null;
   const fronted = !!FR;
   const tint = FR && FR.recipe ? FR.recipe.body : L ? L.tint : b.tint;
-  const bay = style === 'glass' ? 3 : style === 'office' ? 3.4 : style === 'stucco' || style === 'havana' ? 3.6 : 3.1;
+  const bay = realBay(b) || (style === 'glass' ? 3 : style === 'office' ? 3.4 : style === 'stucco' || style === 'havana' ? 3.6 : 3.1);
   const floorH = realFloorH(b, style === 'glass' ? 3.7 : style === 'office' ? 3.5 : style === 'havana' ? 3.6 : 3.25);
   const trim = FR && FR.recipe ? FR.recipe.trim : L ? L.trim : style === 'glass' ? 0x7c8288 : style === 'brick' ? STONE : style === 'stucco' ? mixHex(tint, WHITE, 0.6) : mixHex(tint, 0xc0c0c0, 0.5);
 
@@ -420,12 +421,16 @@ function tower(C, b) {
 // count where it has one (OSM building:levels, b.tags.lv), so a 12 story
 // hotel shows 12 rows of windows; else the style's usual height (0.48.2).
 export function realFloorH(b, def) {
-  // (The map's levels, else the county record's floor count.)
+  // (The storey the photos show, else the map's levels, else the county record's floor count.)
+  const fc = b ? facadeOf(b.fp) : null;
+  if (fc && fc.storey) return fc.storey;
   const lv = b && b.tags ? b.tags.lv || floorsOf(b.tags) : 0;
   if (!(lv >= 2) || !(b.h > 0)) return def;
   const f = (b.h - (b.foot > 0 ? b.foot : 0)) / lv;
   return f >= 2.7 && f <= 4.8 ? f : def;
 }
+/** The real distance from window to window, or 0 (world/facades.js). */
+const realBay = (b) => { const f = facadeOf(b.fp); return f ? f.bay : 0; };
 const TOWER_RUNS = new Float32Array(8);
 const PODIUM = [0xd8d4cc, 0xcfd2d4, 0xe2ddd2, 0xbfc4c8];
 const GRANITE = 0x4c5056;
@@ -665,7 +670,7 @@ function skyTower(C, b, L, rng) {
   const F = C[style].at(cx, cz), P = C.plain.at(cx, cz);
   const plan = towerPlan(b, L);
   const { gf, floorH, tiers } = plan;
-  const bay = glass ? 3 : style === 'office' ? 3.4 : 3.6;
+  const bay = realBay(b) || (glass ? 3 : style === 'office' ? 3.4 : 3.6);
   const trim = L.trim, tint = L.tint;
   if (!b.foot) towerBase(C, b, L, gf, rng);
   const last = tiers.length - 1;
