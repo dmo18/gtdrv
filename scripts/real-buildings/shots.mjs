@@ -4,7 +4,7 @@
 // before and after a data or look change by eye.
 // usage: node scripts/real-buildings/shots.mjs [--tier High] [--hour 16]
 //        [--out shots/real-buildings] [--part 1/2] [spot ...]
-// --part 1/2 takes every second spot (GitHub runs the parts side by side).
+// --part 1/2 takes every second spot or front (GitHub runs the parts side by side).
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { buildGame, serve } from '../build.mjs';
@@ -100,7 +100,8 @@ if (FRONTS) {
   const list = await page.evaluate((sel) => window.__rw.city.fronts
     .filter((f) => (sel === 'all' ? true : sel === 'matched' ? f.matched : sel.split(',').includes(String(f.fp))))
     .map((f) => ({ fp: f.fp, x: f.door.x, z: f.door.z, nx: f.nx, nz: f.nz, w: f.w, h: f.h, gap: f.gap })), FRONTS);
-  for (const f of list) {
+  for (const [k, f] of list.entries()) {
+    if (k % PARTS !== PART - 1) continue;
     await page.evaluate(async ([f, hour]) => {
       const g = window.__rw;
       if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; g.resize(); }

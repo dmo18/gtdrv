@@ -139,7 +139,7 @@ jobs:
             build/real-buildings/*.json
             build/real-buildings/*.md
             build/real-buildings/data.patch
-  # The pictures of the rebuilt data, in three jobs side by side: a hosted runner draws High in software, about a
+  # The pictures of the rebuilt data, in four jobs side by side: a hosted runner draws High in software, about a
   # minute a picture (39 minutes for the spots alone on 2026-12-26, which ran the rebuild job into its limit).
   pictures:
     if: github.event_name == 'pull_request' || inputs.pictures
@@ -149,7 +149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: [spots-1, spots-2, fronts]
+        set: [spots-1, spots-2, fronts-1, fronts-2]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -165,15 +165,16 @@ jobs:
         run: if [ -s build/real-buildings/data.patch ]; then git apply --binary build/real-buildings/data.patch; fi
       - run: npx playwright install --with-deps chromium
       - name: Review pictures
-        if: matrix.set != 'fronts'
+        if: startsWith(matrix.set, 'spots')
         run: |
           part='${{ matrix.set }}'
           node scripts/real-buildings/shots.mjs --hour 10 --out build/real-buildings/pictures --part "${part#spots-}/2"
       - name: Matched fronts beside their photos
-        if: matrix.set == 'fronts'
+        if: startsWith(matrix.set, 'fronts')
         run: |
+          part='${{ matrix.set }}'
           command -v convert >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends imagemagick fonts-dejavu-core; }
-          node scripts/real-buildings/shots.mjs --hour 10 --out build/real-buildings/pictures --fronts matched
+          node scripts/real-buildings/shots.mjs --hour 10 --out build/real-buildings/pictures --fronts matched --part "${part#fronts-}/2"
           node scripts/real-buildings/compare.mjs --shots build/real-buildings/pictures --out build/real-buildings/pictures/compare
       - uses: actions/upload-artifact@v4
         if: always()

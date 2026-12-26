@@ -149,7 +149,7 @@ fetched, cached or stored. Licenses: `docs/ASSET_LICENSES.md`.
 `Real buildings`, run by hand (workflow_dispatch) or by a pull request that
 touches the tools. It downloads the model once (cached), fetches the
 records, runs steps 1 to 8, checks the street net pack still matches, and
-uploads one artifact: the reports, the pictures and the data as a patch.
+uploads the reports and the data as a patch, then the pictures (four jobs side by side).
 With `push_branch` it pushes the rebuilt data to
 `real-buildings/refresh-<run>` for a pull request. It never publishes and
 never changes a version.
