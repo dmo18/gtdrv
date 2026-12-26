@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { LIDAR_SHAPES, LIDAR_GONE } from '../src/world/lidarshapes.gen.js';
 import * as MAIN from '../src/world/lidarshapes-main.gen.js';
 import { homesOf } from '../src/world/homes.js';
+import { lawnMottle } from '../src/render/lotmesh.js';
 import { regionCity } from './regionfixture.js';
 
 const map = JSON.parse(fs.readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8')).buildings;
@@ -44,4 +45,28 @@ test('a tower on a wide base keeps its height', () => {
     assert.ok(top(row) > 20, `${fp}: ${map[fp].h} m on the map, ${top(row)} m from the scan`);
   }
   assert.ok(tall > 10, `${tall} towers`);
+});
+
+test('the soft patches on a lawn do not move when the lots are numbered anew, and stay on the lawn', () => {
+  const city = regionCity('south-beach'), G = city.lotGrid;
+  const patches = (lot, grid, id) => {
+    const out = [];
+    const ao = { at() { return this; }, aoDisc: (x, z, r) => out.push([x, z, r]) };
+    lawnMottle({ city: { lotGrid: grid }, ao }, { ...lot, id });
+    return out;
+  };
+  let seen = 0;
+  for (const lot of city.lots.filter((l) => l.type === 'park').slice(0, 40)) {
+    const a = patches(lot, G, lot.id);
+    const other = { ...G, id: G.id.map((v) => (v === lot.id ? 30000 : v === 30000 ? -1 : v)) };
+    assert.deepEqual(patches(lot, other, 30000), a, `lot ${lot.id}`);
+    for (const [x, z, r] of a) {
+      seen++;
+      for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+        const i = Math.floor((x + u * r - G.x0) / G.cell), j = Math.floor((z + v * r - G.z0) / G.cell);
+        assert.equal(G.id[j * G.w + i], lot.id, `a patch of lot ${lot.id} reaches off its lawn`);
+      }
+    }
+  }
+  assert.ok(seen > 40, `${seen} patches`);
 });
