@@ -1408,7 +1408,7 @@ export function createGraphics(game) {
         if (graceSlow >= 3) playT = START_GRACE_S;
       }
       const judged = playT >= START_GRACE_S || !tc;
-      if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) !== resApplied || pressureChanged) && game.resize) {
+      if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0, game.frameSteps) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
       }

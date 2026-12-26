@@ -443,7 +443,8 @@ test('steps down that buy nothing on a loaded main thread are undone and a step 
   }
   assert.equal(c.noGain, 1, 'the verdict comes');
   assert.ok(t < 40, `after ${t.toFixed(1)} s`);
-  assert.ok(lowest <= 1.95 && lowest >= 1.8, `the ratio went no lower than ${lowest}`);
+  // (Half the pixels off before the verdict, 0.58.92: see the warm phone below.)
+  assert.ok(lowest <= 1.7 && lowest >= 1.6, `the ratio went no lower than ${lowest}`);
   assert.equal(c.scale, 2.25, 'back where the run began');
   assert.equal(c.shed, 1);
   assert.equal(c.cpuShed, 1);
@@ -492,6 +493,52 @@ test('after such a verdict the detail comes back once, after a long calm spell, 
   assert.equal(c.scale, 2.25);
   until(() => c.cpuShed === 0, [1 / 60], 0.006, 0.005, 1200);
   assert.equal(c.cpuShed, 1, 'kept');
+});
+
+// 0.58.92: the owner's report. Warm, the phone held 27 to 44 fps at 2.25
+// on High, Normal and Low alike and 60 only from 1.75 down; about 4.4 ms of
+// JavaScript a step and 6 ms of draw calls. A frame lands on the screen's
+// 60 Hz beat, so 0.3 off the ratio bought nothing yet, and a late frame's
+// second step made it read as half JavaScript: the verdict undid the steps,
+// shed detail and held the ratio for minutes.
+test('a warm phone that the pixels hold back gets to its ratio in half a minute, with its detail kept', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  const V = 1 / 60;
+  let t = 0, prev = V, at60 = -1, slow = 0, n = 0;
+  // (at60: when it first holds a second of 60; slow of n: late frames after that, the probes up.)
+  let run = 0;
+  while (t < 120) {
+    const steps = Math.max(1, Math.min(3, Math.round(prev / V)));
+    const work = steps * 0.0044 + 0.002, draw = 0.006;
+    const gpu = 0.026 * (c.scale / 2.25) ** 2;
+    const dt = Math.max(1, Math.ceil(Math.max(work + draw, gpu) / V - 0.03)) * V;
+    c.update(dt, work, draw, steps);
+    run = dt > V * 1.2 ? 0 : run + dt;
+    if (at60 < 0 && run >= 1) at60 = t;
+    if (at60 >= 0) { n++; if (dt > V * 1.2) slow++; }
+    t += dt;
+    prev = dt;
+  }
+  assert.equal(c.noGain, 0, 'no verdict against the pixels');
+  assert.equal(c.shed, 0, 'no detail shed');
+  assert.ok(c.scale <= 1.75 && c.scale >= 1.55, `settled at ${c.scale}`);
+  assert.ok(at60 >= 0 && at60 < 30, `smooth from ${at60.toFixed(1)} s`);
+  assert.ok(slow < n * 0.05, `${slow} of ${n} frames late after that (probes up)`);
+});
+
+test('once all the detail is gone and frames are still slow, the hold on the ratio ends', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.25, start: 2.25 });
+  const slow = [1 / 60, 0.025, 0.025, 1 / 30, 0.025];
+  let t = 0, i = 0;
+  // A loaded main thread: the verdict, then the second step of detail.
+  while (c.shed < 2 && t < 200) { const dt = slow[i++ % slow.length]; c.update(dt, 0.0077, 0.007); t += dt; }
+  assert.equal(c.shed, 2);
+  assert.equal(c.scale, 2.25);
+  // Still as slow on the lowest tier: the ratio moves again within seconds, not after the two minute hold.
+  let t2 = 0;
+  while (c.scale === 2.25 && t2 < 100) { const dt = slow[i++ % slow.length]; c.update(dt, 0.0077, 0.007); t2 += dt; }
+  assert.ok(c.scale < 2.25, 'the ratio steps down');
+  assert.ok(t2 < 20, `after ${t2.toFixed(1)} s`);
 });
 
 test('a phone whose pixels are the cause still steps down: light JavaScript is no verdict', () => {

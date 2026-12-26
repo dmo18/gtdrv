@@ -312,6 +312,10 @@ detail, start time and window glass, car shadows).
   not fit 60 on the phone. `adaptres.js` no-gain rule: steps down that buy nothing on a loaded main
   thread are undone and detail goes instead (High to Normal tier, then Low's draw ranges at full
   ratio). Normal costs nearly as much main thread as High; only Low's draw ranges save much.
+  Owner report 2026-12-26 (0.58.92) and card choice "Sharpness first, keep detail": warm, the
+  phone is GPU bound too (27 to 44 fps at 2.25 on any tier, 60 from 1.75 down). The verdict now
+  needs about half the pixels gone (`noGainPixels`), a frame's work counts as for one step, and
+  the hold on the ratio ends once all detail is shed.
   One flight probe only (`session.js` makes it): two made the report's parts list empty.
 - Paced frames are never judged (owner 2026-12-23, S24 Ultra "starts on low resolution"): the title
   draws 30 pictures a second on purpose, so `graphics.js` feeds the adaptive resolution nothing
