@@ -883,22 +883,31 @@ export function* lotJob(C, lots, dress, over) {
 // (0.13.3, "big sparse lawns") A big lawn is one flat green: a few wide,
 // soft darker patches on it (multiply-blended, the contact shadow
 // material, so no new program; under the paths, which lie higher), placed
-// by a hash of the lot, only where the lot's own cells are. One a 500 m2,
+// by the lot's seed (its number moves when a building elsewhere goes), only
+// where the whole patch is on the lot's own cells (not over a sidewalk). One a 500 m2,
 // at most 8 a lot, 7 triangles each.
 const LAWN_T = { grass: 1, park: 1 };
 export const MOTTLE_PER_M2 = 500, MOTTLE_MAX = 8;
+const MOTTLE_RIM = [[1, 0], [0.7, 0.7], [0, 1], [-0.7, 0.7], [-1, 0], [-0.7, -0.7], [0, -1], [0.7, -0.7]];
 export function lawnMottle(C, lot) {
   const G = C.city && C.city.lotGrid;
   if (!G || !C.ao) return 0;
   const n = Math.min(MOTTLE_MAX, Math.floor(lot.area / MOTTLE_PER_M2));
+  const s = (lot.seed || 0) >>> 0;
+  const mine = (x, z) => {
+    const i = Math.floor((x - G.x0) / G.cell), j = Math.floor((z - G.z0) / G.cell);
+    return i >= 0 && j >= 0 && i < G.w && j < G.h && G.id[j * G.w + i] === lot.id;
+  };
   let made = 0;
   for (let k = 0; k < n * 2 && made < n; k++) {
-    const hx = cellHash(lot.id * 31 + k, 7 + k), hz = cellHash(lot.id * 17 + k, 91 + k * 3);
+    const hx = cellHash((s >>> 12) + k * 31, 7 + k), hz = cellHash((s & 0xfffff) + k * 17, 91 + k * 3);
     const x = lot.x0 + 3 + hx * (lot.x1 - lot.x0 - 6), z = lot.z0 + 3 + hz * (lot.z1 - lot.z0 - 6);
     const i = Math.floor((x - G.x0) / G.cell), j = Math.floor((z - G.z0) / G.cell);
-    if (i < 0 || j < 0 || i >= G.w || j >= G.h || G.id[j * G.w + i] !== lot.id) continue;
-    const q = cellHash(i + k, j - k);
-    C.ao.at(x, z).aoDisc(x, z, 5 + 4 * q, EDGE_Y + 0.005, 0.66 + 0.1 * hx, 7);
+    if (!mine(x, z)) continue;
+    let rad = 5 + 4 * cellHash(i + k, j - k);
+    while (rad >= 3.5 && !MOTTLE_RIM.every(([u, v]) => mine(x + u * rad, z + v * rad))) rad -= 1.5;
+    if (rad < 3.5) continue;
+    C.ao.at(x, z).aoDisc(x, z, rad, EDGE_Y + 0.005, 0.66 + 0.1 * hx, 7);
     made++;
   }
   return made;

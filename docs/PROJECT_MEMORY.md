@@ -124,6 +124,7 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   (`src/world/sbsteps.gen.js`), `src/world/sbmatch.js` hand-matches Ocean Drive fronts, each row from
   Commons photos (`docs/REAL_BUILDINGS_PHOTOS.md`; rows from memory proved wrong) with a roof `deck` height;
   `compare.mjs` lays photo beside game. Photos are references only, never committed or shipped.
+- [decision] D 2026-12-25, all visual work: realism comes from scripts and tools such as Blender, not from tokens.
 - [decision] D 2026-12-25: buildings are made accurate by a free script, not by hand matching, with the entire map as
   the goal. Houses: `scripts/real-buildings/lidar_homes.py` fits the USGS laser scan (public domain, covers the whole
   map) into `src/world/homes.gen.js`; `world/homes.js` + `render/homemesh.js` draw them. Extend this method.

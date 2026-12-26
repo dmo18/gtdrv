@@ -227,7 +227,9 @@ def largest_rect(mask, w, h):
     return best
 
 
-def shape_of(b, grid, cell):
+def shape_of(b, roof, boxes=2, small=100, share=0.6):
+    """roof(x, z): (height m, flat, azimuth) over a point, or None (this model, or lidar_shapes.py).
+    A step takes up to `boxes` boxes of `small` m2 or more, and at least `share` of its ground."""
     pts = decode(b['p'])
     x0 = min(p[0] for p in pts)
     x1 = max(p[0] for p in pts)
@@ -248,7 +250,7 @@ def shape_of(b, grid, cell):
             if not inside(pts, x, z):
                 continue
             n_in += 1
-            r = roof_at(grid, cell, x, z)
+            r = roof(x, z)
             if r is None:
                 continue
             cells[(i, j)] = r[0]
@@ -320,16 +322,16 @@ def shape_of(b, grid, cell):
                 on += 1
         rects = []
         got = 0
-        for _ in range(2):
+        for _ in range(boxes):
             a, i0, j0, i1, j1 = largest_rect(mask, w, h)
-            if a < 6 or (rects and a * BC * BC < 100):
+            if a < 6 or (rects and a * BC * BC < small):
                 break
             rects.append([round(x0 + i0 * BC, 1), round(z0 + j0 * BC, 1), round(x0 + (i1 + 1) * BC, 1), round(z0 + (j1 + 1) * BC, 1)])
             got += a
             for j in range(j0, j1 + 1):
                 for i in range(i0, i1 + 1):
                     mask[j * w + i] = False
-        if not rects or got < on * 0.6:
+        if not rects or got < on * share:
             return out  # a curved or diagonal step: the outline's own box stays
         steps.append({'h': round(med * 2) / 2, 'rects': rects})
     if len(steps) >= 2 and steps[0]['h'] - steps[-1]['h'] >= MIN_STEP:
@@ -350,7 +352,7 @@ def main():
             if b['p'][0] / 10 < WEST_LIMIT:
                 continue
             stat['looked'] += 1
-            s = shape_of(b, grid, cell)
+            s = shape_of(b, lambda x, z: roof_at(grid, cell, x, z))
             if not s:
                 continue
             stat['covered'] += 1

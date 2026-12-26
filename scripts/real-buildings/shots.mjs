@@ -3,7 +3,8 @@
 // Drive and from the air over the other districts, to compare a build
 // before and after a data or look change by eye.
 // usage: node scripts/real-buildings/shots.mjs [--tier High] [--hour 16]
-//        [--out shots/real-buildings] [spot ...]
+//        [--out shots/real-buildings] [--part 1/2] [spot ...]
+// --part 1/2 takes every second spot or front (GitHub runs the parts side by side).
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 import { buildGame, serve } from '../build.mjs';
@@ -21,6 +22,7 @@ const TIER = opt('--tier', 'High');
 const HOUR = Number(opt('--hour', '16'));
 const OUT = opt('--out', 'shots/real-buildings');
 const WAIT = opt('--wait', '4000');
+const [PART, PARTS] = opt('--part', '1/1').split('/').map(Number);
 const QUALITY = { Low: 0.75, Normal: 1, High: 1.25 };
 // name: [x, z, heading, lift (0: chase camera), look distance]
 const W = Math.PI; // looking west, at the fronts on the west side of Ocean Drive
@@ -98,7 +100,8 @@ if (FRONTS) {
   const list = await page.evaluate((sel) => window.__rw.city.fronts
     .filter((f) => (sel === 'all' ? true : sel === 'matched' ? f.matched : sel.split(',').includes(String(f.fp))))
     .map((f) => ({ fp: f.fp, x: f.door.x, z: f.door.z, nx: f.nx, nz: f.nz, w: f.w, h: f.h, gap: f.gap })), FRONTS);
-  for (const f of list) {
+  for (const [k, f] of list.entries()) {
+    if (k % PARTS !== PART - 1) continue;
     await page.evaluate(async ([f, hour]) => {
       const g = window.__rw;
       if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; g.resize(); }
@@ -147,7 +150,8 @@ if (FRONTS) {
   server.close();
   process.exit(0);
 }
-for (const [name, [x, z, heading, lift, look]] of Object.entries(SPOTS)) {
+for (const [k, [name, [x, z, heading, lift, look]]] of Object.entries(SPOTS).entries()) {
+  if (k % PARTS !== PART - 1) continue;
   if (want.length && !want.includes(name)) continue;
   const info = await page.evaluate(async ([x, z, heading, lift, look, hour]) => {
     const g = window.__rw;

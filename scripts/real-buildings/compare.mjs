@@ -23,6 +23,8 @@ await mkdir(OUT, { recursive: true });
 await mkdir(PHOTOS, { recursive: true });
 const made = [];
 for (const r of rows) {
+  const shot = `${SHOTS}/front-${r.fp}.png`;
+  if (!(await exists(shot))) { console.log(`${r.at}: no game picture (${shot})`); continue; }
   const photo = `${PHOTOS}/${r.fp}.jpg`;
   if (!(await exists(photo))) {
     // Commons serves a file by its title, scaled to a width.
@@ -31,8 +33,6 @@ for (const r of rows) {
     await writeFile(photo, Buffer.from(await res.arrayBuffer()));
     await new Promise((s) => setTimeout(s, 1500));
   }
-  const shot = `${SHOTS}/front-${r.fp}.png`;
-  if (!(await exists(shot))) { console.log(`${r.at}: no game picture (${shot})`); continue; }
   const out = `${OUT}/${String(r.at).padStart(4, '0')}-ocean-drive.jpg`;
   const label = (text) => ['-background', 'white', '-fill', 'black', '-pointsize', '15', '-gravity', 'center', '-size', '760x40', `caption:${text}`];
   execFileSync('convert', [

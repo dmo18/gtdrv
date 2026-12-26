@@ -8,6 +8,7 @@
 import { createMiamiCity } from '../world/miami.js';
 import { regionFor } from '../world/regions.js';
 import { lockTravel } from '../world/maps.js';
+import { addScan } from '../world/homes.js';
 import { groundOf } from '../world/ground.js';
 import { buildRealCity } from './realcity.js';
 
@@ -82,6 +83,7 @@ if (typeof globalThis.postMessage === 'function' && typeof globalThis.document =
   globalThis.onmessage = ({ data }) => {
     try {
       if (data.type === 'city') {
+        if (data.data.scan) addScan(data.data.scan, data.data.scan); // the mainland's buildings (world/maps.js loadScan)
         city = lockTravel(data.id, createMiamiCity(data.data, { region: regionFor(data.id) }));
         if (data.net) groundOf(city).usePack(data.net);
         if (rectsHeld) start(rectsHeld.rects, rectsHeld.o);
