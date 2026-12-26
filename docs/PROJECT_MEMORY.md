@@ -176,6 +176,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   Every locked model must be buyable or earnable: Vesper GT, Outlaw 728 and Harbor Patrol are on sale (D 2026-12-25).
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
+- [fact, 2026-12-27] Speed feel: a car's chase view stays close and low at speed and only widens
+  (`src/core/speedsense.js`; `pull` is the distance as drawn, the follow's lag taken off). Dropping
+  the camera back with speed made the car a toy and was reported as "slow" three times; do not
+  bring it back for cars (long trucks and buses keep it, `pullTall`).
 - [decision] Best car first (D 2026-12-22): a new game drives Check-In in a
   loaned Kestrel, handed back where the mission ends (lent once); the showroom
   lends any car on sale for a 2 minute test drive: first per model free, then

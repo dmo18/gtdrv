@@ -29,6 +29,20 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Speed feel (thread "Make driving feel fast and fun", 2026-12-27 00:40 UTC)
+- Branch `claude/project-thread-1pq203`. D on 0.58.92: "Going at full speed feels like you're going slow ... missing its soul."
+- Measured on D's street (report flag 4): at 77 mph the chase view stood 11.2 m behind the car (6.4 parked, 2.5 speed
+  pull, 2.3 the follow's own lag) with the view 17 degrees wider: the car was drawn at 38 percent of its parked size.
+  The speed lines were one still sheet at up to 0.6, not seen at 77 mph. The road buzz began at 78 mph.
+- Done: `src/core/speedsense.js` (`pull` is now the distance as drawn and slightly negative, `pullTall` for bodies
+  from 7 m long, deeper `drop`, `buzz`, `followLag`), `src/render/chasecam.js` (`carPull`, `shortBody`, `LOOK_SINK`,
+  `MAX_BUZZ`), speed lines as three sheets taking turns (`src/ui/styles.js` `.rw-speedlines`, `src/ui/hud.js`).
+  The heading lag (`camLagShare`, steering thread) is untouched. Pins moved on purpose in `test/feel.test.js`;
+  `scripts/seen/feel.mjs` now asks for at most 0.3 m further back at 60 mph. Sheet: project files `speed-feel/`.
+- Checked: lint, test:ci, smoke. Not seen on a phone. Frame rate is the thread "Fix choppy opening and gameplay on phone".
+- Open for D: the starter sedan takes 7 s to 60 mph and 12 s to 80 (real-car table, `handlingbands.js` REFERENCE);
+  quicker Arcade acceleration is asked on a card in the thread, not built. Owner communication rule applies.
+
 ## Steering at high speed (thread "Improve steering at high speed", 2026-12-25 16:20 UTC)
 - Branch `claude/project-thread-i63ce5`. D on 0.58.88: "Steering and response especially at higher speeds needs work."
 - Done: chase views shed half the heading lag from 45 to 85 mph (`camLagShare` in `src/core/speedsense.js`, one line
