@@ -8,19 +8,12 @@ Verify everything below against GitHub before acting on it.
 **Last updated:** 2026-12-27 07:25 UTC, release record 0.58.96 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
-"Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 **Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
-## Standing rules (from D, 2026-12-20; approval rule 2026-12-27)
-- **Approvals (D 2026-12-27 05:22 UTC).** The Director brief
-  `docs/directives/Palmjacked-Director.md` is the workflow, with fewer
-  approvals: verified web work merges and publishes without asking. D's yes
-  is still needed for store releases, signing, spending, production ads,
-  tracking, cloud activation, purchases and replacing production art or
-  reference pictures. Minimal token use.
+## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
   agent, every thread, every handoff.
 - Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`.
@@ -28,24 +21,6 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   owner sets the next free version just before publishing, on top of
   `release/last.json`. PR titles name the work, not a version.
 - Low budgets (130 calls, 120k triangles, 48 programs) are never raised.
-
-## Stabilize for Google Play internal testing (thread "Stabilize game for Play testing", 2026-12-27 05:40 UTC)
-Director brief `docs/directives/Palmjacked-Director.md`, "First assignment". Branch
-`claude/project-thread-vr3umm`, base `d38b458` (0.58.94, code 260). PR 411, merge approved by D 2026-12-27 05:19 UTC (rides with the next release).
-First-pass inventory (each item classified once; revisit only what a task touches):
-
-| Item | State | Evidence or next step |
-|---|---|---|
-| Save recovery | fixed on the branch, unit proof | `src/core/save.js` (`inspectSave`, `saveFailure`, guarded `saveProgress`), `test/saverecovery.test.js`. A newer save is never written over; corrupt text is copied to `rustwater.save.v1.bad`; the save a run started from is kept once in `.good` and read when the save is corrupt. Not yet proven: a browser run with a damaged save, cloud restore on a device. |
-| Storage failure | fixed on the branch, unit proof | `src/core/storageerr.js`, `src/core/photo.js`, `src/systems/economy.js`: only a full storage costs a photo; a failed save stays dirty and retries every 20 s; the warning names the real reason. |
-| Sharing | fixed on the branch, unit proof | `src/ui/fileout.js` `withFile`: the plugin's "missing" recopies once and asks once; nothing else is retried. Device check pending. Telling request, chooser and outcome apart is not done. |
-| Starter | in progress elsewhere | PR 402 (thread "Start new games in the coral red Keyrunner"); not touched here. |
-| Touch opening proof | first drive proven headless | `scripts/sb-opening.mjs` `touchRun`: clean start, PLAY tapped, GAS finger plus wheel finger, right and left, upper and lower half (local 844x390: moving 1.7 s after GAS, 6.9 s from launch, 0 of 4 wrong-way, GAS never lost). Runs in the `South Beach content` workflow. Still open: first corner, collision recovery, mission, pause and resume by touch; physical phone. |
-| Bench validity | open | `scripts/feel-bench.mjs:383-402` (engine RPM probe missed 12/12 and 8/12 in run 52042918627). Check reset, clock and probe before reading it as lag. |
-| Devices | blocked: needs phones | Issue 121; emulators cannot stand in. |
-| Pacing | waits for device numbers | compare 30/45/60 only if hardware warrants it. |
-| Measurement | open | local diagnostics only; no new SDK without D. |
-| Store claims | open | `README.md:5` says "blood"; `docs/STORE.md:84,234` and `public/privacy.html:42` say none. Reconcile, then licenses and Play requirements. |
 
 ## Release record
 | Field | Value |

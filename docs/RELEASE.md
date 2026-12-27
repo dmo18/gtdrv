@@ -1,8 +1,6 @@
 # Release
 
 Any push to the default working branch publishes the game to GitHub Pages.
-D 2026-12-27: verified web releases (every required check green) publish without asking;
-store releases still need D's explicit approval.
 So only push after the gate below passes. Never push work in progress there.
 
 ## Steps, in order

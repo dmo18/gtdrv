@@ -45,17 +45,11 @@ merged/published, emulated/physical, implemented/verified.
 - [decision] Polish before geographic expansion. Defer multiplayer, global
   leaderboards, subscriptions, in-app purchases, big map expansions.
 - [decision] Existing saves and ownership must survive every update.
-- [fact] Save safety (`src/core/save.js`): every writer goes through `saveProgress`, which never
-  writes over a newer build's save, copies corrupt text to `rustwater.save.v1.bad` first, and keeps
-  the save a run started from in `.good` (read when the save is corrupt). `saveFailure` gives the
-  reason; photos are given up only when storage is full (`src/core/storageerr.js`).
 - [decision] Normal cornering stays the default (grip only via
   `?corner=grip`). Rewarded-video speed-up (about 1.85x) stays as is.
 - [decision] D gives direction, visual approval and subjective feedback only.
   Do not assign repetitive regression testing to D; automate it.
 - [decision] Owner communication (permanent): `docs/OWNER_COMMUNICATION.md`.
-- [decision] Director brief (D 2026-12-27): `docs/directives/Palmjacked-Director.md`
-  (check what is fixed first, GitHub does repeatable work; approvals in section 14). Read only the heading a task needs.
 - [decision] Master Engineering Directive (D 2026-12-20):
   `docs/directives/2026-12-20-master-engineering-directive.md`. Engine before
   mass regeneration (regenerate only affected assets); one vehicle identity at
@@ -298,16 +292,18 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Default branch `ccr-ab955321-f0bcru` publishes: a non-wip code push
   deploys Pages and tags `v<version>`. Integration owner only; steps in
   `docs/RELEASE.md`.
-- [decision] D 2026-12-27: the Director brief `docs/directives/Palmjacked-Director.md`
-  is the standing workflow, with fewer approvals than it lists (05:22 UTC: "You
-  don't need as many approvals from me... MINIMAL AND OPTIMAL token use").
-  Verified web work runs without asking: green PRs merge, a release with its
-  required checks green publishes to the test site. Still D's explicit yes:
-  store releases, signing, spending, production ads, tracking, cloud
-  activation, purchases, repository settings, and replacing a production
-  model or a reference picture (reviewed proposal).
-- [decision] Never broken work or skipped checks; sequential versions,
-  rollback tags; one approval card for all pending items.
+- [decision] Verified web publishing about every 20 to 30 minutes; never
+  broken work or skipped checks; sequential versions, rollback tags.
+- [decision] D 2026-12-22: publish to the test site as soon as the required
+  checks are green, bundling whatever is merged; our checks plus D's look at
+  the pictures decide car promotions (no Codex gate); one approval card for
+  all pending cars; when a release needs the Android emulator test, dispatch
+  it beside the other checks, not after. Reference picture changes still
+  need D (reviewed proposal, merged only on D's approval).
+- [decision] D 2026-12-23 02:54 UTC, overnight only: the release owner may approve a reference picture
+  proposal without D's card when every difference is exactly an intended change; anything unexpected
+  still waits for D, and every before and after sheet is saved for D's morning review. Looks published
+  this way are "published, owner review pending", not approved.
 - [decision] No Google Play upload without D's explicit authorization.
 - [fact] `pages.yml` ignores Markdown-only pushes (memory edits never
   republish). After each deploy its `record` job commits `release/last.json`;

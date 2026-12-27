@@ -46,7 +46,6 @@ import { sanitizeTune, isDefaultTune, tunable, MAX_TUNES } from './tuning.js';
 import { sanitizeAccess } from './access.js';
 import { validDay } from './daily.js';
 import { defaultStory, sanitizeStory } from './story.js';
-import { isQuotaError } from './storageerr.js';
 
 export const SAVE_KEY = 'rustwater.save.v1';
 export const SAVE_VERSION = 4;
@@ -330,171 +329,31 @@ export function sanitizeProgress(raw) {
       if (own(s, 'controlOpacity') && isNum(s.controlOpacity)) d.controlOpacity = Math.round(Math.max(0.4, Math.min(1, s.controlOpacity)) * 100) / 100;
     }
   } catch {
-    readFailed = true;
     return defaultProgress();
   }
   return p;
 }
 
-// ---- Reading and writing the stored save without ever destroying one ----
-//
-// What is in storage is one of five things, and they must not be confused:
-//   missing       nothing stored: a new player
-//   valid         a save this build reads in full
-//   corrupt       text that is not a save (cut short, not JSON, too long, or
-//                 one the reader fails on)
-//   newer         a save written by a later build (the site was rolled back,
-//                 or an older app opened it): this build reads what it knows
-//                 and must never write over the rest
-//   inaccessible  storage is missing or refuses to be read
-//
-// Rules, kept here so every writer (the start, autosave, backgrounding, cloud
-// restore, travel, migrations) gets them through saveProgress:
-// - a newer save is never written over;
-// - corrupt text is copied to SAVE_BAD_KEY before the first write replaces it
-//   (one copy, at most MAX_KEEP characters);
-// - the valid save a run started from is copied to SAVE_GOOD_KEY once, before
-//   that run's first write: the last known good copy, read when the save
-//   itself turns out corrupt. It is the first thing given up when storage is full.
-export const SAVE_GOOD_KEY = SAVE_KEY + '.good';
-export const SAVE_BAD_KEY = SAVE_KEY + '.bad';
-const MAX_KEEP = 1000000;
-
-export { isQuotaError };
-
-let readFailed = false; // set by sanitizeProgress's own catch, read just after a call
-function readText(text) {
-  if (text === null || text === undefined) return { state: 'missing', progress: null };
-  if (typeof text !== 'string' || text.length > MAX_TEXT) return { state: 'corrupt', progress: null };
-  let raw;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return { state: 'corrupt', progress: null };
-  }
-  if (!isObj(raw)) return { state: 'corrupt', progress: null };
-  readFailed = false;
-  const progress = sanitizeProgress(raw);
-  if (readFailed) return { state: 'corrupt', progress: null };
-  const newer = own(raw, 'version') && Number.isFinite(raw.version) && raw.version > SAVE_VERSION;
-  return { state: newer ? 'newer' : 'valid', progress };
-}
-
-/**
- * What the stored save is: { state, text }, state one of 'missing', 'valid',
- * 'corrupt', 'newer', 'inaccessible'. Reads only; never throws.
- */
-export function inspectSave(storage) {
-  if (!storage) return { state: 'inaccessible', text: null };
-  let text;
-  try {
-    text = storage.getItem(SAVE_KEY);
-  } catch {
-    return { state: 'inaccessible', text: null };
-  }
-  return { state: readText(text).state, text: typeof text === 'string' ? text : null };
-}
-
-// Per storage: the text known to be safe to replace (ours, or checked), the
-// newer text that blocks writing, and why the last write failed.
-const memos = new WeakMap();
-function memoOf(storage) {
-  let m = memos.get(storage);
-  if (!m) memos.set(storage, m = { seen: false, okText: null, blocked: null, backed: false, error: '' });
-  return m;
-}
-
-/**
- * Why the last saveProgress on this storage returned false: 'newer' (a later
- * build's save is stored), 'quota' (no room), 'inaccessible' (cannot be read),
- * 'error' (any other failure), 'none' (no storage). '' after a good write.
- */
-export function saveFailure(storage) {
-  if (!storage) return 'none';
-  const m = memos.get(storage);
-  return m ? m.error : '';
-}
-
 export function loadProgress(storage) {
-  let text;
+  let raw = null;
   try {
-    text = storage ? storage.getItem(SAVE_KEY) : null;
+    const text = storage ? storage.getItem(SAVE_KEY) : null;
+    if (typeof text === 'string' && text.length <= MAX_TEXT) raw = JSON.parse(text);
   } catch {
-    return sanitizeProgress(null);
+    raw = null;
   }
-  const r = readText(text);
-  if (r.progress) return r.progress;
-  if (r.state === 'corrupt') {
-    // The save is unreadable: the copy of the last one that was good, if any.
-    try {
-      const good = readText(storage.getItem(SAVE_GOOD_KEY));
-      if (good.state === 'valid') return good.progress;
-    } catch {
-      /* no copy to read */
-    }
-  }
-  return sanitizeProgress(null);
+  return sanitizeProgress(raw);
 }
 
 export function saveProgress(storage, progress) {
-  if (!storage) return false;
-  const m = memoOf(storage);
-  m.error = '';
-  let cur;
   try {
-    cur = storage.getItem(SAVE_KEY);
-  } catch {
-    m.error = 'inaccessible';
-    return false;
-  }
-  if (!m.seen || cur !== m.okText) {
-    // Not the text this run last wrote or checked: look before writing over it.
-    const state = cur !== null && cur === m.blocked ? 'newer' : readText(cur).state;
-    if (state === 'newer') {
-      m.blocked = cur;
-      m.error = 'newer';
-      return false;
-    }
-    try {
-      if (state === 'corrupt' && typeof cur === 'string' && cur.length <= MAX_KEEP) storage.setItem(SAVE_BAD_KEY, cur);
-      else if (state === 'valid' && !m.backed) storage.setItem(SAVE_GOOD_KEY, cur);
-    } catch {
-      /* no room for the copy: the player's new progress still gets saved */
-    }
-    if (state === 'valid') m.backed = true;
-  }
-  let text;
-  try {
+    if (!storage) return false;
     // Written through the sanitiser so only known, valid fields are stored.
-    text = JSON.stringify(sanitizeProgress({ ...progress, version: SAVE_VERSION }));
+    storage.setItem(SAVE_KEY, JSON.stringify(sanitizeProgress({ ...progress, version: SAVE_VERSION })));
+    return true;
   } catch {
-    m.error = 'error';
     return false;
   }
-  try {
-    storage.setItem(SAVE_KEY, text);
-  } catch (e) {
-    let err = e;
-    if (isQuotaError(e) && storage.removeItem) {
-      // No room: the last known good copy is given up before anything of the player's.
-      try {
-        if (storage.getItem(SAVE_GOOD_KEY) !== null) {
-          storage.removeItem(SAVE_GOOD_KEY);
-          storage.setItem(SAVE_KEY, text);
-          err = null;
-        }
-      } catch (e2) {
-        err = e2;
-      }
-    }
-    if (err) {
-      m.error = isQuotaError(err) ? 'quota' : 'error';
-      return false;
-    }
-  }
-  m.seen = true;
-  m.okText = text;
-  return true;
 }
 
 // Rules 3.5.2 and 3.5.3 (docs/PLAN_V2.md): players of 0.4.0 to 0.6.0 played

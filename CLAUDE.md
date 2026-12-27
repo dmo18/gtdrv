@@ -47,31 +47,7 @@ IMPORTANT BLOCKER), a recommendation with its reason, lettered or clickable
 choices with the recommended one first, replies like `1A, 2B`. Silence is
 never approval. Include this rule in every handoff.
 
-Director brief (D 2026-12-27, standing workflow): `docs/directives/Palmjacked-Director.md`. Before acting, verify the
-release, working branch, current code, open work and matching GitHub evidence.
-Skip verified fixes, verify uncertain ones and avoid overlapping work. Use
-GitHub Actions for repeatable processing within confirmed free capacity. Reuse
-matching runs, read summaries first, inspect only new failures, link dispatched
-jobs and stop polling. Preserve progress, offline play, approved design, player
-agency and performance budgets. Prioritize a memorable first drive, reliable
-controls and repeatable, shareable Miami moments. Prove each change with the
-smallest meaningful regression and the relevant player outcome. Never infer
-device performance or growth from CI. Consult only the relevant heading of the
-brief; never load it whole. Keep one short evidence handoff
-(`docs/ACTIVE_WORK.md`) and stop when verified.
-
-Approvals (D 2026-12-27 05:22 UTC: "You don't need as many approvals from me
-as the directions gave... make the perfect game without me being as involved,
-and with MINIMAL AND OPTIMAL token use"). Verified web work runs without
-asking: green PRs merge, and a release whose required checks are green
-publishes to the test site. D's explicit yes is still needed for: Google Play
-or any store release, signing, spending or paid services, production ads,
-new external tracking, cloud activation, purchases, repository-setting
-changes, and replacing a production model or a reference picture (promotion
-rule above). Ask D only for those and for real product choices; keep token
-and runner use minimal.
-
-Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`
+Current campaign: `docs/directives/2026-12-20-master-engineering-directive.md`
 (shared generation engine before mass regeneration, one vehicle identity at
 every distance, Low budgets never raised, GitHub Actions does the heavy work).
 

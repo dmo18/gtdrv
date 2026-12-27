@@ -36,12 +36,6 @@ for (const [name, text] of Object.entries(BAD)) {
     assert.deepEqual(Object.keys(p).sort(), Object.keys(defaultProgress()).sort());
     assert.equal(Object.getPrototypeOf(p.medals), Object.prototype);
     assert.equal(({}).gold, undefined);
-    if (name === 'futureVersion') {
-      // a later build's save is read for what this build knows and never written over
-      assert.equal(saveProgress(st, p), false);
-      assert.equal(st.getItem(SAVE_KEY), text);
-      return;
-    }
     // it can be saved over and then reads back
     assert.equal(saveProgress(st, p), true);
     assert.deepEqual(loadProgress(st), p);
