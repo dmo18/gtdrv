@@ -97,11 +97,14 @@ test('Real: a lift or a stab of the brake mid-corner (0.7 g, 50 mph) tucks the n
   }
 });
 
-test('Real: the straight line is the car\'s own (same 0 to 60 and 60 to 0 as Arcade)', () => {
+// Owner 2026-12-27 ("Much quicker, about 70 percent"): the player's car in Arcade pulls 1.7 times as hard
+// (vehicle.js ARCADE_PUNCH), so Real, which keeps the real-car figure, is now the slower to 60 mph.
+test('Real: the straight line is the car\'s own (the real 0 to 60, slower than Arcade\'s punch; the same 60 to 0)', () => {
   setHandlingMode('arcade');
   const before = BENCH_CARS.map((id) => bench(V, id).line);
   table().forEach((r, i) => {
-    assert.ok(Math.abs(r.line.zero60 - before[i].zero60) < 0.15, `${r.id} 0-60 ${r.line.zero60} vs ${before[i].zero60}`);
+    const k = r.line.zero60 / before[i].zero60;
+    assert.ok(k > 1.3 && k < 2.1, `${r.id} 0-60 ${r.line.zero60} vs Arcade's ${before[i].zero60}`);
     assert.ok(Math.abs(r.line.stop60 - before[i].stop60) < 1, `${r.id} 60-0 ${r.line.stop60} vs ${before[i].stop60}`);
   });
 });

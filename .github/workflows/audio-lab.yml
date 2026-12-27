@@ -55,6 +55,7 @@ jobs:
         run: |
           set -o pipefail
           node scripts/audio-lab.mjs --out "$LAB" 2>&1 | tail -n 60
+          node scripts/audio-life.mjs --out "$LAB" 2>&1 | tail -n 30
       - run: npx playwright install --with-deps chromium
       - name: Browser harness and soak (one retry on browser failures only)
         id: browser
@@ -87,6 +88,8 @@ jobs:
             echo "Node lab: ${{ steps.node_lab.outcome }}. Browser harness and soak: ${{ steps.browser.outcome }}."
             echo
             [ -f "$LAB/node-lab.md" ] && cat "$LAB/node-lab.md"
+            echo
+            [ -f "$LAB/life-lab.md" ] && cat "$LAB/life-lab.md"
             echo
             if [ -f "$LAB/audio-test.log" ]; then
               echo "## Browser harness (scripts/audio-test.mjs)"

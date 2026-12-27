@@ -241,7 +241,7 @@ async function main() {
 
   // 4. scenes and the event sheet
   const scenes = {
-    'ambience-beach-day': [{ name: 'surf', g: 0.45 }, { name: 'wind', g: 0.12 }, { name: 'city', g: 0.12 }, { name: 'birds', g: 0.5 }, { name: 'gull0', g: 0.35, at: 1.2, loop: false }, { name: 'gull2', g: 0.3, at: 4.1, loop: false }],
+    'ambience-beach-day': [{ name: 'surf', g: 0.1 } /* the far sea only: the waves are in sea.wav (audio-life.mjs) */, { name: 'crowd', g: 0.25 }, { name: 'wind', g: 0.12 }, { name: 'city', g: 0.12 }, { name: 'birds', g: 0.5 }, { name: 'gull0', g: 0.35, at: 1.2, loop: false }, { name: 'gull2', g: 0.3, at: 4.1, loop: false }],
     'ambience-street-night': [{ name: 'city', g: 0.4, rate: 0.85 }, { name: 'crickets', g: 0.5 }, { name: 'hornA', g: 0.12, at: 2.5, loop: false }, { name: 'whoosh1', g: 0.3, at: 4.2, loop: false }],
   };
   const sheet = [];

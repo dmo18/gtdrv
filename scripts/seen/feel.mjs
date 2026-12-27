@@ -31,7 +31,7 @@ const T90_CAR_MAX = 1.9; // s, a car's full wheel at 60 mph
 const T90_TRUCK_MAX = 3; // s, the box truck
 const SLIP_MAX = 4; // degrees at the rear axle without the handbrake
 const FOV_60_MIN = 13; // degrees wider at 60 mph than parked
-const PULL_60_MIN = 1.5; // m further back at 60 mph than at 20
+const PULL_60_MAX = 0.3; // m further back at 60 mph than at 20, at most (the car stays close; it was 1.5 at least)
 const BUMP_MAX = 0.001; // share of health lost at 8 mph
 const SOFT_MAX = 0.012; // at 20 mph
 const MAX_PROGRAMS_SEEN = 62; // shader programs at the end of this run on the code before the pass (seven car classes, a bus, the cockpit); the pass adds none
@@ -293,7 +293,7 @@ export async function run(h) {
     need(T.muscle.driftDeg45 >= 7 && T.muscle.driftDeg45 > 2 * T.sports.driftDeg45 && T.heavy.driftDeg45 === 0, `drawn drift: muscle ${T.muscle.driftDeg45}, sports ${T.sports.driftDeg45}, truck ${T.heavy.driftDeg45}`);
     need(T.heavy.rollDeg > T.sports.rollDeg, 'the truck rolls more than the sports car');
     need(C[60].fov - C[0].fov >= FOV_60_MIN, `fov at 60 mph ${C[60].fov}, parked ${C[0].fov}`);
-    need(C[60].dist - C[20].dist >= PULL_60_MIN, `camera at 60 mph ${C[60].dist} m back, at 20 mph ${C[20].dist}`);
+    need(C[60].dist - C[20].dist <= PULL_60_MAX, `camera at 60 mph ${C[60].dist} m back, at 20 mph ${C[20].dist}`);
     need(C[60].height < C[20].height - 0.2, 'camera lower at 60 mph');
     need(C[20].lines === 0 && C[60].lines > 0 && C[80].lines > C[60].lines, `speed lines ${C[20].lines} / ${C[60].lines} / ${C[80].lines}`);
     need(K[8].lost <= BUMP_MAX && K[20].lost <= SOFT_MAX, `bumps: ${K[8].lost} at 8 mph, ${K[20].lost} at 20`);

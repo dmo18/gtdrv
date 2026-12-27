@@ -155,6 +155,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   the radio is the only music (off means silence); new saves start on Coral
   Steel; radio mix lift and ambience duck in `levels.js` RADIO_MIX. docs/AUDIO.md.
 - [fact] Android audio latency and lock-up notes: docs/AUDIO.md.
+- [fact] Nothing loops bare (D 2026-12-26, "sounds are very boring"): the sea
+  is made a wave at a time (`surfwaves.js`), wind and road play twice at
+  unrelated speeds with run-time gusts, people shout and murmur
+  (`lifesounds.js`), drivers honk, the score note climbs a scale
+  (`combo.js`). The bank stays under 12.5 MB: a new buffer needs a saving.
 - [fact] `scripts/audio-drive.mjs` (Audio lab): the real game, a recorded
   drive, each moment measured whole and through a phone-speaker curve.
   Judge mix changes with it, not with buffer tables alone.
@@ -180,6 +185,13 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   Every locked model must be buyable or earnable: Vesper GT, Outlaw 728 and Harbor Patrol are on sale (D 2026-12-25).
 - [decision] Advanced cars and cosmetics may offer a rewarded-video shortcut
   only when an equivalent gameplay path exists.
+- [fact, 2026-12-27] Speed feel: a car's chase view stays close and low at speed and only widens
+  (`src/core/speedsense.js`; `pull` is the distance as drawn, the follow's lag taken off). Dropping
+  the camera back with speed made the car a toy and was reported as "slow" three times; do not
+  bring it back for cars (long trucks and buses keep it, `pullTall`).
+- [decision, D 2026-12-27] Arcade acceleration is quicker than real life: "Much quicker, about 70
+  percent" (`ARCADE_PUNCH`, `src/entities/vehicle.js`; the player's car only, straight-line, fades
+  with steering). The real-car table still holds for Sim, Real and every AI driver.
 - [decision] Best car first (D 2026-12-22): a new game drives Check-In in a
   loaned Kestrel, handed back where the mission ends (lent once); the showroom
   lends any car on sale for a 2 minute test drive: first per model free, then

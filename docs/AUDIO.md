@@ -636,7 +636,70 @@ Not looked at here: lifting the gas still drops to the overrun layer (a
 real fuel cut), which on a phone is a large step; if tapping the gas in
 town still sounds chopped, `IDLE_LOAD` and `IDLE_BAND` are the knobs.
 
+## Alive and not repeating (after 0.58.92, D: "your sounds are very boring")
+
+D, 2026-12-26: "The ocean waves are very repetitive. When you're flying a
+helicopter it doesn't sound realistic. When you're driving a car at high
+speed, it just starts repeating the same thing over and over again. NPCs,
+characters, things like that don't really make enough noise for you to be
+aware of your surroundings. Make the game fun with the sounds, focused at
+the TikTok generation."
+
+- **Sea** (`src/audio/surfwaves.js`, `surfWave` in systems/audio.js). The
+  surf was one 5.5 s loop with two fixed waves. The `surf` buffer is now
+  plain dull sea noise (2 s, half rate) and every wave is made as the game
+  runs: a gain swell and a low-pass that opens as it breaks, then foam hiss
+  (the `rain` buffer, high-passed). Moment, size, length, brightness, place
+  along the shore and playback rate are drawn fresh, in sets (a slow swell),
+  closer and bigger with the wind; at most 4 at once. Measured
+  (`scripts/audio-life.mjs`): the loudness curve matches itself 0.11 at
+  best over 2 to 15 s (the old loop: 1.0 at 5.5 s by construction).
+- **Wind and road at speed.** This was the "same thing over and over" at
+  100 mph: the 2 s road loop came round every 1.4 s and the 2.5 s wind
+  loop carried seven fixed gusts. Now gusts are made at run time
+  (`pv.gust`, `pv.gust2`), both loops drift in speed (the road by up to a
+  fifth) and the wind loop's baked swell went from 0.38 to 0.1. Measured:
+  0.84 before, 0.36 now (same measure, 1 to 6 s). A second copy of each
+  loop at another speed measured the same (0.33) but cost running loops
+  (the soak's live-loop check went red), so it was dropped.
+- **Held engine.** With the revs held about a second (`pv.steady`) the mix
+  moves toward both neighboring rpm loops (same note, different loops,
+  different rates) and drifts (`soften`, `drift` in setEngine). The
+  loudness flutter measure barely moves (0.39 to 0.35): the engine loop was
+  not the main repeat; this one is by ear.
+- **Helicopter.** New `rotorwash` loop (the air thrown down, swelling and
+  sweeping in tone once per blade pass; same length as `rotor` and started
+  with it, so they stay in step), an engine roar under the whine (`jetroar`
+  low-passed), less whine. Blade slap and roar follow the work the rotor
+  does: collective, and most of all a descent or a bank; the rotor sags
+  3.5 % under load. AI helicopters get the wash too.
+- **People and street** (`src/audio/lifesounds.js`, `streetlife.js`).
+  Wordless synthesized voices (a vocal-fold buzz through three moving
+  resonances): three shouts and a scream when a walker is startled
+  (`pedStartled`, placed and dulled by distance, never the same twice
+  running), a `crowd` murmur that grows with the people within 26 m, a dog,
+  a bicycle bell. Drivers honk at a player stopped right ahead of them (a
+  tap, longer after 4 s) and when cut up at speed.
+- **Reward note** (`src/audio/combo.js`). Every flow score played the same
+  click. Now a bright `ding` climbs a major pentatonic scale with each link
+  of the chain (4 s window, starts again after a crash), rings twice on the
+  bigger moments, runs up for a stunt medal and scatters like coins when
+  the flow is banked, a purchase or an unlock lands.
+- **Memory.** 12.45 MB of 12.5: the new sounds are paid for by the surf
+  loop (474 KB to 86 KB). New sounds draw from their own generator
+  (`LIFE_SEED`), and `surf` still draws 7 numbers from the shared one, so
+  every other buffer is bit-for-bit as before.
+- **Checks.** `test/audio-life.test.js`; `scripts/audio-life.mjs` in the
+  Audio lab (samples sea, cruise-before-then-after, helicopter, street,
+  rewards). `audio.debug.renderErrors` counts updates that threw (they are
+  swallowed): 0 in a real-game run at the shore, with shouts, rewards and
+  the helicopter. Not heard on a phone by anyone yet.
+
 ## Still weak, honestly
+
+- The voices are synthetic and wordless: they read as people, not as
+  recordings. Levels of the shouts, the murmur (`0.2`), the waves
+  (`surfG` 0.6) and the reward note are first settings, by numbers only.
 
 - Engine idle loops (rpm point 0) still hold about 90 % of their power
   under 300 Hz: a phone plays little of an idling car. The tick

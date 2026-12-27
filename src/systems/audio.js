@@ -27,6 +27,9 @@ import { canListen, sanitizeStation } from '../core/radio.js';
 import { dopplerFactor, distanceLowpass, travelDelay } from '../audio/spatial.js';
 import { createTankRig } from '../audio/tankrig.js'; // tank (task 32)
 import { createWander } from '../audio/wander.js';
+import { createSurf } from '../audio/surfwaves.js';
+import { createCombo, comboSemis, semisRate } from '../audio/combo.js';
+import { pickYell, blocksCar, crowdLevel } from '../audio/streetlife.js';
 import { safetyCurve, bassCurve, BASS_HELPER } from '../audio/master.js';
 
 const HEARING = 70; // meters for crash sounds
@@ -147,7 +150,7 @@ export function createAudio(game) {
   let cabinLp = null; // the inside-the-car filter (CABIN)
   let cabinOn = false;
   let resumeAt = 0;
-  const perf = { renderMs: 0, renderN: 0, renderMax: 0, over4: 0 };
+  const perf = { renderMs: 0, renderN: 0, renderMax: 0, over4: 0, errors: 0, lastError: '' };
   let disposed = false;
   const unsubs = [];
   const gen = { startMs: 0, wallMs: 0, fullMs: 0, cpuMs: 0, lazyMs: 0, maxSliceMs: 0, slices: 0 };
@@ -315,12 +318,18 @@ export function createAudio(game) {
     }
     return { ch, pts, out, on, off };
   }
-  function setEngine(r, rpm, load, level, mul, now, tc = ENGINE_TC) {
+  function setEngine(r, rpm, load, level, mul, now, tc = ENGINE_TC, soften = 0, drift = 0) {
     const pts = r.pts;
     const n = pts.length;
     let i = 0;
     while (i < n - 2 && rpm > pts[i + 1]) i++;
-    const x = clamp((rpm - pts[i]) / (pts[i + 1] - pts[i]), 0, 1);
+    let x = clamp((rpm - pts[i]) / (pts[i + 1] - pts[i]), 0, 1);
+    // Held at one speed, one loop played alone and its 0.64 s came round
+    // again and again (D: "at high speed it just starts repeating the same
+    // thing"). `soften` pulls the mix toward both neighbors, which play the
+    // same note from different loops at different rates, and `drift` moves
+    // that mix about, so no stretch of sound comes twice.
+    if (soften > 0) x += (clamp(0.5 + 0.38 * drift, 0.08, 0.92) - x) * soften;
     const wA = Math.cos((x * Math.PI) / 2);
     const wB = Math.sin((x * Math.PI) / 2);
     const lOn = r.off.length ? Math.sqrt(clamp(load, 0, 1)) : 1;
@@ -463,6 +472,9 @@ export function createAudio(game) {
     key: '', craft: null, rig: null, ch: null, sim: newSim(), startT: 0, started: true,
     spool: 0, prevY: 0, prevVy: 0, slapT: 0, popT: 0, offRoad: false, pending: false,
     boost: 0, bovT: 0, lastGear: 0, prevLoad: 0, wander: createWander(createRng(0x5eed58)),
+    // a held speed (steady 0..1) and the slow drifts that keep it alive
+    steady: 0, lastRpm: 0, mixW: createWander(createRng(0x5eed59), { rate: 0.9 }), gust: createWander(createRng(0x5eed5a), { rate: 0.55 }),
+    gust2: createWander(createRng(0x5eed5b), { rate: 0.3 }), heliW: createWander(createRng(0x5eed5c), { rate: 1.2 }),
   };
   let enterT = -9;
   let enterCrank = false;
@@ -531,9 +543,48 @@ export function createAudio(game) {
       const s3 = loopSrc('turbine', turG, 0.4);
       const blades = (c.spec && c.spec.blades) || 2;
       const bladeHz = (blades * (blades > 2 ? 250 : 390)) / 60;
-      return { kind: 'heli', out, rotG, tailG, turG, srcs: [s1, s2, s3], s1, s2, s3, bladeHz };
+      // 0.58.93 (D: "flying a helicopter doesn't sound realistic"): the
+      // rotor was a dry tick with a whine. Now the air it throws down
+      // (rotorwash, in step with the blades) and the engine's roar under
+      // the whine; both arrive with the later sounds (heliExtras).
+      const washG = gainNode(0, out);
+      const roarLp = biq('lowpass', 900, 0.5, null);
+      const roarG = gainNode(0, out);
+      roarLp.connect(roarG);
+      const rig = { kind: 'heli', out, rotG, tailG, turG, washG, roarG, roarLp, srcs: [s1, s2, s3], s1, s2, s3, s4: null, s5: null, bladeHz };
+      heliExtras(rig);
+      return rig;
     }
     return null;
+  }
+
+  // The wash starts in step with the blade loop: both are 8 blade passes
+  // long and get the same rate, so started at the same point they stay
+  // together. (The rotor loop started at a random point: restart it.)
+  function heliExtras(r) {
+    if (!r.s4 && buf('rotorwash') && buf('rotor')) {
+      const rate = r.s1 ? r.s1.playbackRate.value : 0.1;
+      if (r.s1) {
+        try { r.s1.stop(); r.s1.disconnect(); } catch { /* gone */ }
+      }
+      const mk = (name, dest) => {
+        const s = ctx.createBufferSource();
+        s.buffer = buf(name);
+        s.loop = true;
+        s.playbackRate.value = rate;
+        s.connect(dest);
+        s.start(0, 0);
+        return s;
+      };
+      r.s1 = mk('rotor', r.rotG);
+      r.s4 = mk('rotorwash', r.washG);
+      r.srcs[0] = r.s1;
+      r.srcs.push(r.s4);
+    }
+    if (!r.s5 && buf('jetroar')) {
+      r.s5 = loopSrc('jetroar', r.roarLp, 0.7);
+      if (r.s5) r.srcs.push(r.s5);
+    }
   }
 
   function updatePlayer(now, dt) {
@@ -603,7 +654,14 @@ export function createAudio(game) {
       // loop never repeats exactly (src/audio/wander.js)
       const wd = pv.wander.step(dt);
       const dip = dipV > 0.01 ? dipV * Math.exp(-(now - dipT) / HIT_DIP_TAU) : 0;
-      setEngine(r, pv.sim.rpm, pv.sim.load, level * (1 + 0.045 * wd) * (1 - dip), pitchFor(c) * (1 + 0.005 * wd), now);
+      // how long the revs have held still (about a second to count as held)
+      const still = dt > 0 && Math.abs(pv.sim.rpm - pv.lastRpm) / dt < 0.05 && pv.sim.rpm > 0.3;
+      pv.lastRpm = pv.sim.rpm;
+      pv.steady += ((still ? 1 : 0) - pv.steady) * Math.min(1, dt * (still ? 0.9 : 7));
+      const mw = pv.mixW.step(dt);
+      const held = pv.steady * pv.steady;
+      setEngine(r, pv.sim.rpm, clamp(pv.sim.load - 0.1 * held * (0.5 + 0.5 * mw), 0, 1), level * (1 + 0.045 * wd) * (1 - dip),
+        pitchFor(c) * (1 + 0.005 * wd + 0.005 * held * mw), now, ENGINE_TC, 0.7 * held, mw);
       const e = ENGINES[r.ch];
       // turbo: boost builds with load and revs; the valve dumps it on lift
       if (r.turboG) {
@@ -659,12 +717,25 @@ export function createAudio(game) {
       set(r.out.gain, 0.7, now, 0.2);
     } else if (r && r.kind === 'heli') {
       const rs = clamp(fin(c.rotorSpeed), 0, 1.2);
-      if (r.s1) set(r.s1.playbackRate, Math.max(0.05, rs) * (r.bladeHz / 14), now, 0.1);
-      if (r.s2) set(r.s2.playbackRate, Math.max(0.05, rs), now, 0.1);
-      if (r.s3) set(r.s3.playbackRate, 0.4 + 0.45 * rs, now, 0.1);
-      set(r.rotG.gain, Math.pow(rs, 1.5) * (0.8 + 0.25 * th), now, 0.1);
-      set(r.tailG.gain, 0.22 * rs, now, 0.1);
-      set(r.turG.gain, 0.18 * rs, now, 0.1);
+      if (!r.s4 || !r.s5) heliExtras(r);
+      // How hard the blades work: pulling up, and most of all coming down
+      // or banking through their own wake, which is when a real rotor slaps.
+      const work = clamp(0.55 * th + clamp(-fin(c.vy) / 6, 0, 1) * 0.6 + Math.abs(fin(c.roll)) * 0.9 + Math.abs(fin(c.pitch)) * 0.6, 0, 1);
+      const hw = pv.heliW.step(dt);
+      // the rotor sags a little under load and never holds dead still
+      const rr = Math.max(0.05, rs) * (r.bladeHz / 14) * (1 - 0.035 * work) * (1 + 0.004 * hw);
+      if (r.s1) set(r.s1.playbackRate, rr, now, 0.1);
+      if (r.s4) set(r.s4.playbackRate, rr, now, 0.1);
+      if (r.s2) set(r.s2.playbackRate, Math.max(0.05, rs) * (1 + 0.004 * hw), now, 0.1);
+      if (r.s3) set(r.s3.playbackRate, 0.4 + 0.45 * rs + 0.05 * work, now, 0.1);
+      if (r.s5) set(r.s5.playbackRate, 0.45 + 0.4 * rs + 0.12 * work, now, 0.2);
+      const pw = Math.pow(rs, 1.5);
+      set(r.rotG.gain, pw * (0.5 + 0.55 * work), now, 0.1);
+      set(r.washG.gain, pw * (0.55 + 0.3 * work) * (1 + 0.12 * hw), now, 0.12);
+      set(r.tailG.gain, 0.2 * rs, now, 0.1);
+      set(r.turG.gain, 0.1 * rs, now, 0.1);
+      set(r.roarG.gain, rs * (0.2 + 0.2 * work), now, 0.2);
+      set(r.roarLp.frequency, 500 + 900 * rs + 700 * work, now, 0.2);
       set(r.out.gain, 0.85, now, 0.2);
     } else if (r && r.kind === 'tracks') {
       tankRig.update(r, c, now, dt);
@@ -677,8 +748,14 @@ export function createAudio(game) {
     const sf = clamp(speed / 35, 0, 1.4);
     const rain = game.weather ? clamp(fin(game.weather.rain), 0, 1) : 0;
     const off = isCar && pv.offRoad;
-    level(fx.road, isCar ? 0.55 * Math.pow(sf, 1.2) * (off ? 0.35 : 1) : 0, now);
-    if (fx.road.s) set(fx.road.s.playbackRate, 0.7 + 0.55 * sf, now);
+    // gusts and changing road: the 2 s road and 2.5 s wind loops played at
+    // a fixed level and pitch were the same sound over and over at speed
+    const gu = pv.gust.step(dt);
+    const gu2 = pv.gust2.step(dt);
+    level(fx.road, isCar ? 0.55 * Math.pow(sf, 1.2) * (off ? 0.35 : 1) * (1 + 0.22 * gu2) : 0, now);
+    // (the road's speed drifts by up to a fifth: its 2 s loop came round every 1.4 s at 100 mph.
+    // A second copy at another speed measured the same and cost a running loop.)
+    if (fx.road.s) set(fx.road.s.playbackRate, (0.7 + 0.55 * sf) * (1 + 0.18 * gu2 + 0.11 * gu), now, 0.3);
     level(fx.gravel, off ? 0.6 * clamp(speed / 18, 0, 1) : 0, now);
     if (fx.gravel.s) set(fx.gravel.s.playbackRate, 0.8 + 0.4 * sf, now);
     const slip = isCar ? fin(c.slip) : 0;
@@ -694,8 +771,9 @@ export function createAudio(game) {
     if (isCar) rush = windGain(speed);
     else if (isBoat) rush = 0.15 * Math.pow(sf, 2);
     else if (isAir) rush = 0.5 * Math.pow(clamp(speed / maxS, 0, 1.3), 2);
-    level(fx.rush, rush, now, 0.1);
-    set(fx.rush.f.frequency, 380 + speed * (isAir ? 14 : 24), now, 0.1);
+    level(fx.rush, rush * (1 + 0.4 * gu), now, 0.15);
+    set(fx.rush.f.frequency, (380 + speed * (isAir ? 14 : 24)) * (1 + 0.2 * gu2 + 0.1 * gu), now, 0.15);
+    if (fx.rush.s) set(fx.rush.s.playbackRate, 1 + 0.12 * gu2, now, 0.4); // (one copy: gusts and this drift are enough for the wind)
     level(fx.wash, isBoat ? 0.5 * clamp(fin(c.wake), 0, 1) + 0.25 * sf : 0, now, 0.1);
     if (fx.wash.s) set(fx.wash.s.playbackRate, 0.8 + 0.4 * sf, now);
     level(fx.buffet, isAir && c.stalled ? 0.55 : 0, now, 0.08);
@@ -788,7 +866,7 @@ export function createAudio(game) {
       const pan = panNode(bus.engine);
       const g = gainNode(0, pan || bus.engine);
       const lp = biq('lowpass', 1500, 0.6, g);
-      slots.push({ v: null, rig: null, rigKey: '', lp, g, pan, sim: newSim(), passT: 0, lastD: 999, occT: 0, occ: 0, occS: 0 });
+      slots.push({ v: null, rig: null, rigKey: '', lp, g, pan, sim: newSim(), passT: 0, lastD: 999, occT: 0, occ: 0, occS: 0, blockT: 0, honkT: 0 });
     }
   }
   function slotRig(v) {
@@ -796,7 +874,20 @@ export function createAudio(game) {
     if (ch) return { key: ch, rig: Object.assign(engineRig(ch, null, false), { kind: 'engine' }) };
     if (v.kind === 'heli') {
       const out = gainNode(0, null);
-      return { key: 'heli', rig: { kind: 'heli', out, srcs: [loopSrc('rotor', out, 1)] } };
+      // the blades and the air they throw down, started together (in step)
+      const wg = gainNode(0.8, out);
+      const srcs = [];
+      for (const [name, dest] of [['rotor', out], ['rotorwash', wg]]) {
+        const b = buf(name);
+        if (!b) continue;
+        const q = ctx.createBufferSource();
+        q.buffer = b;
+        q.loop = true;
+        q.connect(dest);
+        q.start(0, 0);
+        srcs.push(q);
+      }
+      return { key: 'heli', rig: { kind: 'heli', out, srcs } };
     }
     if (v.kind === 'tank') {
       const out = gainNode(0, null);
@@ -841,6 +932,7 @@ export function createAudio(game) {
       s.v = v;
       s.sim = newSim();
       s.lastD = 999;
+      s.blockT = 0;
       const want = engineFor(v) || (v.kind === 'heli' ? 'heli' : v.kind === 'tank' ? 'tracks' : 'jet');
       if (want !== s.rigKey) {
         if (s.rig) stopSources(rigSources(s.rig), s.rig.out, now, false);
@@ -875,8 +967,7 @@ export function createAudio(game) {
         set(s.g.gain, 0.7 * sp.gain * (0.6 + 0.4 * s.sim.load), now, 0.08);
       } else if (s.rig.kind === 'heli') {
         const rs = clamp(fin(v.rotorSpeed), 0, 1.2);
-        const src = s.rig.srcs[0];
-        if (src) set(src.playbackRate, Math.max(0.05, rs) * dop, now, 0.1);
+        for (let k = 0; k < s.rig.srcs.length; k++) set(s.rig.srcs[k].playbackRate, Math.max(0.05, rs) * dop, now, 0.1);
         set(s.rig.out.gain, 1, now, 0.1);
         set(s.g.gain, 0.8 * sp.gain * rs, now, 0.1);
       } else {
@@ -890,6 +981,21 @@ export function createAudio(game) {
         voices.spot(`whoosh${Math.floor(rng.next() * 2)}`, 0.18 * clamp(spd / 30, 0.4, 1), sp.pan, 1.2 + rng.next() * 0.2);
         s.passT = now + 2;
       }
+      // Drivers use the horn: at a player who stands or sits stopped in
+      // their way (a tap, then longer), and as a fast player cuts by.
+      if (v.kind === 'car' && v.driver && v.driver !== 'player' && !v.siren) {
+        const hd = fin(v.heading);
+        const inWay = blocksCar(-sp.nx * sp.d, -sp.nz * sp.d, Math.cos(hd), Math.sin(hd), spd);
+        s.blockT = inWay ? s.blockT + dt : 0;
+        const cut = sp.d < 7 && s.lastD >= 7 && Math.hypot(pvel.vx - fin(v.vx), pvel.vz - fin(v.vz)) > 16;
+        if (now > s.honkT && (s.blockT > 1.1 || (cut && rng.next() < 0.6))) {
+          const deep = !!(v.spec && (v.spec.id === 'truck' || v.spec.id === 'van' || v.spec.service));
+          const long = cut || s.blockT > 4;
+          voices.spot(deep ? 'hornB' : 'hornA', clamp(0.1 + 0.5 * sp.gain, 0.1, 0.42), sp.pan,
+            (0.94 + (hashId(v.id) % 9) * 0.015) * dop, distanceLowpass(sp.d, 70), long ? 0.5 + 0.5 * rng.next() : 0.16 + 0.12 * rng.next());
+          s.honkT = now + (cut ? 4 : 1.6 + 3.5 * rng.next());
+        }
+      } else s.blockT = 0;
       s.lastD = sp.d;
     }
   }
@@ -1003,17 +1109,108 @@ export function createAudio(game) {
   let clankT = 2;
   let hornT = 12;
   let whooshT = 5;
+  let barkT = 9;
+  let bellT = 14;
+  const crowdWander = createWander(createRng(0x5eed5d), { rate: 0.4 });
   function buildAmbience() {
+    surfG = gainNode(0, duck);
     amb = {
       city: bed('city', duck, { filterType: 'lowpass', f: 1800, q: 0.5, stereo: true }),
       crickets: bed('crickets', duck, { stereo: true }),
-      surf: bed('surf', duck, { stereo: true }),
+      // the far sea: plain noise, dull. The waves themselves: surfWave.
+      surf: bed('surf', duck, { filterType: 'lowpass', f: 700, q: 0.5, stereo: true }),
+      crowd: bed('crowd', duck, { filterType: 'lowpass', f: 2400, q: 0.5, stereo: true }),
       lap: bed('lap', duck, { stereo: true }),
       wind: bed('wind', duck, { filterType: 'bandpass', f: 500, q: 0.5, stereo: true }),
       rain: bed('rain', duck, { filterType: 'lowpass', f: 8000, q: 0.5, stereo: true }),
       birds: bed('birds', duck, { stereo: true }),
     };
   }
+  // ---- the sea, one wave at a time (src/audio/surfwaves.js) ----
+  const surf = createSurf(createRng(0x5ea5a1));
+  let surfG = null;
+  let waveT = 0;
+  let wavesOn = 0;
+  const MAX_WAVES = 4;
+  const tidy = (nodes) => {
+    for (let i = 0; i < nodes.length; i++) {
+      try { nodes[i].disconnect(); } catch { /* gone */ }
+    }
+  };
+  // One breaking wave: sea noise swelling as its low-pass opens (the wave
+  // stands up and crashes), then running out; behind it the hiss of foam
+  // on the sand. Every number comes from `w`, so no two are alike.
+  function surfWave(now, w) {
+    const b = buf('surf');
+    if (!b || !surfG || wavesOn >= MAX_WAVES) return;
+    // (its tail is faded out after 2.2 time constants: a wave is done in 3 to 8 s)
+    const end = now + w.rise + w.fall * 2.2 + 1.3;
+    const pan = panNode(surfG, w.pan);
+    const dest = pan || surfG;
+    const g = gainNode(0, dest);
+    const lp = biq('lowpass', 240, 0.6, g);
+    const src = ctx.createBufferSource();
+    src.buffer = b;
+    src.loop = true;
+    src.playbackRate.value = w.rate;
+    src.connect(lp);
+    const peak = 1.25 * w.size;
+    const tb = now + w.rise;
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(peak * 0.3, now + w.rise * 0.65);
+    g.gain.linearRampToValueAtTime(peak, tb);
+    g.gain.setTargetAtTime(0, tb, w.fall);
+    g.gain.setTargetAtTime(0, tb + w.fall * 2.2, 0.25);
+    lp.frequency.setValueAtTime(240, now);
+    lp.frequency.exponentialRampToValueAtTime(w.bright, tb);
+    lp.frequency.setTargetAtTime(420, tb + 0.15, w.fall * 0.9);
+    src.start(now, rng.next() * b.duration);
+    src.stop(end);
+    const nodes = [src, lp, g];
+    if (pan) nodes.push(pan);
+    const hb = buf('rain');
+    if (hb) {
+      const g2 = gainNode(0, dest);
+      const hp = biq('highpass', 2600, 0.5, g2);
+      const s2 = ctx.createBufferSource();
+      s2.buffer = hb;
+      s2.loop = true;
+      s2.playbackRate.value = 0.75 + 0.35 * w.rate;
+      s2.connect(hp);
+      const t1 = now + w.rise * 0.85;
+      g2.gain.setValueAtTime(0, t1);
+      g2.gain.linearRampToValueAtTime(0.34 * w.size * w.foam, t1 + 0.35);
+      g2.gain.setTargetAtTime(0, t1 + 0.35, w.fall * 1.2);
+      g2.gain.setTargetAtTime(0, tb + w.fall * 2.2, 0.25);
+      s2.start(t1, rng.next() * hb.duration);
+      s2.stop(end);
+      nodes.push(s2, hp, g2);
+    }
+    wavesOn++;
+    src.onended = () => {
+      wavesOn--;
+      tidy(nodes);
+    };
+  }
+
+  // ---- people within earshot (the murmur bed) ----
+  let peopleNear = 0;
+  const PEOPLE_R2 = 26 * 26;
+  function countPeople(x, z) {
+    const sl = game.peds && game.peds.slots;
+    let n = 0;
+    if (sl) {
+      for (let i = 0; i < sl.length; i++) {
+        const pd = sl[i].ped;
+        if (!pd || !pd.active || pd.state === 'fleeing') continue;
+        const dx = fin(pd.x) - x;
+        const dz = fin(pd.z) - z;
+        if (dx * dx + dz * dz < PEOPLE_R2) n++;
+      }
+    }
+    return n;
+  }
+
   function probePlace() {
     const p = game.player;
     const city = game.city;
@@ -1022,6 +1219,7 @@ export function createAudio(game) {
     let district = 'midtown';
     if (city && city.districtOf) district = city.districtOf(x, z) || district;
     place.shore = city && city.shoreDist ? fin(city.shoreDist(x, z), 50) : 50;
+    peopleNear = countPeople(x, z);
     place.park = false;
     if (city && city.blocks && city.blocks.length) {
       const bl = city.blocks;
@@ -1075,7 +1273,27 @@ export function createAudio(game) {
     set(amb.city.f.frequency, 500 + 1400 * (1 - night), now, 1);
     level(amb.birds, 0.1 * (1 - night) * land * (1 - 0.6 * place.urban) * (1 - alt) * (1 - 0.9 * rain), now, 1.2);
     level(amb.crickets, 0.16 * night * land * place.cricket * (1 - alt) * (1 - 0.8 * rain), now, 1.2);
-    level(amb.surf, 0.34 * nearShore * (place.district === 'beach' ? 1.3 : 1) * (1 - 0.8 * alt), now, 1);
+    // The sea (0.58.93, D: "the ocean waves are very repetitive"): a dull
+    // far wash, and each wave made on its own (surfWave): its moment, size,
+    // length, brightness and place along the shore are all drawn fresh, in
+    // sets, closer and bigger when the wind blows.
+    const sea = nearShore * (place.district === 'beach' ? 1.3 : 1) * (1 - 0.8 * alt);
+    level(amb.surf, 0.1 * sea, now, 1);
+    if (surfG) {
+      set(surfG.gain, 0.6 * sea, now, 0.6);
+      if (sea > 0.04 && now >= waveT) {
+        const w = surf.next(clamp((wind - 1) / 12, 0, 1));
+        surfWave(now, w);
+        waveT = now + w.gap;
+      }
+    }
+    // People near (D: "characters don't make enough noise for you to be
+    // aware of your surroundings"): a wordless murmur that grows with the
+    // number of people within 26 m, heard on foot and from a slow car.
+    const cw = crowdWander.step(1 / 30);
+    level(amb.crowd, 0.2 * crowdLevel(peopleNear) * (1 - alt) * (c ? 0.5 * (1 - clamp(speed / 22, 0, 1)) : 1) * (1 + 0.25 * cw), now, 0.7);
+    if (amb.crowd.srcs[0]) set(amb.crowd.srcs[0].playbackRate, 1 + 0.07 * cw, now, 0.5);
+    if (amb.crowd.srcs[1]) set(amb.crowd.srcs[1].playbackRate, 0.93 - 0.06 * cw, now, 0.5);
     const harbor = place.district === 'docks' ? 0.22 : sd < -20 ? 0.14 * (1 - alt) : 0;
     level(amb.lap, harbor, now, 1);
     const wb = clamp((wind - 1) / 12, 0, 1);
@@ -1110,6 +1328,19 @@ export function createAudio(game) {
     if (place.urban > 0.6 && night < 0.6 && land > 0.5 && alt < 0.3 && t > hornT) {
       voices.spot(rng.next() < 0.7 ? 'hornA' : 'hornB', 0.045, rng.next() * 1.6 - 0.8, 0.85 + rng.next() * 0.25, 900, 0.18 + rng.next() * 0.35);
       hornT = t + 18 + rng.next() * 25;
+    }
+    // a dog somewhere (big or small by its pitch), a bicycle bell by day
+    if (place.urban < 0.6 && land > 0.5 && alt < 0.2 && t > barkT) {
+      const size = 0.72 + 0.75 * rng.next();
+      voices.spot('bark', 0.07 + 0.07 * rng.next(), rng.next() * 1.6 - 0.8, size, 2600);
+      if (rng.next() < 0.5) barkT = t + 0.5 + 0.4 * rng.next(); // it answers itself
+      else barkT = t + 14 + rng.next() * 30;
+    }
+    if ((place.district === 'beach' || place.park) && night < 0.4 && land > 0.5 && alt < 0.2 && t > bellT) {
+      const pan = rng.next() * 1.6 - 0.8;
+      voices.spot('ding', 0.05, pan, 3.1, 6000);
+      voices.spot('ding', 0.045, pan, 3.1 * (rng.next() < 0.5 ? 1 : 1.26), 6000);
+      bellT = t + 20 + rng.next() * 35;
     }
     if (place.urban > 0.5 && land > 0.5 && alt < 0.3 && t > whooshT) {
       voices.spot(`whoosh${Math.floor(rng.next() * 2)}`, 0.07 * (1 - 0.6 * night), rng.next() * 1.6 - 0.8, 0.8 + rng.next() * 0.3, 1800);
@@ -1262,6 +1493,55 @@ export function createAudio(game) {
     if (!ready) return;
     voices.play(bus.ui, g, 0, (v, t) => v.add(name, t, 1, 1));
   }
+  // ---- the reward note (src/audio/combo.js) ----
+  // Every score in a chain plays one step higher: a run of near misses,
+  // drifts and smashes plays a rising tune (they were all the same click).
+  const combo = createCombo();
+  function flowNote(strong) {
+    if (!ready) return;
+    if (!buf('ding')) {
+      uiShot(strong ? 'checkpoint' : 'click', 0.5);
+      return;
+    }
+    const rate = semisRate(comboSemis(combo.hit(ctx.currentTime)));
+    voices.play(bus.ui, strong ? 0.62 : 0.5, 0, (v, t) => {
+      v.add('ding', t, 1, rate);
+      if (strong) v.add('ding', t + 0.07, 0.55, rate * 1.4983); // a fifth above: the bigger moments ring twice
+    });
+  }
+  // A run of quick notes: up for a win (first step, how many), or a
+  // scatter of high ones for points paid in (coins).
+  function dingRun(from, n, gap, g, scatter = false, wait = 0) {
+    if (!ready || !buf('ding')) return;
+    voices.play(bus.ui, g, 0, (v, t) => {
+      for (let k = 0; k < n; k++) {
+        const step = scatter ? from + Math.floor(rng.next() * 5) : from + k;
+        v.add('ding', t + wait + k * gap, scatter ? 0.5 + 0.5 * rng.next() : 0.7 + 0.3 * (k / Math.max(1, n - 1)), semisRate(comboSemis(step)));
+      }
+    });
+  }
+  function onStunt(e) {
+    if (!e || !e.player || !e.ok || !(e.points > 0)) return;
+    const n = e.medal === 'gold' ? 5 : e.medal === 'silver' ? 4 : e.medal === 'bronze' ? 3 : 0;
+    if (n) dingRun(e.medal === 'gold' ? 5 : 3, n, 0.075, 0.6, false, 0.16);
+  }
+  // ---- people shout (src/audio/streetlife.js) ----
+  let yellT = 0;
+  let lastYell = '';
+  function onPedStartled(ped) {
+    if (!ready || !ped) return;
+    const now = ctx.currentTime;
+    if (now < yellT || lowPriority()) return;
+    spatial(ped.x, ped.z, 48);
+    if (sp.gain < 0.01) return;
+    const c = game.player.mode === 'foot' ? null : game.player.vehicle;
+    const name = pickYell(rng, lastYell, c ? clamp(Math.abs(fin(c.speed)) / 18, 0, 1) : 0);
+    if (!buf(name)) return;
+    lastYell = name;
+    yellT = now + 0.15 + 0.3 * rng.next();
+    voices.play(bus.effects, clamp(0.25 + 1.5 * sp.gain, 0, 1), sp.pan, (v, t) => v.add(name, t + 0.1 * rng.next(), 1, 0.88 + 0.3 * rng.next()), distanceLowpass(sp.d, 70));
+  }
+
   // A flow tier up: the bigger chime, louder than the plain one and
   // raised a whole tone per tier (x2 as made, x5 three whole tones up).
   function onFlowTier(tier) {
@@ -2027,8 +2307,15 @@ export function createAudio(game) {
         ev.on('enter', guard(onEnter)),
         ev.on('boost', guard(onBoost)),
         ev.on('exit', guard(onExit)),
-        ev.on('ui', guard(() => uiShot('click', 0.5))),
+        // (from the flow system a click or checkpoint is a score: the climbing note)
+        ev.on('ui', guard((from) => { if (from === 'flow') flowNote(false); else uiShot('click', 0.5); })),
         ev.on('reward', guard(() => uiShot('chime', 0.6))),
+        ev.on('reward', guard((a, from) => { if (from === 'flow') dingRun(6, 7, 0.05, 0.4, true, 0.22); })), // points paid in: coins after the chime
+        ev.on('stunt', guard(onStunt)),
+        ev.on('pedStartled', guard(onPedStartled)),
+        ev.on('bought', guard(() => dingRun(6, 6, 0.05, 0.4, true))),
+        ev.on('unlocked', guard(() => dingRun(2, 6, 0.07, 0.6))),
+        ev.on('pickup', guard(() => dingRun(7, 2, 0.08, 0.5))),
         // Every other success the HUD celebrates gets the same chime, so a
         // job paid, a secret, a hidden spot, a garage, an adventure or a
         // turf mark never lands in silence beside a chiming street event.
@@ -2041,8 +2328,8 @@ export function createAudio(game) {
         ev.on('turfMark', guard(() => uiShot('chime', 0.5))),
         ev.on('flowTier', guard(onFlowTier)),
         ev.on('heatWave', guard((on) => { waveOn = !!on; })),
-        ev.on('fail', guard(() => uiShot('fail', 0.6))),
-        ev.on('checkpoint', guard(() => uiShot('checkpoint', 0.5))),
+        ev.on('fail', guard(() => { combo.reset(); uiShot('fail', 0.6); })),
+        ev.on('checkpoint', guard((from) => { if (from === 'flow') flowNote(true); else uiShot('checkpoint', 0.5); })),
         ev.on('splash', guard(onSplash)),
         ev.on('shot', guard(onShot)),
         ev.on('hit', guard(onHit)),
@@ -2113,8 +2400,10 @@ export function createAudio(game) {
       perf.renderN++;
       if (ms > perf.renderMax) perf.renderMax = ms;
       if (ms > 4) perf.over4++;
-    } catch {
-      /* never throw from render */
+    } catch (e) {
+      /* never throw from render; counted, so a lab run can see a broken update (debug.renderErrors) */
+      perf.errors++;
+      if (perf.errors < 4) perf.lastError = String((e && e.message) || e);
     }
   }
 
@@ -2259,6 +2548,10 @@ export function createAudio(game) {
         renderMsMax: perf.renderMax,
         renderN: perf.renderN,
         renderOver4: perf.over4,
+        renderErrors: perf.errors,
+        renderError: perf.lastError,
+        waves: wavesOn,
+        peopleNear,
         caps: { voices: MAX_VOICES, raw: MAX_RAW, spots: MAX_SPOTS },
         sampleRate: ctx ? ctx.sampleRate : 0,
       };
