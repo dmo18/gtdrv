@@ -1,18 +1,16 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/397
-Reason: D chose Publish it on the card Publish the corrected Miami Beach buildings (2026-12-26 23:31 UTC), which also approves the new reference pictures. 39 pictures on Low, Normal and High: building heights and shapes from the laser scan, and the lawn patches PR 397 moves. Every sheet read; no car, person or interface change.
+Review: https://github.com/dmo18/gtdrv/pull/405
+Reason: D chose Yes, publish when checks pass on the card Use the real walls across all of Miami Beach (2026-12-27 00:57 UTC). 30 pictures on Low, Normal and High: wall colors and windows of buildings only. Every sheet read; no car, person, lawn or interface change.
 By: dmo18
-From: v0.58.93 8efd84c
+From: v0.58.95 74e11f0
 
-Pictures (42):
+Pictures (36):
 - low/cockpit.png
 - low/hud-drive.png
 - low/menu-pause.png
 - low/on-foot.png
 - low/overhead-shadows.png
-- low/police-night-fq.png
-- low/starter-day-fq.png
 - low/starter-level-distant.png
 - low/starter-level-medium.png
 - low/starter-level-near.png
@@ -25,8 +23,6 @@ Pictures (42):
 - normal/menu-pause.png
 - normal/on-foot.png
 - normal/overhead-shadows.png
-- normal/police-night-fq.png
-- normal/starter-day-fq.png
 - normal/starter-level-distant.png
 - normal/starter-level-medium.png
 - normal/starter-level-near.png
@@ -39,8 +35,6 @@ Pictures (42):
 - high/menu-pause.png
 - high/on-foot.png
 - high/overhead-shadows.png
-- high/police-night-fq.png
-- high/starter-day-fq.png
 - high/starter-level-distant.png
 - high/starter-level-medium.png
 - high/starter-level-near.png
