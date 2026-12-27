@@ -217,6 +217,7 @@ async function touchRun() {
     out.playTapToControlS = (Date.now() - tPlay) / 1000;
     const gas = await rect('.rw-touch .rw-gas');
     const wheel = await rect('.rw-touch .rw-wheel');
+    const brake = await rect('.rw-touch .rw-brake');
     check(!!gas && !!wheel, 'touch: GAS and the wheel are on screen after a tap on PLAY', `${out.playTapToControlS.toFixed(1)} s after the tap`);
     if (!gas || !wheel) return out;
 
@@ -224,13 +225,15 @@ async function touchRun() {
     const start = { x: s.x, z: s.z };
     await down(1, gas.x, gas.y);
     const tGas = Date.now();
-    while ((Date.now() - tGas) / 1000 < 30 && out.gasToDriveS === null) {
+    // (0.58.96) Both readings are waited for: with the Arcade punch a quick car passes 3 m/s
+    // before it has covered the half meter, and leaving on speed alone read that as "never".
+    while ((Date.now() - tGas) / 1000 < 30 && (out.gasToDriveS === null || out.gasToMoveS === null)) {
       s = await state();
       const t = (Date.now() - tGas) / 1000;
       if (s.ask) out.asked = true;
       if (out.gasToMoveS === null && Math.hypot(s.x - start.x, s.z - start.z) > 0.5) out.gasToMoveS = t;
-      if (s.speed > 3) out.gasToDriveS = t;
-      else await page.waitForTimeout(50);
+      if (out.gasToDriveS === null && s.speed > 3) out.gasToDriveS = t;
+      if (out.gasToDriveS === null || out.gasToMoveS === null) await page.waitForTimeout(50);
     }
     out.launchToMoveS = out.gasToMoveS === null ? null : titleS + out.playTapToControlS + out.gasToMoveS;
     check(out.gasToMoveS !== null, 'touch: the car moves under a finger on GAS', out.gasToMoveS === null ? 'never' : out.gasToMoveS.toFixed(2) + ' s after the touch');
@@ -238,33 +241,77 @@ async function touchRun() {
 
     // The wheel, by a second finger, GAS still held: right and left, from the
     // upper and the lower half. A slide right must steer right in both halves.
+    // From here the game's own clock is stepped by the script, 1/60 s at a
+    // time, and the fingers are still real touches. A headless browser draws
+    // too slowly to time a turn against the wall clock: by the time a reading
+    // came back the car had swung 70 degrees and was heading for a wall.
+    await up(1);
+    await page.evaluate(() => window.__rw.loop.stop());
+    // n steps, or fewer when `until` is met; returns the state and the heading turned (radians, summed step by step so half a circle cannot wrap).
+    const steps = (n, until = '') => page.evaluate(([count, rule]) => {
+      const g = window.__rw, i = g.input;
+      const v0 = g.player.vehicle;
+      let last = v0 ? v0.heading : 0, turned = 0, peak = 0, minThrottle = 1, done = 0, bad = 0;
+      for (; done < count; done++) {
+        g.step(1 / 60);
+        const v = g.player.vehicle;
+        if (!v) break;
+        turned += Math.atan2(Math.sin(v.heading - last), Math.cos(v.heading - last));
+        last = v.heading;
+        if (Math.abs(i.steer) > Math.abs(peak)) peak = i.steer;
+        if (i.throttle < minThrottle) minThrottle = i.throttle;
+        if ((g.titleCam && g.titleCam.active) || g.paused || (g.menu && g.menu.isAsking && g.menu.isAsking())) bad++;
+        if (rule === 'slow' && Math.abs(v.speed) < 1.5) break;
+        if (rule === 'pace' && v.speed >= 4) break;
+        if (rule === 'turned' && Math.abs(turned) >= 8 * Math.PI / 180) break;
+      }
+      const v = g.player.vehicle;
+      return { done, turned, peak, minThrottle, bad, steer: i.steer, speed: v ? v.speed : 0 };
+    }, [n, until]);
     for (const [half, dir] of [['upper', 1], ['upper', -1], ['lower', 1], ['lower', -1]]) {
       const y0 = wheel.y + (half === 'upper' ? -1 : 1) * wheel.h * 0.3;
       const x0 = wheel.x - dir * 30;
-      const before = await state();
-      await down(2, x0, y0);
-      for (let k = 1; k <= 8; k++) { await move(2, x0 + dir * k * 10, y0); await page.waitForTimeout(16); }
-      let peak = 0, wrong = false, lost = false;
-      for (let k = 0; k < 10; k++) {
-        await page.waitForTimeout(40);
-        const q = await state();
-        if (Math.abs(q.steer) > Math.abs(peak)) peak = q.steer;
-        if (q.steer * dir < -0.05) wrong = true;
-        if (!(q.throttle > 0)) lost = true;
-        if (q.title || q.paused || q.ask) out.interruptions++;
+      // Every turn starts from the same easy pace, the way a player lines up a
+      // corner: BRAKE to a crawl, GAS to 4 m/s, then the wheel with GAS held.
+      if (brake) {
+        await down(3, brake.x, brake.y);
+        await steps(600, 'slow');
+        await up(3);
       }
-      const after = await state();
-      await up(2);
-      await page.waitForTimeout(400);
-      const settled = await state();
-      const turned = Math.atan2(Math.sin(after.heading - before.heading), Math.cos(after.heading - before.heading));
-      const g = { half, dir: dir > 0 ? 'right' : 'left', peakSteer: Math.round(peak * 100) / 100, wrongWay: wrong || peak * dir <= 0.2, gasHeld: !lost, headingChangeDeg: Math.round(turned * 1800 / Math.PI) / 10, steerAfterLift: Math.round(settled.steer * 100) / 100, speed: Math.round(after.speed * 10) / 10 };
+      let pace, backedUp = 0, turned, peak, minThrottle, bad = 0, held, settled;
+      const add = (r) => { turned += r.turned; if (Math.abs(r.peak) > Math.abs(peak)) peak = r.peak; minThrottle = Math.min(minThrottle, r.minThrottle); bad += r.bad; return r; };
+      const backOff = async () => { backedUp++; await down(3, brake.x, brake.y); await steps(150); await up(3); };
+      for (;;) {
+        await down(1, gas.x, gas.y);
+        pace = await steps(240, 'pace');
+        // Something stands in the way (the earlier turns drove up to it): back off
+        // on BRAKE for 2.5 s, as a player would, and take the run-up again.
+        if (pace.speed < 4 && brake && backedUp < 4) { await up(1); await backOff(); continue; }
+        turned = 0; peak = 0; minThrottle = 1;
+        await down(2, x0, y0);
+        for (let k = 1; k <= 8; k++) { await move(2, x0 + dir * k * 10, y0); add(await steps(1)); }
+        // Held until the car has plainly answered (8 degrees, or 2 s of game time), then let go.
+        held = Math.abs(turned) >= 8 * Math.PI / 180 ? null : add(await steps(120, 'turned'));
+        await up(2);
+        settled = await steps(30);
+        await up(1);
+        // Stopped dead against something during the turn: that is a wall, not the
+        // steering. Back off and turn again. A car still rolling that did not
+        // answer is a failure and is not tried again.
+        if (held && Math.abs(turned) < 8 * Math.PI / 180 && Math.abs(held.speed) < 2 && brake && backedUp < 4) { await backOff(); continue; }
+        break;
+      }
+      const g = {
+        half, dir: dir > 0 ? 'right' : 'left', startSpeed: Math.round(pace.speed * 10) / 10, peakSteer: Math.round(peak * 100) / 100,
+        wrongWay: peak * dir <= 0.2, gasHeld: minThrottle > 0, headingChangeDeg: Math.round(turned * 1800 / Math.PI) / 10,
+        stepsHeld: 8 + (held ? held.done : 0), backedUp, steerAfterLift: Math.round(settled.steer * 100) / 100,
+      };
       out.gestures.push(g);
+      out.interruptions += bad;
       if (g.wrongWay) out.wrongWay++;
-      if (lost) out.gasLost++;
+      if (!g.gasHeld) out.gasLost++;
     }
-    await up(1);
-    const tell = out.gestures.map((g) => `${g.half} ${g.dir}: steer ${g.peakSteer}, heading ${g.headingChangeDeg} deg`).join('; ');
+    const tell = out.gestures.map((g) => `${g.half} ${g.dir}: from ${g.startSpeed} m/s, steer ${g.peakSteer}, heading ${g.headingChangeDeg} deg in ${g.stepsHeld} steps${g.backedUp ? ' (backed up ' + g.backedUp + 'x)' : ''}`).join('; ');
     check(out.wrongWay === 0, 'touch: the wheel steers the way the finger slides, upper and lower half, GAS held', tell);
     check(out.gasLost === 0, 'touch: GAS stays held while the second finger steers', `${out.gasLost} of 4 turns lost it`);
     check(out.gestures.every((g) => Math.abs(g.steerAfterLift) < 0.2), 'touch: the wheel lets go when the finger lifts', out.gestures.map((g) => g.steerAfterLift).join(', '));
