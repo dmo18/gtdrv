@@ -330,6 +330,10 @@ detail, start time and window glass, car shadows).
   owner's "not enough" and "trigger happy" (guards in power-slide and
   thumb-driver tests). Do not retune it from words: read the steering lines
   of the feedback report (`src/core/steertrace.js`) first.
+- [fact] Touch wheel (2026-12-27): travel and rotation oppose in the lower
+  half of the drawn wheel. `createDragSteer` (`src/ui/wheel.js`) holds such a
+  stroke until its path shows a turn or a slide, then keeps the player's
+  style; never add the two blindly again (it steered the wrong way).
 - [open] Memory +11.6% vs +10% target (code warm-up is most of it, see 13).
 - [open] Frame pacing: V8 full collections and first-run program compiles
   (ENGINEERING_NOTES).
