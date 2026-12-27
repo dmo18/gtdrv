@@ -122,7 +122,7 @@ export async function buildGame({ minify = true, prod = minify, outDir = default
     minify,
     sourcemap: false,
     outdir: dist,
-    external: ['*.json', './net/*'],
+    external: ['*.json', './net/*', './homes-main.gen.js', './lidarshapes-main.gen.js'],
     define: { __PROD__: String(prod), __VERSION__: JSON.stringify(version), __PREVIEW__: 'false' },
     logLevel: 'warning',
   });
