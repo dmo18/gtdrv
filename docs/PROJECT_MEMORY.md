@@ -155,6 +155,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   the radio is the only music (off means silence); new saves start on Coral
   Steel; radio mix lift and ambience duck in `levels.js` RADIO_MIX. docs/AUDIO.md.
 - [fact] Android audio latency and lock-up notes: docs/AUDIO.md.
+- [fact] Nothing loops bare (D 2026-12-26, "sounds are very boring"): the sea
+  is made a wave at a time (`surfwaves.js`), wind and road play twice at
+  unrelated speeds with run-time gusts, people shout and murmur
+  (`lifesounds.js`), drivers honk, the score note climbs a scale
+  (`combo.js`). The bank stays under 12.5 MB: a new buffer needs a saving.
 - [fact] `scripts/audio-drive.mjs` (Audio lab): the real game, a recorded
   drive, each moment measured whole and through a phone-speaker curve.
   Judge mix changes with it, not with buffer tables alone.

@@ -6,6 +6,8 @@ previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
 **Last updated:** 2026-12-27 04:25 UTC, release record 0.58.95 by the integration owner,
+branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
+
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
 **Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
@@ -205,6 +207,15 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 - PR 323 is live in 0.58.73. Follow-up PR (2026-12-23): the engine no longer chops at top speed (D: "at high speeds, sound cracks and freezes a bit"; the rev limiter never let go in top gear). If D still hears it, ask for a feedback report: its `audio:` line counts real underruns.
 - Next: idle level by ear (`IDLE_TICK`, `IDLE_LOAD`); music phone-band level; tire squeal in a clean slide.
   PR 231 (radio headroom) is still open and unowned.
+## Exciting, varied sound (thread "Make game sounds exciting and varied", 2026-12-27 02:40 UTC)
+- Branch `claude/project-thread-0sd1rq`, from 0.58.92 (b4eb96f). D 2026-12-26: waves repeat, the helicopter is not
+  real, a car at speed repeats, people make no noise, make it fun. Owns for now `src/audio/` (new `lifesounds.js`,
+  `surfwaves.js`, `combo.js`, `streetlife.js`), `src/systems/audio.js`, `scripts/audio-life.mjs` (new, in the Audio
+  lab), `test/audio-life.test.js`; one line in `src/systems/flow.js` (a lost tier emits `ui` with `flowDown`).
+- What and the numbers: docs/AUDIO.md "Alive and not repeating". No version change, no picture change.
+- Not heard on a phone by anyone. Samples for D: `/mnt/project-files/sound-life/`. Next: D's ear decides the
+  levels (shouts, murmur, waves, reward note); then tire squeal in a clean slide and the idle level (older list).
+  Owner communication rule: `docs/OWNER_COMMUNICATION.md`.
 ## Choppy sound (thread "Fix choppy game sound", 2026-12-25)
 - Branch `claude/project-thread-3gs9rr`, from 0.58.86. Touches `src/systems/audio.js` (`SHIFT_LOAD`, simRpm,
   blow-off on upshift), `scripts/audio-drive.mjs` (upshift check), `test/audio-drive.test.js`, docs/AUDIO.md.

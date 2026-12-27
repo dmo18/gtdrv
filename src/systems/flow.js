@@ -96,7 +96,7 @@ export function createFlowSystem(game) {
       }
       if (h && h.flowPop) h.flowPop('feed', flow.tier);
     } else if (kind === 'tier') {
-      if (!b) { sound('ui'); return; } // a tier lost: a click, the bar steps down
+      if (!b) { if (events) events.emit('ui', 'flowDown'); return; } // a tier lost: a plain click (not the score note), the bar steps down
       noteBest(loop(), 'tier', a);
       callout(a >= TIER_MAX ? 'FLOW x' + a + '  MAX' : 'FLOW x' + a, 1.5);
       // its own, bigger chime (systems/audio.js), a little higher each tier
