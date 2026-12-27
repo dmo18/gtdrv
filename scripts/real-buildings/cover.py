@@ -44,13 +44,24 @@ def tile(i, j):
         return True
     w, n, pw, ph = A.W + i * A.TW * A.DX, A.N - j * A.TH * A.DY, A.TW // 2, A.TH // 2
     out = Image.new('RGB', (A.TW, A.TH))
+    whole = True
     for a in range(2):
         for b in range(2):
-            q = ask(w + a * pw * A.DX, n - b * ph * A.DY, pw, ph)
-            if q is None:
-                return False
+            part = TILES / f'{i}-{j}.{a}{b}.png'  # kept, so the next try asks only for the rest
+            if part.exists():
+                q = Image.open(part).convert('RGB')
+            else:
+                q = ask(w + a * pw * A.DX, n - b * ph * A.DY, pw, ph)
+                if q is None:
+                    whole = False
+                    continue
+                q.save(part)
             out.paste(q, (a * pw, b * ph))
+    if not whole:
+        return False
     out.save(f, quality=92)
+    for part in TILES.glob(f'{i}-{j}.*.png'):
+        part.unlink()
     return True
 
 
@@ -83,6 +94,8 @@ def fetch():
     jobs = [(i, j) for j in range(int(a[1] // A.TH), int(b[1] // A.TH) + 1) for i in range(int(a[0] // A.TW), int(b[0] // A.TW) + 1)]
     with ThreadPoolExecutor(3) as ex:
         ok = list(ex.map(lambda t: tile(*t), jobs))
+    # What a busy service left out, one at a time.
+    ok = [o or tile(*t) for t, o in zip(jobs, ok)]
     print(f'infrared: {sum(ok)} of {len(jobs)} tiles')
     if not all(ok):
         sys.exit('missing tiles: ' + ' '.join(map(str, [t for t, o in zip(jobs, ok) if not o])))

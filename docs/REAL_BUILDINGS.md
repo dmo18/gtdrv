@@ -362,7 +362,9 @@ have frames or shutters.
 D, 2026-12-27: streets, parking lots, grass, sand, beach, boardwalk and parking buildings must match like the buildings
 do, since that is what a driver sees; an in-game Street View without images and without spending tokens. Everything
 below is numbers read by scripts from public sources. `scripts/real-buildings/ground-all.sh` runs it all (the `ground`
-job of `Real buildings` on GitHub); no photo is committed or shipped.
+job of `Real buildings` on GitHub); no photo is committed or shipped. The infrared photo's public server can be very
+slow (38 minutes for 32 of 40 tiles on 2026-12-27): quarters already fetched are kept, on GitHub in the job's cache
+even after a failure, so a re-run asks only for the rest.
 
 | What | Read from | Tool | Ships as |
 |---|---|---|---|

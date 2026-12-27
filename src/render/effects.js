@@ -1609,7 +1609,7 @@ export function createEffects(game) {
         // Past the near level the car's own contact shadow (carbody.js, in
         // the glass) is not drawn: this blob takes its darkness and spread,
         // so the ground under a car does not lighten when its level changes.
-        const ud = v.mesh.userData, bare = !air && !!ud.glass && !ud.glass.visible;
+        const ud = v.mesh.userData, bare = !air && (ud.l0On === false || !!ud.lodFar);
         if (bare) { L += BARE_SPREAD_M; Wd += BARE_SPREAD_M; }
         if (air) {
           L = spec.length * 0.9;
