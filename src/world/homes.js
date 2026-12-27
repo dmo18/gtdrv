@@ -8,6 +8,7 @@
 // is drawn by the one recipe; one the scan shows torn down is not drawn. Pure: no three.js, no DOM.
 import { HOME_CODES } from './homes.gen.js';
 import { useOf, yearOf, roofOf, USE_HOUSE, USE_CONDO } from './buildlook.js';
+import { LIDAR_GONE, LIDAR_SHAPES } from './lidarshapes.gen.js';
 import { landmarkShapesOf } from './landmarkshapes.js';
 
 const HALF = Math.PI / 2;
@@ -29,21 +30,33 @@ export function isHome(tags, h, ground) {
   return (u === 0 || u === USE_CONDO) && (h <= 10 ? ground < 450 : h <= 12 && ground < 250);
 }
 
-export const HOME_WEST = 1400; // m east: Miami Beach and its islands, where the records are (scripts/real-buildings/lib.mjs JOIN_WEST)
+// m east: Miami Beach and its islands, where the records are (scripts/real-buildings/lib.mjs JOIN_WEST).
+// West of it, the mainland, a house is what the scan fitted as one (scripts/real-buildings/home-ids.mjs).
+export const HOME_WEST = 1400;
 
 let table = null;
 /** Footprint id -> { a, x, z, wings: [{ u0, v0, u1, v1, eave, rise, roof }] }. */
 export function homeTable() {
-  if (table) return table;
-  table = new Map();
+  if (!table) unpack(HOME_CODES, (table = new Map()));
+  return table;
+}
+function unpack(codes, table) {
   let p = 0;
-  const take = (n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 90 + DIGIT[HOME_CODES.charCodeAt(p++)]; return v; };
-  while (p < HOME_CODES.length) {
+  const take = (n) => { let v = 0; for (let k = 0; k < n; k++) v = v * 90 + DIGIT[codes.charCodeAt(p++)]; return v; };
+  while (p < codes.length) {
     const fp = take(3), a = (take(2) / 8100) * HALF, x = take(3) / 10 - 9000, z = take(3) / 10 - 9000, wings = [];
     for (let n = take(1); n > 0; n--) wings.push({ u0: take(1) / 2, v0: take(1) / 2, u1: take(1) / 2, v1: take(1) / 2, eave: take(1) * 0.15, rise: take(1) / 10, roof: take(1) });
     table.set(fp, { a, x, z, wings });
   }
-  return table;
+}
+/**
+ * The mainland's scan (homes-main.gen.js, lidarshapes-main.gen.js), before a
+ * mainland map is built (world/maps.js): South Beach never loads it.
+ */
+export function addScan(homes, shapes) {
+  unpack(homes.HOME_CODES, homeTable());
+  for (const [fp, row] of shapes.LIDAR_SHAPES) LIDAR_SHAPES.set(fp, row);
+  for (const fp of shapes.LIDAR_GONE) LIDAR_GONE.add(fp);
 }
 
 // The wings of a house the scan has no word on: its boxes as they are.
@@ -75,13 +88,14 @@ export function homesOf(city) {
   const T = homeTable(), LM = landmarkShapesOf(city).skip, fronts = city.frontBoxes;
   const byFp = new Map();
   for (const b of city.buildings) {
-    if (!(b.fp >= 0) || b.h > HOME_MAX_H || b.landmark || b.x0 < HOME_WEST || !isHome(b.tags, b.h, 0) || LM.has(b) || (fronts && fronts.has(b))) continue;
+    if (LIDAR_GONE.has(b.fp) && !b.landmark && !LM.has(b)) { r.skip.add(b); continue; } // torn down
+    if (!(b.fp >= 0) || b.h > HOME_MAX_H || b.landmark || !(b.x0 >= HOME_WEST ? isHome(b.tags, b.h, 0) : T.has(b.fp)) || LM.has(b) || LIDAR_SHAPES.has(b.fp) || (fronts && fronts.has(b))) continue;
     const l = byFp.get(b.fp);
     if (l) l.push(b); else byFp.set(b.fp, [b]);
   }
   const area = (b) => (b.x1 - b.x0) * (b.z1 - b.z0);
   for (const [fp, boxes] of byFp) {
-    if (!isHome(boxes[0].tags, boxes[0].h, boxes.reduce((s, q) => s + area(q), 0))) continue;
+    if (boxes[0].x0 >= HOME_WEST && !isHome(boxes[0].tags, boxes[0].h, boxes.reduce((s, q) => s + area(q), 0))) continue;
     const t = T.get(fp), H = t || boxWings(boxes);
     for (const q of boxes) r.skip.add(q);
     if (!H.wings.length) continue; // bare ground in the scan: torn down

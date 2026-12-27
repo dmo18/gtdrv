@@ -350,6 +350,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // when not known: the graphics module times the frame's JavaScript from
     // it to the draw (adaptive resolution); never read by game logic.
     frameStartMs: -1,
+    frameSteps: 0,
     craftStepMs: 0, // ms the craft steps and contacts took since the last drawn frame (core/flightprobe.js)
     drawn: 0, // frames drawn so far (the HUD was filled for each)
     // Errors caught round each system and at the frame loop (shown once each).
@@ -1305,11 +1306,15 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // The loop's frame timing (for the adaptive resolution only): the first
   // step of a frame, or its draw when it has no step, opens the frame.
   let frameOpen = false;
+  // (frameSteps: the steps of the frame being drawn, for the resolution
+  // controller: render/adaptres.js counts a frame's work as for one step.)
+  let stepsOpen = 0;
   function loopStep(dt) {
     if (!frameOpen) {
       frameOpen = true;
       game.frameStartMs = performance.now();
     }
+    stepsOpen++;
     const fl = game.flight;
     if (fl.sampling) {
       const t = performance.now();
@@ -1320,6 +1325,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   function loopRender(alpha, dt) {
     if (!frameOpen) game.frameStartMs = performance.now();
     frameOpen = false;
+    game.frameSteps = stepsOpen;
+    stepsOpen = 0;
     const fl = game.flight;
     if (fl.sampling) {
       const t = performance.now();
