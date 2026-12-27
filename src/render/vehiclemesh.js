@@ -237,8 +237,42 @@ function reductionInput(spec, model) {
 // Times in ms (loading, not simulation; tests shorten them).
 const STREAM = { limit: [20000, 45000, 90000], pause: [3000, 15000] };
 export function setStreamTimings(t) { Object.assign(STREAM, t); }
-let streaming = false, worker = null, tail = Promise.resolve();
+let streaming = false, worker = null;
 const requests = new Map();
+// One model at a time (they share the worker). A model a car on the road
+// needs goes to the front, before the models asked for ahead of need
+// (preloadFleetModels).
+const queue = [];
+let busy = false;
+function pump() {
+  if (busy || !queue.length) return;
+  busy = true;
+  queue.shift().run().then(() => { busy = false; pump(); });
+}
+// Urgent jobs keep their own order, ahead of the others.
+function slot() {
+  let i = 0;
+  while (i < queue.length && queue[i].urgent) i++;
+  return i;
+}
+function enqueue(key, urgent, body) {
+  return new Promise((resolve, reject) => {
+    const job = { key, urgent, run: () => body().then(resolve, reject).then(() => {}) };
+    queue.splice(urgent ? slot() : queue.length, 0, job);
+    Promise.resolve().then(pump);
+  });
+}
+function hurry(key) {
+  for (let i = 0; i < queue.length; i++) {
+    const job = queue[i];
+    if (job.key !== key) continue;
+    if (job.urgent) return;
+    queue.splice(i, 1);
+    job.urgent = true;
+    queue.splice(slot(), 0, job);
+    return;
+  }
+}
 export function startFleetStreaming(starter) {
   streaming = true;
   return requestVehicleModel(starter);
@@ -281,8 +315,8 @@ function bakedLevels(key) {
     .catch(() => null);
 }
 const nextTask = () => new Promise((r) => setTimeout(r, 0));
-function attemptModel(spec, key, n) {
-  const run = tail.then(async () => {
+function attemptModel(spec, key, n, urgent = false) {
+  const run = enqueue(key, urgent, async () => {
     if (isFleetModel(spec) && typeof Worker === 'undefined') return;
     await loadAuthored(key);
     const model = authoredParts(key);
@@ -305,7 +339,6 @@ function attemptModel(spec, key, n) {
     const levels = await reduceAsync(input, STREAM.limit[Math.min(n, STREAM.limit.length - 1)]);
     labEntry(spec, levels);
   });
-  tail = run.catch(() => {});
   // A failed attempt leaves the complete fallback family in place meanwhile.
   return run.catch(() => {
     if (n >= STREAM.pause.length) { requests.delete(key); return; }
@@ -323,15 +356,18 @@ export function vehicleModelsIdle() { return Promise.allSettled([...requests.val
 // later is then drawn with its own model from its first frame, not with
 // the stand-in while its model downloads.
 export function preloadFleetModels(specs) {
-  for (const id in specs) if (isFleetModel(specs[id])) requestVehicleModel(specs[id]);
+  for (const id in specs) if (isFleetModel(specs[id])) requestVehicleModel(specs[id], false);
 }
-export function requestVehicleModel(spec) {
+export function requestVehicleModel(spec, urgent = true) {
   if (!streaming || !spec) return null;
   const key = modelKey(spec);
   if (!hasAuthored(key)) return null;
-  if (requests.has(key)) return requests.get(key);
+  if (requests.has(key)) {
+    if (urgent) hurry(key);
+    return requests.get(key);
+  }
   inFlight++;
-  const p = attemptModel(spec, key, 0).finally(() => { inFlight--; });
+  const p = attemptModel(spec, key, 0, urgent).finally(() => { inFlight--; });
   requests.set(key, p);
   return p;
 }
@@ -780,13 +816,14 @@ function createFleetMesh(spec, col, e) {
   // dissolves over them): their `visible` reads that; writing the lamps' visible switches far / not far (game.js),
   // writing the wheels' is ignored (they follow the level).
   if (streaming && ud.labSpec) {
-    // Drawn with the plainer stand-in body while its model downloads
-    // (runreport.js reports it). The car takes its own model the moment it
-    // is in: until 0.58.97 a car seen with the stand-in kept it until it
-    // was out of sight, so the cars around the player stayed stand-ins
-    // (owner 2026-12-27: "lower end version of themselves until you
-    // literally hit them").
-    const mark = () => { if (!ud.modelFamily) ud.fallbackShown = true; };
+    // Drawn with the plainer stand-in body while its model downloads: it
+    // never changes body in the picture (owner 2026-12-27, 0.58.99: "cars
+    // still switch skins on the go"). It takes its own model as soon as it
+    // is out of the picture or far off (standInRelease below; until 0.58.97
+    // only past the hide distance, so the cars around the player stayed
+    // stand-ins: "lower end version of themselves until you literally hit
+    // them").
+    const mark = () => { if (!ud.modelFamily) { ud.fallbackShown = true; ud.standInDrawn = true; } };
     body.onBeforeRender = bodyMid.onBeforeRender = far.onBeforeRender = mark;
   }
   Object.defineProperty(lamps, 'visible', {
@@ -1009,6 +1046,28 @@ function setShadowLift(ud, c) {
   }
 }
 
+// A car drawn on its stand-in body (ud.fallbackShown) may take its own model
+// when nobody sees the change: call once a frame after the picture is drawn
+// (graphics.js); true when the lock was lifted (the caller marks the mesh
+// dirty). Out of the picture for STAND_IN_UNSEEN frames in a row (behind the
+// camera, off the side, hidden), or at the far level, where the body is a
+// 500-triangle shell a few pixels high and the levels cross-fade.
+export const STAND_IN_UNSEEN = 12;
+export function standInRelease(ud, far) {
+  if (!ud.fallbackShown) return false;
+  if (ud.standInDrawn && !far) {
+    ud.standInDrawn = false;
+    ud.standInUnseen = 0;
+    return false;
+  }
+  ud.standInDrawn = false;
+  ud.standInUnseen = (ud.standInUnseen || 0) + 1;
+  if (!far && ud.standInUnseen < STAND_IN_UNSEEN) return false;
+  ud.fallbackShown = false;
+  ud.standInUnseen = 0;
+  return true;
+}
+
 // Place the mesh between the previous and current simulation state.
 export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   const x = v.px + (v.x - v.px) * alpha;
@@ -1055,7 +1114,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // The fire engine too (its service kit body is the boxy fallback).
   const always = !!ud.spec.model || ud.spec.service === 'fire';
   const hero = (heroOk || always) && (ud.own || ((!!ud.spec.unit || always || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
-  if ((hero !== !!ud.heroOn || (hero && !ud.labSpec && ud.heroVer !== authoredVersion()) ||
+  if (!ud.fallbackShown && (hero !== !!ud.heroOn || (hero && !ud.labSpec && ud.heroVer !== authoredVersion()) ||
       (ud.labSpec && (!ud.modelFamily || ud.labLow !== !heroOk)))) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);
