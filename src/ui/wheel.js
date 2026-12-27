@@ -58,7 +58,7 @@ export function placeWheel(cx, cy, r, w, h, rects, out, margin = 6) {
 // touching down anywhere gives no steer. Each move adds the larger of two
 // measures of that move:
 //   - horizontal travel: DRAG_FULL_PX of travel is full input at sensitivity 1
-//     (52 px since the owner's 2026-12-27 "at least 50% harder"; before: 80 px since task PLANTED: 55 px made the wheel loose, a thumb's own
+//     (61 px since the owner's 2026-12-27 "Make it 30% more"; before: 80 px since task PLANTED: 55 px made the wheel loose, a thumb's own
 //     tremor was a tenth of the travel);
 //   - rotation about the drawn wheel's center (outside ROT_CORE_PX of it):
 //     ROT_FULL_DEG of rotation is full input.
@@ -89,10 +89,11 @@ export function placeWheel(cx, cy, r, w, h, rects, out, margin = 6) {
 // low half of a turn can start the wrong way; a turn read within REREAD_PX
 // of the stroke's start then re-reads the stroke as the rotation it was.
 // Owner 2026-12-27: "The steering ratio needs to be at least 50% harder meaning when I turn it should turn a
-// lot more": 52 px of travel and 32 degrees are full input (they were 80 and 50; 1.54 and 1.56 times).
-export const DRAG_FULL_PX = 52;
+// lot more", then, 19:55 UTC, "Make it 30% more, not 50": 61 px of travel and 38 degrees are full input
+// (they were 80 and 50; 1.31 and 1.32 times).
+export const DRAG_FULL_PX = 61;
 export const WHEEL_SLACK = 0.1; // share of full travel held past the stop
-export const ROT_FULL_DEG = 32;
+export const ROT_FULL_DEG = 38;
 export const ROT_CORE_PX = 40;
 export const ROT_H_CAP = 2; // a sideways slide's rotation counts at most this many times its travel
 export const ROT_HUB_PX = 12; // inside this no rotation is measured at all
@@ -167,7 +168,7 @@ export const STRAIGHT_SHARE = 0.2; // a path that curls less than this share of 
 export const STRAIGHT_ROT_DEG = 12; // ... when it made at least this much rotation over CURL_SAMPLES samples
 export const HOLD_MAX_PX = 44; // a held stroke that has not shown a turn's curl twice after this much path is a slide
 /** A held stroke, once read, catches up by this much of each move on top of the move (no jump). */
-export const DEBT_PAY = 0.75;
+export const DEBT_PAY = 1.07;
 /** The same for a turn of the wheel, which is read later in a shorter stroke: it catches up within a few moves. */
 export const DEBT_PAY_TURN = 4;
 export const HOLD_START = 0.09; // of full input: the opposing travel and rotation that start a hold

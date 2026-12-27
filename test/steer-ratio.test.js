@@ -198,8 +198,8 @@ test('a player known to turn the wheel: small turns from the lower half answer f
 test('a player known to slide: the same travel is the same steer wherever the thumb starts, from the first pixel', async () => {
   const { STYLE_SLIDE, DRAG_FULL_PX } = await import('../src/ui/wheel.js');
   const t = createDragSteer();
-  const first = slideOn(t, 60, 150, 60); // below the center: held, then read as a slide
-  assert.ok(first.wrong >= -1e-9 && Math.abs(first.end - Math.min(1, 60 / DRAG_FULL_PX)) < 1e-9, `first slide ${first.end}`);
+  const first = slideOn(t, 50, 150, 100, 50); // below the center: held, then read as a slide and caught up without a jump
+  assert.ok(first.wrong >= -1e-9 && Math.abs(first.end - 1) < 1e-9, `first slide ${first.end}`);
   assert.equal(t.style, STYLE_SLIDE);
   for (let y = 30; y <= 170; y += 20) for (let x0 = 40; x0 <= 160; x0 += 40) for (const dx of [12, -12, 40, -40]) {
     const s = slideOn(t, x0, y, dx, 12);

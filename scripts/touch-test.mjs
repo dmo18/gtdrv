@@ -252,7 +252,7 @@ try {
       if (style === 'wheel') {
         // The drawn wheel shows the input; it springs back on release.
         await down(2, W0.x - 10, W0.y + 10);
-        // (Owner 2026-12-27, "the steering ratio needs to be at least 50% harder": full input is DRAG_FULL_PX, 52 px; it was 80.)
+        // (Owner 2026-12-27, "Make it 30% more, not 50": full input is DRAG_FULL_PX, 61 px; it was 80.)
         await move(2, W0.x - 10 + DRAG_FULL_PX / 2, W0.y + 10);
         const half = await read();
         const rot = await pg.evaluate(() => document.querySelector('.rw-wheel-rot').style.transform);

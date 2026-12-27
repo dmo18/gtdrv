@@ -1,9 +1,9 @@
-## The wheel turns the car over half as much again for the same thumb move (2026-12-27; not released)
+## The wheel turns the car 30 percent more for the same thumb move (2026-12-27; not released)
 
-Owner on 0.58.98: "The steering ratio needs to be at least 50% harder meaning when I turn it should turn a lot more".
-What: the touch wheel is at full input after 52 px of thumb travel or 32 degrees of rotation (`DRAG_FULL_PX`, `ROT_FULL_DEG`, `src/ui/wheel.js`); it was 80 px and 50 degrees (1.54 and 1.56 times). The car's own turn at full input (`TURN_G`), the speed curve and the sensitivity slider are unchanged.
-Also, found at the quicker ratio: when a held stroke ran out of patience a shaky slide could be re-read as a turn in the same sample, and a shaky turn settled as a slide. The reads taken during the hold now vote, a player known to slide is only re-read by the strict check, a held slide catches up at 0.75 of each move on top of it (it was 1.7, which would now be a jump), and nothing is owed past the stop.
-Pins moved on purpose, with the owner's words in the tests: `test/touch-steer.test.js` (52 px, 32 degrees), `scripts/touch-test.mjs` (the travel checks follow `DRAG_FULL_PX`; limits unchanged).
+Owner on 0.58.98: "The steering ratio needs to be at least 50% harder meaning when I turn it should turn a lot more", then at 19:55 UTC, before it shipped: "Make it 30% more, not 50".
+What: the touch wheel is at full input after 61 px of thumb travel or 38 degrees of rotation (`DRAG_FULL_PX`, `ROT_FULL_DEG`, `src/ui/wheel.js`); it was 80 px and 50 degrees (1.31 and 1.32 times). The car's own turn at full input (`TURN_G`), the speed curve and the sensitivity slider are unchanged.
+Also, found at the quicker ratio: when a held stroke ran out of patience a shaky slide could be re-read as a turn in the same sample, and a shaky turn settled as a slide. The reads taken during the hold now vote, a player known to slide is only re-read by the strict check, a held slide catches up at 1.07 times each move on top of it (it was 1.7, which would now be a jump), and nothing is owed past the stop.
+Pins moved on purpose, with the owner's words in the tests: `test/touch-steer.test.js` (61 px, 38 degrees), `scripts/touch-test.mjs` (the travel checks follow `DRAG_FULL_PX`; limits unchanged).
 Checks: full unit suite 2,946 pass, lint, smoke, touch gate (only the failures main has). Not played on a phone. History to keep in mind: 55 px and 34 degrees were "trigger happy" for the owner on 2026-12-09.
 
 ## The touch wheel never starts the wrong way, and learns how the player uses it (2026-12-27; not released)

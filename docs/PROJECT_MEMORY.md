@@ -365,8 +365,8 @@ detail, start time and window glass, car shadows).
   half of the drawn wheel. `createDragSteer` (`src/ui/wheel.js`) holds such a
   stroke until its path shows a turn or a slide, then keeps the player's
   style; never add the two blindly again (it steered the wrong way).
-- [decision] D 2026-12-27: steering ratio "at least 50% harder": the wheel is
-  full at 52 px or 32 degrees (was 80 and 50). History: 55/34 felt "trigger
+- [decision] D 2026-12-27: steering ratio "30% more, not 50": the wheel is
+  full at 61 px or 38 degrees (was 80 and 50). History: 55/34 felt "trigger
   happy" on 2026-12-09, 80/50 felt like too little. Change only on D's word.
 - [open] Memory +11.6% vs +10% target (code warm-up is most of it, see 13).
 - [open] Frame pacing: V8 full collections and first-run program compiles

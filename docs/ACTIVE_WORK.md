@@ -121,11 +121,11 @@ First-pass inventory (each item classified once; revisit only what a task touche
   the first pixel; the report adds a "wheel strokes" line (`formatWheelRead`). Tests in `test/steer-ratio.test.js`;
   `scripts/touch-test.mjs` has the same 22 failures as main (SWAP wheel, no craft, left-handed 748x285), none new.
 - D 2026-12-27 19:19 UTC: "The steering ratio needs to be at least 50% harder meaning when I turn it should turn a
-  lot more". Done (new PR from this branch): the wheel's full input is 52 px of travel or 32 degrees of rotation
+  lot more"; 19:55 UTC: "Make it 30% more, not 50". Done (PR 420): the wheel's full input is 61 px of travel or 38 degrees of rotation
   (`DRAG_FULL_PX`, `ROT_FULL_DEG` in `src/ui/wheel.js`; they were 80 and 50). The car's own turn strength is
   unchanged. Pins moved on purpose with D's words (`test/touch-steer.test.js`, `scripts/touch-test.mjs`). At the
   quicker ratio a shaky stroke could be re-read the wrong way when its hold ran out: the reads now vote, a known
-  slider is only re-read by the strict check, and the catch-up after a hold is slower (`DEBT_PAY` 0.75).
+  slider is only re-read by the strict check, and the catch-up after a hold is slower (`DEBT_PAY` 1.07).
   Note for D if it feels twitchy: 34 degrees was "trigger happy" on 2026-12-09; the sensitivity slider is unchanged.
 - Next: D plays it once released; read the steering and wheel lines of D's next report before any further change.
   The frame stalls in the same report (27 to 44 fps flags) belong to the choppiness thread.
