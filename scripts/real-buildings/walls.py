@@ -641,8 +641,9 @@ def apply():
             if S[i][0][0] < 6.5 or not w or not w['paint'] or (l['rows'] and (l['agree'] < 0.5 or l['fit'] < 0.55)):
                 continue
             ax = 1 if sd in '02' else 0
+            many = sum(len(r[2]) for r in l['rows']) >= 12  # trees do not make a dozen marks in rows and columns
             # (One flight in the shade and one in the sun agree on trees as well as on windows: more has to speak for those.)
-            if not l['order'] or (l['rows'] and (l['cover'] < 0.6 or l['agree'] < (0.6 if l['n'] > 2 else 0.7) or l['fit'] < 0.65 or l['rest'] > 0.15)):
+            if not l['order'] or (l['rows'] and (l['cover'] < 0.6 or l['agree'] < (0.6 if l['n'] > 2 else 0.7) - 0.15 * many or l['fit'] < 0.65 - 0.1 * many or l['rest'] > 0.15)):
                 continue
             wide = hi[ax] - lo[ax]
             lay_out += digits(i - last, 2) + digits(int(sd), 1) + digits(int((lo[ax] + 9000) * 10), 3) + digits(int(wide * 10), 2) + digits(int(S[i][0][0] * 10), 2)

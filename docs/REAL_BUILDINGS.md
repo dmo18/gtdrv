@@ -345,8 +345,12 @@ wall texture coordinates on that sheet (u from 1024 up), and the wall shader (`s
 the sheet says. No triangle, draw call or program is added. A wall with real windows gets no invented tower, name fin,
 rounded corner, porthole or eyebrow. Hand-matched fronts, landmarks and glass towers keep their own walls.
 
-**What passes.** Two flights have to agree on the wall (0.5), and the rectangles have to explain its dark parts (0.55); a
-wall mostly behind trees or a taller building keeps the drawn windows. Storeys hidden at the bottom go on as those above.
+**What passes.** Flights have to agree on the wall (0.6, 0.7 with only two; 0.15 less when a dozen windows stand in order), the
+rectangles have to explain its dark parts (0.65), 60 % of the wall has to be seen, every window needs others like it in its row
+or column, and the reading has to reach the foot of the wall. A layout is used only on a box whose roof is the one that was
+read. Everything else keeps the drawn windows, with the measured storey height and spacing where those are known. Judge a
+change of these numbers by a random sample beside the photos, never by picked buildings: with looser rules five picked walls
+looked right while about half of a random sample was wrong. The last sample (2026-12-27) had 13 of 16 right.
 
 **Not known.** The ground floor (awnings, trees), doors, signs, north and south walls of most buildings, and which windows
 have frames or shutters.
