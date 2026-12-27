@@ -47,8 +47,7 @@ IMPORTANT BLOCKER), a recommendation with its reason, lettered or clickable
 choices with the recommended one first, replies like `1A, 2B`. Silence is
 never approval. Include this rule in every handoff.
 
-Director brief (D 2026-12-27, standing workflow, wins over older publishing
-rules): `docs/directives/Palmjacked-Director.md`. Before acting, verify the
+Director brief (D 2026-12-27, standing workflow): `docs/directives/Palmjacked-Director.md`. Before acting, verify the
 release, working branch, current code, open work and matching GitHub evidence.
 Skip verified fixes, verify uncertain ones and avoid overlapping work. Use
 GitHub Actions for repeatable processing within confirmed free capacity. Reuse
@@ -61,20 +60,20 @@ device performance or growth from CI. Consult only the relevant heading of the
 brief; never load it whole. Keep one short evidence handoff
 (`docs/ACTIVE_WORK.md`) and stop when verified.
 
-Approval each time (D 2026-12-27, replaces the earlier standing permission to
-publish verified web updates): no publish, art promotion, signing or
-repository-setting change, paid service, new external tracking, production
-ads, cloud activation or purchase without D's explicit approval for that
-item. Work on an isolated branch, open the PR, show the evidence, then ask.
-Merging is automatic (D 2026-12-27 05:19 UTC, "u can auto merge"): a PR whose
-checks are green may be merged into the next release's branch without asking.
-That is not a publish: a release reaches the default branch, and so the site,
-only on D's yes. Everything else runs autonomously.
+Approvals (D 2026-12-27 05:22 UTC: "You don't need as many approvals from me
+as the directions gave... make the perfect game without me being as involved,
+and with MINIMAL AND OPTIMAL token use"). Verified web work runs without
+asking: green PRs merge, and a release whose required checks are green
+publishes to the test site. D's explicit yes is still needed for: Google Play
+or any store release, signing, spending or paid services, production ads,
+new external tracking, cloud activation, purchases, repository-setting
+changes, and replacing a production model or a reference picture (promotion
+rule above). Ask D only for those and for real product choices; keep token
+and runner use minimal.
 
 Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`
 (shared generation engine before mass regeneration, one vehicle identity at
 every distance, Low budgets never raised, GitHub Actions does the heavy work).
-Its publishing cadence is superseded by the approval rule above.
 
 Release versions: development branches never change the version (package.json,
 package-lock, android, version.properties). Only the integration owner sets

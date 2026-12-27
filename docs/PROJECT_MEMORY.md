@@ -55,8 +55,7 @@ merged/published, emulated/physical, implemented/verified.
   Do not assign repetitive regression testing to D; automate it.
 - [decision] Owner communication (permanent): `docs/OWNER_COMMUNICATION.md`.
 - [decision] Director brief (D 2026-12-27): `docs/directives/Palmjacked-Director.md`
-  (check what is fixed first, GitHub does repeatable work, approval each time
-  for merge and publish; section 14). Read only the heading a task needs.
+  (check what is fixed first, GitHub does repeatable work; approvals in section 14). Read only the heading a task needs.
 - [decision] Master Engineering Directive (D 2026-12-20):
   `docs/directives/2026-12-20-master-engineering-directive.md`. Engine before
   mass regeneration (regenerate only affected assets); one vehicle identity at
@@ -284,21 +283,16 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Default branch `ccr-ab955321-f0bcru` publishes: a non-wip code push
   deploys Pages and tags `v<version>`. Integration owner only; steps in
   `docs/RELEASE.md`.
-- [decision] D 2026-12-27 ("B, but run autonomous as much as possible"): the
-  Director brief `docs/directives/Palmjacked-Director.md` is followed as
-  written. No publish, web included, without D's explicit approval each
-  time (a release PR reaching the default branch is the publish). Merging is
-  automatic since D 05:19 UTC ("u can auto merge"): a PR with green checks
-  goes into the next release's branch without asking. Also no art promotion, signing or repository-setting
-  change, paid service, tracking, production ads, cloud activation or
-  purchase. Everything else (branches, PRs, tests, evidence) runs without
-  asking. This replaces the 2026-12-20 cadence (publish every 20 to 30
-  minutes), the 2026-12-22 "publish as soon as checks are green" and the
-  2026-12-23 overnight reference picture approval.
-- [decision] Still in force: never broken work or skipped checks; sequential
-  versions, rollback tags; our checks plus D's look at the pictures decide
-  car promotions (no Codex gate); one approval card for all pending items;
-  reference picture changes need D (reviewed proposal).
+- [decision] D 2026-12-27: the Director brief `docs/directives/Palmjacked-Director.md`
+  is the standing workflow, with fewer approvals than it lists (05:22 UTC: "You
+  don't need as many approvals from me... MINIMAL AND OPTIMAL token use").
+  Verified web work runs without asking: green PRs merge, a release with its
+  required checks green publishes to the test site. Still D's explicit yes:
+  store releases, signing, spending, production ads, tracking, cloud
+  activation, purchases, repository settings, and replacing a production
+  model or a reference picture (reviewed proposal).
+- [decision] Never broken work or skipped checks; sequential versions,
+  rollback tags; one approval card for all pending items.
 - [decision] No Google Play upload without D's explicit authorization.
 - [fact] `pages.yml` ignores Markdown-only pushes (memory edits never
   republish). After each deploy its `record` job commits `release/last.json`;

@@ -680,10 +680,6 @@ Reconcile repository documentation against actual GitHub deployment evidence.
 
 Do not claim a feature is live because its PR exists, has passed local testing or has merged into an intermediate branch.
 
-Superseded (D 2026-12-27, `docs/directives/Palmjacked-Director.md`): every
-merge and every publish now needs D's explicit approval. The text below is
-kept as history.
-
 Continue publishing verified incremental improvements to:
 
 https://dmo18.github.io/gtdrv/

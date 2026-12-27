@@ -15,13 +15,12 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 ## Standing rules (from D, 2026-12-20; approval rule 2026-12-27)
-- **Approval each time (D 2026-12-27, answer "B").** The Director brief
-  `docs/directives/Palmjacked-Director.md` is followed as written: no
-  publish (the test site included) without D's explicit approval for that
-  release. Merging is automatic (D 05:19 UTC, "u can auto merge"): green PRs
-  go into the next release's branch without asking. Held releases wait for D's yes; everything else
-  runs autonomously. This replaces the standing permission to publish
-  verified web updates.
+- **Approvals (D 2026-12-27 05:22 UTC).** The Director brief
+  `docs/directives/Palmjacked-Director.md` is the workflow, with fewer
+  approvals: verified web work merges and publishes without asking. D's yes
+  is still needed for store releases, signing, spending, production ads,
+  tracking, cloud activation, purchases and replacing production art or
+  reference pictures. Minimal token use.
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
   agent, every thread, every handoff.
 - Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`.
@@ -32,7 +31,7 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 ## Stabilize for Google Play internal testing (thread "Stabilize game for Play testing", 2026-12-27 05:40 UTC)
 Director brief `docs/directives/Palmjacked-Director.md`, "First assignment". Branch
-`claude/project-thread-vr3umm`, base `d38b458` (0.58.94, code 260). PR 411, merge approved by D 2026-12-27 05:19 UTC (into the next release; publish needs D's yes).
+`claude/project-thread-vr3umm`, base `d38b458` (0.58.94, code 260). PR 411, merge approved by D 2026-12-27 05:19 UTC (rides with the next release).
 First-pass inventory (each item classified once; revisit only what a task touches):
 
 | Item | State | Evidence or next step |
@@ -41,7 +40,7 @@ First-pass inventory (each item classified once; revisit only what a task touche
 | Storage failure | fixed on the branch, unit proof | `src/core/storageerr.js`, `src/core/photo.js`, `src/systems/economy.js`: only a full storage costs a photo; a failed save stays dirty and retries every 20 s; the warning names the real reason. |
 | Sharing | fixed on the branch, unit proof | `src/ui/fileout.js` `withFile`: the plugin's "missing" recopies once and asks once; nothing else is retried. Device check pending. Telling request, chooser and outcome apart is not done. |
 | Starter | in progress elsewhere | PR 402 (thread "Start new games in the coral red Keyrunner"); not touched here. |
-| Touch opening proof | open | `scripts/sb-opening.mjs:59` and `scripts/smoke.mjs:57` still press the keyboard for GAS; `scripts/touch-test.mjs` sends real touches but not from a clean start through Play. Next item for this thread. |
+| Touch opening proof | first drive proven headless | `scripts/sb-opening.mjs` `touchRun`: clean start, PLAY tapped, GAS finger plus wheel finger, right and left, upper and lower half (local 844x390: moving 1.7 s after GAS, 6.9 s from launch, 0 of 4 wrong-way, GAS never lost). Runs in the `South Beach content` workflow. Still open: first corner, collision recovery, mission, pause and resume by touch; physical phone. |
 | Bench validity | open | `scripts/feel-bench.mjs:383-402` (engine RPM probe missed 12/12 and 8/12 in run 52042918627). Check reset, clock and probe before reading it as lag. |
 | Devices | blocked: needs phones | Issue 121; emulators cannot stand in. |
 | Pacing | waits for device numbers | compare 30/45/60 only if hardware warrants it. |
