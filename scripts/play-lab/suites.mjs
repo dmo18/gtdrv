@@ -624,6 +624,9 @@ export const CHECKS = {
       g.wallet.pay(4000, 'Lab job', v.x, v.z);
       g.progress.fuel.level = 42;
       L.steps(60);
+      // Read the place with the car at rest: the save is written later, when the
+      // app goes to the background, and a rolling car would make this a timing check.
+      v.vx = v.vz = v.speed = 0;
       g.loop.start();
       return { x: v.x, z: v.z, spec: v.spec.id, color: v.color, balance: g.wallet.balance, owned: g.progress.wallet.owned.slice().sort(),
         fuel: Math.round(g.fuel.level), total: g.progress.score.total };
