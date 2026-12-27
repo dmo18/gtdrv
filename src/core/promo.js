@@ -37,8 +37,8 @@ export const PROMO_CODES = [
   { id: '076a19c1f8ba4920ac42665c5fab6c6585d045a76d389170e8b5daa98eb2dbfe', name: 'Free Pocket Coupe', until: '', rewards: [['own', 'car-pocket-coupe']] },
 ];
 // The developer code: opens the developer tools and the testing profile (core/devtools.js, core/testmode.js).
-// D chose a short one (2026-12-27): its id below can be worked back by trying every number, which D accepts
-// because the code only reaches the isolated testing profile.
+// D chose a short one (2026-12-27): its id below can be worked back by trying every number, D was told;
+// the code only reaches the isolated testing profile.
 export const DEV_CODES = ['77afd1caafa01b9741502b8da42960d9f105f432c111f2df1e4eaf914a5a56d3'];
 
 const K = new Uint32Array(64);
