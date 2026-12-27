@@ -951,7 +951,10 @@ if (uRwGlass.x > 0.5) {
 `;
 const GLASS_OUT = /* glsl */`
 float rwNV = saturate(dot(normal, normalize(vViewPosition)));
-float rwAl = mix(mix(vRwA < 0.0 ? -vRwA : 0.7, 0.98, uRwGlass.z), 0.97, pow(1.0 - rwNV, 3.0));
+// A pane built more opaque than the grazing 0.97 (authored.js: tinted glass over a closed shell, 1)
+// keeps its own opacity at every angle; every other pane is as before.
+float rwA0 = mix(vRwA < 0.0 ? -vRwA : 0.7, 0.98, uRwGlass.z);
+float rwAl = max(rwA0, mix(rwA0, 0.97, pow(1.0 - rwNV, 3.0)));
 if (uRwGlass.x > 0.5) rwAl = max(rwAl, 0.55 + 0.4 * rwK);
 gl_FragColor = vec4(totalDiffuse * rwAl + totalSpecular, rwAl);
 if (rwC > 8.5) gl_FragColor = vec4(0.0, 0.0, 0.0, vRwA);

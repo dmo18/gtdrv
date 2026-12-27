@@ -20,6 +20,13 @@ import { pickLaneSource } from './avoid.mjs';
 export const item = 'd5';
 // The same play on any machine: the city stream's draw-time work counted, not timed (scripts/seen.mjs).
 export const fixedWork = true;
+// The car the game starts in for this run (main.js ?startcar, automated runs only): the Baywood
+// Grand, the start car every drive here was recorded in (the Keyrunner is the start car since
+// 2026-12-27). The drivers hold the same speeds in any car, but the Keyrunner's quicker launch
+// reaches 13th Street 10 s sooner, into a red light queue the race driver cannot pass (three such
+// waits, 170 s, "Out of time"). What is proved is each job and its clock in the same street as
+// before, not the start car; no par, limit or route is changed.
+export const startCar = 'baywood-grand';
 const EAST = { x: 0.981, z: 0.194 }; // across Ocean Drive, from the hotels to the park
 const MAX_PROGRAMS = 60, MAX_TIME = 180;
 

@@ -624,11 +624,15 @@ export const CHECKS = {
       g.wallet.pay(4000, 'Lab job', v.x, v.z);
       g.progress.fuel.level = 42;
       L.steps(60);
+      // Read the place with the car at rest: the save is written later, when the
+      // app goes to the background, and a rolling car would make this a timing check.
+      v.vx = v.vz = v.speed = 0;
       g.loop.start();
       return { x: v.x, z: v.z, spec: v.spec.id, color: v.color, balance: g.wallet.balance, owned: g.progress.wallet.owned.slice().sort(),
         fuel: Math.round(g.fuel.level), total: g.progress.score.total };
     });
-    const p = await host.restart({ background: true });
+    // Continue, as a returning player taps it: Play starts a new game at the start spot.
+    const p = await host.restart({ background: true, resume: true });
     const after = await p.evaluate(() => {
       const g = window.__rw, v = g.player.vehicle;
       return { x: v && v.x, z: v && v.z, spec: v && v.spec.id, color: v && v.color, balance: g.wallet.balance,

@@ -194,7 +194,7 @@ export const PAIR_REACH = 30;
 // Empty boats and aircraft at rest farther than this (m) from the player sleep.
 export const FAR_SLEEP_M = 260;
 
-export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false, baseTextures = null, fixedWork = false }) {
+export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmBehindTitle = false, baseTextures = null, fixedWork = false, startCar = STARTER_SPEC }) {
   // The clock the city stream budgets its draw-time work by. Normally the
   // page's own; with fixedWork (test runs, ?fixedwork) a counter that moves
   // a fixed 0.05 ms a reading, so a draw does the same work on any machine.
@@ -447,7 +447,8 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   }
 
   // --- Player starts in a car on the street. ---
-  const car = createVehicle(STARTER_SPEC, city.spawn.x, city.spawn.z, city.spawn.heading, rng);
+  // `startCar`: the start car, or the one an automated run asked for (main.js ?startcar).
+  const car = createVehicle(VEHICLE_SPECS[startCar] ? startCar : STARTER_SPEC, city.spawn.x, city.spawn.z, city.spawn.heading, rng);
   car.driver = 'player';
   car.starter = true; // the untouched first car: Start (session.startFresh) removes it
   game.addVehicle(car);

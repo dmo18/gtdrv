@@ -10,7 +10,7 @@ import { savable } from '../src/core/garage.js';
 const car = (id, extra = {}) => ({ kind: 'car', spec: VEHICLE_SPECS[id], streetCar: true, ...extra });
 
 test('premium is the dear end of the price list and the three achievement cars', () => {
-  for (const id of ['sports', 'muscle', 'vesper', 'outlaw', 'keyrunner', 'ember-428', 'voltline-gt', 'sportbike']) assert.equal(isPremiumCar(id), true, id);
+  for (const id of ['sports', 'muscle', 'vesper', 'outlaw', 'ember-428', 'voltline-gt', 'sportbike']) assert.equal(isPremiumCar(id), true, id);
   for (const id of ['sunchaser', 'tidewinder', 'nightheron']) assert.equal(isPremiumCar(id), true, id);
   for (const id of ['compact', 'sedan', 'midsize', 'taxi', 'pickup', 'van', 'minivan', 'crossover', 'crewcab', 'suv', 'convertible', 'truck', 'police', 'citybus']) assert.equal(isPremiumCar(id), false, id);
   for (const id of PREMIUM_CARS) assert.ok(priceOf(carKey(id)) >= PREMIUM_PRICE);
