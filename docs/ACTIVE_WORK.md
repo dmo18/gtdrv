@@ -69,14 +69,22 @@ First-pass inventory (each item classified once; revisit only what a task touche
 | Measurement | local counts on the branch | `src/core/playlog.js`: this run's play, driving and on-foot seconds, first input and first drive (game time), counted events (pause, fail, reward, impacts, replay, photo) and share or save requests; in memory only, shown in the player's own report (`core/flightprobe.js` `report`). Unavailable without store reports or an approved SDK: installs, D1/D7/D30, whether a share was posted, crashes in the field. |
 | Store claims | checked from the repo; device and bundle checks open | Verified in files (2026-12-27): target and compile SDK 36, min 24 (`android/native/variables.gradle`); the main manifest asks for no permission, `allowBackup` false, cleartext off; ads are `off` by default and the build accepts only `off` or `test` (`app/build.gradle:24`); About says no ads and nothing for real money (`src/ui/title.js:51`), privacy page says no purchases; README no longer says blood. Open before a Play upload: (1) done: `public/privacy.html` now says the bundled Play Games library is switched off, never starts and sends nothing (its init provider is removed in the manifest and the plugin starts it only when configured and turned on); update the page before cloud saves are turned on; (2) 16 KB page support, merged manifest permissions and Data Safety on the signed bundle; (3) screenshots against the live game. |
 
-## Traffic cars keep their own model (thread "Show high-quality cars at all times", 2026-12-27 18:40 UTC)
-Branch `claude/project-thread-1sqodi`, base 0.58.97. Owner on every phone: cars "show up as their lower end
-version of themselves until you literally hit them". Cause: `fallbackShown` in `src/render/vehiclemesh.js` locked a
-car drawn once with its stand-in body to it until it left sight (170 m), and models were asked for only when a car
-spawned, so the cars around the player stayed stand-ins (headless probe: 7 of 8 nearby cars locked after 15 s).
-Fix: a car takes its model the moment it is loaded; `preloadFleetModels` (main.js) asks for every traffic model once
-the game runs. Proof: `test/fleet-streaming.test.js`; headless at 915x412, nearby cars on their own model. Not
-measured: a phone. Rides with the next release (integration owner); no version change, no baseline proposal here.
+## Traffic cars never change body in view (thread "Show high-quality cars at all times", 2026-12-27 22:40 UTC)
+Branch `claude/project-thread-1sqodi`, base 0.58.99. History: 0.58.99 (PR 419) let a car take its model the moment
+it loaded; the owner then saw the change itself ("cars still switch skins on the go"). Now, in
+`src/render/vehiclemesh.js`: models load through a priority queue (a car on the road first, `preloadFleetModels`
+behind); a car drawn on its stand-in keeps it while it is in the picture and takes its model after 12 frames out of
+it or past 60 m (`standInRelease`, called from graphics.js). `src/main.js` waits up to 5 s (the start car's 4 s
+included) for the models of the cars on the map before the first picture and frees warm-up stand-ins. Proof:
+`test/fleet-streaming.test.js`; headless 915x412: 7 of 7 map cars on their model in the first picture, time to a
+running game unchanged (9.9 to 10.3 s against 10.3 to 10.5 s; 4x CPU 19.7 s against 19.7 to 21.3 s). Level shapes
+agree (`scripts/lod-audit/consistency.mjs`: full to mid 1.3 to 1.9 % outline; its "near" column leaves the glass out
+and reads 11 % wrongly). Neon halos: `src/systems/daynight.js` `fillHalos` sent the whole glow array once, and the car bulbs' own
+range (`markAttr`) replaced that send when it came first; with the buffer already on the GPU (a warm-up picture
+before the first frame, which the longer start wait makes the rule) no sign glowed (visual regression: street-night
+and street-sunset, Normal and High). The car range now carries the halos until that send has gone out.
+Open: parked cars made after the first picture can still start on a stand-in until their
+model is in; not measured on a phone.
 
 ## Release record
 | Field | Value |

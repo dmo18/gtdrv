@@ -1,7 +1,7 @@
 import { loadCrafts } from './render/craftmodels.js';
 import { backStep } from './ui/backnav.js';
 import { createGameSteps } from './game.js';
-import { startFleetStreaming, preloadFleetModels } from './render/vehiclemesh.js';
+import { startFleetStreaming, preloadFleetModels, requestVehicleModel } from './render/vehiclemesh.js';
 import { VEHICLE_SPECS, setGripCornering } from './entities/vehicle.js';
 import { STARTER_SPEC } from './core/wallet.js';
 import { registerServiceWorker } from './pwa.js';
@@ -27,6 +27,8 @@ import { registerCloudScreen } from './ui/cloudsync.js';
 
 // How long the first picture waits for the start car's model (loading, not simulation).
 const STARTER_MODEL_WAIT_MS = 4000;
+// How long it waits for the models of the cars standing on the map, the start car's wait included.
+const FLEET_MODELS_WAIT_MS = 5000;
 // The car a run starts in. Automated runs only (?autostart&startcar=<car id>: the job proofs keep
 // the car they were recorded in, scripts/seen/d5.mjs); a player always gets the start car.
 const START_CAR = (() => {
@@ -392,13 +394,30 @@ async function startUp() {
   }
   const game = step.value;
   window.__rw = game;
-  preloadFleetModels(VEHICLE_SPECS);
   title.setProgress('Starting', 95);
   await yieldToBrowser();
   // The start car's model before the first picture (asked for above, before the city was built,
   // so as a rule it is in by now): drawn once on its stand-in body it would keep that body. A
   // phone too slow for it starts after STARTER_MODEL_WAIT_MS all the same.
+  const waitFrom = performance.now();
   if (starterModel) await Promise.race([starterModel, new Promise((r) => setTimeout(r, STARTER_MODEL_WAIT_MS))]);
+  // The models of the cars standing on the map too (each went to the front of the
+  // queue when its car was made), for what is left of FLEET_MODELS_WAIT_MS: a car
+  // first drawn on its stand-in keeps that body while it is in the picture.
+  const waitLeft = FLEET_MODELS_WAIT_MS - (performance.now() - waitFrom);
+  const present = [];
+  for (const v of game.vehicles) if (v.kind === 'car') { const p = requestVehicleModel(v.spec); if (p && !present.includes(p)) present.push(p); }
+  if (waitLeft > 0 && present.length) await Promise.race([Promise.allSettled(present), new Promise((r) => setTimeout(r, waitLeft))]);
+  // Nothing has been shown yet (the loading screen covers the warm-up pictures):
+  // a car those drew on its stand-in is free to take its model for the first picture.
+  for (const v of game.vehicles) if (v.mesh && v.mesh.userData.fallbackShown) { v.mesh.userData.fallbackShown = false; v.meshDirty = true; }
+  // Then every other traffic model, behind the title: a car made later is drawn on
+  // its own model from its first frame (owner 2026-12-27, 0.58.99: "cars still
+  // switch skins on the go": the cars of the first minute were drawn on stand-ins
+  // and changed as their models came in). Not while the city is built: the two
+  // would share this thread and the start would wait for both.
+  preloadFleetModels(VEHICLE_SPECS);
+  window.__rwModelWaitMs = Math.round(performance.now() - waitFrom);
   game.draw(1, 0);
   title.endProgress();
   // The Blender-built car models (render/authored.js) load after the first frame.
