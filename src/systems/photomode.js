@@ -232,7 +232,7 @@ export function createPhotoMode(game, doc = typeof document !== 'undefined' ? do
       const say = (t) => { if (t && ui) ui.say(t); };
       if (action === 'share') {
         files.share(file).then((r) => {
-          if (r === 'shared') say('Shared');
+          if (r === 'shared') say('Shared'); // only a browser sheet that reported it done; the app's sheet ('opened') says nothing
           else if (r === 'needtap') say('Photo ready: tap SHARE');
           else say(resultText('photo', r));
         });
