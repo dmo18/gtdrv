@@ -604,11 +604,7 @@ function makeSettler(city, specs) {
       stats.dropped++;
       return false;
     }
-    if (item.h > 0) { // (a real tree, world/realtrees.js: where it is, or gone when a wide junction takes its ground)
-      if (!discOnRoad(city, G, item.x, item.z, r + 0.05)) return true;
-      stats.dropped++;
-      return false;
-    }
+    if (item.h > 0) return true; // (a real tree, on open ground already: scripts/real-buildings/trees.py)
     if (footClear(city, G, item.x, item.z, r)) { stats.kept++; return true; }
     for (let rr = 0.25; rr <= 2.001; rr += 0.25) {
       for (let k = 0; k < RING_N; k++) {
