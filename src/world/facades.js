@@ -1,8 +1,11 @@
 // What the public domain photos and the city's survey say about the outside
 // of each real Miami Beach building (docs/REAL_BUILDINGS.md "The walls"):
-// wall color, storey height, window spacing, style, balconies, glass. Read
+// wall color, storey height, window spacing, style, balconies, window shape. Read
 // from the footprint id. Pure data access: no three.js, no DOM.
 import { FACADE_CODES } from './facades.gen.js';
+
+/** The kinds of window the photos tell apart. */
+export const WIN_SMALL = 1, WIN_TALL = 2, WIN_WIDE = 3, WIN_RIBBON = 4, WIN_BANDS = 5, WIN_GLASS = 6, WIN_BARE = 7;
 
 const DIGIT = new Int16Array(128);
 for (let c = 35, k = 0; c < 127; c++) if (c !== 34 && c !== 92) DIGIT[c] = k++;
@@ -21,7 +24,7 @@ const FACADES = new Map();
       bay: b ? 1.8 + b * 0.4 : 0, // m from window to window, 0: not known
       arch: (v >>> 24) & 7, // world/buildlook.js ARCH_*, 0: not surveyed
       balconies: (v >>> 27) & 3, // 0 not known, 1 none, 2 on every floor
-      glass: ((v >>> 29) & 1) === 1,
+      win: v >>> 29, // WIN_*, 0: the game's own window
     });
   }
 }

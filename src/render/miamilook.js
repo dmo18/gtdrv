@@ -10,7 +10,7 @@
 // returns null there.
 
 import { landmarkLook } from '../world/sblandmarks.js';
-import { facadeOf } from '../world/facades.js';
+import { facadeOf, WIN_GLASS } from '../world/facades.js';
 import {
   archOf, tagWall, tagRoof, yearOf, useOf, roofOf, ARCH_DECO, ARCH_MIMO, ARCH_MED, ARCH_MODERN,
   USE_HOUSE, USE_OFFICE, USE_CIVIC, USE_HOTEL, USE_CONDO, USE_PARKING, USE_SERVICE,
@@ -176,7 +176,7 @@ export function lookOf(city, b) {
 function measured(L, b) {
   const f = facadeOf(b.fp);
   if (!f) return;
-  if (f.glass && L.style === 'stucco' && !L.deco && !L.mimo) { L.style = 'glass'; L.wall = L.tint = 0x8fb0bd; }
+  if (f.win === WIN_GLASS && L.style === 'stucco' && !L.deco && !L.mimo) { L.style = 'glass'; L.wall = L.tint = 0x8fb0bd; }
   if (f.wall >= 0 && L.style !== 'glass') { L.wall = L.tint = f.wall; }
   if (L.style === 'stucco' && !L.deco) {
     if (f.balconies === 2) L.balconies = Math.max(2, L.balconies);

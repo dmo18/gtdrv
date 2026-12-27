@@ -371,9 +371,12 @@ def measure(w):
     rok = m.sum(1) > 0.4 * m.shape[1]
     col = np.where(m.any(0), (lum * m).sum(0) / np.maximum(m.sum(0), 1), 0)
     cok = m.sum(0) > 0.4 * up.sum(0).max()
+    # Where the dark (glass, shade under a slab) sits down the wall and along it, for the shape of one window.
+    dr = np.where(rok, (dark.sum(1) / np.maximum(m.sum(1), 1)), np.nan)
+    dc = np.where(cok, (dark.sum(0) / np.maximum(m.sum(0), 1)), np.nan)
     sm = lambda v, k: v[k].std() / (paint.mean() + 1) if k.sum() > 4 else 0
     return {'paint': paint, 'dark': dark.sum() / m.sum(), 'area': m.sum() * STEP * STEP, 'see': w['see'], 'side': SIDE(w['n']),
-            'rows': period(row, rok, 2.5, 5), 'cols': period(col, cok, 1.5, 8), 'rv': sm(row, rok), 'cv': sm(col, cok), 'L': w['L'], 'h': w['h'], 'part': w['part']}
+            'rows': period(row, rok, 2.5, 5), 'cols': period(col, cok, 1.5, 8), 'rv': sm(row, rok), 'cv': sm(col, cok), 'dr': dr, 'dc': dc, 'L': w['L'], 'h': w['h'], 'part': w['part']}
 
 
 def read_flight(job):
@@ -432,10 +435,64 @@ def merge(S, i, reads):
         n = int(a.argmax())
         return (lo / STEP // 1 + n) * STEP, float(a[n]) if a[n] > need else 0.0
     big = [m for _, m in ws]
+    raw = ws
     W = np.array([wt(m) for m in big])
-    return {'n': len(ws), 'paint': None if med is None else [round(float(v), 3) for v in med], 'err': err, 'sun': sun, 'floor': lag('rows', 2.5, 0.2), 'bay': lag('cols', 1.5, 0.2),
+    res = {'n': len(ws), 'paint': None if med is None else [round(float(v), 3) for v in med], 'err': err, 'sun': sun, 'floor': lag('rows', 2.5, 0.2), 'bay': lag('cols', 1.5, 0.2),
             'dark': float(np.average([m['dark'] for m in big], weights=W)), 'rv': float(np.average([m['rv'] for m in big], weights=W)),
             'cv': float(np.average([m['cv'] for m in big], weights=W)), 'area': float(sum(m['area'] for m in big))}
+    res['h'] = max(s[0] for s in S[i])
+    n = S[i][0][2] // 1000 % 100
+    res['win'] = windows(raw, storey(res, n), res['bay'][0] if res['bay'] and res['bay'][1] > 0.2 else 0, res)
+    return res
+
+
+def fold(prof, per):
+    """The share of a period that is dark: the profile laid over itself every `per` meters, its width at half height, and how clear it is."""
+    k = max(4, int(round(per / STEP)))
+    ph = (np.arange(len(prof)) * STEP / per * k).astype(int) % k
+    ok = ~np.isnan(prof)
+    c = np.bincount(ph[ok], minlength=k)
+    if (c == 0).any():
+        return None
+    v = np.bincount(ph[ok], prof[ok], minlength=k) / c
+    lo, hi = v.min(), v.max()
+    if hi - lo < 0.08:
+        return None
+    # (A straight cut between two values: finer than a cell.)
+    w = np.clip((v - (lo + hi) / 2) / (hi - lo) * 3 + 0.5, 0, 1).mean()
+    return float(w), float(hi - lo)
+
+
+SMALL, TALL, WIDE, RIBBON, BANDS, GLASS, BARE = 1, 2, 3, 4, 5, 6, 7  # world/facades.js WIN_*; 0 the game's own window
+
+
+def windows(ws, floor, bay, m):
+    """The kind of window a building has, from the shape of one storey by one bay."""
+    if m['h'] < 6 or m['area'] < 60:
+        return 0
+    if m['dark'] > 0.45 and m['h'] >= 15:
+        return GLASS
+    if m['dark'] < 0.055:
+        return BARE
+    def avg(key, per):
+        c = [(fold(w[key], per), w['area'] * w['see']) for _, w in ws if w['see'] > 0.4]
+        c = [(a[0], a[1] * b) for a, b in c if a]
+        return (sum(a * b for a, b in c) / sum(b for _, b in c)) if c else None
+    f = floor or 3.2
+    hh = avg('dr', f)
+    ww = avg('dc', bay) if bay else None
+    if hh is None:
+        return 0
+    if ww is None:
+        # No rhythm along the wall but a strong one down it: bands from end to end.
+        if m['rv'] > 0.1 and m['rv'] > 1.5 * m['cv']:
+            return RIBBON if hh < 0.45 else BANDS
+        return 0
+    if ww > 0.68:
+        return BANDS if hh > 0.5 and m['rv'] > m['cv'] else WIDE
+    if ww < 0.46:
+        return SMALL if hh < 0.5 else TALL
+    return WIDE if hh < 0.36 else 0
 
 
 def weighted_median(v, w):
@@ -551,13 +608,13 @@ def apply():
         bal = 0
         if w and w['h'] >= 12 and w['area'] > 80:
             bal = 2 if w['rv'] > 0.13 and w['rv'] > 1.25 * w['cv'] else 1
-        glass = int(bool(w and w['h'] >= 15 and w['area'] > 150 and w['dark'] > 0.42))
-        if not (col or st or sh or bay or bal):
+        win = w['win'] if w else 0
+        if not (col or st or sh or bay or bal or win):
             continue
-        v = col | (round((sh - 2.4) / 0.1) if sh else 0) << 15 | (round((bay - 1.8) / 0.4) if bay else 0) << 20 | st << 24 | bal << 27 | glass << 29
+        v = col | (round((sh - 2.4) / 0.1) if sh else 0) << 15 | (round((bay - 1.8) / 0.4) if bay else 0) << 20 | st << 24 | bal << 27 | win << 29
         out += digits(i - last, 2) + digits(v, 5)
         last = i
-        for k, x in (('color', col), ('style', st), ('storey', sh), ('windows', bay), ('balcony read', bal), ('glass', glass)):
+        for k, x in (('color', col), ('style', st), ('storey', sh), ('windows', bay), ('balcony read', bal), ('window shape', win)):
             n[k] += bool(x)
     (ROOT / 'src' / 'world' / 'facades.gen.js').write_text(
         '// Generated by scripts/real-buildings/walls.py from NOAA\'s public domain coastal photos and the\n'
