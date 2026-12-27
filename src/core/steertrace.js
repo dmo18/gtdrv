@@ -90,8 +90,16 @@ export function summarizeSteer(t) {
 
 const pc = (x) => Math.round(x * 100) + '%';
 
-/** The report's lines (no trailing newline); '' with nothing recorded. */
-export function formatSteer(t) {
+const STYLE_WORDS = ['not known yet', 'slides the thumb', 'turns the wheel'];
+/** One line on how the wheel read the thumb (ui/wheel.js createDragSteer: stats and style); '' without strokes. */
+export function formatWheelRead(w) {
+  const st = w && w.stats;
+  if (!st || !(st.strokes > 0)) return '';
+  return ` wheel strokes since start: ${st.strokes} (${st.low} begun below the wheel's center), read as a turn ${st.turns}, as a slide ${st.slides}, held until clear ${st.held}, style changes ${st.switches}; the player ${STYLE_WORDS[w.style] || STYLE_WORDS[0]}`;
+}
+
+/** The report's lines (no trailing newline); '' with nothing recorded. `wheel`: the wheel tracker, for its line. */
+export function formatSteer(t, wheel = null) {
   if (!t || t.count === 0) return '';
   const s = summarizeSteer(t);
   const lines = [`steering, last ${Math.round(s.seconds)} s in a car (wheel = share of the thumb's full travel):`];
@@ -101,5 +109,7 @@ export function formatSteer(t) {
     lines.push(` ${BAND_NAMES[i]}: ${b.s.toFixed(1)} s, steering ${pc(b.used)} of it, wheel avg ${pc(b.mean)}, at the stop ${pc(b.full)}, swings ${Math.round(b.swings)} a min, hardest turn ${b.g.toFixed(1)} g, sliding ${pc(b.slide)}`);
   }
   if (s.series.length) lines.push(` last ${SERIES_S} s, ${SERIES_HZ} a second (mph wheel% turn deg/s): ` + s.series.map((r) => r.join(' ')).join(', '));
+  const wl = formatWheelRead(wheel);
+  if (wl) lines.push(wl);
   return lines.join('\n');
 }

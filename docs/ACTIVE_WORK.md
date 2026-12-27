@@ -38,7 +38,16 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   `src/entities/vehicle.js` shapeSteerBySpeed; half a wheel at 100 mph 9 degrees in half a second, was 7; the first
   tenth unchanged). Two pins moved on purpose (`test/power-slide.test.js`, `test/thumb-driver.test.js`); the
   30-seed lane change is as before. `arcShape`, `psIn` and the full-wheel turn are unchanged. Tables: STATUS.md top.
-- Next: D plays it once released; read the steering lines of D's next report before any further change.
+- D on 0.58.92, 2026-12-26 23:43 UTC: "And steering is still unusable". Report: wheel swings 19 a minute at 40 to
+  70 mph, 5 collisions in 20 s. Cause found in the touch wheel (`src/ui/wheel.js` createDragSteer), not the car:
+  a turn of the drawn wheel begun in its lower half steered up to half lock the WRONG way for 40 px, then snapped
+  right; a natural thumb arc gave 0.29 to 0.71 for the same travel. Done (2026-12-27, new PR from this branch): the
+  tracker holds a stroke whose travel and rotation oppose until its path says turn or slide (at most 44 px), pays
+  it back without a jump, and remembers the player's style (`STYLE_SLIDE`/`STYLE_TURN`) so later strokes answer from
+  the first pixel; the report adds a "wheel strokes" line (`formatWheelRead`). Tests in `test/steer-ratio.test.js`;
+  `scripts/touch-test.mjs` has the same 22 failures as main (SWAP wheel, no craft, left-handed 748x285), none new.
+- Next: D plays it once released; read the steering and wheel lines of D's next report before any further change.
+  The frame stalls in the same report (27 to 44 fps flags) belong to the choppiness thread.
   Owner communication rule: `docs/OWNER_COMMUNICATION.md`. Scratch scripts were in /tmp and are not kept.
 
 ## Sky clouds (thread "Fix the bad-looking sky", 2026-12-25 18:45 UTC)
