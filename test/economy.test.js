@@ -79,8 +79,8 @@ test('offers: owned, free, affordable, short and locked', () => {
   assert.equal(offerFor(w, 0, 'outfit-gold').state, LOCKED);
   assert.equal(offerFor(w, 0, 'outfit-gold').lock, 'A story reward');
   assert.equal(offerFor(w, 0, 'car-nope').state, LOCKED);
-  const reuse = offerFor(w, 0, 'car-voltline-gt', { ads: { unlock: { 'car-voltline-gt': 3 } } });
-  assert.deepEqual(reuse.videos, { need: VIDEO_UNLOCK['car-voltline-gt'], have: 3 });
+  const reuse = offerFor(w, 0, 'car-keyrunner', { ads: { unlock: { 'car-keyrunner': 3 } } });
+  assert.deepEqual(reuse.videos, { need: VIDEO_UNLOCK['car-keyrunner'], have: 3 });
   assert.equal(reuse.earn, null);
   assert.equal(offerFor(w, 0, 'car-compact', null, reuse), reuse, 'out is reused');
   assert.equal(reuse.videos, null);
@@ -207,7 +207,7 @@ test('ammo system: insufficient points refuse, points refill, one video fills ev
 
 test('videos: unlocks count toward premium cars, double rewards pay spendable points only, wanted blocks', async () => {
   const g = fakeGame({ ads: createFakeAds() });
-  const key = 'car-voltline-gt';
+  const key = 'car-keyrunner';
   const need = VIDEO_UNLOCK[key];
   let shown = 0;
   for (let d = 0; shown < need; d++) {
@@ -273,7 +273,7 @@ test('testing profile: no reserve on the arms, no videos, no ad accounting', asy
   g.ammo.fixedUpdate(DT);
   assert.ok(!g.player.walker.arms.reserve);
   assert.equal(await g.ammo.refillWithVideo(), AD_OFF);
-  assert.equal(await g.wallet.videoUnlock('car-voltline-gt'), AD_OFF);
+  assert.equal(await g.wallet.videoUnlock('car-keyrunner'), AD_OFF);
   assert.equal(await g.fuel.refillWithVideo(), AD_OFF);
   assert.deepEqual(g.progress.ads, defaultAds());
   assert.equal(g.ads.shown.length, 0);
@@ -311,9 +311,9 @@ test('achievement cars: locked with progress, owned once earned, never sold or o
   // a story grant earns it too
   g.progress.story = { granted: [REWARD_CAR_KEYS[1]] };
   assert.equal(g.wallet.offer(REWARD_CAR_KEYS[1]).state, OWNED);
-  assert.equal(rewardProgress('car-voltline-gt', ex), null);
+  assert.equal(rewardProgress('car-keyrunner', ex), null);
   // a save from this branch's earlier builds: an owned or video-progress achievement car is dropped from the wallet
-  const p = sanitizeProgress({ version: 4, score: { total: 10 }, wallet: { grant: 0, spent: 0, owned: ['car-sunchaser', 'car-compact'] }, ads: { unlock: { 'car-sunchaser': 4, 'car-voltline-gt': 2 } } });
+  const p = sanitizeProgress({ version: 4, score: { total: 10 }, wallet: { grant: 0, spent: 0, owned: ['car-sunchaser', 'car-compact'] }, ads: { unlock: { 'car-sunchaser': 4, 'car-keyrunner': 2 } } });
   assert.deepEqual(p.wallet.owned, ['car-compact']);
-  assert.deepEqual(p.ads.unlock, { 'car-voltline-gt': 2 });
+  assert.deepEqual(p.ads.unlock, { 'car-keyrunner': 2 });
 });

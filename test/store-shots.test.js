@@ -22,7 +22,7 @@ test('store shots: every car named by a scene exists', () => {
 
 test('store shots: a rebuilt car retakes only its own pictures', () => {
   assert.equal(pickScenes().length, 8);
-  assert.deepEqual(pickScenes({ cars: ['keyrunner'] }).map((s) => s.id), ['ocean-drive', 'tuning']);
+  assert.deepEqual(pickScenes({ cars: ['baywood-grand'] }).map((s) => s.id), ['ocean-drive', 'tuning']);
   assert.deepEqual(pickScenes({ only: ['1', 'tuning'] }).map((s) => s.id), ['police-chase', 'tuning']);
   assert.deepEqual(pickScenes({ cars: ['cartway'] }), []);
   assert.throws(() => pickScenes({ only: ['downtown'] }), /unknown scene/);

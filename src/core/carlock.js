@@ -8,24 +8,22 @@
 // car system and traffic mark them `streetCar`): a car a mission, a job, a
 // garage, the showroom or the saved session hands the player is never
 // locked, so nothing a player already has is taken away.
-import { PRICES, POINTS_PER_MINUTE, priceOf, carKey, owns, isFree } from './wallet.js';
+import { PRICES, POINTS_PER_MINUTE, priceOf, carKey, owns } from './wallet.js';
 import { isRewardCarKey } from './rewardcars.js';
 
 // The line: a car priced at 80 minutes of play or more (Merlin, Harbor
-// Patrol, Redtail, Ember 428, Voltline GT, Outlaw 728, Kestrel, Vesper GT),
-// and the three achievement cars, which have no price at all. A free car
-// (the Keyrunner since it became the starter) is never premium, whatever
-// its list price.
+// Patrol, Redtail, Ember 428, Voltline GT, Outlaw 728, Keyrunner, Kestrel,
+// Vesper GT), and the three achievement cars, which have no price at all.
 export const PREMIUM_MINUTES = 80;
 export const PREMIUM_PRICE = PREMIUM_MINUTES * POINTS_PER_MINUTE;
 
 export const isPremiumCar = (specId) => {
   const key = carKey(specId);
-  return isRewardCarKey(key) || (priceOf(key) >= PREMIUM_PRICE && !isFree(key));
+  return isRewardCarKey(key) || priceOf(key) >= PREMIUM_PRICE;
 };
 
 /** Every premium model id, dearest last (tests and the docs read it). */
-export const PREMIUM_CARS = Object.keys(PRICES).filter((k) => k.startsWith('car-') && PRICES[k] >= PREMIUM_PRICE && !isFree(k))
+export const PREMIUM_CARS = Object.keys(PRICES).filter((k) => k.startsWith('car-') && PRICES[k] >= PREMIUM_PRICE)
   .sort((a, b) => PRICES[a] - PRICES[b] || (a < b ? -1 : 1)).map((k) => k.slice(4));
 
 /**
