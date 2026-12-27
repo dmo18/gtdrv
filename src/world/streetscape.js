@@ -604,6 +604,7 @@ function makeSettler(city, specs) {
       stats.dropped++;
       return false;
     }
+    if (item.h > 0) return true; // (a real tree, already on open ground: world/realtrees.js)
     if (footClear(city, G, item.x, item.z, r)) { stats.kept++; return true; }
     for (let rr = 0.25; rr <= 2.001; rr += 0.25) {
       for (let k = 0; k < RING_N; k++) {

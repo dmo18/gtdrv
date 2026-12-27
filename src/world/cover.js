@@ -114,17 +114,17 @@ export function coverLotType(type, x0, z0, x1, z1, built) {
   return 'plaza';
 }
 
-const GROWS = new Set(['tree', 'shrub', 'hedge', 'bed', 'rock']);
+const GROWS = new Set(['shrub', 'hedge', 'bed', 'rock']);
 const DRAWN = new Set(['drive', 'path', 'loading']);
 const ON_SAND = new Set(['umbrella', 'lounger', 'towel', 'lifeguard']);
 /** Whether a lot feature (world/lots.js dressLot) stands on the ground it belongs on: plants on green, beach things on sand, cars and fences off the lawn's drive. */
 export function coverFits(kind, x, z, heading, l) {
-  if (DRAWN.has(kind)) return false; // (the real ones are in the raster)
+  if (DRAWN.has(kind) || kind === 'tree') return false; // (the real ones are in the raster, and in world/realtrees.js)
   const c = coverAt(x, z);
   if (c < 0) return true;
   if (ON_SAND.has(kind)) return c === COVER.sand;
   const green = c === COVER.lawn || c === COVER.planting;
-  if (kind === 'tree' || kind === 'shrub' || kind === 'rock') return green;
+  if (kind === 'shrub' || kind === 'rock') return green;
   if (kind === 'bay') return c === COVER.asphalt || c === COVER.paved;
   const long = GROWS.has(kind) || kind === 'fence' || kind === 'wall' || kind === 'gate';
   if (!long) return c !== COVER.sand;

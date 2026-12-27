@@ -31,6 +31,7 @@ import { LIDAR_SHAPES } from './lidarshapes.gen.js';
 import { deckOf, MATCH_STEPS } from './sbmatch.js';
 import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
 import { aerialRoof } from './aerial.gen.js';
+import { eachRealTree } from './realtrees.js';
 import { realWidths, realPlaces } from './realstreets.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
@@ -4476,7 +4477,16 @@ export function createMiamiCity(data, opts = {}) {
     // ('palmtree') or another tree ('streettree', osm 2: never drawn as a
     // palm). Where the map has trees, the made-up street trees keep
     // MAP_TREE_GAP m off them (the map's own street trees replace them).
-    for (let t = 0; t < 2; t++) {
+    // Every tree the laser scan has (regions.js cover), in place of those and of all made-up ones.
+    const scanned = !!(region && region.cover) && !opts.guessedStreets;
+    if (scanned) {
+      eachRealTree((x, z, h, palm) => {
+        if (!inCrop(x, z) || inBuilding(x, z, 0.5) || onOtherRoad(x, z, null, 0.5)) return;
+        const k = Math.imul((Math.round(x * 10) * 73856093) ^ (Math.round(z * 10) * 19349663), 0x9e3779b1) >>> 0;
+        furniture.push({ type: palm ? 'palmtree' : 'streettree', x, z, rot: (k % 6283) / 1000, q: 0, v: ((k >>> 13) % 1000) / 1000, osm: palm ? 1 : 2, h });
+      });
+    }
+    for (let t = 0; t < 2 && !scanned; t++) {
       const list = t ? data.trees : data.palms;
       if (!Array.isArray(list)) continue;
       for (let i = 0; i + 1 < list.length; i += 2) {
@@ -4525,7 +4535,7 @@ export function createMiamiCity(data, opts = {}) {
           const x = a.x + e.ux * d + rx * lo, z = a.z + e.uz * d + rzv * lo;
           if (!blockAt(x, z) || inBuilding(x, z, 1) || onOtherRoad(x, z, e, 0.5)) continue;
           // (The draws a tree takes are still taken: the trees after it stay as they were.)
-          if (palmRow || mapTreeNear(x, z, MAP_TREE_GAP)) { dr.range(0, TAU); dr.next(); continue; }
+          if (palmRow || scanned || mapTreeNear(x, z, MAP_TREE_GAP)) { dr.range(0, TAU); dr.next(); continue; }
           furniture.push(spec({ type: 'streettree', x, z, rot: dr.range(0, TAU), q: 0, v: dr.next() }, eIdx, side, d, 1.15));
         }
       }
@@ -5482,7 +5492,7 @@ export function createMiamiCity(data, opts = {}) {
       let n = 0;
       for (let k = 0; k < furniture.length; k++) {
         const f = furniture[k];
-        if (f.osm && (MAP_TREE_OFF.has(city.lotTypeAt(f.x, f.z)) || inStripBox(f.x, f.z) || underWalk(city, f.x, f.z))) continue;
+        if (f.osm && ((!city.cover && (MAP_TREE_OFF.has(city.lotTypeAt(f.x, f.z)) || inStripBox(f.x, f.z))) || underWalk(city, f.x, f.z))) continue;
         furniture[n++] = f;
       }
       furniture.length = n;
