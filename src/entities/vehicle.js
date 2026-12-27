@@ -535,6 +535,17 @@ const HANDLING = {
     planted: false, lat: [1.0, 1.0], latV: [30, 60], cal: [1.04, 1.04], fall: 0.2, ask: 1.15, use: 1.15, yawK: 1.2, yawFirm: 3, squeal: 0.9,
   },
 };
+// Arcade punch (owner 2026-12-27, the card "Make cars accelerate quicker than real life in Arcade
+// handling?": "Much quicker, about 70 percent"; on 0.58.92: "going at full speed feels like you're
+// going slow"). The player's own car in Arcade (the same test as the class feel: the player's input,
+// not a service vehicle) drives 1.7 times as hard in the forward gears, and its driven tires hold
+// 1.7 times the pull, so a front-drive sedan does not just spin its wheels. The sedan reaches 60
+// mph in 4.3 s (7.0 on the real-car table) and 80 in 6.9 (11.8); the sports car 1.8 and 2.9. Top
+// speeds, brakes, cornering, Sim, traffic, police and every AI driver are untouched: their figures
+// stay the table's (handlingbands.js REFERENCE, which the tests still hold them to).
+// It is a straight-line pull: it fades with the steering wheel, to nothing at `steer` (0.8 of the
+// wheel) and in any slide, so cornering under power is as approved (test/grip-cornering.test.js).
+export const ARCADE_PUNCH = Object.freeze({ force: 1.7, grip: 1.7, steer: 0.8 });
 let handlingMode = 'arcade';
 let H = HANDLING.arcade;
 const FALL = HANDLING.sim.fall; // Sim: tire force falls this much past the peak slip
@@ -1274,10 +1285,20 @@ export function stepVehicle(v, controls, dt, world) {
   let rEng = rWheel > IDLE ? rWheel : IDLE;
   if ((gear <= 1) && pedal > 0.02) rEng = Math.max(rEng, IDLE + 0.42 * pedal);
   if (handbrake && throttle > 0.02) rEng = IDLE + 0.8 * throttle; // clutch in, free revs
+  // The share of the Arcade punch now: all of it with the wheel straight, none from ARCADE_PUNCH.steer
+  // of the wheel or in a slide, so a corner under power, the handbrake turn and the power slide drive
+  // as they did (the cornering scrub still takes speed off a full-lock turn).
+  let punch = 0;
+  if (turn && !reversing && v.slide === 0) { // forward gears only: reverse keeps its pull and its tire hold
+    const as = v.steer < 0 ? -v.steer : v.steer;
+    punch = as >= ARCADE_PUNCH.steer ? 0 : 1 - as / ARCADE_PUNCH.steer;
+  }
   let driveF = 0;
   if (pedal > 0.02 && !handbrake && !v.wrecked) {
     const limiter = clamp((1 - rWheel) / 0.035, 0, 1);
     driveF = pedal * torque(Math.min(rEng, 1)) * d.P * (1 + (CAR_BOOST.force - 1) * bLevel) / (RP * vRed) * limiter;
+    // Arcade punch: the player's own car pulls harder than the real-car table (ARCADE_PUNCH).
+    driveF *= 1 + (ARCADE_PUNCH.force - 1) * punch;
     if (reversing) driveF *= -0.8;
     if (v.shiftT > 0) driveF *= quickShift ? QUICK_SHIFT_DRIVE : 0.2; // torque dip while the clutch is out
     // Badly dented (under 30 percent): 15 percent less power (2.3 item 2).
@@ -1334,6 +1355,7 @@ export function stepVehicle(v, controls, dt, world) {
   if (psAsk !== 0) v.psOn = true;
   else if (handbrake || v.slide === 0) v.psOn = false;
   const scrubK = SCRUB * (F ? F.scrubK : 1), hbAsk = F ? F.hbSlide : H.hbSlide, hbRate = F ? F.hbRate : H.hbRate, hbRec = F ? F.hbRec : H.hbRec;
+  const punchGrip = 1 + (ARCADE_PUNCH.grip - 1) * punch; // the driven tires hold the extra pull
   for (let k = 0; k < NSUB; k++) {
     ch = Math.cos(v.heading);
     sh = Math.sin(v.heading);
@@ -1362,8 +1384,8 @@ export function stepVehicle(v, controls, dt, world) {
     const roll = (ROLL_RES * mg + coast) * Math.min(1, avf / 0.5) * sgn;
     // Traction limit for driving wheels, ABS for braking ones.
     const tracF = dF !== 0 && fxF * dF > 0, tracR = dR !== 0 && fxR * dR > 0;
-    const limF = tracF ? capF : capF * ABS_K;
-    const limR = tracR ? capR : capR * ABS_K;
+    const limF = tracF ? capF * punchGrip : capF * ABS_K;
+    const limR = tracR ? capR * punchGrip : capR * ABS_K;
     if (Math.abs(fxF) > limF) {
       if (tracF) spinMax = Math.max(spinMax, Math.abs(fxF) / limF - 1);
       else absOn = true;

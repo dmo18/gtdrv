@@ -517,13 +517,22 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   font-size: 9px; font-weight: 800; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; color: #fff;
   text-shadow: 0 1px 2px #000;
 }
-/* speed lines while boosting: streaks that fade in toward the screen edges */
+/* Speed lines (boost, and a car's own from 30 mph: core/speedsense.js): streaks toward the screen
+   edges. Three sheets of differently spaced streaks take turns (90 ms each, opacity only: nothing is
+   repainted), so the lines flicker past instead of standing still like a sunburst (owner on 0.58.92:
+   "going at full speed feels like you're going slow"; the one still sheet at up to 0.6 could not be
+   seen at 77 mph). The turns run only while the lines show (rw-on). */
 .rw-speedlines {
-  position: absolute; inset: 0; opacity: 0; transition: opacity 0.2s linear;
-  background: repeating-conic-gradient(from 0deg at 50% 54%, rgba(255, 255, 255, 0) 0deg 2.2deg, rgba(255, 255, 255, 0.55) 2.5deg 2.9deg, rgba(255, 255, 255, 0) 3.2deg 6.3deg);
-  -webkit-mask-image: radial-gradient(ellipse at 50% 54%, transparent 52%, #000 92%);
-  mask-image: radial-gradient(ellipse at 50% 54%, transparent 52%, #000 92%);
+  position: absolute; inset: 0; opacity: 0; transition: opacity 0.2s linear; pointer-events: none;
+  -webkit-mask-image: radial-gradient(ellipse at 50% 54%, transparent 46%, #000 90%);
+  mask-image: radial-gradient(ellipse at 50% 54%, transparent 46%, #000 90%);
 }
+.rw-speedlines i { position: absolute; inset: 0; opacity: 0; animation: rw-streak 0.27s steps(1) infinite; animation-play-state: paused; }
+.rw-speedlines i:nth-child(1) { background: repeating-conic-gradient(from 0deg at 50% 54%, rgba(255, 255, 255, 0) 0deg 2.6deg, rgba(255, 255, 255, 0.8) 2.8deg 3.05deg, rgba(255, 255, 255, 0) 3.25deg 7.5deg, rgba(255, 255, 255, 0.5) 7.7deg 7.85deg, rgba(255, 255, 255, 0) 8.05deg 11deg); }
+.rw-speedlines i:nth-child(2) { animation-delay: -0.09s; background: repeating-conic-gradient(from 4.3deg at 50% 54%, rgba(255, 255, 255, 0) 0deg 3.4deg, rgba(255, 255, 255, 0.75) 3.6deg 3.8deg, rgba(255, 255, 255, 0) 4deg 9.2deg, rgba(255, 255, 255, 0.55) 9.4deg 9.6deg, rgba(255, 255, 255, 0) 9.8deg 13deg); }
+.rw-speedlines i:nth-child(3) { animation-delay: -0.18s; background: repeating-conic-gradient(from 8.1deg at 50% 54%, rgba(255, 255, 255, 0) 0deg 1.9deg, rgba(255, 255, 255, 0.6) 2.1deg 2.25deg, rgba(255, 255, 255, 0) 2.45deg 6.1deg, rgba(255, 255, 255, 0.8) 6.3deg 6.55deg, rgba(255, 255, 255, 0) 6.75deg 9deg); }
+.rw-speedlines.rw-on i { animation-play-state: running; }
+@keyframes rw-streak { 0% { opacity: 1; } 33.4%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .rw-speedlines { display: none; } }
 /* boost meter: under the speed (health and clock slots push it down) */
 .rw-boostbar {

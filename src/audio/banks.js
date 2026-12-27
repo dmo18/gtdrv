@@ -11,6 +11,7 @@ import {
   fadeEdges, soft, addMode, addBurst, runSpecJS, harmonize,
 } from './dsp.js';
 import { ENGINES, pointsFor, engineSpec, normalizeSet } from './engines.js';
+import { LIFE_LOOPS, LIFE_SHOTS, LIFE_LOW } from './lifesounds.js'; // people, crowd, dog, ding, sea, rotor wash
 import { TURBINE_LOOPS, TURBINE_SHOTS } from './turbine.js'; // fighter, police heli (task 33)
 import { TANK_LOOPS, TANK_SHOTS } from './tanksounds.js'; // tank (task 32)
 import { COMBAT_SHOTS, COMBAT_VARIANTS } from './combatsounds.js';
@@ -107,7 +108,10 @@ const LOOPS = {
     const n = len(2.5);
     const m = smoothRandom(n, 7, rng);
     return spec(n, [{ x: white(n, rng), bands: [['lp', 420, 0.6, 2], ['bp', 950, 0.7, 0.35]] }],
-      (out) => normalize(removeDC(am(out, m, 0.62, 0.38)), 0.8));
+      // (0.58.93: a shallow swell baked in, 0.1, was 0.38. The loop is 2.5 s
+      // long and its seven gusts came round as a pattern at speed; the
+      // gusts are now made as the game runs, systems/audio.js `gust`.)
+      (out) => normalize(removeDC(am(out, m, 0.9, 0.1)), 0.8));
   },
   wash(rng) {
     const n = len(2);
@@ -260,50 +264,13 @@ const LOOPS = {
     }
     return normalize(removeDC(out), 0.7);
   },
-  *surf(rng) {
-    const n = len(5.5);
-    const sr = R.sr;
-    const eC = z(n);
-    const eF = z(n);
-    for (const w0 of [0.2, 2.4]) {
-      const at = Math.floor((w0 + rng.next() * 0.4) * sr);
-      const amp = 0.7 + rng.next() * 0.3;
-      const rise = Math.floor(0.5 * sr);
-      const dc = Math.exp(-1 / (1.1 * sr));
-      const df = Math.exp(-1 / (1.6 * sr));
-      let c = amp;
-      let f = amp;
-      for (let j = 0, i = at; j < n; j++) {
-        if (j < rise) {
-          const r = j / rise;
-          eC[i] += amp * r * r;
-        } else {
-          eC[i] += c;
-          c *= dc;
-        }
-        const tf = j - Math.floor(0.7 * sr);
-        if (tf > 0) {
-          eF[i] += f * Math.min(1, tf / (0.3 * sr));
-          f *= df;
-        }
-        if (++i >= n) i = 0;
-        if (j % 32768 === 32767) yield;
-      }
-      yield;
-    }
-    const a = white(n, rng);
-    yield;
-    for (let i = 0; i < n; i++) a[i] *= 0.12 + eC[i];
-    yield;
-    const b = white(n, rng);
-    yield;
-    for (let i = 0; i < n; i++) b[i] *= eF[i];
-    yield;
-    return spec(n, [
-      { x: a, bands: [['lp', 2200, 0.6, 1]] },
-      { x: b, bands: [['hp', 3200, 0.7, 0.6]] },
-      { x: white(n, rng), bands: [['lp', 160, 0.7, 0.6]] },
-    ], done(0.8));
+  // The sea bed (src/audio/lifesounds.js). The loop it replaces held two
+  // fixed waves every 5.5 s (D: "the ocean waves are very repetitive") and
+  // drew 7 numbers from the shared generator: the same 7 are drawn here, so
+  // every sound made after it is unchanged.
+  surf(rng) {
+    for (let k = 0; k < 7; k++) rng.next();
+    return LIFE_LOOPS.surf(createRng(0x5ea5));
   },
   lap(rng) {
     const n = len(3);
@@ -332,6 +299,8 @@ const LOOPS = {
   ...TURBINE_LOOPS,
   ...TANK_LOOPS,
   ...CAR_LOOPS,
+  rotorwash: LIFE_LOOPS.rotorwash,
+  crowd: LIFE_LOOPS.crowd,
 };
 
 // Two detuned pairs of buzzy tones through a honky band-pass.
@@ -893,12 +862,13 @@ const SHOTS = {
   ...CAR_SHOTS,
   ...MUSIC_SHOTS,
   ...RADIO_SHOTS,
+  ...LIFE_SHOTS,
 };
 delete SHOTS.blast; // replaced by the layered blastCrack/Body/Tail + debris
 
 
 // Low-frequency beds rendered at half rate (less memory and work).
-const LOW_RATE = new Set(['road', 'wind', 'buffet', 'city', 'lap', 'tail']);
+const LOW_RATE = new Set(['road', 'wind', 'buffet', 'city', 'lap', 'tail', ...LIFE_LOW]);
 
 // Built by the one-shot table but played as a loop (the bank lists it in
 // `loops`, so tests hold its seam to the loop rules).
@@ -912,13 +882,15 @@ const LOW_SHOTS = new Set(['blastTail', 'whoosh', 'boostWhoosh', 'm:pad', 'm:bas
 const EXTRA = new Set(['crickets', 'surf', 'lap', 'sirenWail', 'sirenYelp', 'gull', 'clank', 'whoosh',
   'gunPistol', 'gunSmg', 'gunScatter', 'gunLobber', 'blast', 'thwack', 'bodyHit', 'impact', 'ricochet', 'whiz',
   'reloadA', 'reloadB', 'emptyClick', 'pin', 'tink', 'whistle', 'beep', 'lockSeek', 'lockOn',
-  ...Object.keys(TURBINE_SHOTS), ...Object.keys(TANK_SHOTS), ...Object.keys(COMBAT_SHOTS).filter((k) => k !== 'thud'), ...Object.keys(MUSIC_SHOTS), ...Object.keys(RADIO_SHOTS), 'birds', 'stepHard', 'stepSoft']);
+  ...Object.keys(TURBINE_SHOTS), ...Object.keys(TANK_SHOTS), ...Object.keys(COMBAT_SHOTS).filter((k) => k !== 'thud'), ...Object.keys(MUSIC_SHOTS), ...Object.keys(RADIO_SHOTS), 'birds', 'stepHard', 'stepSoft',
+  'rotorwash', 'crowd', ...Object.keys(LIFE_SHOTS)]);
 
 // The background score's and the radio's samples, made right after the
 // playable set, in this order, from their own generator (createBank).
 export const TUNE_FIRST = [...Object.keys(MUSIC_SHOTS), ...Object.keys(RADIO_SHOTS)];
 const TUNE_SET = new Set(TUNE_FIRST);
 const TUNE_SEED = 0x7ad10;
+const LIFE_SEED = 0x11fe5;
 
 // variants: how many copies of each one-shot to make
 const SHOT_VARIANTS = {
@@ -1201,6 +1173,8 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
       initial.push(...engineMakers(ch));
     }
   }
+  // Street life sounds draw from their own generator (see lifesounds.js).
+  const lifeRng = createRng(LIFE_SEED);
   const loopMaker = (name) => {
     const sr = LOW_RATE.has(name) ? SR / 2 : SR;
     let it = null;
@@ -1208,7 +1182,7 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
       R.sr = sr;
       let r;
       try {
-        r = piece(it || (it = LOOPS[name](rng)));
+        r = piece(it || (it = LOOPS[name](LIFE_LOOPS[name] && name !== 'surf' ? lifeRng : rng)));
       } finally {
         R.sr = SR;
       }
@@ -1268,7 +1242,7 @@ export function createBank(ctx, { first = null, engines = ['v6'] } = {}) {
   const tuneRng = createRng(TUNE_SEED);
   for (const name of TUNE_FIRST) shotJobs(name, tuneRng);
   const completeExtra = batch(Object.keys(LOOPS).filter((n) => EXTRA.has(n)).map(loopMaker));
-  for (const name of Object.keys(SHOTS)) if (EXTRA.has(name) && !TUNE_SET.has(name)) shotJobs(name);
+  for (const name of Object.keys(SHOTS)) if (EXTRA.has(name) && !TUNE_SET.has(name)) shotJobs(name, LIFE_SHOTS[name] ? lifeRng : rng);
   completeExtra();
   jobs.push(() => {
     flags.extras = true;

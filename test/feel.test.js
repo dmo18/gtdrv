@@ -11,7 +11,7 @@ import * as V from '../src/entities/vehicle.js';
 import {
   FEEL, FEEL_BASE, FEEL_CLASSES, FEEL_LABELS, FEEL_OF, feelClass, feelOf, turnShare, driftAsk, CRASH_FEEL, softShare, hitMark,
 } from '../src/core/feelprofile.js';
-import { SPEED_SENSE, speedFov, speedPull, speedDrop, speedLines, windGain } from '../src/core/speedsense.js';
+import { SPEED_SENSE, speedFov, speedPull, speedDrop, speedLines, speedBuzz, followLag, windGain } from '../src/core/speedsense.js';
 import { createChaseCamera, chaseBaseFov } from '../src/render/chasecam.js';
 import { createVehicleMesh, updateVehicleMesh } from '../src/render/vehiclemesh.js';
 import { attachInterior } from '../src/render/carinterior.js';
@@ -205,22 +205,25 @@ test('Sim and the AI are separate: the profile changes nothing there', () => {
   });
 });
 
-test('speed sense curves: wider, further back and lower with speed; lines from 40 mph; wind louder', () => {
+test('speed sense curves: wider, a little closer and lower with speed; lines from 30 mph; wind louder', () => {
   const at = (mph) => mph / MPH;
   assert.equal(speedFov(0), 0);
   assert.ok(Math.abs(speedFov(at(60)) - 14) < 1e-9 && Math.abs(speedFov(at(120)) - 22) < 1e-9 && speedFov(at(200)) === 22);
   assert.ok(speedFov(at(60)) > 9.1, 'more than the 9 degrees it was');
   assert.equal(speedPull(at(15)), 0);
-  assert.ok(Math.abs(speedPull(at(60)) - 1.9) < 1e-9 && Math.abs(speedPull(at(150)) - 3.2) < 1e-9);
+  // Owner on 0.58.92 ("going at full speed feels like you're going slow"): the car stays close at speed, it no longer drops 1.9 to 3.2 m back.
+  assert.ok(Math.abs(speedPull(at(60)) + 0.4) < 1e-9 && Math.abs(speedPull(at(150)) + 0.7) < 1e-9);
   assert.equal(speedDrop(at(10)), 0);
-  assert.ok(Math.abs(speedDrop(at(60)) - 0.55) < 1e-9 && speedDrop(at(150)) === 0.75);
-  assert.equal(speedLines(at(35)), 0);
-  assert.ok(Math.abs(speedLines(at(60)) - 0.5) < 1e-9 && speedLines(at(100)) === 1);
+  assert.ok(Math.abs(speedDrop(at(60)) - 0.75) < 1e-9 && speedDrop(at(150)) === 0.95);
+  assert.equal(speedLines(at(30)), 0);
+  assert.ok(speedLines(at(60)) > 0.6 && speedLines(at(60)) < 0.7 && speedLines(at(90)) === 1);
+  assert.ok(speedBuzz(at(45)) === 0 && speedBuzz(at(77)) > 0.45 && speedBuzz(at(110)) === 1 && speedBuzz(at(200)) === 1, 'the road buzz shows at street speeds');
+  assert.ok(followLag(30, 15) === 2 && followLag(-8, 15) === 0 && followLag(30, 0) === 0);
   let last = [-1, -1, -1, -1, -1];
   for (let mph = 0; mph <= 160; mph += 5) {
-    const now = [speedFov(at(mph)), speedPull(at(mph)), speedDrop(at(mph)), speedLines(at(mph)), windGain(at(mph))];
+    const now = [speedFov(at(mph)), -speedPull(at(mph)), speedDrop(at(mph)), speedLines(at(mph)), windGain(at(mph))];
     for (let i = 0; i < 5; i++) assert.ok(now[i] >= last[i], `curve ${i} at ${mph} mph`);
-    assert.deepEqual(now.slice(0, 4), [speedFov(-at(mph)), speedPull(-at(mph)), speedDrop(-at(mph)), speedLines(-at(mph))], 'reverse counts as speed');
+    assert.deepEqual(now.slice(0, 4), [speedFov(-at(mph)), -speedPull(-at(mph)), speedDrop(-at(mph)), speedLines(-at(mph))], 'reverse counts as speed');
     last = now;
   }
   const old = (ms) => 0.3 * Math.pow(Math.min(1.3, ms / 42), 1.6);
@@ -235,7 +238,7 @@ function steady(chase, cam, mph, dt, secs, vehicle = null) {
   for (let s = 0; s < secs; s += dt) { t.x += u * dt; chase.update(t, dt, null, null); }
   return { gap: t.x - cam.position.x, y: cam.position.y, fov: cam.fov, sense: chase.getSpeedSense() };
 }
-test('chase camera: 60 mph is seen from further back, lower and wider than 20 mph; the same at every frame length', () => {
+test('chase camera: 60 mph is seen from a little closer, lower and wider than 20 mph; the same at every frame length', () => {
   const cam = new THREE.PerspectiveCamera(62, 16 / 9, 0.1, 2000);
   const chase = createChaseCamera(cam);
   chase.setMode('car');
@@ -243,13 +246,17 @@ test('chase camera: 60 mph is seen from further back, lower and wider than 20 mp
   const out = [], rows = {};
   for (const mph of [0, 20, 40, 60, 80, 100]) {
     const r = rows[mph] = steady(chase, cam, mph, 1 / 60, 8);
-    out.push(`${mph} mph: ${(r.sense.dist * 3.281).toFixed(1)} ft behind, ${(r.y * 3.281).toFixed(1)} ft up, ${r.fov.toFixed(1)} deg`);
+    out.push(`${mph} mph: ${(r.gap * 3.281).toFixed(1)} ft behind, ${(r.y * 3.281).toFixed(1)} ft up, ${r.fov.toFixed(1)} deg`);
     assert.ok(Math.abs(r.fov - (base + speedFov(mph / MPH))) < 0.05, `${mph} mph: fov ${r.fov.toFixed(2)}`);
-    assert.ok(Math.abs(r.sense.dist - (6.4 + speedPull(mph / MPH))) < 0.02, `${mph} mph: distance ${r.sense.dist.toFixed(2)}`);
+    // The distance behind the car as drawn (the follow's lag counted in) is the curve's.
+    assert.ok(Math.abs(r.gap - (6.4 + speedPull(mph / MPH))) < 0.03, `${mph} mph: ${r.gap.toFixed(2)} m behind the car`);
     assert.ok(Math.abs(r.y - (1.2 + 1.7 - speedDrop(mph / MPH))) < 0.02, `${mph} mph: height ${r.y.toFixed(2)}`);
   }
   console.log(`# chase camera by speed: ${out.join('; ')}`);
-  assert.ok(rows[60].sense.dist - rows[20].sense.dist > 1.5 && rows[60].fov - rows[20].fov > 9 && rows[60].y < rows[20].y - 0.1);
+  assert.ok(rows[60].gap < rows[20].gap && rows[100].gap > 5.6 && rows[60].fov - rows[20].fov > 9 && rows[60].y < rows[20].y - 0.1);
+  // The car as drawn at 80 mph: at least 70 percent of its parked size (it was 38 percent at 77 mph).
+  const size = (r) => 1 / (r.gap * Math.tan((r.fov * Math.PI) / 360));
+  assert.ok(size(rows[80]) / size(rows[0]) > 0.7, `the car at 80 mph is ${(100 * size(rows[80]) / size(rows[0])).toFixed(0)} percent of its parked size`);
   assert.ok(rows[60].fov - rows[0].fov >= 13.9, 'at least 14 degrees wider at 60 mph (it was 9)');
   // Frame length: the gap behind the car and the view are the same on 60, 30 and 12 frames a second.
   const a = steady(chase, cam, 60, 1 / 60, 8);
@@ -257,6 +264,9 @@ test('chase camera: 60 mph is seen from further back, lower and wider than 20 mp
     const b = steady(chase, cam, 60, dt, 8);
     assert.ok(Math.abs(b.gap - a.gap) < 0.02 && Math.abs(b.sense.dist - a.sense.dist) < 0.02 && Math.abs(b.fov - a.fov) < 0.05, `frames of ${dt.toFixed(4)} s: gap ${b.gap.toFixed(3)} against ${a.gap.toFixed(3)}`);
   }
+  // A long body still drops back (its tailgate would fill a close view): the box truck is further behind at 60 mph than parked.
+  const gapOf = (id, mph) => steady(chase, cam, mph, 1 / 60, 8, createVehicle(id, 0, 0, 0)).gap;
+  assert.ok(gapOf('truck', 60) > gapOf('truck', 0) + 2.5 && gapOf('sedan', 60) < gapOf('sedan', 0) && gapOf('suv', 60) < gapOf('suv', 0), 'truck back, sedan and SUV close');
   // A tall body keeps the camera up (it would look into the tailgate): a crew cab nearly all of it, a truck all.
   // (The Tallgrass, 1.72 m since D's 2026-12-22 choice, now takes about half the drop.)
   const yOf = (id) => steady(chase, cam, 60, 1 / 60, 8, createVehicle(id, 0, 0, 0)).y;

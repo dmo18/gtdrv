@@ -1009,6 +1009,7 @@ function makeStuccoFacade(rng, N) {
   grain(c, N.coarse, 512, 0.1, rng);
   const win = [0.2, 0.2, 0.6, 0.66];
   const rm = paneCanvas(S);
+  let clear = null; // a window without curtains: the pane of the real window layouts (nightlights.js)
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
       const px = x * cw + win[0] * cw, py = y * cw + win[1] * cw, w = win[2] * cw, h = win[3] * cw;
@@ -1031,7 +1032,7 @@ function makeStuccoFacade(rng, N) {
           g.fillRect(px + w * (1 - k), py, w * k, h);
           rm.wall(px + w * (1 - k), py, w * k, h);
         }
-      }
+      } else clear = clear || [x, n - 1 - y];
       g.fillStyle = gray(250);
       g.fillRect(px + w / 2 - 1.5, py, 3, h);
       rm.wall(px + w / 2 - 1.5, py, 3, h);
@@ -1052,7 +1053,9 @@ function makeStuccoFacade(rng, N) {
     g.fillRect(0, y * cw, S, 8);
   }
   const emissiveMap = windowMask(rng, 8, 8, () => [win[0] + 0.01, win[1] + 0.01, win[2] - 0.02, win[3] - 0.03], 0.38, false, 1);
-  return { map: toTexture(c), emissiveMap, ...rm.maps(), normalMap: normalFromHeight(heightOf(c), S, 1.4) };
+  const map = toTexture(c);
+  map.userData.clearPane = clear || [0, 0];
+  return { map, emissiveMap, ...rm.maps(), normalMap: normalFromHeight(heightOf(c), S, 1.4) };
 }
 
 // Low-rise Miami stucco (Little Havana and the like): tall windows with

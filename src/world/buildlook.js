@@ -27,6 +27,8 @@ export const ROOF_FLAT = 1, ROOF_HIPPED = 2, ROOF_GABLED = 3, ROOF_PYRAMIDAL = 4
 // Roof material -> a roof color (1 tile, 2 metal, 3 concrete, 4 glass, 5 asphalt).
 const ROOF_MATERIAL_COLOR = [0, 0xb8583a, 0x9aa2a8, 0xc8c6c0, 0x6f9fb0, 0x5a5c60];
 // Architecture codes: 1 Art Deco, 2 Miami Modern (MiMo), 3 Mediterranean Revival, 4 modern.
+import { facadeOf } from './facades.js';
+
 export const ARCH_DECO = 1, ARCH_MIMO = 2, ARCH_MED = 3, ARCH_MODERN = 4;
 
 // Use classes of the county property records (tag `r`), from the Florida
@@ -131,6 +133,9 @@ const DECO_SB = new Set(['oceandrive', 'collins', 'washington', 'lummus', 'ocean
 export function archOf(b) {
   const t = b.tags;
   if (t && t.a) return t.a;
+  // The city's own survey of the building names its style (world/facades.js).
+  const fc = facadeOf(b.fp);
+  if (fc && fc.arch) return fc.arch;
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
   const beach = cx > 3500;
   // The year built (the map's, else the county record's) names the era
