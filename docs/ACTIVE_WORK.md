@@ -58,16 +58,16 @@ First-pass inventory (each item classified once; revisit only what a task touche
 
 | Item | State | Evidence or next step |
 |---|---|---|
-| Save recovery | fixed on the branch, unit proof | `src/core/save.js` (`inspectSave`, `saveFailure`, guarded `saveProgress`), `test/saverecovery.test.js`. A newer save is never written over; corrupt text is copied to `rustwater.save.v1.bad`; the save a run started from is kept once in `.good` and read when the save is corrupt. Not yet proven: a browser run with a damaged save, cloud restore on a device. |
-| Storage failure | fixed on the branch, unit proof | `src/core/storageerr.js`, `src/core/photo.js`, `src/systems/economy.js`: only a full storage costs a photo; a failed save stays dirty and retries every 20 s; the warning names the real reason. |
-| Sharing | fixed on the branch, unit proof | `src/ui/fileout.js` `withFile`: the plugin's "missing" recopies once and asks once; nothing else is retried. Device check pending. Telling request, chooser and outcome apart is not done. |
+| Save recovery | live in 0.58.97, unit proof | `src/core/save.js` (`inspectSave`, `saveFailure`, guarded `saveProgress`), `test/saverecovery.test.js`. A newer save is never written over; corrupt text is copied to `rustwater.save.v1.bad`; the save a run started from is kept once in `.good` and read when the save is corrupt. Not yet proven: a browser run with a damaged save, cloud restore on a device. |
+| Storage failure | live in 0.58.97, unit proof | `src/core/storageerr.js`, `src/core/photo.js`, `src/systems/economy.js`: only a full storage costs a photo; a failed save stays dirty and retries every 20 s; the warning names the real reason. |
+| Sharing | live in 0.58.97, unit proof | `src/ui/fileout.js` `withFile`: the plugin's "missing" recopies once and asks once; nothing else is retried. Device check pending. Telling request, chooser and outcome apart is not done. |
 | Starter | in progress elsewhere | PR 402 (thread "Start new games in the coral red Keyrunner"); not touched here. |
 | Touch opening proof | first drive proven headless | `scripts/sb-opening.mjs` `touchRun`: clean start, PLAY tapped, GAS finger plus wheel finger, right and left, upper and lower half (first movement timed live; the four turns step the game clock 1/60 s at a time under real touches, each from 4 m/s, because a headless browser is too slow to time a turn in real time; passes with PR 400's quicker Arcade car at 568x320 and 844x390). Runs in the `South Beach content` workflow. Still open: first corner, collision recovery, mission, pause and resume by touch; physical phone. |
-| Bench validity | open | `scripts/feel-bench.mjs:383-402` (engine RPM probe missed 12/12 and 8/12 in run 52042918627). Check reset, clock and probe before reading it as lag. |
+| Bench validity | fixed on the branch | Cause of the 12/12 and 8/12 "missed" engine sounds in run 52042918627: the engine sound is built for several seconds after the unlock and the trials began before it was ready, so the probe read nothing. `scripts/feel-bench.mjs` now waits for it (90 s limit) and reports `audioProbe` (trials without a live probe are `unavailable`, never late). Local 60 Hz, 3 trials: engine sound 33 ms after GAS, 3 of 3. Software runner frame times stay separate from hardware. |
 | Devices | blocked: needs phones | Issue 121; emulators cannot stand in. |
 | Pacing | waits for device numbers | compare 30/45/60 only if hardware warrants it. |
 | Measurement | open | local diagnostics only; no new SDK without D. |
-| Store claims | open | `README.md:5` says "blood"; `docs/STORE.md:84,234` and `public/privacy.html:42` say none. Reconcile, then licenses and Play requirements. |
+| Store claims | partly done | `README.md` no longer says "blood" (matches `docs/STORE.md` and `public/privacy.html`). Still open: licenses and credits check, Play requirements (target SDK, 16 KB, Data Safety), screenshots. |
 
 ## Release record
 | Field | Value |
