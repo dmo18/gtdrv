@@ -180,6 +180,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   (`src/core/speedsense.js`; `pull` is the distance as drawn, the follow's lag taken off). Dropping
   the camera back with speed made the car a toy and was reported as "slow" three times; do not
   bring it back for cars (long trucks and buses keep it, `pullTall`).
+- [decision, D 2026-12-27] Arcade acceleration is quicker than real life: "Much quicker, about 70
+  percent" (`ARCADE_PUNCH`, `src/entities/vehicle.js`; the player's car only, straight-line, fades
+  with steering). The real-car table still holds for Sim, Real and every AI driver.
 - [decision] Best car first (D 2026-12-22): a new game drives Check-In in a
   loaned Kestrel, handed back where the mission ends (lent once); the showroom
   lends any car on sale for a 2 minute test drive: first per model free, then

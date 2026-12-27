@@ -40,8 +40,13 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   The heading lag (`camLagShare`, steering thread) is untouched. Pins moved on purpose in `test/feel.test.js`;
   `scripts/seen/feel.mjs` now asks for at most 0.3 m further back at 60 mph. Sheet: project files `speed-feel/`.
 - Checked: lint, test:ci, smoke. Not seen on a phone. Frame rate is the thread "Fix choppy opening and gameplay on phone".
-- Open for D: the starter sedan takes 7 s to 60 mph and 12 s to 80 (real-car table, `handlingbands.js` REFERENCE);
-  quicker Arcade acceleration is asked on a card in the thread, not built. Owner communication rule applies.
+- D on the card 00:04 UTC 12-27: "Much quicker, about 70 percent". Done: `ARCADE_PUNCH` in `src/entities/vehicle.js`
+  (the player's own car in Arcade: 1.7 times the drive force and driven-tire hold in forward gears; fades with the
+  steering wheel to nothing at 0.8 of it and in any slide, so cornering, handbrake and power-slide tests are
+  untouched). Sedan 0 to 60 mph 4.3 s (was 7.0), 0 to 80 6.9 s (11.8); sports 1.8 and 2.9. Top speeds, brakes, Sim,
+  Real, traffic, police and AI unchanged. Pins moved on purpose: `test/pace-scale.test.js` (player's 0 to 30),
+  `test/real-handling.test.js` (Real is now slower to 60 than Arcade). Not re-measured: mission pars, the seen bots.
+- Next: D plays it once released. Owner communication rule applies.
 
 ## Steering at high speed (thread "Improve steering at high speed", 2026-12-25 16:20 UTC)
 - Branch `claude/project-thread-i63ce5`. D on 0.58.88: "Steering and response especially at higher speeds needs work."

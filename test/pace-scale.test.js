@@ -88,17 +88,23 @@ test('signals: one junction shows one light, never both ways open, a cycle a car
   assert.ok(['green', 'amber', 'red'].includes(signalState({ id: 9, x: -5, z: 3, signal: true }, true, 1)));
 });
 
-test('a normal car does 0 to 30 mph in about 3 s, and nothing caps it in town', () => {
+// Owner 2026-12-27 ("Much quicker, about 70 percent"): the player's own car pulls 1.7 times as hard in Arcade
+// (vehicle.js ARCADE_PUNCH): about 1.8 s to 30 mph. Every other driver keeps the about 3 s.
+test('a normal car does 0 to 30 mph in about 3 s, the player\'s own in under 2.4 s, and nothing caps it in town', () => {
   V.setHandlingMode('arcade');
   for (const preset of V.HANDLING_PRESETS) {
     V.setHandlingPreset(preset);
     try {
       for (const id of ['compact', 'sedan', 'midsize', 'taxi', 'suv']) {
+        const other = V.createVehicle(id, 0, 0, 0), plain = { throttle: 1, steer: 0 };
+        let t0 = 0;
+        while (Math.hypot(other.vx, other.vz) * 2.23694 < 30 && t0 < 10) { V.stepVehicle(other, plain, 1 / 60, null); t0 += 1 / 60; }
+        assert.ok(t0 >= 2 && t0 <= 3.3, `${preset} ${id}: 0 to 30 mph in ${t0.toFixed(2)} s without the player's punch`);
         const v = V.createVehicle(id, 0, 0, 0);
         const ctl = { throttle: 1, steer: 0, steerShape: true };
         let t = 0;
         while (Math.hypot(v.vx, v.vz) * 2.23694 < 30 && t < 10) { V.stepVehicle(v, ctl, 1 / 60, null); t += 1 / 60; }
-        assert.ok(t >= 2 && t <= 3.3, `${preset} ${id}: 0 to 30 mph in ${t.toFixed(2)} s`);
+        assert.ok(t >= 1.2 && t <= 2.4 && t < t0 * 0.75, `${preset} ${id}: the player's 0 to 30 mph in ${t.toFixed(2)} s`);
         for (let i = 0; i < 600; i++) V.stepVehicle(v, ctl, 1 / 60, null);
         assert.ok(Math.hypot(v.vx, v.vz) * 2.23694 > 60, `${preset} ${id}: past 60 mph after 13 s`);
       }
