@@ -265,6 +265,7 @@ export function createHud(root) {
   const hud = el('div', 'rw-hud', root);
   // Speed lines while boosting: thin streaks round the edges (opacity follows s.boostFx; off with reduced motion).
   const lines = el('div', 'rw-speedlines', hud);
+  for (let i = 0; i < 3; i++) el('i', '', lines); // the three sheets of streaks that take turns (styles.js)
   const timers = new Set();
   const later = (fn, ms) => {
     const t = setTimeout(() => { timers.delete(t); fn(); }, ms);
@@ -532,7 +533,7 @@ export function createHud(root) {
       }
     }
     const fx = s.boostFx > 0 ? Math.round(Math.min(1, s.boostFx) * 20) : 0;
-    if (fx !== last.fx) { last.fx = fx; lines.style.opacity = fx === 0 ? '' : (fx * 0.03).toFixed(2); }
+    if (fx !== last.fx) { last.fx = fx; lines.style.opacity = fx === 0 ? '' : (fx * 0.045).toFixed(2); lines.classList.toggle('rw-on', fx > 0); }
     const bon = s.boostOn === true, block = s.boostLock === true;
     if (bon !== last.boostOn) { last.boostOn = bon; boostEl.classList.toggle('rw-on', bon); }
     if (block !== last.boostLock) { last.boostLock = block; boostEl.classList.toggle('rw-spent', block); }

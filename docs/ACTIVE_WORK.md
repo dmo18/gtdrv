@@ -35,6 +35,24 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 - D approved publishing on 2026-12-27 00:57 UTC. Needs a reviewed baseline proposal: buildings change color and windows.
 - After the merge: one manual run of `Real buildings` on the publishing branch, so its scan cache serves every pull request.
 - Next: more walls with real windows (232 qualify; trees and stepped fronts hide the rest).
+## Speed feel (thread "Make driving feel fast and fun", 2026-12-27 00:40 UTC)
+- Branch `claude/project-thread-1pq203`. D on 0.58.92: "Going at full speed feels like you're going slow ... missing its soul."
+- Measured on D's street (report flag 4): at 77 mph the chase view stood 11.2 m behind the car (6.4 parked, 2.5 speed
+  pull, 2.3 the follow's own lag) with the view 17 degrees wider: the car was drawn at 38 percent of its parked size.
+  The speed lines were one still sheet at up to 0.6, not seen at 77 mph. The road buzz began at 78 mph.
+- Done: `src/core/speedsense.js` (`pull` is now the distance as drawn and slightly negative, `pullTall` for bodies
+  from 7 m long, deeper `drop`, `buzz`, `followLag`), `src/render/chasecam.js` (`carPull`, `shortBody`, `LOOK_SINK`,
+  `MAX_BUZZ`), speed lines as three sheets taking turns (`src/ui/styles.js` `.rw-speedlines`, `src/ui/hud.js`).
+  The heading lag (`camLagShare`, steering thread) is untouched. Pins moved on purpose in `test/feel.test.js`;
+  `scripts/seen/feel.mjs` now asks for at most 0.3 m further back at 60 mph. Sheet: project files `speed-feel/`.
+- Checked: lint, test:ci, smoke. Not seen on a phone. Frame rate is the thread "Fix choppy opening and gameplay on phone".
+- D on the card 00:04 UTC 12-27: "Much quicker, about 70 percent". Done: `ARCADE_PUNCH` in `src/entities/vehicle.js`
+  (the player's own car in Arcade: 1.7 times the drive force and driven-tire hold in forward gears; fades with the
+  steering wheel to nothing at 0.8 of it and in any slide, so cornering, handbrake and power-slide tests are
+  untouched). Sedan 0 to 60 mph 4.3 s (was 7.0), 0 to 80 6.9 s (11.8); sports 1.8 and 2.9. Top speeds, brakes, Sim,
+  Real, traffic, police and AI unchanged. Pins moved on purpose: `test/pace-scale.test.js` (player's 0 to 30),
+  `test/real-handling.test.js` (Real is now slower to 60 than Arcade). Not re-measured: mission pars, the seen bots.
+- Next: D plays it once released. Owner communication rule applies.
 
 ## Steering at high speed (thread "Improve steering at high speed", 2026-12-25 16:20 UTC)
 - Branch `claude/project-thread-i63ce5`. D on 0.58.88: "Steering and response especially at higher speeds needs work."

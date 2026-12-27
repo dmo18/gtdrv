@@ -8,17 +8,35 @@ const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 // A car's chase views by speed (m/s in, the knots in mph):
 //   fov    degrees added to the view's own field of view: nothing parked,
 //          14 at 60 mph (it was 9), 22 at 120 mph and above
-//   pull   meters the camera drops back behind the car: none up to 15 mph,
-//          1.9 at 60 mph, 3.2 from 110 mph
+//   pull   meters the camera ends up further behind the car than parked,
+//          the follow's own lag counted in (chasecam.js takes followLag
+//          off): a little CLOSER at speed, 0.4 at 60 mph, 0.7 from 110.
+//          It was 1.9 and 3.2 further back, and the follow trailed the car
+//          by another 2.3 m at 77 mph: the widened view and the distance
+//          together drew the car at 38 percent of its parked size at 77
+//          mph, a toy far down the street (owner on 0.58.92: "going at
+//          full speed feels like you're going slow"). The widening alone
+//          now does the work: the street stretches past the edges while
+//          the car stays close (about 75 percent of its parked size).
+//   pullTall  the same for a body 23 ft (7 m) long and up, a box truck or
+//          a bus, with the follow's lag on top as before: those still drop
+//          back (the tailgate would fill the view); bodies from 19 ft take
+//          a share of each (chasecam.js shortBody)
 //   drop   meters the camera sinks (lower and more cinematic at speed):
-//          0.55 at 60 mph; a tall body keeps it up (chasecam.js)
-//   lines  0 to 1, the speed lines at the screen edges: none up to 35 mph,
-//          half at 60 mph, all of them at 100 mph
+//          0.75 at 60 mph (it was 0.55), 0.95 from 100; the ground passes
+//          the bottom edge faster the lower the eye. A tall body keeps it
+//          up (chasecam.js)
+//   lines  0 to 1, the speed lines at the screen edges: none up to 30 mph,
+//          0.6 at 60 mph, all of them at 90 mph
+//   buzz   0 to 1, the camera's road buzz: none up to 45 mph, all of it
+//          at 110 mph (it began at 78 mph, above what a street allows)
 export const SPEED_SENSE = Object.freeze({
   fov: [[0, 0], [30, 5.5], [60, 14], [90, 19], [120, 22]],
-  pull: [[15, 0], [60, 1.9], [110, 3.2]],
-  drop: [[10, 0], [60, 0.55], [100, 0.75]],
-  lines: [[35, 0], [60, 0.5], [100, 1]],
+  pull: [[15, 0], [60, -0.4], [110, -0.7]],
+  pullTall: [[15, 0], [60, 1.9], [110, 3.2]],
+  drop: [[10, 0], [60, 0.75], [100, 0.95]],
+  lines: [[30, 0], [60, 0.6], [90, 1]],
+  buzz: [[45, 0], [110, 1]],
   ease: 0.35, // s, the pull and the drop follow the speed with this lag
 });
 function curve(pts, mph) {
@@ -31,8 +49,14 @@ function curve(pts, mph) {
 const abs = (x) => (x < 0 ? -x : x);
 export const speedFov = (ms) => curve(SPEED_SENSE.fov, abs(ms) * MPH);
 export const speedPull = (ms) => curve(SPEED_SENSE.pull, abs(ms) * MPH);
+export const speedPullTall = (ms) => curve(SPEED_SENSE.pullTall, abs(ms) * MPH);
 export const speedDrop = (ms) => curve(SPEED_SENSE.drop, abs(ms) * MPH);
 export const speedLines = (ms) => smooth(curve(SPEED_SENSE.lines, abs(ms) * MPH));
+export const speedBuzz = (ms) => curve(SPEED_SENSE.buzz, abs(ms) * MPH);
+// The gap a follow of `rate` (1/s, camfollow.js followRate) leaves behind a
+// car driving forward at ms: v / rate. Nothing in reverse (the lag closes
+// the view there).
+export const followLag = (ms, rate) => (ms > 0 && rate > 0 ? ms / rate : 0);
 
 // The chase views' heading lag by speed (owner 2026-12-25, "steering and
 // response especially at higher speeds needs work"): the share of the lag

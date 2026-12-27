@@ -14,7 +14,7 @@
 import { angleDiff, clamp } from '../core/rng.js';
 import { footEye, lookStep, bobPhase, bobHeight, toggleIndex } from '../core/fpview.js';
 import { followRate, followStep, zoomStep, zoomRoom, fanLimit, fanReach, leadLimit, swingStep, SWING, ZOOM, LEAD } from '../core/camfollow.js';
-import { SPEED_SENSE, speedFov, speedPull, speedDrop, camLagShare } from '../core/speedsense.js';
+import { SPEED_SENSE, speedFov, speedPull, speedPullTall, speedDrop, speedBuzz, followLag, camLagShare } from '../core/speedsense.js';
 import { attachInterior, carGeometry, measureCabin, eyePoint, hoodPoint, frontShell, COCKPIT_FOV_H } from './carinterior.js';
 
 // follow: position spring rate. turn: heading spring factor.
@@ -114,7 +114,7 @@ const FEEL = {
 };
 const MAX_SHAKE_ROT = 0.022; // radians at full trauma
 const MAX_SHAKE_POS = 0.06; // meters at full trauma
-const MAX_BUZZ = 0.0035; // radians at very high speed
+const MAX_BUZZ = 0.005; // radians at very high speed (it was 0.0035 and began at 78 mph: never seen in town)
 // Aim view (on foot, FIRE held or locked): over the right shoulder.
 // The view turns only with the drag (or a lock), never by itself.
 export const AIM = {
@@ -183,6 +183,8 @@ const BOOST_FOV = 9; // degrees of extra field of view at full boost
 // views follow core/speedsense.js instead (docs/FEEL.md: 14 degrees at 60
 // mph, it was 9; the camera also drops back and sinks, speedPull, speedDrop).
 export const SPEED_FOV = 0.22;
+// The look point's sink per meter of the camera's speed drop (place()).
+export const LOOK_SINK = 1.4;
 const RAD = Math.PI / 180;
 // A car's chase views keep their width from a 16:9 screen up (0.13.7, the
 // owner: "a single city block feels like it takes an hour"). baseFov is
@@ -203,6 +205,12 @@ export function chaseBaseFov(baseFov, aspect) {
 function lowBody(target) {
   const sp = target.vehicle && target.vehicle.spec;
   return sp && sp.height > 1.5 ? clamp((2 - sp.height) / 0.5, 0, 1) : 1;
+}
+// The share of the close chase view a body takes at speed (carPull): all of it up to 19 ft (5.8 m)
+// long, none from 23 ft (7 m), a box truck or a bus, whose tailgate would fill the view.
+function shortBody(target) {
+  const sp = target.vehicle && target.vehicle.spec;
+  return sp && sp.length > 5.8 ? clamp((7 - sp.length) / 1.2, 0, 1) : 1;
 }
 function prefersReducedMotion() {
   try {
@@ -427,7 +435,8 @@ export function createChaseCamera(camera) {
       if (low && ty > low - CANOPY_PAD) ty = Math.max(baseY + mode.lookHeight, low - CANOPY_PAD);
     }
     if (snap || !haveLast) {
-      if (snap) { px = tx; py = ty; pz = tz; }
+      // A snap at speed starts where the follow will settle: its lag behind the car (spPull took it off).
+      if (snap) { const lag = carChase() ? followLag(target.speed || 0, followRate(mode.follow)) * shortBody(target) : 0; px = tx + bx * lag; py = ty; pz = tz + bz * lag; }
       ltx = tx; lty = ty; ltz = tz;
       haveLast = true;
     }
@@ -486,6 +495,9 @@ export function createChaseCamera(camera) {
     const side = carChase() ? Math.tan(steerLook) * (curDist + ahead) : turnLook;
     let lx = target.x + ch * ahead - sh * side;
     let ly = baseY + (nosed ? noseRise + mode.lookHeight - mode.height : mode.lookHeight) + sp * ahead;
+    // The eye sank with speed (spDrop): the look point sinks with it and a little more, so the car keeps
+    // its place in the frame with road under its wheels instead of sliding to the bottom edge.
+    if (spDrop > 0) ly -= spDrop * LOOK_SINK;
     let lz = target.z + sh * ahead + ch * side;
     let cx = px, cy = py, cz = pz;
     const s = smooth01(aim.k);
@@ -543,8 +555,8 @@ export function createChaseCamera(camera) {
       camera.position.x += wobble(shakeT, 37, 59, 83) * MAX_SHAKE_POS * k;
       camera.position.y += wobble(shakeT, 29, 43, 79) * MAX_SHAKE_POS * k;
     }
-    // Faint buzz above ~35 m/s (126 km/h), full by ~65 m/s.
-    const b = feel.buzz * shakeScale * Math.max(0, Math.min(1, (spd - 35) / 30));
+    // Road buzz by speed (core/speedsense.js: from 45 mph, all of it at 110).
+    const b = feel.buzz * shakeScale * speedBuzz(spd);
     if (b > 0) {
       rx += wobble(shakeT, 61, 89, 113) * MAX_BUZZ * b;
       ry += wobble(shakeT, 57, 97, 127) * MAX_BUZZ * b * 0.6;
@@ -805,6 +817,10 @@ export function createChaseCamera(camera) {
     eye.phase = bobPhase(eye.phase, target.speed || 0, dt);
   }
   // A car's chase views (Chase, Far chase): not first person, not calm, not aiming.
+  // The chase distance a car's speed adds (m, core/speedsense.js). A car stays close: the curve is
+  // the distance as drawn, so the follow's own lag behind a moving car (v / rate) is taken off.
+  // A long body (`k` 0, shortBody) drops back as before, the lag on top.
+  const carPull = (target, spd, k) => k * (speedPull(spd) - followLag(target.speed || 0, followRate(mode.follow))) + (1 - k) * speedPullTall(spd);
   const carChase = () => modeKey === 'car' && !mode.fp && !mode.calm && mode.dist > 0.5 && aim.k <= 0;
 
   return {
@@ -909,8 +925,9 @@ export function createChaseCamera(camera) {
       // Weight: the view hangs back as the car pulls away and closes in as it
       // dives under the brakes (ACCEL_PULL m per m/s^2, capped; off with Reduce motion).
       const aPull = cc && leanOn ? clamp(accel * ACCEL_PULL.k, -ACCEL_PULL.max, ACCEL_PULL.max) : 0;
-      spPull += ((cc ? speedPull(spd) + aPull : 0) - spPull) * ksp;
-      spDrop += ((cc ? speedDrop(spd) * lowBody(target) : 0) - spDrop) * ksp;
+      const low = cc ? lowBody(target) : 0;
+      spPull += ((cc ? carPull(target, spd, shortBody(target)) + aPull : 0) - spPull) * ksp;
+      spDrop += ((cc ? speedDrop(spd) * low : 0) - spDrop) * ksp;
       place(target, dt, collision, false);
       updateFov(spd, dt, false, target.boost);
     },
@@ -955,8 +972,9 @@ export function createChaseCamera(camera) {
       }
       // The last world seen by update: a snap beside a tower pulls in too.
       const cc = carChase(), sp0 = Math.abs(target.speed || 0);
-      spPull = cc ? speedPull(sp0) : 0;
-      spDrop = cc ? speedDrop(sp0) * lowBody(target) : 0;
+      const low = cc ? lowBody(target) : 0;
+      spPull = cc ? carPull(target, sp0, shortBody(target)) : 0;
+      spDrop = cc ? speedDrop(sp0) * low : 0;
       place(target, 0, lastCol, true);
       updateFov(Math.abs(target.speed || 0), 0, true, target.boost);
     },
