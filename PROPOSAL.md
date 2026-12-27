@@ -1,9 +1,9 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/416
-Reason: Start car is the coral red Keyrunner (PR 402). D chose "Approve and publish" 2026-12-27 15:28 UTC on the card showing the before and after sheet, with the palm frond side effects disclosed.
+Review: https://github.com/dmo18/gtdrv/pull/422
+Reason: South Beach drawn from its real curb lines, ground, trees and street furniture (PR 422); cars keep their ground shadow past the near level
 By: dmo18
-From: v0.58.98 f66f375
+From: v0.58.100 99bb8f3
 
 Pictures (57):
 - low/cockpit.png
