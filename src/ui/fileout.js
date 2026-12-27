@@ -9,7 +9,10 @@
 // Android's share sheet. In a browser SHARE is the Web Share API and SAVE is
 // the browser's download (Chrome on Android: the Downloads folder).
 //
-// share() resolves to 'shared', 'closed' (the player closed the sheet),
+// share() resolves to 'opened' (the app's share sheet opened: Android does not
+// say whether anything was sent, so this is never called a share), 'shared'
+// (a browser share sheet reported it done), 'busy' (a share is already on its
+// way: no second sheet), 'closed' (the player closed the sheet),
 // 'needtap' (the browser wants a fresh tap: show the button ready) or
 // 'failed'; save() to 'gallery', 'downloads' or 'failed'. Neither throws.
 // No DOM at import; `win` is the window (tests pass a fake).
@@ -49,6 +52,7 @@ export function createFileOut(win = typeof window !== 'undefined' ? window : nul
   const doc = win && win.document ? win.document : null;
   // Files already copied into the app's cache, by File object: a second SHARE or a SAVE after SHARE copies nothing.
   const copied = new WeakMap();
+  let sharing = false; // a share is on its way
   let nativeOk = true; // an older app build without ClipFiles: use the browser routes from then on
   const native = () => (nativeOk ? nativeBridge(win) : null);
 
@@ -120,11 +124,22 @@ export function createFileOut(win = typeof window !== 'undefined' ? window : nul
     },
     async share(file, opts = {}) {
       if (!file) return 'failed';
+      // One share at a time: a second tap while the first is still copying or
+      // its sheet is opening must not open a second sheet.
+      if (sharing) return 'busy';
+      sharing = true;
+      try {
+        return await out.shareNow(file, opts);
+      } finally {
+        sharing = false;
+      }
+    },
+    async shareNow(file, opts = {}) {
       const cap = native();
       if (cap) {
         try {
           await withFile(cap, file, 'share', { name: file.name, mime: file.type, title: opts.title || SHARE_TITLE, text: opts.text || SHARE_TEXT });
-          return 'shared';
+          return 'opened';
         } catch (e) {
           if (!unimplemented(e)) return 'failed';
           nativeOk = false;
@@ -154,7 +169,7 @@ export function createFileOut(win = typeof window !== 'undefined' ? window : nul
             try {
               if (missing(e)) return 'failed'; // copied twice and still not there: the share sheet has no file either
               await withFile(cap, file, 'share', { name: file.name, mime: file.type, title: SHARE_TITLE, text: '' });
-              return 'shared';
+              return 'opened';
             } catch {
               return 'failed';
             }
