@@ -75,7 +75,23 @@ export async function graphicsRun(page, check, { fixedWork = false } = {}) {
       drives.push([s.stats.built - start, held + gaps + unrevealed - bad]);
     };
     const tier = g.cityMesh.userData.tier, startTiles = s.tiles.filter((t) => t.group).length;
-    if (!fixedWork) drive();
+    let settled = 0, settledTiles = startTiles;
+    if (!fixedWork) {
+      // A defined start on the real clock too: the tiles round the start
+      // point and round the point the streamer leads to (220 m ahead, as in
+      // the drive) are built first, as a car that drove up to this spot at
+      // speed would find them. Until then the drive began from the flush
+      // before this call plus whatever the live page streamed between the
+      // two calls: 9 tiles on a slow emulator, 11 to 13 on the others, and
+      // those 2 to 4 tiles ahead decided the result (every failure began
+      // with 9). The 960 m at 80 m/s are judged as before, on the device's
+      // own clock.
+      s.flush({ position: { x, y: 3, z } });
+      s.flush({ position: { x: x + sign * 220, y: 3, z } });
+      settled = 1;
+      settledTiles = s.tiles.filter((t) => t.group).length;
+      drive();
+    }
     else {
       // A defined start, so the count is the same on every machine and in
       // every run. Until 0.58.72 the drive began from whatever the page had
@@ -132,7 +148,7 @@ export async function graphicsRun(page, check, { fixedWork = false } = {}) {
       if (s.tiles[s.tileOf(destination.x, z)].group !== saved) retained = false;
     }
     return { familyMs, fallback, levels: [...levels], mismatched, missing, held, gaps, unrevealed, retained,
-      frames, built, speed: s.stats.speed, fixedWork, work: Math.round(work), drives, tier, startTiles };
+      frames, built, speed: s.stats.speed, fixedWork, work: Math.round(work), drives, tier, startTiles, settled, settledTiles };
   }, [fixedWork, WORK_STEP_MS, STANDING_FRAMES, START_REACH]);
   console.log('PLAY_LAB_GRAPHICS ' + JSON.stringify(result));
   check(result.retained, 'the title camera retains the distant saved street');
