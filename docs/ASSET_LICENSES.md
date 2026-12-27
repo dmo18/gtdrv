@@ -32,6 +32,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/data/ | 806 missing building outlines (t.fs) | Overture Maps buildings 2026-11-18.0 (OSM multipolygons, Microsoft ML Buildings) | Overture Maps Foundation; OpenStreetMap contributors; Microsoft | ODbL | 2026-12-10 |
 | src/world/homes*.gen.js | House wings, wall heights and roof forms | USGS 3DEP lidar survey FL_MiamiDade_D23 (LID2024, published 2025) | U.S. Geological Survey | Public domain | 2026-12-25 |
 | src/world/lidarshapes*.gen.js | Heights and height steps of the bigger buildings | USGS 3DEP lidar survey FL_MiamiDade_D23 (LID2024, published 2025) | U.S. Geological Survey | Public domain | 2026-12-25 |
+| src/world/facades.gen.js | Wall colors, storeys and window places (numbers read from photos; no picture is shipped) | NOAA NGS coastal oblique imagery, flights ec1901b to ec2601a | NOAA National Geodetic Survey | Public domain | 2026-12-27 |
+| src/world/facades.gen.js | Recorded style of 1,437 buildings | City of Miami Beach Historic Properties Database (style and storeys only) | City of Miami Beach | Public domain | 2026-12-27 |
 | src/world/data/ | Building use, year built, floor count (t.r) | Miami-Dade County Property Appraiser records, county GIS service MD_LandInformation | Miami-Dade County | Public domain | 2026-12-23 |
 | src/world/data/, src/world/sbsteps.gen.js | Pitched roofs (t.r) and height steps of 106 buildings | Miami-Dade County BuildingModel3D (ITD, lidar 2015) | Miami-Dade County | Public domain | 2026-12-23 |
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
@@ -110,3 +112,12 @@ Reference photos (not assets): the hand-matched Ocean Drive fronts were written 
 licensed photos on Wikimedia Commons, listed with author and license in `docs/REAL_BUILDINGS_PHOTOS.md`. No
 photo, or part of one, is in the repository or the game; the fronts are original geometry in the game's own
 style, with invented names. Review sheets that show a photo carry its credit.
+
+## Building walls (src/world/facades.gen.js)
+
+Numbers read from NOAA National Geodetic Survey coastal oblique imagery, a
+work of the US government without use restrictions (NOAA InPort record
+67562). The recorded style of a building is a fact from the City of Miami
+Beach's public Historic Properties Database, a Florida public record
+(Florida Statutes chapter 119); the service names no license terms. Only
+style and storeys are requested. No photo is committed or shipped.

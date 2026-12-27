@@ -29,6 +29,13 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 | Rollback | tags `v0.58.x` |
 | Held | none |
 
+## Real walls (thread "Match Miami Beach to real streets", 2026-12-27 01:25 UTC)
+- Branch `claude/project-thread-1avacw`. Owns `scripts/real-buildings/`, `src/world/facades*.js`, the wall layouts in
+  `src/render/nightlights.js` and `facadeWalls` in `src/render/buildings.js`.
+- D approved publishing on 2026-12-27 00:57 UTC. Needs a reviewed baseline proposal: buildings change color and windows.
+- After the merge: one manual run of `Real buildings` on the publishing branch, so its scan cache serves every pull request.
+- Next: more walls with real windows (232 qualify; trees and stepped fronts hide the rest).
+
 ## Steering at high speed (thread "Improve steering at high speed", 2026-12-25 16:20 UTC)
 - Branch `claude/project-thread-i63ce5`. D on 0.58.88: "Steering and response especially at higher speeds needs work."
 - Done: chase views shed half the heading lag from 45 to 85 mph (`camLagShare` in `src/core/speedsense.js`, one line
