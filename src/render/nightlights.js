@@ -86,7 +86,7 @@ const WINDOW_FRAG = `
 // The real window layouts (world/facades.js), painted on one sheet.
 function layoutTexture() {
   let h = 4;
-  while (h < atlasH) h *= 2;
+  while (h < atlasH()) h *= 2;
   const t = new THREE.DataTexture(paintLayouts(h), ATLAS_W, h, THREE.RGFormat);
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;

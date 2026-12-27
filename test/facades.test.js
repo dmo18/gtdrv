@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createMiamiCity } from '../src/world/miami.js';
 import { FACADE_CODES, SIDE_CODES } from '../src/world/facades.gen.js';
-import { facadeCount, facadeOf, layoutOf, LAYOUTS, ATLAS, ATLAS_W, atlasH, paintLayouts } from '../src/world/facades.js';
+import { facadeCount, facadeOf, layoutOf, layoutAt, layoutCount, ATLAS, ATLAS_W, atlasH, paintLayouts } from '../src/world/facades.js';
 
 const city = createMiamiCity(JSON.parse(readFileSync(new URL('../src/world/data/miami.json', import.meta.url), 'utf8')));
 const boxes = new Map();
@@ -19,18 +19,19 @@ test('every measured wall belongs to a building of the map', () => {
       const row = layoutOf(fp, m);
       if (row < 0) continue;
       sides++;
-      const l = LAYOUTS[row], z = m > 2;
+      const l = layoutAt(row), z = m > 2;
       const lo = Math.min(...bs.map((b) => (z ? b.z0 : b.x0))), hi = Math.max(...bs.map((b) => (z ? b.z1 : b.x1)));
       if (Math.min(hi, l.lo + l.w) - Math.max(lo, l.lo) < 0.5 * (hi - lo)) off++;
     }
   }
   assert.ok(known > 0.97 * facadeCount(), `${known} of ${facadeCount()} readings find their building`);
-  assert.ok(sides > 0.97 * LAYOUTS.length, `${sides} of ${LAYOUTS.length} window layouts find their building`);
+  assert.ok(sides > 0.97 * layoutCount(), `${sides} of ${layoutCount()} window layouts find their building`);
   assert.ok(off < 0.03 * sides, `${off} of ${sides} layouts lie along another wall`);
 });
 
 test('windows are windows: on their wall, of a believable size', () => {
-  for (const l of LAYOUTS) {
+  for (let r = 0; r < layoutCount(); r++) {
+    const l = layoutAt(r);
     assert.ok(l.w > 3 && l.w < 400 && l.s0 < l.s1 && l.s1 <= l.w + 0.01);
     for (let k = 0; k < l.wins.length; k += 4) {
       const [x, top, wide, high] = l.wins.slice(k, k + 4);
@@ -40,12 +41,13 @@ test('windows are windows: on their wall, of a believable size', () => {
 });
 
 test('the sheet holds every layout apart, within a phone texture', () => {
-  assert.ok(atlasH <= 4096, `${atlasH} rows`);
-  const d = paintLayouts(atlasH);
-  const taken = new Uint8Array(ATLAS_W * atlasH);
-  for (const l of LAYOUTS) {
+  assert.ok(atlasH() <= 4096, `${atlasH()} rows`);
+  const d = paintLayouts(atlasH());
+  const taken = new Uint8Array(ATLAS_W * atlasH());
+  for (let r = 0; r < layoutCount(); r++) {
+    const l = layoutAt(r);
     const w = Math.ceil(l.w * ATLAS), h = Math.ceil(l.h * ATLAS);
-    assert.ok(l.u + w <= ATLAS_W && l.v + h <= atlasH);
+    assert.ok(l.u + w <= ATLAS_W && l.v + h <= atlasH());
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const at = (l.v + y) * ATLAS_W + l.u + x; assert.equal(taken[at], 0); taken[at] = 1; }
     // Its first window is glass on the sheet, and the texel row above the roof line is wall.
     if (l.wins.length) {

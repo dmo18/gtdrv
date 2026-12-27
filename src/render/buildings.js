@@ -7,7 +7,7 @@ import { SIDEWALK } from '../world/citygen.js';
 import { SHOP_NAMES } from './textures.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
 import { floorsOf } from '../world/buildlook.js';
-import { facadeOf, layoutOf, LAYOUTS, ATLAS } from '../world/facades.js';
+import { facadeOf, layoutOf, layoutAt, ATLAS } from '../world/facades.js';
 import { softStrip } from './lotmesh.js';
 import { LOW_ONLY } from './meshbuilder.js';
 
@@ -84,7 +84,7 @@ function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1
     const uo = rng.int(0, 3) / 4 + 16 * (facadeKey(x1, z1, ++k) & 63);
     const row = lay ? layoutOf(lay.fp, s.m) : -1;
     if (row >= 0) {
-      const l = LAYOUTS[row], c = s.nx ? s.az : s.ax, d = s.nx ? s.tz : s.tx;
+      const l = layoutAt(row), c = s.nx ? s.az : s.ax, d = s.nx ? s.tz : s.tx;
       const a0 = Math.min(l.w, Math.max(0, c - l.lo)), a1 = Math.min(l.w, Math.max(0, c + d * s.L - l.lo));
       // (A box on the part of the side that no photo saw keeps the plain picture.)
       if (Math.min(l.s1, Math.max(a0, a1)) - Math.max(l.s0, Math.min(a0, a1)) > 0.5 * Math.abs(a1 - a0)) {

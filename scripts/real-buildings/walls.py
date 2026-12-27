@@ -45,11 +45,15 @@ def px(x, z):
 PPM = float(px(1, 0)[0] - px(0, 0)[0])  # pixels a meter (about 3.7)
 
 
+BUILT = {}  # footprint -> whether the game draws it
+
+
 def load_solids():
     out = defaultdict(list)
     for s in json.loads((CACHE / 'street' / 'solids.json').read_text()):
         p = np.array(s['p'], float).reshape(-1, 2)
         a = p[:, 0] @ np.roll(p[:, 1], -1) - p[:, 1] @ np.roll(p[:, 0], -1)
+        BUILT[s['fp']] = s.get('b', BUILT.get(s['fp'], 1))
         out[s['fp']].append((s['h'], p if a > 0 else p[::-1], s['r']))  # x east, z south: this turn puts outward at (dz, -dx)
     return out
 
@@ -593,6 +597,8 @@ def apply():
     base = min(S)
     out, last, n = '', base, defaultdict(int)
     for i in sorted(S):
+        if not BUILT[i]:
+            continue
         q = S[i][0][1]
         m = q.mean(0)
         st = fl = 0
@@ -625,6 +631,8 @@ def apply():
     lay_first = last = min(D)
     lay_out, k = '', 0
     for i in sorted(D):
+        if not BUILT[i]:
+            continue
         p = S[i][0][1]
         lo, hi = p.min(0), p.max(0)
         w = W.get(i)
@@ -800,7 +808,7 @@ def lay(m, width):
     out = {'seen': seen, 'rows': [], 'fit': 1, 'deep': round(deep, 2)}
     if deep < 0.13:
         return out  # a blank wall
-    R, lost, kept, aside = [], 0, 0, np.zeros_like(ok)
+    R, aside = [], np.zeros_like(ok)
     H0, last_ = np.nonzero(ok.any(1))[0][0], np.nonzero(ok.any(1))[0][-1]
     for r, c in blobs(v > max(0.06, 0.4 * deep)):
         # Each patch again at half its own depth: two windows that a shade joined come apart.
@@ -813,19 +821,18 @@ def lay(m, width):
             if h < 0.45 or w < 0.45 or len(y) * STEP * cell < 0.35:
                 continue
             # (A thin line at the end of the seen part is the building's own edge.)
-            # So is one along the roof line, or a lawn or a lower roof along the bottom: none of them counts against the rest.
+            # So is one along the roof line, or a lawn or a lower roof along the bottom:
+            # none of them counts against the rest (what else is no window does, in `fit`).
             edge = x0 <= cols[0] + 1 or x1 >= cols[-1]
             rim = edge or y0 <= H0 + 1 or y1 >= last_
             if len(y) < 0.5 * (y1 - y0) * (x1 - x0) or (h > 3 and w > 2.6) or h > 9 or (edge and h > 2.2) or (edge and w < 0.7) or (w > 8 and h < 0.6) or (y0 <= H0 + 1 and w > 0.4 * width):
-                lost += 0 if rim else len(y)
                 if rim:
                     aside[max(0, y0 - 1):y1 + 1, max(0, x0 - 1):x1 + 1] = True
                 continue
             if top < 0.15:
                 continue
-            kept += len(y)
             R.append([y0 * STEP, y1 * STEP, x0 * cell, x1 * cell])
-    if not R or lost > 1.5 * kept:
+    if not R:
         return None
     # Windows of one storey share a row, and rows share their columns: small reading errors even out.
     R.sort()
@@ -871,6 +878,20 @@ def lay(m, width):
     return out
 
 
+def lay_down(m, width):
+    """`lay`, and for a tall wall that is a muddle at its foot (a lower front, trees) the part above that: its storeys go on down."""
+    best = lay(m, width)
+    for cut in (0.8, 0.65, 0.5):
+        if best and best['fit'] >= 0.6 or len(m) * STEP * cut < 9:
+            break
+        q = m.copy()
+        q[int(len(m) * cut):] = np.nan
+        l = lay(q, width)
+        if l and l['rows'] and l['fit'] >= 0.6:
+            best = l
+    return best
+
+
 def sides(ids, jobs):
     L = json.loads((CACHE / 'street' / 'lean.json').read_text())
     S = load_solids()
@@ -896,7 +917,7 @@ def sides(ids, jobs):
                 m, c = flat[0], 0
             if m is None:
                 continue
-            l = lay(m, float(ext[1 if sd in (0, 2) else 0]))
+            l = lay_down(m, float(ext[1 if sd in (0, 2) else 0]))
             if l:
                 l['agree'], l['n'] = round(c, 2), len(maps)
                 out.setdefault(i, {})[sd] = l

@@ -33,7 +33,7 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/homes*.gen.js | House wings, wall heights and roof forms | USGS 3DEP lidar survey FL_MiamiDade_D23 (LID2024, published 2025) | U.S. Geological Survey | Public domain | 2026-12-25 |
 | src/world/lidarshapes*.gen.js | Heights and height steps of the bigger buildings | USGS 3DEP lidar survey FL_MiamiDade_D23 (LID2024, published 2025) | U.S. Geological Survey | Public domain | 2026-12-25 |
 | src/world/facades.gen.js | Wall colors, storeys and window places (numbers read from photos; no picture is shipped) | NOAA NGS coastal oblique imagery, flights ec1901b to ec2601a | NOAA National Geodetic Survey | Public domain | 2026-12-27 |
-| src/world/facades.gen.js | Recorded style of 1,473 buildings | City of Miami Beach Historic Properties Database (style and storeys only) | City of Miami Beach | Public domain | 2026-12-27 |
+| src/world/facades.gen.js | Recorded style of 1,437 buildings | City of Miami Beach Historic Properties Database (style and storeys only) | City of Miami Beach | Public domain | 2026-12-27 |
 | src/world/data/ | Building use, year built, floor count (t.r) | Miami-Dade County Property Appraiser records, county GIS service MD_LandInformation | Miami-Dade County | Public domain | 2026-12-23 |
 | src/world/data/, src/world/sbsteps.gen.js | Pitched roofs (t.r) and height steps of 106 buildings | Miami-Dade County BuildingModel3D (ITD, lidar 2015) | Miami-Dade County | Public domain | 2026-12-23 |
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
