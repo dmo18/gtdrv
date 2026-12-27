@@ -19,13 +19,13 @@ const memory = (init) => {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), raw: () => m.get(SAVE_KEY) };
 };
 
-test('wallet: a new wallet holds no spendable points and the starter cars (launch plan 2, Baywood Grand since v0.58, Keyrunner since 2026-12-27)', () => {
+test('wallet: a new wallet holds no spendable points and the starter cars (launch plan 2, Baywood Grand since v0.58)', () => {
   const w = defaultWallet();
   // Launch re-pin (deliberate, docs/SOUTH_BEACH_LAUNCH.md 2): no billion-point allowance.
   assert.equal(START_POINTS, 0);
   assert.equal(balance(w, 0), 0);
   assert.equal(balance(w, 2500), 2500);
-  assert.deepEqual(STARTER_CARS, ['car-keyrunner', 'car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup']);
+  assert.deepEqual(STARTER_CARS, ['car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup']);
   for (const k of STARTER_CARS) {
     assert.equal(owns(w, k), true, k);
     assert.equal(buy(w, 0, k), BUY_OWNED, k + ' costs nothing');
@@ -331,16 +331,4 @@ test('the testing profile is never refunded', async () => {
   const p = applyTestPrivileges(defaultProgress());
   assert.ok(p.wallet.owned.includes('car-baywood-grand'));
   assert.deepEqual(applyRefunds(p.wallet), []);
-});
-
-// Keyrunner refund (the free starter since 2026-12-27): once, for a save that owned it.
-test('refunds an owned Keyrunner once, at its list price, and it stays usable', async () => {
-  const { applyRefunds, sanitizeWallet: sw, balance: bal, owns: ow } = await import('../src/core/wallet.js');
-  const w = sw({ grant: 0, spent: 0, owned: ['car-keyrunner'], refunded: ['baywood-grand-0.58.3'] });
-  assert.deepEqual(applyRefunds(w), [{ label: 'Keyrunner', points: 28800 }]);
-  assert.equal(bal(w, 0), 28800);
-  assert.equal(ow(w, 'car-keyrunner'), true);
-  assert.deepEqual(applyRefunds(w), []);
-  assert.deepEqual(applyRefunds(sw(JSON.parse(JSON.stringify(w)))), []);
-  assert.deepEqual(applyRefunds(sw({ grant: 0, spent: 0, owned: [] })), []);
 });

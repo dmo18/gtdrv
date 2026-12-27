@@ -131,6 +131,7 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   (`src/world/sbsteps.gen.js`), `src/world/sbmatch.js` hand-matches Ocean Drive fronts, each row from
   Commons photos (`docs/REAL_BUILDINGS_PHOTOS.md`; rows from memory proved wrong) with a roof `deck` height;
   `compare.mjs` lays photo beside game. Photos are references only, never committed or shipped.
+- [decision] D 2026-12-25, all visual work: realism comes from scripts and tools such as Blender, not from tokens.
 - [decision] D 2026-12-25: buildings are made accurate by a free script, not by hand matching, with the entire map as
   the goal. Houses: `scripts/real-buildings/lidar_homes.py` fits the USGS laser scan (public domain, covers the whole
   map) into `src/world/homes.gen.js`; `world/homes.js` + `render/homemesh.js` draw them. Extend this method.
@@ -319,6 +320,10 @@ detail, start time and window glass, car shadows).
   not fit 60 on the phone. `adaptres.js` no-gain rule: steps down that buy nothing on a loaded main
   thread are undone and detail goes instead (High to Normal tier, then Low's draw ranges at full
   ratio). Normal costs nearly as much main thread as High; only Low's draw ranges save much.
+  Owner report 2026-12-26 (0.58.92) and card choice "Sharpness first, keep detail": warm, the
+  phone is GPU bound too (27 to 44 fps at 2.25 on any tier, 60 from 1.75 down). The verdict now
+  needs about half the pixels gone (`noGainPixels`), a frame's work counts as for one step, and
+  the hold on the ratio ends once all detail is shed.
   One flight probe only (`session.js` makes it): two made the report's parts list empty.
 - Paced frames are never judged (owner 2026-12-23, S24 Ultra "starts on low resolution"): the title
   draws 30 pictures a second on purpose, so `graphics.js` feeds the adaptive resolution nothing
@@ -337,6 +342,10 @@ detail, start time and window glass, car shadows).
   owner's "not enough" and "trigger happy" (guards in power-slide and
   thumb-driver tests). Do not retune it from words: read the steering lines
   of the feedback report (`src/core/steertrace.js`) first.
+- [fact] Touch wheel (2026-12-27): travel and rotation oppose in the lower
+  half of the drawn wheel. `createDragSteer` (`src/ui/wheel.js`) holds such a
+  stroke until its path shows a turn or a slide, then keeps the player's
+  style; never add the two blindly again (it steered the wrong way).
 - [open] Memory +11.6% vs +10% target (code warm-up is most of it, see 13).
 - [open] Frame pacing: V8 full collections and first-run program compiles
   (ENGINEERING_NOTES).

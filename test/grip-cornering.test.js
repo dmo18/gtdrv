@@ -3,8 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createVehicle, stepVehicle, setHandlingMode, setGripCornering, gripCorneringOn } from '../src/entities/vehicle.js';
-// The Baywood Grand sedan: the car these numbers were set on (the starter until 2026-12-27).
-const STARTER_SPEC = 'baywood-grand';
+import { STARTER_SPEC } from '../src/core/wallet.js';
 
 const MPH = 2.23694, DT = 1 / 60;
 // Full lock for 2 s from mph with the player's steering; speed after, degrees turned, peak roll.
@@ -36,7 +35,7 @@ test('grip cornering is off unless asked for', () => {
   assert.equal(gripCorneringOn(), false);
 });
 
-test('the Baywood Grand at 60 mph on full lock under full power: loses a little speed instead of gaining, turns as far, leans less', () => {
+test('the starter at 60 mph on full lock under full power: loses a little speed instead of gaining, turns as far, leans less', () => {
   const a = corner(STARTER_SPEC, 60, 1, false), b = corner(STARTER_SPEC, 60, 1, true);
   assert.ok(a.mph > 60, `today it gains speed (${a.mph.toFixed(1)} mph)`);
   assert.ok(b.mph > 50 && b.mph < 59, `grip: ${b.mph.toFixed(1)} mph after 2 s`);

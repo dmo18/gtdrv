@@ -119,7 +119,18 @@ export const DEFAULTS = {
   // If the frames stay over budget on a loaded main thread for noGainMore
   // seconds of that hold, the next step of detail goes too. The second
   // time either happens in a session, what is shed stays for the session.
+  // (0.58.92, the owner's report: a warm phone held 27 to 44 fps for four
+  // minutes at 2.25, on High, Normal and Low alike, and 60 only from 1.75
+  // down. A screen draws on its 60 Hz beat, so fewer pixels show no gain
+  // at all until a frame fits the beat: after 0.3 off the ratio the frame
+  // time was the same and the verdict fell on the pixels' side wrongly.
+  // Now a run must also have taken noGainPixels of the pixels off, about
+  // half: 2.25 to 1.65. And the frame's JavaScript is counted for one
+  // step: the second and third step of a late frame are what the late
+  // frame before it cost, not a main thread that cannot keep up; with them
+  // a 33 ms frame of 9 ms steps read as half JavaScript.)
   noGainDrop: 0.3,
+  noGainPixels: 0.55,
   noGainKeep: 0.92,
   noGainJs: 0.6,
   noGainHold: 120,
@@ -245,9 +256,11 @@ export function createAdaptiveRes(opts = {}) {
     // frame's own JavaScript time up to issuing its draw (the steps and
     // the systems' updates, never the draw calls, where a GPU-bound phone
     // waits). `draw` (optional, seconds): the JavaScript time of the draw
-    // calls themselves, used only for the no-gain rule (noGainJs).
+    // calls themselves, used only for the no-gain rule (noGainJs). `steps`
+    // (optional): the simulation steps in `work`; over one, the work is
+    // counted as for one step (see noGainPixels).
     // Returns the scale to use.
-    update(dt, work, draw) {
+    update(dt, work, draw, steps) {
       // Pauses, hidden tabs and loading stalls tell nothing about load.
       if (!(dt > 0) || dt > 0.25) return st.scale;
       // A crawl (crawlAt): everything goes at once.
@@ -270,6 +283,7 @@ export function createAdaptiveRes(opts = {}) {
           }
         }
       } else st.crawl = 0;
+      if (steps > 1 && work > 0) work /= steps;
       if (work >= 0) st.js += ((work + (draw > 0 ? draw : 0)) - st.js) * o.smooth;
       if (st.downHold > 0) st.downHold -= dt;
       // The GPU's hitch after a resize: not load (see hitchAt).
@@ -347,6 +361,14 @@ export function createAdaptiveRes(opts = {}) {
       if (st.sinceScale < o.minGap) return st.scale;
       if (!(st.avg > o.budget * o.downAt)) st.overHold = 0;
       if (st.avg > o.budget * o.downAt && st.scale > floor) {
+        // (All the detail gone and still short: the hold ends, the pixels
+        // are all that is left to give. Until 0.58.92 the ratio then stayed
+        // for the rest of the hold, two minutes or more of slow frames.)
+        if (st.downHold > 0 && st.shed >= o.shedMax) {
+          st.overHold += dt;
+          if (st.overHold >= o.noGainMore) { st.downHold = 0; st.overHold = 0; st.runFrom = 0; }
+          else return st.scale;
+        }
         if (st.downHold > 0) {
           // Held after a no-gain verdict and still short of the budget on
           // a loaded main thread: the next step of detail, the ratio stays.
@@ -371,7 +393,7 @@ export function createAdaptiveRes(opts = {}) {
         if (st.sinceDrop > o.noGainRun) st.runFrom = 0;
         // The steps down so far bought nothing and the main thread is
         // loaded: back to where the run began, a step of detail instead.
-        if (st.runFrom > 0 && st.scale <= st.runFrom - o.noGainDrop + 1e-9 && st.real >= st.runReal * o.noGainKeep && st.js >= o.budget * o.noGainJs && st.js >= st.real * o.cpuShare) {
+        if (st.runFrom > 0 && st.scale <= st.runFrom - o.noGainDrop + 1e-9 && st.scale * st.scale <= st.runFrom * st.runFrom * o.noGainPixels + 1e-9 && st.real >= st.runReal * o.noGainKeep && st.js >= o.budget * o.noGainJs && st.js >= st.real * o.cpuShare) {
           const back = st.runFrom;
           st.runFrom = 0;
           st.noGain++;

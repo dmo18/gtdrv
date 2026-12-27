@@ -64,11 +64,9 @@ test('the solid roof ends in straight lines: no up-facing glass crosses the cut'
   }
 });
 
-// The Baywood Grand (the starter when its glass roof was reported). The Keyrunner's roof is a dark
-// body panel, checked with every car by the roof cut test above.
-test('the Baywood Grand: its roof is paint, the windshield and side glass are not', async () => {
-  await loadAuthored('baywood-grand');
-  const m = authoredParts('baywood-grand');
+test('the starter car: its roof is paint, the windshield and side glass are not', async () => {
+  await loadAuthored(STARTER_SPEC);
+  const m = authoredParts(STARTER_SPEC);
   const bp = m.body.attributes.position, k = m.body.attributes.aCls;
   let top = -Infinity, topPaint = 0, topAll = 0;
   for (let i = 0; i < bp.count; i++) top = Math.max(top, bp.getY(i));

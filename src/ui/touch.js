@@ -272,6 +272,7 @@ export function createTouchControls(root, input, opts = {}) {
   const origin = { x: 0, y: 0 };
   // Wheel style: a relative drag (src/ui/wheel.js createDragSteer).
   const drag = createDragSteer();
+  input.wheelRead = drag; // the feedback report reads its stroke counts and the style it learned (core/steertrace.js)
   // Slider: relative to where the thumb landed (like the wheel, only horizontal travel).
   const slide = { x0: 0 };
   // Buttons style: a thumb on the zone (not on an arrow pad) steers by side.

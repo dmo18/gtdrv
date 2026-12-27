@@ -61,8 +61,9 @@ async function page(layer, offset, geometry) {
       if (j.error) throw new Error(j.error.message || 'service error');
       return j;
     } catch (e) {
-      if (attempt >= 4) throw e;
-      await sleep(2000 * attempt);
+      // (The county's server can be away for a few minutes: 3 minutes of waits in all.)
+      if (attempt >= 7) throw e;
+      await sleep(Math.min(60000, 4000 * 2 ** (attempt - 1)));
     }
   }
 }

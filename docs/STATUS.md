@@ -1,3 +1,14 @@
+## The touch wheel never starts the wrong way, and learns how the player uses it (2026-12-27; not released)
+
+Owner on 0.58.92 (phone, wheel): "And steering is still unusable". The report: 19 wheel swings a minute at 40 to 70 mph, 5 collisions in 20 s (and frame stalls, which belong to the smoothness work).
+Cause, measured on the tracker itself (`createDragSteer`, `src/ui/wheel.js`): on the drawn wheel sideways travel and rotation about the center agree in the upper half and oppose in the lower half. A clockwise turn begun at 4.30 or 6 o'clock steered left, up to half lock, for about 40 px, and then snapped to full right. A thumb's natural arc gave 0.29 to 0.71 of lock for the same travel, depending on where it began.
+What:
+- A stroke whose travel and rotation oppose on the rim, from a player whose style is not known yet, adds nothing until its path says which it is: a path that curls with its rotation is a turn of the wheel, a straight one is a slide (two agreeing reads; a slide after 44 px at the latest). At most 0.06 of lock the wrong way, it was 0.5.
+- What the held part is worth is then paid back as the thumb moves on (1.7 times the move for a slide, 4 for a turn), never as a jump.
+- The style is kept from stroke to stroke: a player who turns the wheel gets the rotation and a player who slides gets the travel, from the first pixel, wherever the thumb starts. A stroke that clearly contradicts the kept style switches it within the stroke. Two short unclear strokes fall back to the slide.
+- The feedback report adds one line: wheel strokes, how many began below the center, how many were read as a turn or a slide or held, style changes, and the style kept.
+Checks: `test/steer-ratio.test.js` (4 new tests: turns from seven clock positions at three radii both ways, slides, thumb arcs, a shaky thumb, style changes), full unit suite 2,912 pass, lint, smoke, `scripts/touch-test.mjs` (the same 22 failures as main, none in a wheel sweep except the left-handed one at 748x285 that fails on main too). Not played on a phone.
+
 ## Steering at high speed: the view answers sooner, and reports record the steering (2026-12-25; not released)
 
 Owner on 0.58.88 (phone, SUV, 60 to 98 mph): "Steering and response especially at higher speeds needs work."

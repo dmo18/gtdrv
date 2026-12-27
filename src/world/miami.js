@@ -27,6 +27,7 @@ import { lazyField } from './lazy.js';
 import { regionFor, inRegion, holdsAll, pointsIn, WHOLE_BOX, BOX, REGIONS, CITY_SEED } from './regions.js';
 import { limitMph, signalMainLen } from '../core/realfeel.js';
 import { REAL_STEPS } from './sbsteps.gen.js';
+import { LIDAR_SHAPES } from './lidarshapes.gen.js';
 import { deckOf, MATCH_STEPS } from './sbmatch.js';
 import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
 import { aerialRoof } from './aerial.gen.js';
@@ -3783,12 +3784,16 @@ export function createMiamiCity(data, opts = {}) {
       const ar = aerialRoof(id);
       if (ar >= 0 && !(tags && tags.rc !== undefined)) tags = { ...tags, rc: ar };
       // (A front matched to its photo stops at its roof deck, world/sbmatch.js.)
-      const h = deckOf(id) || footprintHeight(b);
+      const deck = deckOf(id);
+      // (The laser scan's height, and height steps, where the map's were wrong: world/lidarshapes.gen.js.)
+      const ls = !deck && !partsBy.has(id) ? LIDAR_SHAPES.get(id) : undefined;
+      // (Steps that boxes cannot draw leave the outline at the map's own height.)
+      const h = deck || (ls && ls.length === 1 ? ls[0] / 10 : footprintHeight(b));
       // The map's own building parts, else the real height steps of the
       // county's 3D model (world/sbsteps.gen.js): the outline at the base
       // height and a box a taller step, as parts.
       let parts = partsBy.get(id);
-      if (!parts) { const rs = REAL_STEPS.get(id) || MATCH_STEPS.get(id); if (rs) parts = stepParts(rs, b.p); }
+      if (ls) { if (ls.length > 1) parts = stepParts(ls, b.p); } else if (!parts) { const rs = REAL_STEPS.get(id) || MATCH_STEPS.get(id); if (rs) parts = stepParts(rs, b.p); }
       if (parts && partsShape(parts, h)) {
         // (Each part decoded once, for the cover and the cut.)
         const pps = parts.map(decodeP);
