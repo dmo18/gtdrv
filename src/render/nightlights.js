@@ -8,6 +8,7 @@
 // set the returned uniforms each frame (night level and game time).
 import * as THREE from 'three';
 import { CITY_U, CARS as CITY_CARS, cityExtra, cityFeature, cityHas, cityPatched } from './citypatch.js';
+import { ATLAS, ATLAS_W, atlasH, paintLayouts } from '../world/facades.js';
 import { lampIsLed } from '../core/nightlook.js';
 
 // Per style: x = how many windows are lit (scale), y = 1 for offices
@@ -82,7 +83,60 @@ const WINDOW_FRAG = `
 }
 #endif`;
 
+// The real window layouts (world/facades.js), painted on one sheet.
+function layoutTexture() {
+  let h = 4;
+  while (h < atlasH) h *= 2;
+  const t = new THREE.DataTexture(paintLayouts(h), ATLAS_W, h, THREE.RGFormat);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+// The wall picture of a facade: plain, or (u from 1024 up, buildings.js
+// facadeWalls) glass and wall of the same picture set where the real
+// building has them, edges smoothed, an even tone far away. rwSel: where
+// the other maps (roughness, normal, lit windows) are read.
+const LAYOUT_HEAD = `
+vec2 rwSel;
+#define vRoughnessMapUv rwSel
+#define vMetalnessMapUv rwSel
+#define vNormalMapUv rwSel
+#define vEmissiveMapUv rwSel
+`;
+const LAYOUT_MAP = `
+#ifdef USE_MAP
+	rwSel = vMapUv;
+	{
+		vec4 rwTex;
+		vec2 rwQ = vec2( vMapUv.x - 1024.0, vMapUv.y );
+		vec2 rwQx = dFdx( vMapUv ) * 8.0, rwQy = dFdy( vMapUv ) * 8.0;
+		if ( rwQ.x > -0.01 && rwQ.x < 1025.0 ) {
+			// Meters on the wall; the sheet has ATLAS texels in each.
+			vec2 rwM = rwQ * 8.0, rwT = rwM * ${ATLAS.toFixed(1)}, rwSz = vec2( textureSize( uRwLay, 0 ) );
+			vec2 rwTx = rwQx * ${ATLAS.toFixed(1)}, rwTy = rwQy * ${ATLAS.toFixed(1)};
+			float rwPx = max( length( vec2( rwTx.x, rwTy.x ) ), length( vec2( rwTx.y, rwTy.y ) ) );
+			vec2 rwC = textureGrad( uRwLay, rwT / rwSz, rwTx / rwSz, rwTy / rwSz ).rg;
+			vec2 rwIn = clamp( ( rwC - 0.5 ) / clamp( rwPx, 0.1, 1.0 ) + 0.5, 0.0, 1.0 );
+			float rwCov = mix( rwIn.x * rwIn.y, rwC.x * rwC.y, smoothstep( 0.7, 1.6, rwPx ) );
+			vec2 rwPane = rwM / vec2( 1.4, 1.5 );
+			vec2 rwGl = vec2( floor( rwPane.x ) + 0.2 + 0.6 * fract( rwPane.x ), 0.8 - 0.6 * fract( rwPane.y ) - floor( rwPane.y ) ) * 0.25;
+			vec2 rwWl = vec2( floor( rwM.x / 3.0 ) + 0.02 + 0.09 * fract( rwM.x / 3.0 ), - rwM.y / 3.0 ) * 0.25;
+			vec4 rwGlass = textureGrad( map, rwGl, rwQx * vec2( 0.107, 0.1 ), rwQy * vec2( 0.107, 0.1 ) );
+			vec4 rwWall = textureGrad( map, rwWl, rwQx * 0.03, rwQy * 0.03 );
+			// A light frame round each window.
+			float rwEdge = rwCov * ( 1.0 - rwCov ) * 4.0 * ( 1.0 - smoothstep( 0.1, 0.5, rwPx ) );
+			rwTex = mix( rwWall, rwGlass, rwCov ) * ( 1.0 + 0.25 * rwEdge );
+			rwSel = rwCov > 0.5 ? rwGl : rwWl;
+		} else rwTex = texture2D( map, vMapUv );
+		diffuseColor *= rwTex;
+	}
+#endif`;
+
 export function patchWindows(mats, atlas) {
+  const lay = { value: layoutTexture() };
   const shared = {
     uWinAtlas: { value: atlas },
     uWinNight: { value: 0 },
@@ -99,8 +153,11 @@ export function patchWindows(mats, atlas) {
       shader.uniforms.uWinNight = shared.uWinNight;
       shader.uniforms.uWinTime = shared.uWinTime;
       shader.uniforms.uWinStyle = style;
+      shader.uniforms.uRwLay = lay;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uWinAtlas;\nuniform float uWinNight;\nuniform float uWinTime;\nuniform vec3 uWinStyle;' + HASH)
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uWinAtlas;\nuniform float uWinNight;\nuniform float uWinTime;\nuniform vec3 uWinStyle;\nuniform highp sampler2D uRwLay;' + HASH)
+        .replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>' + LAYOUT_HEAD)
+        .replace('#include <map_fragment>', LAYOUT_MAP)
         .replace('#include <emissivemap_fragment>', WINDOW_FRAG);
     };
     if (cityHas(m, 'facade')) {

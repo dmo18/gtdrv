@@ -155,6 +155,48 @@ if (FRONTS) {
   server.close();
   process.exit(0);
 }
+// --walls 21021W,21483E: those sides of those buildings from outside and above, the way the tilted public photos see
+// them (walls.py compare lays them side by side).
+const WALLS = opt('--walls', '');
+if (WALLS) {
+  await page.addStyleTag({ content: 'body *:not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; }' });
+  for (const w of WALLS.split(',')) {
+    const ok = await page.evaluate(async ([fp, side, hour]) => {
+      const g = window.__rw, bs = g.city.buildings.filter((b) => b.fp === fp);
+      if (!bs.length) return false;
+      const x0 = Math.min(...bs.map((b) => b.x0)), x1 = Math.max(...bs.map((b) => b.x1)), z0 = Math.min(...bs.map((b) => b.z0)), z1 = Math.max(...bs.map((b) => b.z1)), h = Math.max(...bs.map((b) => b.h));
+      const [nx, nz] = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }[side];
+      const cx = nx > 0 ? x1 : nx < 0 ? x0 : (x0 + x1) / 2, cz = nz > 0 ? z1 : nz < 0 ? z0 : (z0 + z1) / 2;
+      if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; g.resize(); }
+      g.teleportPlayer(cx + nx * 14, cz + nz * 14);
+      if (g.snapCam) g.snapCam();
+      g.daynight.setWeather('clear', true);
+      g.daynight.setHour(hour);
+      await new Promise((r) => setTimeout(r, Number(window.__shotWait || 4000)));
+      g.daynight.setHour(hour);
+      g.loop.stop();
+      g.graphics.refreshEnvironment();
+      g.draw(1, 0);
+      const d = Math.max(nx ? z1 - z0 : x1 - x0, h * 1.6) * 1.25 + 8;
+      const fov = g.camera.fov;
+      g.camera.fov = 40;
+      g.camera.updateProjectionMatrix();
+      g.camera.position.set(cx + nx * d * 0.8, h * 0.5 + d * 0.6, cz + nz * d * 0.8);
+      g.camera.lookAt(cx, h * 0.5, cz);
+      g.camera.updateMatrixWorld();
+      g.renderFrame(0);
+      g.camera.fov = fov;
+      g.camera.updateProjectionMatrix();
+      return true;
+    }, [parseInt(w, 10), w.slice(-1), w.endsWith('E') ? 9.5 : 15.5]);
+    if (ok) await page.screenshot({ path: `${OUT}/wall-${w}.png`, timeout: 180000 });
+    await page.evaluate(() => window.__rw.loop.start());
+    console.log('wall', w, ok);
+  }
+  await browser.close();
+  server.close();
+  process.exit(0);
+}
 for (const [k, [name, [x, z, heading, lift, look]]] of Object.entries(SPOTS).entries()) {
   if (k % PARTS !== PART - 1) continue;
   if (want.length && !want.includes(name)) continue;

@@ -7,7 +7,7 @@ import { SIDEWALK } from '../world/citygen.js';
 import { SHOP_NAMES } from './textures.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
 import { floorsOf } from '../world/buildlook.js';
-import { facadeOf } from '../world/facades.js';
+import { facadeOf, layoutOf, LAYOUTS, ATLAS } from '../world/facades.js';
 import { softStrip } from './lotmesh.js';
 import { LOW_ONLY } from './meshbuilder.js';
 
@@ -71,13 +71,31 @@ function facadeKey(x, z, k) {
   h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
   return ((h ^ (h >>> 15)) >>> 0);
 }
-function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1, s1 = 1) {
+// lay: the building whose real window layouts (world/facades.js) go on the
+// sides that have one, in the stucco builder layB: the texture coordinates then
+// say which layout, how far along it and how far under the roof (u from
+// 1024 up), and the window shader (nightlights.js) sets the windows.
+function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1, s1 = 1, lay = null, layB = fb) {
   const floors = Math.max(1, Math.round((y1 - y0) / floorH));
   const vo = rng.int(0, 3) / 4 + 64 * (facadeKey(x0, z0, Math.round(y0)) & 15);
   let k = 0;
   for (const s of sidesOf(x0, z0, x1, z1)) {
     const n = Math.max(1, Math.round(s.L / bay));
     const uo = rng.int(0, 3) / 4 + 16 * (facadeKey(x1, z1, ++k) & 63);
+    const row = lay ? layoutOf(lay.fp, s.m) : -1;
+    if (row >= 0) {
+      const l = LAYOUTS[row], c = s.nx ? s.az : s.ax, d = s.nx ? s.tz : s.tx;
+      const a0 = Math.min(l.w, Math.max(0, c - l.lo)), a1 = Math.min(l.w, Math.max(0, c + d * s.L - l.lo));
+      // (A box on the part of the side that no photo saw keeps the plain picture.)
+      if (Math.min(l.s1, Math.max(a0, a1)) - Math.max(l.s0, Math.min(a0, a1)) > 0.5 * Math.abs(a1 - a0)) {
+        const u = 1024 + l.u / 8 / ATLAS, v = l.v / 8 / ATLAS, t0 = Math.max(0, lay.h - y1), t1 = Math.min(l.h + 0.5, lay.h - y0);
+        if (t1 > t0 + 0.1) span(layB, s, 0, s.L, lay.h - t1, y1, 0, color, u + a0 / 8, v + t1 / 8, u + a1 / 8, v + t0 / 8, s0, s1);
+        const foot = Math.min(y1, lay.h - Math.max(t1, t0));
+        // Under the lowest window: plain wall (the sheet's edge row, stretched).
+        if (foot > y0 + 0.05) span(layB, s, 0, s.L, y0, foot, 0, color, u + a0 / 8, v + (l.h + 0.5) / 8, u + a1 / 8, v + (l.h + 0.5) / 8, s0, s1);
+        continue;
+      }
+    }
     span(fb, s, 0, s.L, y0, y1, 0, color, uo, vo, uo + n / 4, vo + floors / 4, s0, s1);
   }
   return floors;
@@ -357,7 +375,7 @@ function tower(C, b) {
   let floors = 1;
   tiers.forEach((t, k) => {
     const ax0 = x0 + t.i, az0 = z0 + t.i, ax1 = x1 - t.i, az1 = z1 - t.i;
-    floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.8, 1);
+    floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.8, 1, (style === 'stucco' || style === 'havana' || style === 'office') && !fronted ? b : null, C.stucco.at(cx, cz));
     if (L && !fronted) relief(C, b, L, style, ax0, az0, ax1, az1, t.y0, t.y1, floors, bay, trim, tint, k === 0);
     if (k < tiers.length - 1) {
       const nx = tiers[k + 1].i - t.i;
@@ -429,6 +447,8 @@ export function realFloorH(b, def) {
   const f = (b.h - (b.foot > 0 ? b.foot : 0)) / lv;
   return f >= 2.7 && f <= 4.8 ? f : def;
 }
+/** Whether a side of the building shows its real window layout (no ledges are drawn across it). */
+const hasLayout = (b) => layoutOf(b.fp, 8) >= 0 || layoutOf(b.fp, 4) >= 0 || layoutOf(b.fp, 2) >= 0 || layoutOf(b.fp, 1) >= 0;
 /** The real distance from window to window, or 0 (world/facades.js). */
 const realBay = (b) => { const f = facadeOf(b.fp); return f ? f.bay : 0; };
 const TOWER_RUNS = new Float32Array(8);
@@ -877,7 +897,7 @@ function relief(C, b, L, style, x0, z0, x1, z1, y0, y1, floors, bay, trim, tint,
   }
   // Stucco, Havana and brick: corner pilasters and a string course per floor.
   for (const s of sides) fin(P, s, -0.06, 0.55, 0.16, first ? 0.55 : y0, y1, trim);
-  if (L.balconies) return;
+  if (L.balconies || hasLayout(b)) return;
   const top = Math.min(floors, 14);
   for (let f = 1; f < top; f++) {
     const y = y0 + f * fh;
@@ -1188,6 +1208,8 @@ function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
   const acc = L.accent || mixHex(shade(tint, 0.72), 0x2a8a8a, 0.35), acc2 = L.accent2 || acc;
   const r0Of = (s) => runs[2 * all.indexOf(s)], r1Of = (s) => runs[2 * all.indexOf(s) + 1];
   const open = (mask >> 8) & 15;
+  // A side whose real windows are known (facadeWalls) gets nothing that hides or contradicts them.
+  const known = (s) => layoutOf(b.fp, s.m) >= 0;
   let sides = all.filter((s) => (mask & s.m) && r1Of(s) - r0Of(s) >= 7);
   // The main side (on the widest street) first, then the longest run.
   const main = (mask >> 4) & 15;
@@ -1212,7 +1234,7 @@ function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
         if (corners.some((c) => Math.abs(c.x - ex) < 0.01 && Math.abs(c.z - ez) < 0.01)) continue;
         // The neighbor side at this end: its `a` axis runs along our normal.
         const nb = all.find((q) => q !== s && q.tx === (end ? -s.nx : s.nx) && q.tz === (end ? -s.nz : s.nz));
-        if (!nb || nb.L < 7 || s.L < 9 || !(open & nb.m)) continue;
+        if (!nb || nb.L < 7 || s.L < 9 || !(open & nb.m) || known(s) || known(nb)) continue;
         if (end ? r0Of(nb) > 0.01 : r1Of(nb) < nb.L - 0.01) continue;
         if (rng.chance((mask & nb.m) ? 0.5 : 0.12)) {
           const stA = s.L / Math.max(1, Math.round(s.L / 3.6)), stB = nb.L / Math.max(1, Math.round(nb.L / 3.6));
@@ -1234,7 +1256,7 @@ function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
   // and speed lines only.
   let n2 = 0;
   for (const s of all) {
-    if (n2 >= 2 || (mask & s.m) || !(open & s.m)) continue;
+    if (n2 >= 2 || (mask & s.m) || !(open & s.m) || known(s)) continue;
     const q0 = Math.max(r0Of(s), sideCut(s, 0)), q1 = Math.min(r1Of(s), s.L - sideCut(s, 1));
     if (q1 - q0 < 9) continue;
     n2++;
@@ -1250,7 +1272,7 @@ function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
     // ---- The central feature (main side): an odd bay count has a middle
     // window column (a projecting tower bay over it), an even one a pier
     // between two windows (a slim pier with a name fin standing out). ----
-    const kind = si > 0 || nb < 2 ? 'none' : nb % 2 && nb >= 3 ? 'tower' : nb % 2 ? 'none' : 'fin';
+    const real = known(s), kind = si > 0 || nb < 2 || real ? 'none' : nb % 2 && nb >= 3 ? 'tower' : nb % 2 ? 'none' : 'fin';
     let f0 = mid, f1 = mid;
     if (kind === 'tower') {
       const twr = rng.range(2.2, 3.8);
@@ -1310,7 +1332,7 @@ function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
     // The parapet's ends, seen past a corner (none against a corner bay).
     if (c0 <= r0Of(s) + 0.01) P1.wall(px(s, c0, 0.12), pz(s, c0, 0.12), px(s, c0, -0.3), pz(s, c0, -0.3), h, top, shade(body, 0.86));
     if (c1 >= r1Of(s) - 0.01) P1.wall(px(s, c1, -0.3), pz(s, c1, -0.3), px(s, c1, 0.12), pz(s, c1, 0.12), h, top, shade(body, 0.86));
-    if (si === 0 && kind !== 'tower' && (ziggurat || kind === 'none') && c1 - c0 >= 10) {
+    if (si === 0 && !real && kind !== 'tower' && (ziggurat || kind === 'none') && c1 - c0 >= 10) {
       const zw = Math.min((c1 - c0) * 0.6, 12);
       for (let k = 0; k < 2; k++) {
         const hw = zw * (0.5 - k * 0.16), y = top + k * 0.55;
@@ -1330,7 +1352,7 @@ function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
     }
     // ---- Eyebrows over the windows: one each, or a band per floor. ----
     const each = eachBrows && nb <= 5;
-    const lastF = Math.min(floors, 8);
+    const lastF = real ? 0 : Math.min(floors, 8);
     for (let f = 0; f < lastF; f++) {
       const y = gf + f * fh + fh * 0.8 + 0.07;
       if (each) {
