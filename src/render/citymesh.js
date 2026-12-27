@@ -10,7 +10,8 @@ import { addBuilding, shade } from './buildings.js';
 import { CAST, CAST_MATS, CAST_GLSL_VERT } from './castshade.js';
 import { addProps } from './props.js';
 import { fillCollision } from '../world/collision.js';
-import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND, LAWN_GROUND_T } from './lotmesh.js';
+import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND, LAWN_GROUND_T, LOT_Y } from './lotmesh.js';
+import { makeCoverMaterial } from './covermat.js';
 import { CURB_H, MEDIAN_PLANT, divideOf } from '../world/roadprofile.js';
 import { CW_UV } from './citypatch.js';
 import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
@@ -223,6 +224,9 @@ export function makeMaterials(T) {
   M.landRimMat = std({ map: T.grass.map, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   M.groundMat = std({ map: T.sidewalk.map, normalMap: N.normal, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
   M.sandMat = std({ map: T.sand.map, normalMap: T.sand.normalMap || N.normal, normalScale: ns(0.5), roughness: 0.95, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
+
+  // The ground of a city with its real cover (world/cover.js).
+  M.coverMat = makeCoverMaterial(T, std({ map: T.sidewalk.map, normalMap: N.normal, roughness: 0.95 }));
 
   // Wet roads: in the rain the asphalt goes dark and glossy, with
   // standing water where the puddle mask says so.
@@ -838,7 +842,11 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
   // lot ground is left to lotmesh.js (no land drawn under it); far, the
   // land takes the color of the lot under each coarse cell.
   const LG = city.lots && city.lotGrid ? city.lotGrid.ground || city.lotGrid.type : null;
+  // (city.cover: near, the ground of the whole land is one surface that shows
+  // what world/cover.js has there, render/covermat.js.)
+  const cover = city.cover && s === 1 && B.cover ? B.cover : null, COVER_Y = LOT_Y;
   const lotOwns = (i, j) => {
+    if (cover) return false;
     const k = j * w + i;
     return DRAWN_T[LG[k]] && DRAWN_T[LG[k + 1]] && DRAWN_T[LG[k + w]] && DRAWN_T[LG[k + w + 1]];
   };
@@ -870,7 +878,7 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
     const flush = (iEnd) => {
       if (run < 0) return;
       const xa = cx(run), xb = cx(iEnd);
-      const bld = runSand && sandB ? sandB : runPark ? B.land : B.ground;
+      const bld = cover || (runSand && sandB ? sandB : runPark ? B.land : B.ground);
       if (merge) {
         const key = run * 65536 + iEnd;
         const R = open.get(key);
@@ -880,7 +888,7 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
           open.delete(key);
           next.set(key, R);
         } else next.set(key, { xa, xb, za, zb, bld, col: runCol, rows: 1 });
-      } else bld.at((xa + xb) / 2, za).flat(xa, za, xb, zb, y, runCol);
+      } else bld.at((xa + xb) / 2, za).flat(xa, za, xb, zb, cover ? COVER_Y : y, cover ? 0xffffff : runCol);
       run = -1;
     };
     for (let i = i0; i < i1; i++) {
@@ -892,6 +900,11 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
         const lt = LG && s > 1 ? LG[j * s * w + i * s] : 0;
         // (0.46.2) A far lawn lot is land (the grass picture and its
         // patches), not paving tinted green.
+        if (cover) {
+          if (run >= 0 && i - run >= 24) flush(i);
+          if (run < 0) run = i;
+          continue;
+        }
         const pk = parkAt(xa, za) || LAWN_GROUND_T[lt] === 1, sd = beachAt(i, j);
         const col = sd ? SAND_COL : LAWN_GROUND_T[lt] ? LOT_GROUND.grass.col : lt ? FAR_LOT_COL[lt] || (pk ? PARK : PAVE) : pk ? PARK : PAVE;
         if (run >= 0 && (pk !== runPark || sd !== runSand || col !== runCol || i - run >= 24)) flush(i);
@@ -906,8 +919,8 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
       P[2][0] = xb; P[2][1] = zb; P[2][2] = c;
       P[3][0] = xa; P[3][1] = zb; P[3][2] = d;
       const beach = beachAt(i, j);
-      const bld = beach && sandB ? sandB : parkAt(xa, za) ? B.land : B.ground;
-      const col = beach ? SAND_COL : bld === B.land ? PARK : PAVE;
+      const bld = beach && sandB ? sandB : cover || (parkAt(xa, za) ? B.land : B.ground);
+      const col = beach ? SAND_COL : cover ? 0xffffff : bld === B.land ? PARK : PAVE;
       const saddle = sum === 2 && a === c;
       const pieces = [];
       if (saddle) {
@@ -927,7 +940,7 @@ export function realLand(city, B, i0, i1, j0, j1, s = 1, y = LAND_Y, walls = tru
         pieces.push(poly);
       }
       const mid = bld.at((xa + xb) / 2, za);
-      for (const poly of pieces) flatPoly(mid, poly, y, col);
+      for (const poly of pieces) flatPoly(mid, poly, bld === cover ? COVER_Y : y, col);
       if (!walls) continue;
       // Seawall along the shore line through this cell, facing the water.
       const mids = [];

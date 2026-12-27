@@ -15,6 +15,7 @@ import { promOffset, promSlope } from './beachlife.js';
 import { SERVICE_SPOTS } from '../entities/servicevehicles.js';
 import { onJunction, junctionsInBox, pairGap } from './junctions.js';
 import { groundOf } from './ground.js';
+import { COVER, coverMost, coverLotType, coverFits } from './cover.js';
 import { PROP_SOLIDS } from './propsolid.js';
 import { discOnRoad, rowOnRoad, ROAD_REACH } from './streetscape.js';
 
@@ -603,9 +604,11 @@ function lotObjects(city, tmp, remap, lots, G, cell, from = 0, late = null) {
     // as in Overtown), not a made-up parking lot.
     // A lot that holds a service home's bays (city.pavedSpots) stays paved.
     else if (city.parkingShare && type === 'carpark' && P.cls !== 9 && !b && !holdsSpot(city.pavedSpots, lx0, lz0, lx1, lz1)) type = 'grass';
+    // What really covers it (city.cover, the aerial photo's ground).
+    if (city.cover && type !== 'carpark' && !holdsSpot(city.pavedSpots, lx0, lz0, lx1, lz1)) type = coverLotType(type, lx0, lz0, lx1, lz1, !!b);
     // A seeded 2 % of the large grass lots are building sites.
     // (Not on South Beach: no fenced building site among the hotels.)
-    if (type === 'grass' && area >= 1500 && !(city.beachStrip && inStripBox(cx, cz)) && lotSeed(seed, cx, cz, 'grass') % 50 === 0) type = 'site';
+    if (type === 'grass' && area >= 1500 && !city.cover && !(city.beachStrip && inStripBox(cx, cz)) && lotSeed(seed, cx, cz, 'grass') % 50 === 0) type = 'site';
     // The lot's road: the nearest edge that touches it.
     let edge = -1, front = 3, ed = Infinity;
     city.edgesNear(cx, cz, Math.hypot(lx1 - lx0, lz1 - lz0) / 2 + 10, EN);
@@ -925,7 +928,27 @@ function spreadSand(city, g, land, W, H, rings) {
     for (let k = 0; k < add.length; k++) g[add[k]] = T_BEACH;
   }
 }
+// The drawn ground by what really covers it (world/cover.js).
+const T_OF_COVER = [];
+T_OF_COVER[COVER.paved] = T_PLAZA;
+T_OF_COVER[COVER.asphalt] = T_OF_COVER[COVER.court] = LOT_TYPES.indexOf('carpark') + 1;
+T_OF_COVER[COVER.lawn] = T_OF_COVER[COVER.planting] = T_GRASS;
+T_OF_COVER[COVER.sand] = T_BEACH;
+T_OF_COVER[COVER.pavers] = T_OF_COVER[COVER.clay] = T_COURT;
+function coverGround(city, ground, land, W, H) {
+  const G = city.landGrid, s = G.cell;
+  for (let j = 0; j < H; j++) {
+    for (let i = 0; i < W; i++) {
+      const c = j * W + i;
+      if (!land[c] || ground[c] === T_AIRFIELD) continue;
+      const k = coverMost(G.x0 + i * s, G.z0 + j * s, G.x0 + (i + 1) * s, G.z0 + (j + 1) * s);
+      if (k >= 0) ground[c] = T_OF_COVER[k];
+    }
+  }
+  return ground;
+}
 function spreadGround(city, typeGrid, land, W, H, lid = null, lots = null) {
+  if (city.cover) return coverGround(city, typeGrid.slice(), land, W, H);
   const ground = typeGrid.slice();
   const N = W * H;
   for (let c = 0; c < N; c++) if (ground[c] === T_VERGE) ground[c] = 0;
@@ -1337,7 +1360,7 @@ function gridSkew(city, x, z) {
 // (see put), and no road verdicts kept.
 export const BAYS_ONLY_FAST = 2;
 export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = undefined) {
-  const noRoad = baysOnly === BAYS_ONLY_FAST;
+  const noRoad = baysOnly === BAYS_ONLY_FAST, cover = !!city.cover;
   out.length = 0;
   const G = city.lotGrid;
   if (!G || !lot || lot.type === 'verge' || lot.type === 'airfield') return out;
@@ -1525,6 +1548,7 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
     if (out.length + roadSkip >= cap || (isSolid && solid >= MAX_SOLID)) return false;
     // Rounded to the centimeter first, so the stored point is the tested one.
     const x = Math.round(x0f * 100) / 100, z = Math.round(z0f * 100) / 100;
+    if (cover && !coverFits(kind, x, z, heading, l)) return false;
     if (!inLot(x, z) || inGarage(x, z, Math.max(l, w) / 2 + r) || !offBuildings(x, z, heading, l, w, r)) return false;
     // Never on a junction's asphalt (a wide junction can reach over the
     // lot raster: a tree would stand in the road).

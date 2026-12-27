@@ -5448,6 +5448,7 @@ export function createMiamiCity(data, opts = {}) {
   const laterLots = [], heldSpots = new Map(), spotDrops = [];
   let lotSpotsOf = null;
   (function lotsAndBays() {
+    if (region && region.cover && !opts.guessedStreets) city.cover = true;
     lotIn.timings = timings;
     // South Beach: the beach strip east of Ocean Drive is laid out by rule.
     if (sbStrip) {

@@ -669,7 +669,7 @@ export function patchCityMaterials(M) {
   if (M.asphaltMat) cityFeature(M.asphaltMat, 'wet');
   for (const k of ['grassMat', 'landMat', 'landRimMat']) if (M[k]) cityFeature(M[k], 'grass');
   // Ground detail (GROUND_COLOR): which picture each ground shows.
-  const kinds = { asphaltMat: GROUND.asphalt, sidewalkMat: GROUND.paving, groundMat: GROUND.paving, sandMat: GROUND.sand, lotSandMat: GROUND.sand, paintMat: GROUND.paint, grassMat: GROUND.grass, landMat: GROUND.grass, landRimMat: GROUND.grass };
+  const kinds = { asphaltMat: GROUND.asphalt, sidewalkMat: GROUND.paving, groundMat: GROUND.paving, coverMat: GROUND.paving, sandMat: GROUND.sand, lotSandMat: GROUND.sand, paintMat: GROUND.paint, grassMat: GROUND.grass, landMat: GROUND.grass, landRimMat: GROUND.grass };
   for (const k in kinds) if (M[k]) cityFeature(M[k], 'ground', kinds[k]);
   for (const k of ['glass', 'brick', 'office', 'stucco', 'havana', 'siding', 'corrugated', 'roofing', 'shopfront']) if (M[k]) cityFeature(M[k], 'facade');
   // The facade glass is curtain-wall glass (GLASS_LIGHT): ground kind -1.
@@ -677,7 +677,7 @@ export function patchCityMaterials(M) {
   // their roughness map marks the panes, the walls stay matte.
   for (const k of ['glass', 'brick', 'stucco', 'havana']) if (M[k]) cityFeature(M[k], 'ground', -1);
   // Normal-mapped ground: the asphalt's maps.
-  for (const k of ['sidewalkMat', 'woodMat', 'groundMat', 'sandMat', 'lotSandMat']) {
+  for (const k of ['sidewalkMat', 'woodMat', 'groundMat', 'coverMat', 'sandMat', 'lotSandMat']) {
     const m = M[k];
     if (m && m.normalMap && !m.roughnessMap && M.asphaltMat && M.asphaltMat.roughnessMap) m.roughnessMap = whiteMap();
   }

@@ -659,7 +659,7 @@ const TILE_KEYS = [
   ['paint', true, 2], ['decal', true, 1], ['ao', false, 1], ['aoCast', false, 1], ['plain', false, 1], ['detail', true, 1], ['glow', false, 1],
   ['glass', true, 1], ['brick', true, 1], ['office', true, 1], ['stucco', true, 1], ['siding', true, 1], ['corrugated', true, 1],
   ['roofing', true, 1], ['shopfront', true, 1], ['props', false, 1], ['propsDetail', true, 1], ['havana', true, 1], ['treeDetail', true, 1],
-  ['sand', true, 6], ['lotSolid', false, 1], ['trim', false, 1],
+  ['sand', true, 6], ['cover', true, 4.8], ['lotSolid', false, 1], ['trim', false, 1],
 ];
 // key: material, draw options, hidden at the middle level
 function tileMeshPlan(M) {
@@ -682,6 +682,8 @@ function tileMeshPlan(M) {
     ['treeDetail', M.detailMat, { ...solid, name: 'trees-detail' }],
     // Lot ground in sand and dirt (beaches, building sites).
     ['sand', M.lotSandMat, ground],
+    // The land of a city with its real cover (world/cover.js): every kind of ground in one surface.
+    ['cover', M.coverMat, ground],
     // Lot hedges, walls, parked cars, stacks: drawn at the middle level, no cast shadow (contact shadows under
     // them instead): the shadow map pass is the dearest part of a dense
     // street.

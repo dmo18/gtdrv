@@ -206,6 +206,8 @@ export const REGIONS = [
     // medians: the median those halves are moved apart to make (m);
     // capClass: the class whose lane caps a street gets (17th Street is
     //   tagged 2 + 2; a tertiary is capped at 1 + 1).
+    // cover: the ground as the public aerial photo shows it (world/cover.js).
+    cover: true,
     streets: {
       // realWidths: curb to curb as the county's road edges have it (world/realstreets.js), over what the lines below would give.
       realWidths: true,
