@@ -79,7 +79,11 @@ included) for the models of the cars on the map before the first picture and fre
 `test/fleet-streaming.test.js`; headless 915x412: 7 of 7 map cars on their model in the first picture, time to a
 running game unchanged (9.9 to 10.3 s against 10.3 to 10.5 s; 4x CPU 19.7 s against 19.7 to 21.3 s). Level shapes
 agree (`scripts/lod-audit/consistency.mjs`: full to mid 1.3 to 1.9 % outline; its "near" column leaves the glass out
-and reads 11 % wrongly). Open: parked cars made after the first picture can still start on a stand-in until their
+and reads 11 % wrongly). Neon halos: `src/systems/daynight.js` `fillHalos` sent the whole glow array once, and the car bulbs' own
+range (`markAttr`) replaced that send when it came first; with the buffer already on the GPU (a warm-up picture
+before the first frame, which the longer start wait makes the rule) no sign glowed (visual regression: street-night
+and street-sunset, Normal and High). The car range now carries the halos until that send has gone out.
+Open: parked cars made after the first picture can still start on a stand-in until their
 model is in; not measured on a phone.
 
 ## Release record

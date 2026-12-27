@@ -1788,6 +1788,13 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       attr.clearUpdateRanges();
       attr.needsUpdate = true;
     }
+    // The car bulbs send only their own range each frame (markAttr), which
+    // took the place of this whole-array send when it came first: with the
+    // buffer already on the GPU (a warm-up picture drawn before the first
+    // frame) the halos then never arrived and no sign glowed. Until this
+    // send has gone out, the car range carries the halos as well.
+    V.haloOwed = true;
+    V.bulbSize.onUpload(() => { V.haloOwed = false; });
     sys.halos = list.length;
   }
   function clearBulbs() {
@@ -1808,7 +1815,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
   }
   function markAttr(attr) {
     attr.clearUpdateRanges();
-    attr.addUpdateRange(V.NL * attr.itemSize, V.NB * attr.itemSize);
+    attr.addUpdateRange(V.NL * attr.itemSize, (V.NB + (V.haloOwed ? V.NH : 0)) * attr.itemSize);
     attr.needsUpdate = true;
   }
   function interp(v, alpha) {
