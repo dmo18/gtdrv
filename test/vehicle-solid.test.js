@@ -111,3 +111,27 @@ test('a dented nose takes its lamps with it (packed models, hero and traffic lev
   assert.deepEqual(Array.from(ud.lampLevels[0].morphTargetInfluences), [0.3, 0.2]);
   setHeroDetail(false);
 });
+
+// Tinted glass over a closed shell (authored.js tintGlassOverShell; Glitch Lab 2026-12-27: the
+// Keyrunner's back window showed the sunlit paint under it as a flat pale panel).
+test('glass over a closed painted shell is opaque, whole panes only; open cabins keep see-through glass', async () => {
+  const { UNDER_GLASS_ALPHA } = await import('../src/render/authored.js');
+  const share = async (id) => {
+    await loadAuthored(id);
+    const m = authoredParts(id), uv = m.glass.attributes.uv, k = m.glass.attributes.aCls;
+    let all = 0, opaque = 0, other = 0;
+    for (let i = 0; i < uv.count; i++) {
+      if (k.getX(i) > 8.5) continue;
+      all++;
+      if (uv.getX(i) === -UNDER_GLASS_ALPHA) opaque++;
+      else if (uv.getX(i) < -0.95) other++;
+    }
+    assert.equal(other, 0, id + ': no pane between see-through and opaque');
+    assert.equal(m.underGlass, opaque, id);
+    return opaque / all;
+  };
+  // The Asset Lab shells: most of the glass lies over paint.
+  for (const id of ['keyrunner', 'ember-428', 'voltline-gt']) assert.ok(await share(id) > 0.6, id);
+  // Open cabins: nothing changes.
+  for (const id of ['baywood-grand', 'sedan', 'sports', 'suv', 'pickup']) assert.equal(await share(id), 0, id);
+});

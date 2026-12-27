@@ -260,6 +260,18 @@ async function drivePage(browser, base, quality) {
     g.quality = q;
     for (const k of ['car', 'foot', 'boat', 'plane', 'heli', 'first']) g.progress.medals['hint_' + k] = 'bronze';
   }, quality);
+  // The start car's own model first: a check that looks at it must see the real model, not the
+  // stand-in body it wears until the model has streamed in (2026-12-27: the same commit passed and
+  // failed the glass check, by which of the two the runner happened to draw). Only the player's
+  // car is waited for (the whole street's models take minutes in software GL).
+  await page.waitForFunction(() => {
+    const ud = window.__rw.player.vehicle.mesh.userData;
+    return !ud.labSpec || !!ud.modelFamily;
+  }, null, { timeout: 120000 });
+  // The car models first: a check that looks at the start car must see its real model, not the
+  // stand-in body it wears until the model has streamed in (2026-12-27: the same commit passed and
+  // failed the glass check, by which of the two the runner happened to draw).
+  await page.waitForFunction(() => window.__rw.debug.modelsPending() === 0, null, { timeout: 300000 });
   // The tier change rebuilds the lighting: let it land, then stop the loop
   // and draw by hand.
   await page.waitForTimeout(2500);

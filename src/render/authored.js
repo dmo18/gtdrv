@@ -82,6 +82,9 @@ export function loadAuthored(specId = null) {
       const roof = opaqueRoofParts(s.value);
       do await nextTask();
       while (!roof.next().done);
+      const under = tintGlassOverShellParts(s.value);
+      do await nextTask();
+      while (!under.next().done);
       cache.set(id, s.value);
       version++;
     }).catch(() => cache.delete(id));
@@ -179,6 +182,123 @@ function lampCells(g) {
   }
   g.morphAttributes.position = [new THREE.BufferAttribute(new Float32Array(p.count * 3), 3), new THREE.BufferAttribute(new Float32Array(p.count * 3), 3)];
   g.morphTargetsRelative = true;
+}
+
+// Tinted glass over a closed shell (Glitch Lab 2026-12-27, the Keyrunner as
+// the start car: "windows too pale", 0.54 against 0.5 from the chase view
+// at 14 h). The Asset Lab cars (Keyrunner, Ember 428, Voltline GT, Pocket
+// Coupe, Causeway XL, Tradewind, Harbor Patrol) are closed painted shells
+// with the panes laid 2 to 30 cm over the paint, so a pane that faces the
+// sun showed the lit paint through it: a flat pale panel where the
+// fastback's back window is (the glass alone reads 0.15 to 0.2). A pane
+// corner with painted body behind it, within UNDER_GLASS_M along the pane's
+// own normal (a ray from the corner into the car), is drawn opaque (UNDER_GLASS_ALPHA in uv.x, which the
+// glass shader reads as the pane's opacity): dark tinted glass, with the
+// pane's own outline. Panes over an open cabin (the Baywood Grand, the kit
+// cars, any opening in these shells) keep the see-through 0.78.
+// Sets model.underGlass (pane corners changed) and returns it.
+export const UNDER_GLASS_MIN_M = 0.015, UNDER_GLASS_M = 0.32, UNDER_SLICE_M = 0.12, UNDER_GLASS_ALPHA = 1, UNDER_FACING = 0.7, UNDER_PANE_SHARE = 0.5;
+export function tintGlassOverShell(model) {
+  const r = tintGlassOverShellParts(model);
+  for (;;) {
+    const s = r.next();
+    if (s.done) return s.value;
+  }
+}
+function* tintGlassOverShellParts(model) {
+  const body = model && model.body, glass = model && model.glass;
+  if (!body || !glass || !glass.index || !body.index || !glass.attributes.uv || !glass.attributes.normal) return 0;
+  const P = body.attributes.position.array, N = body.attributes.normal.array, K = body.attributes.aCls.array, bi = body.index.array;
+  // The painted body triangles by where they lie along the car (slices of UNDER_SLICE_M, each
+  // triangle in every slice it touches): a pane corner's ray is tried against the slices it
+  // crosses only. Every pair in one loop was 70 ms on a kit sedan, a long task behind the title.
+  let x0 = Infinity, x1 = -Infinity;
+  for (let i = 0; i < P.length; i += 3) {
+    if (P[i] < x0) x0 = P[i];
+    if (P[i] > x1) x1 = P[i];
+  }
+  if (!(x0 < x1)) return 0;
+  const ns = Math.max(1, Math.ceil((x1 - x0) / UNDER_SLICE_M)), slices = [];
+  for (let i = 0; i < ns; i++) slices.push([]);
+  const slot = (x) => Math.max(0, Math.min(ns - 1, Math.floor((x - x0) / UNDER_SLICE_M)));
+  for (let t = 0; t < bi.length; t += 3) {
+    const a = bi[t], b = bi[t + 1], c = bi[t + 2];
+    if (K[a] > 0.5 || K[b] > 0.5 || K[c] > 0.5) continue;
+    const ax = P[a * 3], bx = P[b * 3], cx = P[c * 3];
+    const i0 = slot(Math.min(ax, bx, cx)), i1 = slot(Math.max(ax, bx, cx));
+    for (let i = i0; i <= i1; i++) slices[i].push(t);
+  }
+  yield;
+  // From each pane corner into the car along its normal: painted body within the limit.
+  const gp = glass.attributes.position.array, gn = glass.attributes.normal.array, gk = glass.attributes.aCls.array;
+  const uvA = glass.attributes.uv, U = uvA.array, sz = uvA.itemSize;
+  const count = glass.attributes.position.count, over = new Uint8Array(count);
+  let n = 0;
+  for (let v = 0; v < count; v++) {
+    if (v % 256 === 255) yield;
+    if (gk[v] > 8.5 || !(U[v * sz] < 0 && U[v * sz] > -UNDER_GLASS_ALPHA)) continue; // the contact shadow; a pane already as opaque
+    const ox = gp[v * 3], oy = gp[v * 3 + 1], oz = gp[v * 3 + 2];
+    const dx = -gn[v * 3], dy = -gn[v * 3 + 1], dz = -gn[v * 3 + 2];
+    const i0 = slot(Math.min(ox, ox + dx * UNDER_GLASS_M)), i1 = slot(Math.max(ox, ox + dx * UNDER_GLASS_M));
+    let hit = false;
+    for (let i = i0; i <= i1 && !hit; i++) {
+      const sl = slices[i];
+      for (let k = 0; k < sl.length; k++) {
+        // Moller-Trumbore, both faces of the triangle.
+        const t = sl[k], a = bi[t] * 3, b = bi[t + 1] * 3, c = bi[t + 2] * 3;
+        const e1x = P[b] - P[a], e1y = P[b + 1] - P[a + 1], e1z = P[b + 2] - P[a + 2];
+        const e2x = P[c] - P[a], e2y = P[c + 1] - P[a + 1], e2z = P[c + 2] - P[a + 2];
+        const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+        const det = e1x * px + e1y * py + e1z * pz;
+        if (det > -1e-10 && det < 1e-10) continue;
+        const inv = 1 / det, tx = ox - P[a], ty = oy - P[a + 1], tz = oz - P[a + 2];
+        const u = (tx * px + ty * py + tz * pz) * inv;
+        if (u < 0 || u > 1) continue;
+        const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+        const w = (dx * qx + dy * qy + dz * qz) * inv;
+        if (w < 0 || u + w > 1) continue;
+        const d = (e2x * qx + e2y * qy + e2z * qz) * inv;
+        if (d < UNDER_GLASS_MIN_M || d > UNDER_GLASS_M) continue;
+        // The shell's outer skin lies under the pane and faces the way the pane does; a sill, a
+        // pillar's inner face or a door card seen through an open cabin's window does not.
+        if (-(N[a] * dx + N[a + 1] * dy + N[a + 2] * dz) > UNDER_FACING) { hit = true; break; }
+      }
+    }
+    if (hit) { over[v] = 1; n++; }
+  }
+  if (!n) { model.underGlass = 0; return 0; }
+  yield;
+  // Whole panes: corners joined by triangles (and corners at one place, 1 mm) are one pane; a pane
+  // with at least UNDER_PANE_SHARE of its corners over the shell is opaque all over, any other
+  // pane is left as built (no pane half tinted, each keeps its own outline).
+  const gi = glass.index.array, root = new Uint32Array(count);
+  for (let i = 0; i < count; i++) root[i] = i;
+  const find = (i) => { while (root[i] !== i) { root[i] = root[root[i]]; i = root[i]; } return i; };
+  const join = (a, b) => { a = find(a); b = find(b); if (a !== b) root[b] = a; };
+  for (let t = 0; t < gi.length; t += 3) { join(gi[t], gi[t + 1]); join(gi[t], gi[t + 2]); }
+  const place = new Map();
+  for (let v = 0; v < count; v++) {
+    if (gk[v] > 8.5) continue;
+    const key = Math.round(gp[v * 3] * 1000) + ',' + Math.round(gp[v * 3 + 1] * 1000) + ',' + Math.round(gp[v * 3 + 2] * 1000);
+    const w = place.get(key);
+    if (w === undefined) place.set(key, v); else join(w, v);
+  }
+  const all = new Uint32Array(count), on = new Uint32Array(count);
+  for (let v = 0; v < count; v++) {
+    if (gk[v] > 8.5) continue;
+    const r = find(v);
+    all[r]++;
+    if (over[v]) on[r]++;
+  }
+  n = 0;
+  for (let v = 0; v < count; v++) {
+    if (gk[v] > 8.5) continue;
+    const r = find(v);
+    if (on[r] >= all[r] * UNDER_PANE_SHARE && U[v * sz] < 0 && U[v * sz] > -UNDER_GLASS_ALPHA) { U[v * sz] = -UNDER_GLASS_ALPHA; n++; }
+  }
+  model.underGlass = n;
+  if (n) uvA.needsUpdate = true;
+  return n;
 }
 
 // A solid roof (owner playtest 0.58: "roofs appear to be transparent

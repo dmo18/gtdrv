@@ -19,6 +19,18 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 - Open: the opening still loans a Kestrel, which is the same body class as the Keyrunner, so the
   hand-back is less of a step down than designed; D not yet asked. Any visual baseline that shows the
   start car needs a proposal with this PR as the review.
+- 03:00 to 05:00 UTC, after release 0.58.94 took 402 in and reverted it (release owner's note):
+  - Job proofs (`scripts/seen/d5.mjs`) trade the untouched start car for the Baywood Grand they were
+    recorded in (the race bot met a red light queue 10 s sooner in the Keyrunner; not handling). D must
+    be told (PR body). Race and getaway still pass or fail on identical code on the runners (open,
+    release owner knows).
+  - Glass: the Asset Lab cars are closed painted shells with panes over paint. `tintGlassOverShell`
+    (src/render/authored.js) makes whole panes over the shell opaque (uv.x = -1; vehiclemats.js keeps
+    an opacity above 0.97 at grazing angles). Changes Keyrunner, Ember 428, Voltline GT, Pocket Coupe,
+    Harbor Patrol only. Glitch Lab glass chase 14 h: 0.54 to 0.47 Normal, 0.55 to 0.48 Low (limit 0.5).
+  - The player's own car keeps its stand-in body if its model lands after its first draw
+    (`fallbackShown`). src/main.js asks for the start car's model first and holds the first picture
+    for it (4 s at most). Glitch Lab `drivePage` waits for the player's car model.
 
 ## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every

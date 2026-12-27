@@ -82,6 +82,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   and Pocket Coupe). It is free (`STARTER_CARS`), never premium or street
   locked, no video unlock; owners are refunded 28,800 points once. Baywood
   Grand V6 stays free and is still the vehicle quality reference.
+- [fact] Asset Lab cars are closed painted shells with glass over paint: panes
+  over the shell are drawn opaque (`tintGlassOverShell`, authored.js). The
+  player's own car never swaps a stand-in body once drawn, so its model must
+  be in before the first picture (main.js waits up to 4 s).
 - [decision] Promotion rule: a generated asset replaces production only after
   a matched gameplay comparison shows a visible improvement and D approves it.
   `scripts/vehicle-lab-v6/promote.mjs <id> --approved <image>` is the only

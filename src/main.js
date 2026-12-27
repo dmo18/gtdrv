@@ -3,6 +3,7 @@ import { backStep } from './ui/backnav.js';
 import { createGameSteps } from './game.js';
 import { startFleetStreaming } from './render/vehiclemesh.js';
 import { VEHICLE_SPECS, setGripCornering } from './entities/vehicle.js';
+import { STARTER_SPEC } from './core/wallet.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
@@ -23,6 +24,9 @@ import { applyPendingReset } from './core/reset.js';
 import { applyPending } from './core/cloudsave.js';
 import { nativeCloud, createCloudSave } from './systems/cloudsave.js';
 import { registerCloudScreen } from './ui/cloudsync.js';
+
+// How long the first picture waits for the start car's model (loading, not simulation).
+const STARTER_MODEL_WAIT_MS = 4000;
 
 // A full reset (About, hidden) asked for on the last page: erase the game
 // keys again before anything reads them (core/reset.js).
@@ -327,6 +331,10 @@ async function startUp() {
   } catch {
     /* blocked storage: the default */
   }
+  // The start car's model first (the Keyrunner): the player's own car is never out of sight, so a
+  // model that lands after its first draw is not taken (vehiclemesh.js fallbackShown) and the car
+  // would keep its stand-in body. Then the sedan, the commonest car on the street.
+  const starterModel = startFleetStreaming(VEHICLE_SPECS[STARTER_SPEC]);
   startFleetStreaming(VEHICLE_SPECS.sedan);
   const baseTextures = chosenMap() !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
@@ -379,6 +387,10 @@ async function startUp() {
   window.__rw = game;
   title.setProgress('Starting', 95);
   await yieldToBrowser();
+  // The start car's model before the first picture (asked for above, before the city was built,
+  // so as a rule it is in by now): drawn once on its stand-in body it would keep that body. A
+  // phone too slow for it starts after STARTER_MODEL_WAIT_MS all the same.
+  if (starterModel) await Promise.race([starterModel, new Promise((r) => setTimeout(r, STARTER_MODEL_WAIT_MS))]);
   game.draw(1, 0);
   title.endProgress();
   // The Blender-built car models (render/authored.js) load after the first frame.
