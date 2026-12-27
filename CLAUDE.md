@@ -62,11 +62,14 @@ brief; never load it whole. Keep one short evidence handoff
 (`docs/ACTIVE_WORK.md`) and stop when verified.
 
 Approval each time (D 2026-12-27, replaces the earlier standing permission to
-publish verified web updates): no merge, publish, art promotion, signing or
+publish verified web updates): no publish, art promotion, signing or
 repository-setting change, paid service, new external tracking, production
 ads, cloud activation or purchase without D's explicit approval for that
 item. Work on an isolated branch, open the PR, show the evidence, then ask.
-Everything else runs autonomously.
+Merging is automatic (D 2026-12-27 05:19 UTC, "u can auto merge"): a PR whose
+checks are green may be merged into the next release's branch without asking.
+That is not a publish: a release reaches the default branch, and so the site,
+only on D's yes. Everything else runs autonomously.
 
 Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`
 (shared generation engine before mass regeneration, one vehicle identity at

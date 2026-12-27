@@ -286,8 +286,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `docs/RELEASE.md`.
 - [decision] D 2026-12-27 ("B, but run autonomous as much as possible"): the
   Director brief `docs/directives/Palmjacked-Director.md` is followed as
-  written. No merge and no publish, web included, without D's explicit
-  approval each time; also no art promotion, signing or repository-setting
+  written. No publish, web included, without D's explicit approval each
+  time (a release PR reaching the default branch is the publish). Merging is
+  automatic since D 05:19 UTC ("u can auto merge"): a PR with green checks
+  goes into the next release's branch without asking. Also no art promotion, signing or repository-setting
   change, paid service, tracking, production ads, cloud activation or
   purchase. Everything else (branches, PRs, tests, evidence) runs without
   asking. This replaces the 2026-12-20 cadence (publish every 20 to 30

@@ -16,9 +16,10 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 ## Standing rules (from D, 2026-12-20; approval rule 2026-12-27)
 - **Approval each time (D 2026-12-27, answer "B").** The Director brief
-  `docs/directives/Palmjacked-Director.md` is followed as written: no merge
-  and no publish (the test site included) without D's explicit approval for
-  that item. Open PRs and held releases wait for D's yes; everything else
+  `docs/directives/Palmjacked-Director.md` is followed as written: no
+  publish (the test site included) without D's explicit approval for that
+  release. Merging is automatic (D 05:19 UTC, "u can auto merge"): green PRs
+  go into the next release's branch without asking. Held releases wait for D's yes; everything else
   runs autonomously. This replaces the standing permission to publish
   verified web updates.
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
@@ -31,7 +32,7 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 ## Stabilize for Google Play internal testing (thread "Stabilize game for Play testing", 2026-12-27 05:40 UTC)
 Director brief `docs/directives/Palmjacked-Director.md`, "First assignment". Branch
-`claude/project-thread-vr3umm`, base `d38b458` (0.58.94, code 260). Waits for D's approval to merge.
+`claude/project-thread-vr3umm`, base `d38b458` (0.58.94, code 260). PR 411, merge approved by D 2026-12-27 05:19 UTC (into the next release; publish needs D's yes).
 First-pass inventory (each item classified once; revisit only what a task touches):
 
 | Item | State | Evidence or next step |
