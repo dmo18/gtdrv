@@ -58,7 +58,7 @@ export function placeWheel(cx, cy, r, w, h, rects, out, margin = 6) {
 // touching down anywhere gives no steer. Each move adds the larger of two
 // measures of that move:
 //   - horizontal travel: DRAG_FULL_PX of travel is full input at sensitivity 1
-//     (80 px since task PLANTED: 55 px made the wheel loose, a thumb's own
+//     (61 px since the owner's 2026-12-27 "Make it 30% more"; before: 80 px since task PLANTED: 55 px made the wheel loose, a thumb's own
 //     tremor was a tenth of the travel);
 //   - rotation about the drawn wheel's center (outside ROT_CORE_PX of it):
 //     ROT_FULL_DEG of rotation is full input.
@@ -88,9 +88,12 @@ export function placeWheel(cx, cy, r, w, h, rects, out, margin = 6) {
 // is read (about 40 px of path) a stroke steers by the plain rule, so the
 // low half of a turn can start the wrong way; a turn read within REREAD_PX
 // of the stroke's start then re-reads the stroke as the rotation it was.
-export const DRAG_FULL_PX = 80;
+// Owner 2026-12-27: "The steering ratio needs to be at least 50% harder meaning when I turn it should turn a
+// lot more", then, 19:55 UTC, "Make it 30% more, not 50": 61 px of travel and 38 degrees are full input
+// (they were 80 and 50; 1.31 and 1.32 times).
+export const DRAG_FULL_PX = 61;
 export const WHEEL_SLACK = 0.1; // share of full travel held past the stop
-export const ROT_FULL_DEG = 50;
+export const ROT_FULL_DEG = 38;
 export const ROT_CORE_PX = 40;
 export const ROT_H_CAP = 2; // a sideways slide's rotation counts at most this many times its travel
 export const ROT_HUB_PX = 12; // inside this no rotation is measured at all
@@ -165,10 +168,10 @@ export const STRAIGHT_SHARE = 0.2; // a path that curls less than this share of 
 export const STRAIGHT_ROT_DEG = 12; // ... when it made at least this much rotation over CURL_SAMPLES samples
 export const HOLD_MAX_PX = 44; // a held stroke that has not shown a turn's curl twice after this much path is a slide
 /** A held stroke, once read, catches up by this much of each move on top of the move (no jump). */
-export const DEBT_PAY = 1.7;
+export const DEBT_PAY = 1.07;
 /** The same for a turn of the wheel, which is read later in a shorter stroke: it catches up within a few moves. */
 export const DEBT_PAY_TURN = 4;
-export const HOLD_START = 0.06; // of full input: the opposing travel and rotation that start a hold
+export const HOLD_START = 0.09; // of full input: the opposing travel and rotation that start a hold
 
 // One tracker per steering finger. Allocation free after creation.
 export function createDragSteer() {
@@ -196,6 +199,8 @@ export function createDragSteer() {
     cH: 0, cR: 0, cUsed: 0,
     // What a held stroke still owes once it is read: paid as the thumb moves on (DEBT_PAY times the move on top of it), never as a jump.
     debt: 0,
+    // Votes of the reads while a stroke is held: turns (signed) and straights.
+    vT: 0, vS: 0,
     // Counts for the feedback report: strokes, strokes read as a turn and as a slide, strokes that were held, style switches.
     stats: { strokes: 0, turns: 0, slides: 0, held: 0, switches: 0, low: 0 },
     // Finger down at (x, y); the drawn wheel's center is (cx, cy). No steer yet.
@@ -205,7 +210,7 @@ export function createDragSteer() {
       t.have = t.angle(x, y);
       t.n = 0; t.head = 0; t.rNow = 0; t.turning = 0; t.cand = 0; t.seen = 0;
       t.segAcc = 0; t.segR = 0; t.segLen = 0;
-      t.sumH = 0; t.sumR = 0; t.len = 0; t.hold = -1; t.holdN = 0; t.wasHeld = false; t.rim = 0; t.fLast = 2; t.fSeen = 0; t.cH = 0; t.cR = 0; t.cUsed = 0; t.debt = 0;
+      t.sumH = 0; t.sumR = 0; t.len = 0; t.hold = -1; t.holdN = 0; t.wasHeld = false; t.rim = 0; t.fLast = 2; t.fSeen = 0; t.cH = 0; t.cR = 0; t.cUsed = 0; t.debt = 0; t.vT = 0; t.vS = 0;
       t.outer = (x - cx) * (x - cx) + (y - cy) * (y - cy) >= ROT_CORE_PX * ROT_CORE_PX;
       t.stats.strokes++;
       if (y > cy) t.stats.low++;
@@ -270,6 +275,7 @@ export function createDragSteer() {
         }
       }
       t.acc = cap(t.acc + add);
+      if (t.debt !== 0) t.debt = cap(t.acc + t.debt) - t.acc; // nothing is owed past the stop
       // A sample every CURL_STEP_PX of path (0.9 of its square: a move of exactly the
       // step along an arc is a hair shorter as a chord).
       const n = t.newest(), sx = x - px[n], sy = y - py[n];
@@ -307,8 +313,8 @@ export function createDragSteer() {
       t.hold = -1;
       // Early in the stroke the whole of it is re-read in the style; later only the opposing moves are put right.
       if (held) t.debt = cap(style === STYLE_TURN ? t.sumR : t.sumH) - t.acc;
-      else if (t.len <= REREAD_PX) t.acc = cap(style === STYLE_TURN ? t.sumR : t.sumH);
-      else t.acc = cap(t.acc + owe);
+      else if (t.len <= REREAD_PX) { t.acc = cap(style === STYLE_TURN ? t.sumR : t.sumH); t.debt = 0; }
+      else { t.acc = cap(t.acc + owe + t.debt); t.debt = 0; }
     },
     // A new path sample: read the curl over the ring (the direction of its
     // second half against its first) against the rotation about the center
@@ -323,13 +329,21 @@ export function createDragSteer() {
       // twice, or else a slide.
       if (t.hold >= 0 && ++t.holdN >= FAST_SAMPLES - 1 && t.n >= FAST_SAMPLES) {
         let f = t.rim >= FAST_SAMPLES ? t.read(FAST_SAMPLES, true) : 2;
-        if (f === 2 && t.n >= N && t.rim >= N) { f = t.read(N, false); if (f === 0) f = 2; }
+        if (f === 2 && t.n >= N && t.rim >= N) { f = t.read(N, false); if (f === 0) { f = 2; t.vS++; } }
+        if (f === 0) t.vS++; else if (f !== 2) t.vT += f;
         t.fSeen = f !== 2 && f === t.fLast ? t.fSeen + 1 : 1;
         t.fLast = f;
         if (f !== 2 && t.fSeen >= CURL_CONFIRM) {
           if (f === 0) t.settle(STYLE_SLIDE);
           else { t.settle(STYLE_TURN); t.turning = f; t.cand = f; t.seen = CURL_CONFIRM; t.segAcc = t.acc; t.segR = 0; t.segLen = 0; return; }
-        } else if (t.hold > HOLD_MAX_PX) t.settle(STYLE_SLIDE);
+        } else if (t.hold > HOLD_MAX_PX) {
+          // Out of patience: a turn if the reads said so twice (not in a row) and more often than straight, else a slide.
+          const v = t.vT >= 2 && t.vT > t.vS ? 1 : t.vT <= -2 && -t.vT > t.vS ? -1 : 0;
+          t.fLast = 2; t.fSeen = 0;
+          if (v === 0) t.settle(STYLE_SLIDE);
+          else { t.settle(STYLE_TURN); t.turning = v; t.cand = v; t.seen = CURL_CONFIRM; t.segAcc = t.acc; t.segR = 0; t.segLen = 0; }
+          return;
+        }
         if (t.hold >= 0) return; // still unclear: nothing else is asked while a stroke is held
       }
       // A known style that this stroke clearly contradicts, twice in a row (its opposing moves were added the other way): switch and re-read.
@@ -343,7 +357,8 @@ export function createDragSteer() {
           else { t.settle(STYLE_TURN); t.turning = other; t.cand = other; t.seen = CURL_CONFIRM; t.segAcc = t.acc; t.segR = 0; t.segLen = 0; return; }
         }
       }
-      if (t.n < N) return;
+      // A player known to slide is only re-read as turning by the strict check above (a shaky slide fools the long window).
+      if (t.n < N || t.style === STYLE_SLIDE) return;
       const got = t.read(N);
       const cand = got === 2 ? 0 : got;
       t.seen = cand === t.cand ? t.seen + 1 : 1;

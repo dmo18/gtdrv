@@ -29,18 +29,20 @@ test('touch-down never steers, wherever the thumb lands (no absolute angle)', ()
 });
 
 // Task PLANTED (deliberate): full input at 80 px of travel, was 55 (the
-// owner found the wheel loose). The wheel center is far away here so the
-// travel alone is measured (no rotation).
-test('horizontal travel: 80 px is full input at sensitivity 1, scaled by sensitivity', () => {
-  assert.equal(DRAG_FULL_PX, 80);
-  const far = [100, 2000];
-  let r = run(line(90, 105, 130, 105, 5), far);
+// owner found the wheel loose). Owner 2026-12-27 (deliberate): "The steering
+// ratio needs to be at least 50% harder meaning when I turn it should turn a
+// lot more", then, 19:55 UTC, "Make it 30% more, not 50": 61 px since then (1.31 times). The wheel center is far away here
+// so the travel alone is measured (no rotation).
+test('horizontal travel: 61 px is full input at sensitivity 1, scaled by sensitivity', () => {
+  assert.equal(DRAG_FULL_PX, 61);
+  const F = DRAG_FULL_PX, far = [100, 2000];
+  let r = run(line(90, 105, 90 + F / 2, 105, 5), far);
   assert.ok(near(r.out.at(-1), 0.5), String(r.out.at(-1)));
-  r = run(line(90, 105, 170, 105, 16), far);
+  r = run(line(90, 105, 90 + F, 105, 16), far);
   assert.ok(near(r.out.at(-1), 1));
-  r = run(line(90, 105, 90 + 40 / 1.5, 105, 5), far, 1.5);
+  r = run(line(90, 105, 90 + F / 2 / 1.5, 105, 5), far, 1.5);
   assert.ok(near(r.out.at(-1), 0.5, 1e-9));
-  r = run(line(90, 105, 90 - 80, 105, 16), far, 0.5);
+  r = run(line(90, 105, 90 - F, 105, 16), far, 0.5);
   assert.ok(near(r.out.at(-1), -0.5));
 });
 
@@ -66,16 +68,17 @@ test('rotation about the center: dragging down the right side turns right, up th
   const up = run(pts.slice().reverse()).out.at(-1);
   assert.ok(up < -0.9, String(up));
   // owner 2026-12-09 (deliberate, "the car doesn't turn enough"): was 60, then 34; 50 since 0.31.5
-  // (owner: "trigger happy and impossible to control" at high speed).
-  assert.equal(ROT_FULL_DEG, 50);
+  // (owner: "trigger happy and impossible to control" at high speed). Owner 2026-12-27 (deliberate):
+  // "The steering ratio needs to be at least 50% harder ... when I turn it should turn a lot more", then, 19:55 UTC, "Make it 30% more, not 50": 38 (1.32 times).
+  assert.equal(ROT_FULL_DEG, 38);
 });
 
 test('whichever is larger: rotation leads only when it agrees with the horizontal travel', () => {
-  assert.ok(near(dragSteer(10, 9, 0), 9 / ROT_FULL_DEG)); // agree: rotation (0.18) beats travel (0.13)
+  assert.ok(near(dragSteer(10, 9, 0), 9 / ROT_FULL_DEG)); // agree: rotation (0.24) beats travel (0.16)
   // (0.25.4, deliberate: a sideways slide near the hub counts at most ROT_H_CAP times its travel; was 0.5 here)
   assert.ok(near(dragSteer(10, 17, 0), ROT_H_CAP * 10 / DRAG_FULL_PX));
   assert.ok(near(dragSteer(10, -17, 0), 10 / DRAG_FULL_PX)); // disagree: travel wins
-  assert.equal(dragSteer(0, 25, 20), 0.5); // a mostly vertical move may rotate alone
+  assert.equal(dragSteer(0, ROT_FULL_DEG / 2, 20), 0.5); // a mostly vertical move may rotate alone
   assert.equal(dragSteer(1, -17, 1), 1 / DRAG_FULL_PX); // a mostly sideways one may not
   assert.ok(near(dragSteer(DRAG_FULL_PX, 0, 0, 1), 1));
 });
@@ -103,10 +106,11 @@ test('past full lock: at most 10 percent of travel is stored; reversing reduces 
   assert.equal(t.raw, 1);
   assert.ok(t.acc <= 1 + WHEEL_SLACK + 1e-12, `stored ${t.acc}`);
   const x1 = 100 + 1.5 * DRAG_FULL_PX;
+  t.move(x1, 300);
   t.move(x1 - DRAG_FULL_PX * WHEEL_SLACK - 1, 300);
-  assert.ok(t.raw < 1, 'a move back answers once past the 8 px slack');
-  t.move(x1 - DRAG_FULL_PX / 2, 300); // back 40 px
-  assert.ok(Math.abs(t.raw - (1 + WHEEL_SLACK - 0.5)) < 1e-9 && 1 - t.raw > 0.39, `steer ${t.raw} after 40 px back`);
+  assert.ok(t.raw < 1, 'a move back answers once past the slack');
+  t.move(x1 - DRAG_FULL_PX / 2, 300); // back half the travel
+  assert.ok(Math.abs(t.raw - (1 + WHEEL_SLACK - 0.5)) < 1e-9 && 1 - t.raw > 0.39, `steer ${t.raw} after half the travel back`);
   t.move(x1 - DRAG_FULL_PX * (1 + WHEEL_SLACK), 300); // back by full travel plus the slack: centered
   assert.ok(Math.abs(t.raw) < 1e-9, `centered ${t.raw}`);
   // The same on the other side, and the stop holds however far the thumb goes.
