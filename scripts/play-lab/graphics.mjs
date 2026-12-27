@@ -28,7 +28,7 @@ export async function graphicsRun(page, check, { fixedWork = false } = {}) {
     // Wait for it (up to 60 s, reported as familyMs; a queue of fleet models can take 20 s on an emulator) so the check judges
     // distance swaps, not the first load.
     const t0 = performance.now();
-    // Out of view while it waits: a car already drawn with its fallback swaps only off screen (PR 177).
+    // Out of view while it waits (the checks below judge distance swaps, not the first load).
     v.x = cam.position.x;
     v.z = cam.position.z + 400;
     while (!u.modelFamily && performance.now() - t0 < 60000) {

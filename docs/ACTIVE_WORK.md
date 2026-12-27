@@ -69,6 +69,15 @@ First-pass inventory (each item classified once; revisit only what a task touche
 | Measurement | local counts on the branch | `src/core/playlog.js`: this run's play, driving and on-foot seconds, first input and first drive (game time), counted events (pause, fail, reward, impacts, replay, photo) and share or save requests; in memory only, shown in the player's own report (`core/flightprobe.js` `report`). Unavailable without store reports or an approved SDK: installs, D1/D7/D30, whether a share was posted, crashes in the field. |
 | Store claims | checked from the repo; device and bundle checks open | Verified in files (2026-12-27): target and compile SDK 36, min 24 (`android/native/variables.gradle`); the main manifest asks for no permission, `allowBackup` false, cleartext off; ads are `off` by default and the build accepts only `off` or `test` (`app/build.gradle:24`); About says no ads and nothing for real money (`src/ui/title.js:51`), privacy page says no purchases; README no longer says blood. Open before a Play upload: (1) done: `public/privacy.html` now says the bundled Play Games library is switched off, never starts and sends nothing (its init provider is removed in the manifest and the plugin starts it only when configured and turned on); update the page before cloud saves are turned on; (2) 16 KB page support, merged manifest permissions and Data Safety on the signed bundle; (3) screenshots against the live game. |
 
+## Traffic cars keep their own model (thread "Show high-quality cars at all times", 2026-12-27 18:40 UTC)
+Branch `claude/project-thread-1sqodi`, base 0.58.97. Owner on every phone: cars "show up as their lower end
+version of themselves until you literally hit them". Cause: `fallbackShown` in `src/render/vehiclemesh.js` locked a
+car drawn once with its stand-in body to it until it left sight (170 m), and models were asked for only when a car
+spawned, so the cars around the player stayed stand-ins (headless probe: 7 of 8 nearby cars locked after 15 s).
+Fix: a car takes its model the moment it is loaded; `preloadFleetModels` (main.js) asks for every traffic model once
+the game runs. Proof: `test/fleet-streaming.test.js`; headless at 915x412, nearby cars on their own model. Not
+measured: a phone. Rides with the next release (integration owner); no version change, no baseline proposal here.
+
 ## Release record
 | Field | Value |
 |---|---|
