@@ -364,6 +364,14 @@ async function main() {
   const where = await page.evaluate(install);
   if (where.error) throw new Error(where.error);
   await page.waitForTimeout(3000);
+  // The engine sound is built after the unlock, which takes several seconds
+  // (9 s on a plain container, longer on a busy runner). Until it is ready
+  // its revs read nothing, and a trial run then can only "miss": run
+  // 52042918627 read that as 12 of 12 late engine sounds. Wait for it, with a
+  // limit, and say in the report whether the probe was live.
+  const tAudio = Date.now();
+  const audioReady = await page.waitForFunction(() => { const a = window.__rw.audio; return !!(a && a.debug && a.debug.ready && a.debug.rpm > 0); }, null, { timeout: 90000, polling: 250 }).then(() => true, () => false);
+  const audioProbe = { ready: audioReady, waitedMs: Date.now() - tAudio, unavailable: 0 };
   const cdp = await page.context().newCDPSession(page);
   // The bench's clock from here: virtual refreshes at HZ.
   await page.evaluate(() => { const fb = window.__fb; fb.manual = true; fb.vt = performance.now(); });
@@ -399,7 +407,10 @@ async function main() {
     thr.toSim.push(ms(F, i0, firstFrom(F, i0, (f) => f.vThr > 0)));
     // The engine sound's own revs (systems/audio.js) rising: what the ear
     // gets one audio ramp and the device's output latency later.
-    thr.toEngineSound.push(ms(F, i0, firstFrom(F, i0, (f) => f.aRpm > f0.aRpm + 0.03)));
+    // No revs before the touch means the probe was not live in this trial:
+    // counted as unavailable, never as a late or missing sound.
+    if (f0.aRpm > 0) thr.toEngineSound.push(ms(F, i0, firstFrom(F, i0, (f) => f.aRpm > f0.aRpm + 0.03)));
+    else audioProbe.unavailable++;
     thr.toMoved.push(ms(F, i0, firstFrom(F, i0, (f) => Math.hypot(f.mx - f0.mx, f.mz - f0.mz) > 0.02)));
     thr.to1ms.push(ms(F, i0, firstFrom(F, i0, (f) => f.speed > 1)));
     thr.to10ms.push(ms(F, i0, firstFrom(F, i0, (f) => f.speed > 10)));
@@ -556,6 +567,8 @@ async function main() {
   const report = {
     label: LABEL, hz: HZ, trials: TRIALS, refreshMs: Math.round(IV * 10) / 10, street: where.street, vehicle: where.veh, quality: where.quality,
     throttle: Object.fromEntries(Object.entries(thr).map(([k, v]) => [k, summary(v)])),
+    // toEngineSound counts only trials where the engine sound was running; `unavailable` trials say nothing about lag.
+    audioProbe,
     steering: Object.fromEntries(Object.entries(st).map(([k, v]) => [k, summary(v)])),
     smooth, cost, realtime, alloc, audio, errors: errors.slice(0, 5),
   };

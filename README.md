@@ -2,7 +2,8 @@
 
 An original open-world driving, boating and flying game that runs in a
 phone browser. Cars, boats, planes, helicopters, a tank and a fighter
-jet, with on-foot combat in a violent sandbox (blood, no dismemberment). Best
+jet, with on-foot combat in a playful action sandbox (no blood: hits throw
+sparks and stars, nobody is shown dying). Best
 played on a phone turned sideways.
 
 Six hidden secrets are scattered over the island. Find them all (the
