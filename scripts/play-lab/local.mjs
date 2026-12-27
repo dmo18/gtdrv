@@ -36,11 +36,14 @@ hook(page);
 const cpu = Number(arg('cpu', '1'));
 if (cpu > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
 
-async function play(p) {
+// `resume`: tap Continue when the title offers it (a returning player's way back to the saved place).
+async function play(p, resume = false) {
   const t0 = Date.now();
   await p.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 240000, polling: 500 });
   const titleMs = Date.now() - t0;
-  const box = await p.locator('#play').boundingBox();
+  // Continue appears a moment after Play enables.
+  const btn = resume && await p.locator('#continue').waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false) ? '#continue' : '#play';
+  const box = await p.locator(btn).boundingBox();
   await p.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   // A new profile is asked once how it wants to steer: take the suggested style, as a tap would.
   const ready = await p.waitForFunction(() => {
@@ -77,10 +80,10 @@ const host = {
     const moved = Math.hypot(s.x - x0[0], s.z - x0[1]);
     return { native: false, holds, ...r, firstDriveMs: Date.now() - t0, moved: Math.round(moved * 10) / 10, drove: moved > 3, presses: s.presses, firstPressMs: s.firstPressMs };
   },
-  async restart() {
+  async restart(opt = {}) {
     await page.evaluate(() => dispatchEvent(new Event('pagehide')));
     await page.reload();
-    await play(page);
+    await play(page, !!opt.resume);
     return page;
   },
   // No Android here: the page reloads, and a stand-in app shell answers once, as MainActivity

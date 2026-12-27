@@ -294,14 +294,16 @@ try {
     await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
     return page;
   }
-  async function relaunch(play = true) {
+  // `resume`: tap Continue when the title offers it (a returning player's way back to the saved place).
+  async function relaunch(play = true, resume = false) {
     adb('shell', 'am', 'start', '-W', '-n', activity);
     await attach();
     if (play) {
       // A tap that lands while the relaunched title is still settling can be lost
       // (seen on Android 15 after HOME and a kill). Tap again, record each miss.
       for (let tries = 1; ; tries++) {
-        await nativeTap('#play');
+        await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 120000, polling: 500 }).catch(() => {});
+        await nativeTap(resume && await page.locator('#continue').waitFor({ state: 'visible', timeout: 10000 }).then(() => true, () => false) ? '#continue' : '#play'); // Continue appears a moment after Play enables
         try { await waitPlay(page, tries < 3 ? 25000 : 120000); break; } catch (e) {
           if (tries >= 3) throw e;
           (report.relaunchMissedTaps ||= []).push({ tries, title: await page.evaluate(titleState).catch(() => null), inset });
@@ -380,7 +382,7 @@ try {
       }
       await sleep(3000); // let WebView commit local storage, as a phone does before the system reclaims a background app
       adb('shell', 'am', 'force-stop', pkg);
-      return relaunch(true);
+      return relaunch(true, !!opt.resume);
     },
     // Android takes the waiting app's memory and makes its screen again on return (the same
     // path as a screen remade by a wallpaper color change): HOME, kill the cached process
