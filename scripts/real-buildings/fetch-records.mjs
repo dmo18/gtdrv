@@ -91,7 +91,7 @@ async function all(layer, geometry, each) {
 
 async function main() {
   fs.mkdirSync(CACHE, { recursive: true });
-  const parcels = fs.createWriteStream(path.join(CACHE, 'parcels.ndjson'));
+  const parcels = fs.createWriteStream(path.join(CACHE, 'parcels.ndjson.part'));
   const np = await all(PARCELS, 'polygon', (f) => {
     // The outer ring only (the largest): a parcel with a hole is rare and
     // a building in the hole would still be the parcel's.
@@ -103,12 +103,14 @@ async function main() {
     parcels.write(JSON.stringify({ ...rec(f.attributes), p }) + '\n');
   });
   await new Promise((r) => parcels.end(r));
-  const units = fs.createWriteStream(path.join(CACHE, 'units.ndjson'));
+  const units = fs.createWriteStream(path.join(CACHE, 'units.ndjson.part'));
   const nu = await all(POINTS, 'point', (f) => {
     const [x, z] = proj(f.geometry.x, f.geometry.y);
     units.write(JSON.stringify({ ...rec(f.attributes), x, z }) + '\n');
   });
   await new Promise((r) => units.end(r));
+  // (Only a whole answer replaces the last good copy.)
+  for (const f of ['parcels.ndjson', 'units.ndjson']) fs.renameSync(path.join(CACHE, f + '.part'), path.join(CACHE, f));
   console.log(`property records: ${np} parcel outlines, ${nu} record points`);
 }
 

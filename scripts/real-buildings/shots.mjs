@@ -70,6 +70,11 @@ const SPOTS = {
   'homes-side-29': [4120, -2860, -2.2, 6, 34],
   'homes-air-alton': [4150, -2660, W, 34, 60],
   '37th-street-lot': [4505, -3500, -2.5, 3, 30],
+  // The walls the tilted public photos show: from the west, over 15th Street and over 20th Street, and from the ocean side.
+  'walls-ocean-15': [4855, -590, 0, 85, 105],
+  'walls-collins-20': [4900, -1180, 0, 95, 120],
+  'walls-washington-13': [4640, -400, 0, 60, 85],
+  'walls-collins-street': [4905, -470, -1.35, 6, 40],
   'mid-beach-collins-air': [5650, -3900, -1.5, 190, 340],
 };
 // --fronts 20855,20778 (or `matched`, or `all`): one picture a front, the
@@ -81,7 +86,7 @@ await buildGame({ minify: false });
 const server = await serve(0);
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: Number(opt('--scale', '1')) });
 page.on('pageerror', (e) => console.log('pageerror', String(e)));
 await page.addInitScript(([w]) => { window.__shotWait = w; }, [WAIT]);
 await page.addInitScript(([s]) => { try { localStorage.setItem('rustwater.save.v1', s); } catch { /* none */ } },
@@ -145,6 +150,48 @@ if (FRONTS) {
     await page.screenshot({ path: `${OUT}/street-${f.fp}.png`, timeout: 180000 });
     await page.evaluate(() => window.__rw.loop.start());
     console.log('front', f.fp);
+  }
+  await browser.close();
+  server.close();
+  process.exit(0);
+}
+// --walls 21021W,21483E: those sides of those buildings from outside and above, the way the tilted public photos see
+// them (walls.py compare lays them side by side).
+const WALLS = opt('--walls', '');
+if (WALLS) {
+  await page.addStyleTag({ content: 'body *:not(canvas) { visibility: hidden !important; } canvas { visibility: visible !important; }' });
+  for (const w of WALLS.split(',')) {
+    const ok = await page.evaluate(async ([fp, side, hour]) => {
+      const g = window.__rw, bs = g.city.buildings.filter((b) => b.fp === fp);
+      if (!bs.length) return false;
+      const x0 = Math.min(...bs.map((b) => b.x0)), x1 = Math.max(...bs.map((b) => b.x1)), z0 = Math.min(...bs.map((b) => b.z0)), z1 = Math.max(...bs.map((b) => b.z1)), h = Math.max(...bs.map((b) => b.h));
+      const [nx, nz] = { E: [1, 0], W: [-1, 0], N: [0, -1], S: [0, 1] }[side];
+      const cx = nx > 0 ? x1 : nx < 0 ? x0 : (x0 + x1) / 2, cz = nz > 0 ? z1 : nz < 0 ? z0 : (z0 + z1) / 2;
+      if (g.graphics && 'adaptive' in g.graphics) { g.graphics.adaptive = false; g.resize(); }
+      g.teleportPlayer(cx + nx * 14, cz + nz * 14);
+      if (g.snapCam) g.snapCam();
+      g.daynight.setWeather('clear', true);
+      g.daynight.setHour(hour);
+      await new Promise((r) => setTimeout(r, Number(window.__shotWait || 4000)));
+      g.daynight.setHour(hour);
+      g.loop.stop();
+      g.graphics.refreshEnvironment();
+      g.draw(1, 0);
+      const d = Math.max(nx ? z1 - z0 : x1 - x0, h * 1.6) * 1.25 + 8;
+      const fov = g.camera.fov;
+      g.camera.fov = 40;
+      g.camera.updateProjectionMatrix();
+      g.camera.position.set(cx + nx * d * 0.8, h * 0.5 + d * 0.6, cz + nz * d * 0.8);
+      g.camera.lookAt(cx, h * 0.5, cz);
+      g.camera.updateMatrixWorld();
+      g.renderFrame(0);
+      g.camera.fov = fov;
+      g.camera.updateProjectionMatrix();
+      return true;
+    }, [parseInt(w, 10), w.slice(-1), w.endsWith('E') ? 9.5 : 15.5]);
+    if (ok) await page.screenshot({ path: `${OUT}/wall-${w}.png`, timeout: 180000 });
+    await page.evaluate(() => window.__rw.loop.start());
+    console.log('wall', w, ok);
   }
   await browser.close();
   server.close();
