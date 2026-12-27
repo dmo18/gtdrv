@@ -16,7 +16,7 @@ function quota(limit = Infinity) {
     m,
     setLimit(n) { limit = n; },
     getItem: (k) => (m.has(k) ? m.get(k) : null),
-    setItem(k, v) { if (used(k) + String(v).length > limit) throw new Error('quota'); m.set(k, String(v)); },
+    setItem(k, v) { if (used(k) + String(v).length > limit) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError', code: 22 }); m.set(k, String(v)); },
     removeItem: (k) => { m.delete(k); },
   };
 }

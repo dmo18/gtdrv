@@ -67,6 +67,23 @@ export function createFileOut(win = typeof window !== 'undefined' ? window : nul
     p.catch(() => copied.delete(file));
     return p;
   }
+  // The app's copy is gone (Android cleared its cache, or an older clip of the
+  // same name was removed): the plugin answers "missing" before it opens
+  // anything. Only then: forget the copy, copy once more, ask once more.
+  // A closed share sheet or any other failure is never asked twice, so no
+  // second chooser can open.
+  const missing = (e) => !!e && /^missing$/i.test(String(e.message || e).trim());
+  async function withFile(cap, file, method, args) {
+    await copy(cap, file);
+    try {
+      return await cap.nativePromise(PLUGIN, method, args);
+    } catch (e) {
+      if (!missing(e)) throw e;
+      copied.delete(file);
+      await copy(cap, file);
+      return cap.nativePromise(PLUGIN, method, args);
+    }
+  }
   const unimplemented = (e) => !!e && (e.code === 'UNIMPLEMENTED' || /not implemented|unable to find plugin/i.test(String(e.message || e)));
 
   function download(file) {
@@ -106,8 +123,7 @@ export function createFileOut(win = typeof window !== 'undefined' ? window : nul
       const cap = native();
       if (cap) {
         try {
-          await copy(cap, file);
-          await cap.nativePromise(PLUGIN, 'share', { name: file.name, mime: file.type, title: opts.title || SHARE_TITLE, text: opts.text || SHARE_TEXT });
+          await withFile(cap, file, 'share', { name: file.name, mime: file.type, title: opts.title || SHARE_TITLE, text: opts.text || SHARE_TEXT });
           return 'shared';
         } catch (e) {
           if (!unimplemented(e)) return 'failed';
@@ -130,14 +146,14 @@ export function createFileOut(win = typeof window !== 'undefined' ? window : nul
       const cap = native();
       if (cap) {
         try {
-          await copy(cap, file);
-          const r = await cap.nativePromise(PLUGIN, 'save', { name: file.name, mime: file.type });
+          const r = await withFile(cap, file, 'save', { name: file.name, mime: file.type });
           return r && r.where === 'downloads' ? 'downloads' : 'gallery';
         } catch (e) {
           if (!unimplemented(e)) {
             // Android 9 and older keep the gallery behind a permission: hand the file to the share sheet ("Save to device", Drive, Files).
             try {
-              await cap.nativePromise(PLUGIN, 'share', { name: file.name, mime: file.type, title: SHARE_TITLE, text: '' });
+              if (missing(e)) return 'failed'; // copied twice and still not there: the share sheet has no file either
+              await withFile(cap, file, 'share', { name: file.name, mime: file.type, title: SHARE_TITLE, text: '' });
               return 'shared';
             } catch {
               return 'failed';

@@ -369,7 +369,16 @@ test('streaming: static matrices, packed far level, no tiles in fast or high fli
         assert.equal(m.layers.mask, 1 << SHADOW_LAYER);
         assert.ok(m.castShadow && !m.geometry.attributes.normal && !m.geometry.attributes.color, 'positions only');
       } else if (m.castShadow) assert.equal(m.material, M.detailMat, `${m.name} casts`);
-      else assert.ok(m.layers.isEnabled(0));
+      else {
+        // On layer 0, or waiting for its turn in the reveal with layer 0
+        // saved (realcity.js revealStep, userData.heldMask). The flush above
+        // lets out every mesh that is to be seen; one of a tile that is no
+        // longer shown keeps waiting, on no layer, until the tile shows again.
+        const held = m.userData.heldMask;
+        const waiting = held !== undefined && held !== -1;
+        assert.ok(waiting ? (held & 1) === 1 && m.layers.mask === 0 : m.layers.isEnabled(0), `${m.name || m.userData.key} is on layer 0`);
+        if (t.shown && m.visible) assert.ok(!waiting, `${m.name || m.userData.key} of a shown tile is let out by the flush`);
+      }
     }
     assert.ok(mine <= 4);
     proxies += mine;

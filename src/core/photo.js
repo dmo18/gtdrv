@@ -3,6 +3,8 @@
 // this device. Pure logic, runs in node tests. Nothing here touches the
 // network: a photo is text in the page's own storage, nothing more.
 
+import { isQuotaError } from './storageerr.js';
+
 export const PHOTO_CAP = 12;
 export const PHOTO_KEY = 'rustwater.photos.v1';
 export const PHOTO_MAX_CHARS = 600000; // one photo as text (a 400 KB JPEG is about 534,000 characters)
@@ -104,11 +106,12 @@ export function dropOldestStored(storage) {
 /**
  * The gallery: a ring of the newest `cap` photos. `storage` is anything with
  * getItem and setItem (localStorage, or null for none). A full storage drops
- * the oldest photos until the rest fits.
+ * the oldest photos until the rest fits; no other storage failure drops any.
  */
 export function createGallery(storage = null, cap = PHOTO_CAP, budget = PHOTO_BUDGET_CHARS) {
   let photos = [];
   let saved = true;
+  let saveError = ''; // why the last save failed: 'quota', 'error' or ''
   function load() {
     photos = [];
     if (!storage) return 0;
@@ -129,10 +132,15 @@ export function createGallery(storage = null, cap = PHOTO_CAP, budget = PHOTO_BU
       try {
         storage.setItem(PHOTO_KEY, JSON.stringify({ v: 1, photos }));
         saved = true;
+        saveError = '';
         return true;
-      } catch {
-        if (!photos.length) return false;
-        photos.pop(); // storage full: the oldest goes
+      } catch (e) {
+        // Only a full storage costs a photo (the oldest). Any other failure
+        // (blocked, private mode, a passing error) loses none: they stay in
+        // memory and the next change tries again.
+        saveError = isQuotaError(e) ? 'quota' : 'error';
+        if (saveError !== 'quota' || !photos.length) return false;
+        photos.pop();
       }
     }
   }
@@ -142,6 +150,8 @@ export function createGallery(storage = null, cap = PHOTO_CAP, budget = PHOTO_BU
     get count() { return photos.length; },
     /** True when the last change reached storage (false: private mode or no storage). */
     get saved() { return saved; },
+    /** Why the last save failed: 'quota' (full), 'error' (anything else), '' (it did not). */
+    get saveError() { return saveError; },
     at: (i) => photos[i] || null,
     list: () => photos,
     /** Adds a photo as the newest. Returns false for a bad picture. */
