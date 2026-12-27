@@ -45,6 +45,10 @@ merged/published, emulated/physical, implemented/verified.
 - [decision] Polish before geographic expansion. Defer multiplayer, global
   leaderboards, subscriptions, in-app purchases, big map expansions.
 - [decision] Existing saves and ownership must survive every update.
+- [fact] Save safety (`src/core/save.js`): every writer goes through `saveProgress`, which never
+  writes over a newer build's save, copies corrupt text to `rustwater.save.v1.bad` first, and keeps
+  the save a run started from in `.good` (read when the save is corrupt). `saveFailure` gives the
+  reason; photos are given up only when storage is full (`src/core/storageerr.js`).
 - [decision] Normal cornering stays the default (grip only via
   `?corner=grip`). Rewarded-video speed-up (about 1.85x) stays as is.
 - [decision] D gives direction, visual approval and subjective feedback only.

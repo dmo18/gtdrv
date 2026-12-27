@@ -5,6 +5,9 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
+**Last updated:** 2026-12-27 05:40 UTC, Director brief adopted and stabilization inventory, thread
+"Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
+
 **Last updated:** 2026-12-27 01:40 UTC, release record 0.58.94 by the integration owner,
 thread "Inventory and finish all graphics work", branch `claude/project-thread-d9ld9n`.
 
@@ -25,6 +28,24 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
   owner sets the next free version just before publishing, on top of
   `release/last.json`. PR titles name the work, not a version.
 - Low budgets (130 calls, 120k triangles, 48 programs) are never raised.
+
+## Stabilize for Google Play internal testing (thread "Stabilize game for Play testing", 2026-12-27 05:40 UTC)
+Director brief `docs/directives/Palmjacked-Director.md`, "First assignment". Branch
+`claude/project-thread-vr3umm`, base `d38b458` (0.58.94, code 260). Waits for D's approval to merge.
+First-pass inventory (each item classified once; revisit only what a task touches):
+
+| Item | State | Evidence or next step |
+|---|---|---|
+| Save recovery | fixed on the branch, unit proof | `src/core/save.js` (`inspectSave`, `saveFailure`, guarded `saveProgress`), `test/saverecovery.test.js`. A newer save is never written over; corrupt text is copied to `rustwater.save.v1.bad`; the save a run started from is kept once in `.good` and read when the save is corrupt. Not yet proven: a browser run with a damaged save, cloud restore on a device. |
+| Storage failure | fixed on the branch, unit proof | `src/core/storageerr.js`, `src/core/photo.js`, `src/systems/economy.js`: only a full storage costs a photo; a failed save stays dirty and retries every 20 s; the warning names the real reason. |
+| Sharing | fixed on the branch, unit proof | `src/ui/fileout.js` `withFile`: the plugin's "missing" recopies once and asks once; nothing else is retried. Device check pending. Telling request, chooser and outcome apart is not done. |
+| Starter | in progress elsewhere | PR 402 (thread "Start new games in the coral red Keyrunner"); not touched here. |
+| Touch opening proof | open | `scripts/sb-opening.mjs:59` and `scripts/smoke.mjs:57` still press the keyboard for GAS; `scripts/touch-test.mjs` sends real touches but not from a clean start through Play. Next item for this thread. |
+| Bench validity | open | `scripts/feel-bench.mjs:383-402` (engine RPM probe missed 12/12 and 8/12 in run 52042918627). Check reset, clock and probe before reading it as lag. |
+| Devices | blocked: needs phones | Issue 121; emulators cannot stand in. |
+| Pacing | waits for device numbers | compare 30/45/60 only if hardware warrants it. |
+| Measurement | open | local diagnostics only; no new SDK without D. |
+| Store claims | open | `README.md:5` says "blood"; `docs/STORE.md:84,234` and `public/privacy.html:42` say none. Reconcile, then licenses and Play requirements. |
 
 ## Release record
 | Field | Value |
