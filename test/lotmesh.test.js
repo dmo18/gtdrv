@@ -352,6 +352,11 @@ test('streaming: static matrices, packed far level, no tiles in fast or high fli
   // Shadows: each shown tile casts through position-only proxies (one per
   // quarter at most) on SHADOW_LAYER; its drawn meshes do not cast,
   // except the cut-out detail (fences, railings: alpha-tested).
+  // (Every shown tile's reveal finished first: a tile the update above built
+  // or showed in its real-time budget lets its meshes out a few a frame,
+  // the ones still waiting on no layer at all, realcity.js revealStep. On a
+  // slow run that was a drawn mesh off layer 0 here, one run in several.)
+  st.flush(cam);
   const { SHADOW_LAYER } = await import('../src/render/realcity.js');
   const M = group.userData.materials;
   let proxies = 0;

@@ -296,7 +296,7 @@ export function createFlightProbe(game, opts = {}) {
           programs: game.renderer && game.renderer.info && game.renderer.info.programs ? game.renderer.info.programs.length : 0,
         },
       });
-      const st = formatSteer(steer);
+      const st = formatSteer(steer, game.input ? game.input.wheelRead : null);
       return text + (st ? '\n' + st : '') + '\n\n' + flagText(flags);
     },
   };
