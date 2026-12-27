@@ -36,12 +36,13 @@ env:
   # USGS 3DEP lidar survey (flown 2024, published 2025, public domain).
   SCAN: FL_MiamiDade_D23
 jobs:
-  # The public laser scan as height grids: 41 tiles, 4.5 GB once, in three parts side by side, then from the cache.
+  # The public laser scan as height grids: 41 tiles, 4.5 GB once, in three parts one after another, then from the cache.
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 1 # (side by side the survey's server answers 429, 2026-12-27)
       matrix:
         part: [1, 2, 3]
     steps:
