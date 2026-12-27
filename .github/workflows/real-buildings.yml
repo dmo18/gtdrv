@@ -95,8 +95,29 @@ jobs:
             -o build/real-buildings/model.zip "https://www.arcgis.com/sharing/rest/content/items/${MODEL_ITEM}/data"
           unzip -q -o build/real-buildings/model.zip -d build/real-buildings/model
           rm build/real-buildings/model.zip
+      # The county's record server is away now and then (2026-12-26, twice on 2026-12-27): the last good copy stands in.
+      - name: The last good property records
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/real-buildings/parcels.ndjson
+            build/real-buildings/units.ndjson
+          key: real-buildings-records-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: real-buildings-records-
       - name: Property records
-        run: node scripts/real-buildings/fetch-records.mjs
+        id: records
+        run: |
+          if node scripts/real-buildings/fetch-records.mjs; then echo "fresh=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          [ -s build/real-buildings/parcels.ndjson ] && [ -s build/real-buildings/units.ndjson ] || exit 1
+          echo "::warning::The county's record server did not answer: the last good copy of its records is used."
+      - name: Keep the records
+        if: steps.records.outputs.fresh == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/real-buildings/parcels.ndjson
+            build/real-buildings/units.ndjson
+          key: real-buildings-records-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Match and write
         run: |
           node scripts/real-buildings/apply-records.mjs
