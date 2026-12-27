@@ -11,6 +11,15 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 **Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
+## Starter car is the Keyrunner (thread "Replace the ugly blue starting car", 2026-12-27 00:40 UTC)
+- Branch `claude/project-thread-iqwchl`. D picked "Keyrunner, coral red" on a card 00:11 UTC.
+- `STARTER_SPEC = 'keyrunner'` (src/core/wallet.js); Baywood paint rule now keyed on `OLD_STARTER_SPEC`.
+  Free cars are not premium (src/core/carlock.js). Refund `keyrunner-starter`. Store scenes ocean-drive
+  and tuning now show the Keyrunner. Unit tests, lint and smoke pass locally.
+- Open: the opening still loans a Kestrel, which is the same body class as the Keyrunner, so the
+  hand-back is less of a step down than designed; D not yet asked. Any visual baseline that shows the
+  start car needs a proposal with this PR as the review.
+
 ## Standing rules (from D, 2026-12-20)
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
   agent, every thread, every handoff.

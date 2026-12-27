@@ -13,10 +13,10 @@ export const SCENES = [
   { id: 'police-chase', caption: 'Outrun the police', cars: ['vesper', 'police'], run: policeChase },
   { id: 'helicopter', caption: 'Fly over South Beach', cars: ['heli'], run: helicopter },
   { id: 'stunt-jump', caption: 'Hit the stunt ramps', cars: ['solstice'], run: stuntJump },
-  { id: 'ocean-drive', caption: 'Cruise Ocean Drive', cars: ['baywood-grand'], run: oceanDrive },
+  { id: 'ocean-drive', caption: 'Cruise Ocean Drive', cars: ['keyrunner'], run: oceanDrive },
   { id: 'speedboat', caption: 'Take a boat out to sea', cars: ['speedboat'], run: speedboat },
   { id: 'coral-motors', caption: 'Pick your next ride', cars: ['crossover'], run: coralMotors },
-  { id: 'tuning', caption: 'Tune it your way', cars: ['baywood-grand'], run: tuning },
+  { id: 'tuning', caption: 'Tune it your way', cars: ['keyrunner'], run: tuning },
   { id: 'beach-on-foot', caption: 'Step out and explore', cars: [], run: beachOnFoot },
 ];
 
@@ -194,7 +194,7 @@ async function stuntJump() {
 // The first minute of the game: the starter car on Ocean Drive, late sun.
 async function oceanDrive() {
   const g = window.__rw, S = window.__store, v = g.player.vehicle, sp = g.city.spawn;
-  if (v.spec.id !== 'baywood-grand') throw new Error('the starter car is ' + v.spec.id);
+  if (v.spec.id !== 'keyrunner') throw new Error('the starter car is ' + v.spec.id);
   S.sky(16.9);
   S.put(v, sp.x, sp.z, sp.heading, 0);
   await S.models();
