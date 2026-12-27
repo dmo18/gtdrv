@@ -641,10 +641,11 @@ def apply():
             if S[i][0][0] < 6.5 or not w or not w['paint'] or (l['rows'] and (l['agree'] < 0.5 or l['fit'] < 0.55)):
                 continue
             ax = 1 if sd in '02' else 0
-            if not l['order']:
+            # (One flight in the shade and one in the sun agree on trees as well as on windows: more has to speak for those.)
+            if not l['order'] or (l['rows'] and (l['cover'] < 0.6 or l['agree'] < (0.6 if l['n'] > 2 else 0.7) or l['fit'] < 0.65 or l['rest'] > 0.15)):
                 continue
             wide = hi[ax] - lo[ax]
-            lay_out += digits(i - last, 2) + digits(int(sd), 1) + digits(int((lo[ax] + 9000) * 10), 3) + digits(int(wide * 10), 2)
+            lay_out += digits(i - last, 2) + digits(int(sd), 1) + digits(int((lo[ax] + 9000) * 10), 3) + digits(int(wide * 10), 2) + digits(int(S[i][0][0] * 10), 2)
             lay_out += digits(int(89 * l['seen'][0] / wide), 1) + digits(min(89, round(89 * l['seen'][1] / wide)), 1) + digits(len(l['rows']), 1)
             y, was = 0, None
             for t, h, ws in l['rows']:
@@ -866,10 +867,12 @@ def lay(m, width):
     for t, h, ws in out['rows']:
         for x, w in ws:
             q[int(t / STEP):int(math.ceil((t + h) / STEP)), int(x / cell):int(math.ceil((x + w) / cell))] = 1
+    out['rest'] = round(float(((v > max(0.12, 0.5 * deep)) & (q == 0) & ok).sum() / ok.sum()), 2)  # dark that no window explains: trees, mostly
     out['fit'] = round(corr(np.where(ok & ~aside, q, np.nan), m), 2)
     # Storeys behind trees or a lower roof go on as the ones above them.
     low, H = (rows[-1] + 1) * STEP, len(m) * STEP
-    main = [r for r in out['rows'] if len(r[2]) >= 0.5 * max(len(r[2]) for r in out['rows'])]
+    glass = [sum(w for _, w in r[2]) for r in out['rows']]
+    main = [r for r, g in zip(out['rows'], glass) if g >= 0.5 * max(glass)]
     d = [b[0] - a[0] for a, b in zip(main, main[1:]) if 2.4 < b[0] - a[0] < 4.8]
     pitch, last = (float(np.median(d)) if d else 3.2), main[-1]
     while last[0] + pitch + last[1] < H - 3.6 and len(out['rows']) < 60:
@@ -897,8 +900,8 @@ def lay_down(m, width):
 def tidy(l, high):
     """Drops the marks of a layout that do not stand like windows (each has others like it in its row or column, none
     lies across another). True when what is left is most of what was read, and as much as such a wall has."""
-    W = [(x, t, w, h) for t, h, ws in l['rows'] for x, w in ws]
-    if not W:
+    W = [(x, t, w, h) for t, h, ws in l['rows'] for x, w in ws if h >= 0.6]
+    if not l['rows']:
         return True
     def cross(a, b):
         return min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
@@ -922,7 +925,9 @@ def tidy(l, high):
     ok = set(out)
     l['rows'] = [[t, h, q] for t, h, ws in l['rows'] for q in [[[x, w] for x, w in ws if (x, t, w, h) in ok]] if q]
     area = (l['seen'][1] - l['seen'][0]) * max(high - 4, 3)
-    return now >= 0.7 * was and len(out) >= area / 60 and now > 0.04 * area
+    if out and high > 9 and high - max(q[1] + q[3] for q in out) > 8.5:
+        return False  # read only half way down
+    return now >= 0.7 * was and len(out) >= area / 60 and now > (0.1 if high > 20 else 0.04) * area
 
 
 def sides(ids, jobs):
@@ -953,6 +958,8 @@ def sides(ids, jobs):
             l = lay_down(m, float(ext[1 if sd in (0, 2) else 0]))
             if l:
                 l['agree'], l['n'] = round(c, 2), len(maps)
+                up = maps[0][3:max(8, len(maps[0]) - int(3.8 / STEP))]
+                l['cover'] = round(float(np.mean([(~np.isnan(q[3:3 + len(up)])).mean() for q in maps])), 2)
                 l['order'] = int(tidy(l, S[i][0][0]))
                 out.setdefault(i, {})[sd] = l
     (CACHE / 'street' / 'sides.json').write_text(json.dumps(out))

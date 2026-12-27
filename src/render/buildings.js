@@ -82,7 +82,7 @@ function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1
   for (const s of sidesOf(x0, z0, x1, z1)) {
     const n = Math.max(1, Math.round(s.L / bay));
     const uo = rng.int(0, 3) / 4 + 16 * (facadeKey(x1, z1, ++k) & 63);
-    const row = lay ? layoutOf(lay.fp, s.m) : -1;
+    const row = lay ? layoutOf(lay.fp, s.m, lay.h) : -1;
     if (row >= 0) {
       const l = layoutAt(row), c = s.nx ? s.az : s.ax, d = s.nx ? s.tz : s.tx;
       const a0 = Math.min(l.w, Math.max(0, c - l.lo)), a1 = Math.min(l.w, Math.max(0, c + d * s.L - l.lo));
@@ -448,7 +448,7 @@ export function realFloorH(b, def) {
   return f >= 2.7 && f <= 4.8 ? f : def;
 }
 /** Whether a side of the building shows its real window layout (no ledges are drawn across it). */
-const hasLayout = (b) => layoutOf(b.fp, 8) >= 0 || layoutOf(b.fp, 4) >= 0 || layoutOf(b.fp, 2) >= 0 || layoutOf(b.fp, 1) >= 0;
+const hasLayout = (b) => [8, 4, 2, 1].some((m) => layoutOf(b.fp, m, b.h) >= 0);
 /** The real distance from window to window, or 0 (world/facades.js). */
 const realBay = (b) => { const f = facadeOf(b.fp); return f ? f.bay : 0; };
 const TOWER_RUNS = new Float32Array(8);
@@ -1209,7 +1209,7 @@ function deco(C, b, L, gf, h, floors, trim, tint, mask, runs) {
   const r0Of = (s) => runs[2 * all.indexOf(s)], r1Of = (s) => runs[2 * all.indexOf(s) + 1];
   const open = (mask >> 8) & 15;
   // A side whose real windows are known (facadeWalls) gets nothing that hides or contradicts them.
-  const known = (s) => layoutOf(b.fp, s.m) >= 0;
+  const known = (s) => layoutOf(b.fp, s.m, b.h) >= 0;
   let sides = all.filter((s) => (mask & s.m) && r1Of(s) - r0Of(s) >= 7);
   // The main side (on the widest street) first, then the longest run.
   const main = (mask >> 4) & 15;

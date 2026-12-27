@@ -47,7 +47,7 @@ export const facadeCount = () => FPS.length;
 // key: fp * 4 + side (0 east, 1 south, 2 west, 3 north).
 // The layouts are painted on one sheet, ATLAS texels a meter, each with a texel of wall round it (shelves, tallest first).
 export const ATLAS = 2, ATLAS_W = 2048;
-const FIELDS = 8; // a side's numbers in SIDE: lo, w, s0, s1, h, u, v, and where its windows end in WINS
+const FIELDS = 9; // a side's numbers in SIDE: lo, w, s0, s1, h, u, v, roof, and where its windows end in WINS
 let KEYS = null, SIDE = null, WINS = null, sheetH = 0;
 function readSides() {
   const keys = [], side = [], wins = [];
@@ -56,7 +56,7 @@ function readSides() {
   while (at < text.length) {
     fp += take(2);
     keys.push(fp * 4 + take(1));
-    const lo = take(3) / 10 - 9000, w = take(2) / 10, s0 = (take(1) * w) / 89, s1 = (take(1) * w) / 89;
+    const lo = take(3) / 10 - 9000, w = take(2) / 10, roof = take(2) / 10, s0 = (take(1) * w) / 89, s1 = (take(1) * w) / 89;
     let y = 0, h = 0, row = [];
     for (let n = take(1); n > 0; n--) {
       y += take(1) / 5;
@@ -65,7 +65,7 @@ function readSides() {
       for (let k = 0; k < row.length; k += 2) wins.push(row[k], y, row[k + 1], high);
       h = Math.max(h, y + high);
     }
-    side.push(lo, w, s0, s1, h, 0, 0, wins.length);
+    side.push(lo, w, s0, s1, h, 0, 0, roof, wins.length);
   }
   KEYS = Int32Array.from(keys); SIDE = Float32Array.from(side); WINS = Float32Array.from(wins);
   let x = 0, y = 0, shelf = 0;
@@ -86,7 +86,7 @@ export const atlasH = () => { if (!KEYS) readSides(); return sheetH; };
 export function layoutAt(row) {
   if (!KEYS) readSides();
   const r = row * FIELDS;
-  return { lo: SIDE[r], w: SIDE[r + 1], s0: SIDE[r + 2], s1: SIDE[r + 3], h: SIDE[r + 4], u: SIDE[r + 5], v: SIDE[r + 6], wins: WINS.subarray(row ? SIDE[r - 1] : 0, SIDE[r + 7]) };
+  return { lo: SIDE[r], w: SIDE[r + 1], s0: SIDE[r + 2], s1: SIDE[r + 3], h: SIDE[r + 4], u: SIDE[r + 5], v: SIDE[r + 6], wins: WINS.subarray(row ? SIDE[r - 1] : 0, SIDE[r + 8]) };
 }
 
 /** The sheet: two bytes a texel (how far a window covers it across, and up), so both edges stay sharp; ATLAS_W wide, `height` rows. */
@@ -110,9 +110,10 @@ export function paintLayouts(height) {
   return d;
 }
 
-/** The row of a side's window layout, or -1. m: the side as render/buildings.js names it (1 north, 2 south, 4 west, 8 east). */
-export function layoutOf(fp, m) {
+/** The row of a side's window layout, or -1. m: the side as render/buildings.js names it (1 north, 2 south, 4 west, 8 east). h: the height of the box that asks (the photos were read for one roof: a tower does not wear its lower wing's windows). */
+export function layoutOf(fp, m, h = 0) {
   if (!(fp >= 0)) return -1;
   if (!KEYS) readSides();
-  return find(KEYS, fp * 4 + (m === 8 ? 0 : m === 2 ? 1 : m === 4 ? 2 : 3));
+  const row = find(KEYS, fp * 4 + (m === 8 ? 0 : m === 2 ? 1 : m === 4 ? 2 : 3));
+  return row >= 0 && h && Math.abs(SIDE[row * FIELDS + 7] - h) > 3.5 ? -1 : row;
 }
