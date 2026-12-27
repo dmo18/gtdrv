@@ -86,7 +86,7 @@ await buildGame({ minify: false });
 const server = await serve(0);
 await mkdir(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: Number(opt('--scale', '1')) });
 page.on('pageerror', (e) => console.log('pageerror', String(e)));
 await page.addInitScript(([w]) => { window.__shotWait = w; }, [WAIT]);
 await page.addInitScript(([s]) => { try { localStorage.setItem('rustwater.save.v1', s); } catch { /* none */ } },

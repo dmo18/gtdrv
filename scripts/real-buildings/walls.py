@@ -9,6 +9,8 @@ and everything tall leans away from the camera, so the walls facing it show.
   walls.py lean                        how far each flight leans at each building
   walls.py read                        color, storeys and windows of each wall
   walls.py apply                       src/world/facades.gen.js, with the city's recorded styles
+  walls.py sides                       the windows of each side, each at its own place
+  walls.py join dir [dir ...]          the results of several machines (--box each) as one
   walls.py sheet --fp a,b,c --out f    the walls of some buildings, to look at
 
 Reads build/real-buildings/street/solids.json (street-solids.mjs). The
@@ -909,12 +911,24 @@ def pick(S, box):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['fetch', 'lean', 'read', 'sides', 'apply', 'sheet'])
+    ap.add_argument('cmd', choices=['fetch', 'lean', 'read', 'sides', 'apply', 'sheet', 'join'])
+    ap.add_argument('dirs', nargs='*')
     ap.add_argument('--box', default='1300,-6000,9000,6000')
     ap.add_argument('--fp', default='')
     ap.add_argument('--out', default=str(CACHE / 'street' / 'walls.jpg'))
     ap.add_argument('--jobs', type=int, default=4)
     o = ap.parse_args()
+    if o.cmd == 'join':
+        for n in ('lean', 'walls', 'sides'):
+            out = {}
+            for d in o.dirs:
+                for k, v in json.loads((Path(d) / f'{n}.json').read_text()).items():
+                    if n == 'lean':
+                        out.setdefault(k, {}).update(v)
+                    else:
+                        out[k] = v
+            (CACHE / 'street' / f'{n}.json').write_text(json.dumps(out))
+        return
     S = load_solids()
     ids = pick(S, [float(v) for v in o.box.split(',')])
     if o.cmd == 'fetch':

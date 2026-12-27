@@ -59,7 +59,12 @@ jobs:
         if: steps.scan.outputs.cache-hit != 'true'
         run: |
           python -m pip install laspy==2.7.0 lazrs==0.9.0
-          python scripts/real-buildings/lidar_fetch.py --grid --part ${{ matrix.part }}/3
+          # (The survey's server turns busy callers away for a while: what is done stays done.)
+          for wait in 60 180 420 0; do
+            if python scripts/real-buildings/lidar_fetch.py --grid --part ${{ matrix.part }}/3; then exit 0; fi
+            sleep "$wait"
+          done
+          exit 1
   rebuild:
     needs: scan
     runs-on: ubuntu-latest
@@ -145,11 +150,99 @@ jobs:
             build/real-buildings/*.json
             build/real-buildings/*.md
             build/real-buildings/data.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-buildings-grid
+          retention-days: 1
+          path: build/real-buildings/grid
+  # The walls (docs/REAL_BUILDINGS.md "The walls"): their paint and every window's place from NOAA's tilted coastal
+  # photos (public domain), in four strips from north to south side by side.
+  walls:
+    needs: rebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { strip: 1, box: '1000,-6000,7000,-3260' }
+          - { strip: 2, box: '1000,-3260,7000,-1410' }
+          - { strip: 3, box: '1000,-1410,7000,-190' }
+          - { strip: 4, box: '1000,-190,7000,4500' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - run: python -m pip install numpy==2.5.5 pillow==13.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-buildings
+          path: build/real-buildings
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-buildings-grid
+          path: build/real-buildings/grid
+      - name: The rebuilt data
+        run: if [ -s build/real-buildings/data.patch ]; then git apply --binary build/real-buildings/data.patch; fi
+      - name: Coastal photos (cached)
+        uses: actions/cache@v4
+        with:
+          path: build/real-buildings/oblique
+          key: real-buildings-oblique-1-${{ matrix.strip }}
+      - name: Read the walls
+        run: |
+          node scripts/real-buildings/street-solids.mjs
+          for step in fetch lean read sides; do python -W ignore scripts/real-buildings/walls.py $step --box=${{ matrix.box }} | tee -a "$GITHUB_STEP_SUMMARY"; done
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-buildings-walls-${{ matrix.strip }}
+          retention-days: 7
+          path: build/real-buildings/street/*.json
+  walls-join:
+    needs: walls
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - run: python -m pip install numpy==2.5.5 pillow==13.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: real-buildings-walls-*
+          path: build/real-buildings/strips
+      - name: Join and write
+        run: |
+          mkdir -p build/real-buildings/street
+          cp build/real-buildings/strips/real-buildings-walls-1/solids.json build/real-buildings/street/
+          python scripts/real-buildings/walls.py join build/real-buildings/strips/*
+          python scripts/real-buildings/walls.py apply | tee -a "$GITHUB_STEP_SUMMARY"
+          node --test test/facades.test.js
+          git diff --binary -- src/world/facades.gen.js > build/real-buildings/walls.patch || true
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: real-buildings-walls
+          retention-days: 14
+          path: build/real-buildings/walls.patch
   # The pictures of the rebuilt data, in four jobs side by side: a hosted runner draws High in software, about a
   # minute a picture (39 minutes for the spots alone on 2026-12-26, which ran the rebuild job into its limit).
   pictures:
     if: github.event_name == 'pull_request' || inputs.pictures
-    needs: rebuild
+    needs: [rebuild, walls-join]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -167,8 +260,13 @@ jobs:
         with:
           name: real-buildings
           path: build/real-buildings
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-buildings-walls
+          path: build/real-buildings
       - name: The rebuilt data
-        run: if [ -s build/real-buildings/data.patch ]; then git apply --binary build/real-buildings/data.patch; fi
+        run: |
+          for f in data walls; do if [ -s build/real-buildings/$f.patch ]; then git apply --binary build/real-buildings/$f.patch; fi; done
       - run: npx playwright install --with-deps chromium
       - name: Review pictures
         if: startsWith(matrix.set, 'spots')
@@ -191,7 +289,7 @@ jobs:
   # Only when asked for: the one job that may write to the repository.
   push:
     if: github.event_name == 'workflow_dispatch' && inputs.push_branch
-    needs: rebuild
+    needs: [rebuild, walls-join]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -202,13 +300,17 @@ jobs:
         with:
           name: real-buildings
           path: build/real-buildings
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-buildings-walls
+          path: build/real-buildings
       - run: |
-          if [ ! -s build/real-buildings/data.patch ]; then echo "No data change: nothing to push." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
-          git apply --binary build/real-buildings/data.patch
+          if [ ! -s build/real-buildings/data.patch ] && [ ! -s build/real-buildings/walls.patch ]; then echo "No data change: nothing to push." | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          for f in data walls; do if [ -s build/real-buildings/$f.patch ]; then git apply --binary build/real-buildings/$f.patch; fi; done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "real-buildings/refresh-${GITHUB_RUN_NUMBER}"
-          git add src/world/data src/world/sbsteps.gen.js src/world/homes*.gen.js src/world/lidarshapes*.gen.js
+          git add src/world/data src/world/sbsteps.gen.js src/world/homes*.gen.js src/world/lidarshapes*.gen.js src/world/facades.gen.js
           git commit -m "Real buildings: data rebuilt from public records (run ${GITHUB_RUN_NUMBER})"
           git push origin "real-buildings/refresh-${GITHUB_RUN_NUMBER}"
           echo "Pushed real-buildings/refresh-${GITHUB_RUN_NUMBER}. Open a pull request from it and re-pin test/regions.test.js there." | tee -a "$GITHUB_STEP_SUMMARY"

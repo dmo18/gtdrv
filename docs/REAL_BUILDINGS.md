@@ -149,7 +149,8 @@ fetched, cached or stored. Licenses: `docs/ASSET_LICENSES.md`.
 `Real buildings`, run by hand (workflow_dispatch) or by a pull request that
 touches the tools. It downloads the model once (cached), fetches the
 records, runs steps 1 to 8, checks the street net pack still matches, and
-uploads the reports and the data as a patch, then the pictures (four jobs side by side).
+uploads the reports and the data as a patch, reads the walls in four strips side by side (`walls`, joined and written by
+`walls-join`), then takes the pictures (four jobs side by side).
 With `push_branch` it pushes the rebuilt data to
 `real-buildings/refresh-<run>` for a pull request. It never publishes and
 never changes a version.
@@ -296,8 +297,9 @@ house was a staircase of boxes, its ground floor a blank service wall, with no d
 | Within 1 km of Shaare Ezra (1,141) | 42 % | 86 % | 4 % | 76 % |
 | The South Beach map (3,056) | 42 % | 87 % | 13 % | 77 % |
 
-**What the scan does not know.** Position, angle, outline, wings, wall height and roof form are measured. Wall colors, windows,
-doors and which side the garage is on are in no free data: they follow the record's year, the nearest street and the
+**What the scan does not know.** Position, angle, outline, wings, wall height and roof form are measured. Wall colors and
+windows come from the tilted photos ("The walls", below) where those see the wall. Doors and which side the garage is on are
+in no free data: they follow the record's year, the nearest street and the
 aerial roof color. 201 of the 4,630 outlines had no usable fit and keep their boxes, drawn by the same recipe.
 
 **The bigger buildings.** `lidar_shapes.py home-ids.json` holds every building that is not a house against the scan and
@@ -314,3 +316,39 @@ grid fingerprints of `test/regions.test.js` on purpose.
 The records join does not reach it: its houses come from shape alone (a small low building the fit agrees with).
 
 **Next.** The scan's own trees and hedges; turned footprints for the larger low buildings.
+
+## The walls (2026-12-27)
+
+D, 2026-12-26: styles, designs, colors, windows and shapes do not match, and the way to fix it has to be free and license
+free. `scripts/real-buildings/walls.py` reads them from two public records, with no picture kept or shipped:
+
+- **NOAA NGS coastal oblique imagery** (US government, public domain, no key; record 67562 of NOAA InPort). The camera is
+  tilted about 37 degrees: the ground is in its true place and everything tall leans away from it, so walls show. Four
+  flights see the west walls (2023 to 2026), two the east walls (2019, 2022). About 0.27 m a pixel.
+- **The City of Miami Beach's survey of its buildings**: recorded style and storeys only. No owner, folio, address or name
+  is asked for.
+
+| Step | What it does |
+|---|---|
+| `street-solids.mjs` | Every building of the game as outlines and heights |
+| `walls.py fetch` | The photo tiles round them, cached |
+| `lean` | How far each flight leans at each building (roof outline against picture edges, shared with its neighbors) |
+| `read` | The paint of the sunlit wall, storeys, window kind; what the laser scan says stands in front is left out |
+| `sides` | Each side unfolded, the flights laid on each other (middle value), every window as its own rectangle |
+| `join` | The results of several machines as one |
+| `apply` | `src/world/facades.gen.js`, two strings of numbers |
+| `sheet` | The unfolded walls of some buildings, to look at |
+
+**In the game.** `src/world/facades.js` decodes them and lays every wall's windows on one sheet (2 texels a meter, two bytes
+a texel: how far a window covers it across and up, so edges stay sharp). `src/render/buildings.js` `facadeWalls` gives such a
+wall texture coordinates on that sheet (u from 1024 up), and the wall shader (`src/render/nightlights.js`) sets glass where
+the sheet says. No triangle, draw call or program is added. A wall with real windows gets no invented tower, name fin,
+rounded corner, porthole or eyebrow. Hand-matched fronts, landmarks and glass towers keep their own walls.
+
+**What passes.** Two flights have to agree on the wall (0.5), and the rectangles have to explain its dark parts (0.55); a
+wall mostly behind trees or a taller building keeps the drawn windows. Storeys hidden at the bottom go on as those above.
+
+**Not known.** The ground floor (awnings, trees), doors, signs, north and south walls of most buildings, and which windows
+have frames or shutters.
+
+`node scripts/real-buildings/shots.mjs --walls 21483W,21060W --out dir` takes a wall from the photo's side.
