@@ -1289,7 +1289,7 @@ export function stepVehicle(v, controls, dt, world) {
   // of the wheel or in a slide, so a corner under power, the handbrake turn and the power slide drive
   // as they did (the cornering scrub still takes speed off a full-lock turn).
   let punch = 0;
-  if (turn && v.slide === 0) {
+  if (turn && !reversing && v.slide === 0) { // forward gears only: reverse keeps its pull and its tire hold
     const as = v.steer < 0 ? -v.steer : v.steer;
     punch = as >= ARCADE_PUNCH.steer ? 0 : 1 - as / ARCADE_PUNCH.steer;
   }
@@ -1298,7 +1298,7 @@ export function stepVehicle(v, controls, dt, world) {
     const limiter = clamp((1 - rWheel) / 0.035, 0, 1);
     driveF = pedal * torque(Math.min(rEng, 1)) * d.P * (1 + (CAR_BOOST.force - 1) * bLevel) / (RP * vRed) * limiter;
     // Arcade punch: the player's own car pulls harder than the real-car table (ARCADE_PUNCH).
-    if (!reversing) driveF *= 1 + (ARCADE_PUNCH.force - 1) * punch;
+    driveF *= 1 + (ARCADE_PUNCH.force - 1) * punch;
     if (reversing) driveF *= -0.8;
     if (v.shiftT > 0) driveF *= quickShift ? QUICK_SHIFT_DRIVE : 0.2; // torque dip while the clutch is out
     // Badly dented (under 30 percent): 15 percent less power (2.3 item 2).

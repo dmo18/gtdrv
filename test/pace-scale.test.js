@@ -90,6 +90,15 @@ test('signals: one junction shows one light, never both ways open, a cycle a car
 
 // Owner 2026-12-27 ("Much quicker, about 70 percent"): the player's own car pulls 1.7 times as hard in Arcade
 // (vehicle.js ARCADE_PUNCH): about 1.8 s to 30 mph. Every other driver keeps the about 3 s.
+// Reverse is not punched (a visual capture holds the brake on a standing car, which backs it up: with the tire
+// hold raised in reverse too, every start-spot picture moved). The compact backs up 19.37 m in 3 s, as before.
+test('the Arcade punch leaves reverse alone', () => {
+  V.setHandlingMode('arcade');
+  const v = V.createVehicle('compact', 0, 0, 0);
+  for (let i = 0; i < 180; i++) V.stepVehicle(v, { throttle: 0, brake: 1, steer: 0, steerShape: true }, 1 / 60, null);
+  assert.ok(Math.abs(v.x + 19.372) < 0.01, `backed up ${(-v.x).toFixed(3)} m`);
+});
+
 test('a normal car does 0 to 30 mph in about 3 s, the player\'s own in under 2.4 s, and nothing caps it in town', () => {
   V.setHandlingMode('arcade');
   for (const preset of V.HANDLING_PRESETS) {
