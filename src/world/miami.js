@@ -12,7 +12,7 @@ import { roadProfile, pairDivided, harmonizeStreets, divideOf, isLocalClass, PED
 import { buildRoadGeo, onJunction, curbsAt } from './junctions.js';
 import { collapsePairs } from './pairmerge.js';
 import { MIAMI_CROP, MIAMI_CORE, LAND_MARGIN, MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
-import { makeBeachStrip, inStripBox } from './sbbeach.js';
+import { makeBeachStrip, inStripBox, LUMMUS_Z0, LUMMUS_Z1, CROSS_EVERY } from './sbbeach.js';
 import { underWalk } from './landmarkshapes.js';
 import { applyDistrictStyles, WEST_BOX } from './sbstyle.js';
 import { tagStyle, tagWall } from './buildlook.js';
@@ -4797,6 +4797,16 @@ export function createMiamiCity(data, opts = {}) {
     // Beach slice since 2026-12-06): world/sbstyle.js dresses it too.
     const view = { edges, nodes, buildings, furniture, mainShore, beachStrip: null, sbNorth: SB_NORTH, sbWest: SB_WEST };
     sbStrip = view.beachStrip = makeBeachStrip(view);
+    // Lummus Park's real trees stand close: a straight way for a car from Ocean Drive to the sand every
+    // CROSS_EVERY m (z 5 past each), kept by moving the few trees and benches in it aside, 3 m at most.
+    if (sbStrip && region && region.cover && !opts.guessedStreets) {
+      for (const f of furniture) {
+        if (f.z < LUMMUS_Z0 - 5 || f.z > LUMMUS_Z1 + 5 || !(f.h > 0 || f.real) || !(sbStrip.d(f.x, f.z) > 0)) continue;
+        const o = f.z - 5 - CROSS_EVERY * Math.round((f.z - 5) / CROSS_EVERY);
+        const by = f.h > 0 ? 1.8 : 3;
+        if (Math.abs(o) < by) f.z += (o < 0 ? -by : by) - o;
+      }
+    }
     // South Beach: style, color and height cap by district (world/sbstyle.js),
     // wherever the build holds it (the lot types follow the heights).
     if (sbStrip) applyDistrictStyles(view, buildings, (x, z) => createRng(hash32(seed ^ 0x5b57, Math.round(x * 4), Math.round(z * 4))), GLASS_TINTS);
@@ -5547,6 +5557,7 @@ export function createMiamiCity(data, opts = {}) {
           if (s < c) { bayAt(f, s, BAY); break; }
           s -= c;
         }
+        if (region && region.cover && inBuilding(BAY[0], BAY[1], 5.5)) continue; // (a house stands where the scan has it, a little off its outline)
         list.push({ x: BAY[0], z: BAY[1], heading: BAY[2], lot: true });
       }
     };

@@ -9,7 +9,7 @@ import { cityExtra } from './citypatch.js';
 
 // Color over the picture (sRGB hex), the picture (0 slabs, 1 asphalt, 2 grass,
 // 3 sand), by kind (world/cover.js COVER).
-const KINDS = [[0xd2cbbd, 0], [0x7d7b75, 1], [0x86a95e, 2], [0x5f8a48, 2], [0xf0e0b4, 3], [0xd9a98a, 0], [0x4f86a6, 1], [0xc07a58, 3]];
+const KINDS = [[0xd2cbbd, 0], [0x7d7b75, 1], [0x86a95e, 2], [0x5f8a48, 2], [0xf0e0b4, 3], [0xd9a98a, 0], [0x4f86a6, 1], [0x7f8f80, 3]];
 
 let mask = null;
 function maskTexture() {

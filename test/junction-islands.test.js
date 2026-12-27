@@ -78,7 +78,7 @@ test('riders: North Miami Avenue at 31st Street is a plain crossing (1652 -> und
 });
 
 test('junctions over 800 m2 (0.15 integration 67) and over 1500 m2 (18) fall', () => {
-  let o8 = 0, o15 = 0;
+  let o8 = 0, o15 = 0, s8 = 0, s15 = 0;
   // (Mid-Beach, 2026-12-06: South Beach grown north to 46th Street holds
   // four junctions over 800 m2 north of its old crop (Dade Boulevard at
   // Convention Center Drive, Pine Tree Drive at West 26th and at West 40th
@@ -93,6 +93,8 @@ test('junctions over 800 m2 (0.15 integration 67) and over 1500 m2 (18) fall', (
     for (const J of regionCity(id).roadGeo.junctions) {
       if (!counted(id, J)) continue;
       const a = Math.abs(ringArea(J.ring));
+      // (2026-12-27: the slice has the streets' measured widths, world/realstreets.js; its count is its own.)
+      if (id === 'south-beach') { if (a > 800) s8++; if (a > 1500) s15++; continue; }
       if (a > 800) o8++;
       if (a > 1500) o15++;
     }
@@ -104,6 +106,8 @@ test('junctions over 800 m2 (0.15 integration 67) and over 1500 m2 (18) fall', (
   // crossing with Collins running on south, the Beach preview's own.)
   assert.ok(o8 <= 54, `${o8} over 800`);
   assert.ok(o15 <= 8, `${o15} over 1500`);
+  // Real ones are that big: 5th Street, Alton Road, 41st Street, Collins at Indian Creek.
+  assert.ok(s8 <= 22 && s15 <= 3, `South Beach: ${s8} over 800, ${s15} over 1500`);
 });
 
 test('crosswalks alone: painted, no stop bar, traffic does not stop', () => {

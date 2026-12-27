@@ -26,7 +26,13 @@ test('2 km of ordinary driving in the starter car: no phantom sparks, fire, smok
 });
 
 test('the spark reading sees a real scrape along a wall', () => {
-  const b = W.statics.boxes.find((q) => q.tag && !q.off && q.x1 - q.x0 > 20 && q.z1 - q.z0 > 20 && !W.collision.resolveCircle(q.x0 - 10, (q.z0 + q.z1) / 2, 3, 0.5).hit);
+  // (A clear run-up: the city's real trees stand in front of many walls.)
+  const clear = (x, z) => !W.collision.resolveCircle(x, z, 2, 0.5).hit;
+  const b = W.statics.boxes.find((q) => {
+    if (!q.tag || q.off || q.x1 - q.x0 <= 20 || q.z1 - q.z0 <= 20) return false;
+    for (let k = 0; k <= 8; k += 2) for (let s = 0; s <= 6; s += 2) if (!clear(q.x0 - 10 + k * 0.9, (q.z0 + q.z1) / 2 + s)) return false;
+    return true;
+  });
   const v = createVehicle(STARTER_SPEC, b.x0 - 10, (b.z0 + b.z1) / 2, 0.25);
   v.vx = 15;
   let sparks = 0;

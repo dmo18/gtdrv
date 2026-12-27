@@ -115,7 +115,7 @@ export function homesOf(city) {
 const WALL_CLEAR = 1.4; // m
 function besideRoad(city, H, ca, sa) {
   if (!city.onRoad || !city.edgesNear) return H;
-  const near = [], spots = (city.parkingSpots || []).filter((p) => Math.abs(p.x - H.x) < 60 && Math.abs(p.z - H.z) < 60);
+  const near = [], spots = (city.parkingSpots || []).filter((p) => !p.lot && Math.abs(p.x - H.x) < 60 && Math.abs(p.z - H.z) < 60);
   const hit = (x, z) => {
     for (const w of H.wings) for (const s of wingSides(w)) {
       const n = Math.max(1, Math.ceil(s.L));

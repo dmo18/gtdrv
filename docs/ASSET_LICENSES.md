@@ -35,6 +35,11 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | src/world/facades.gen.js | Wall colors, storeys and window places (numbers read from photos; no picture is shipped) | NOAA NGS coastal oblique imagery, flights ec1901b to ec2601a | NOAA National Geodetic Survey | Public domain | 2026-12-27 |
 | src/world/facades.gen.js | Recorded style of 1,437 buildings | City of Miami Beach Historic Properties Database (style and storeys only) | City of Miami Beach | Public domain | 2026-12-27 |
 | src/world/data/ | Building use, year built, floor count (t.r) | Miami-Dade County Property Appraiser records, county GIS service MD_LandInformation | Miami-Dade County | Public domain | 2026-12-23 |
+| src/world/realstreets.gen.js, src/world/realfurniture.gen.js | Street widths and places, bus shelters (numbers) | Miami-Dade County open data: road edge lines 2019, bus shelters | Miami-Dade County | Public domain | 2026-12-27 |
+| src/world/cover.gen.js | The kind of ground per 2 m (numbers read from photos; no picture is shipped) | USGS NAIP color and infrared aerial photo | U.S. Geological Survey, USDA | Public domain | 2026-12-27 |
+| src/world/cover.gen.js | Parking, paths, beach, dune and court shapes | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-27 |
+| src/world/realtrees.gen.js | Place, height and kind of every tree | USGS 3DEP lidar survey FL_MiamiDade_D23 (LID2024) | U.S. Geological Survey | Public domain | 2026-12-27 |
+| src/world/parkdecks.js, src/world/realfurniture.gen.js | Parking garages, hydrants, benches, bins, bike racks, bollards | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-27 |
 | src/world/data/, src/world/sbsteps.gen.js | Pitched roofs (t.r) and height steps of 106 buildings | Miami-Dade County BuildingModel3D (ITD, lidar 2015) | Miami-Dade County | Public domain | 2026-12-23 |
 | src/render/models/harbor-patrol.gen.js | Harbor Patrol mesh | scripts/asset-lab/vehicles/harbor-patrol.json | Palmjacked team | Original | 2026-12-14 |
 | src/render/models/pocket-coupe.gen.js | Pocket Coupe mesh | scripts/asset-lab/vehicles/pocket-coupe.json | Palmjacked team | Original | 2026-12-14 |

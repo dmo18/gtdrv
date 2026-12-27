@@ -114,6 +114,12 @@ def apply():
         nx[on], nz[on] = x[on] + a, z[on] + b
         done |= on
     x, z, h, r = nx[done], nz[done], h[done], r[done]
+    # On bare sand it is a lifeguard tower or a sail, no tree.
+    cover = np.load(C.COVER)
+    green = C.box_sum((cover == C.LAWN) | (cover == C.PLANTING), 1)
+    i, j = ((x - C.X0) // C.CELL).astype(int), ((z - C.Z0) // C.CELL).astype(int)
+    k = (cover[j, i] != C.SAND) | (green[j, i] > 1)
+    x, z, h, r = x[k], z[k], h[k], r[k]
     palm = (r <= 2.8) & (h >= 4.5) & (h / r >= PALM)
     tw, th = -(-(C.X1 - C.X0) // TILE), -(-(C.Z1 - C.Z0) // TILE)
     at = [[] for _ in range(tw * th)]

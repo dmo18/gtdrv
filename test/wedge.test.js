@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { staticTouch, pairTouch, inContact, CONTACT_GAP, CONTACT_HARDER } from '../src/core/contact.js';
 import { createFlightRecorder, summarize, TAG } from '../src/core/flightrec.js';
 import { createCollisionWorld, addLotSolids } from '../src/world/collision.js';
-import { propShapes, miamiPalmSpots } from '../src/world/propsolid.js';
+import { propShapes } from '../src/world/propsolid.js';
 import { createVehicle, stepVehicle, collideVehicles, GRIND_T } from '../src/entities/vehicle.js';
 import { buildWorld, penetration } from '../scripts/collision-sweep.mjs';
 import { regionCity } from './regionfixture.js';
@@ -161,26 +161,24 @@ test('South Beach, Ocean Drive near 7th (x 4857, z 390): the hard solids within 
   // Deco lamps stand on every second palm place and a bench or a bin
   // between palms: the hard solids by the spot are palms and the kit's
   // lamps (nothing else), the rest is light furniture that gives way.
-  // (2026-12-27: between the real curbs, 11.3 m apart, one palm is this near.)
+  // (2026-12-27: the trees are the real street's, from the laser scan, world/realtrees.js.)
   const LIGHT = new Set(['bench', 'bin']);
   const hard = found.filter((t) => !LIGHT.has(t));
-  assert.ok(found.includes('palm') && hard.every((t) => t === 'palm' || t === 'lamp'), `solids near the spot: ${found.join(', ')}`);
+  assert.ok((found.includes('palmtree') || found.includes('streettree')) && hard.every((t) => t === 'palmtree' || t === 'streettree' || t === 'lamp' || t === 'wall'), `solids near the spot: ${found.join(', ')}`);
   const lamps = W.city.props.filter((p) => p.type === 'lamp' && Math.hypot(p.x - X, p.z - Z) < R + 1);
   assert.ok(lamps.length >= 1 && lamps.every((p) => p.style === 'deco' && p.kit === 'oceandrive'), 'the lamps by the spot are Ocean Drive\'s Art Deco posts');
   // The palm the car is pressed into below still stands.
-  const P = miamiPalmSpots(W.city);
-  let palmThere = false;
-  for (let i = 0; i < P.length; i += 3) if (Math.hypot(P[i] - 4863.66, P[i + 1] - 390.18) < 0.1) palmThere = true;
-  assert.ok(palmThere, 'the palm at (4863.66, 390.18)');
+  const PALM = W.city.furniture.filter((f) => f.type === 'palmtree' && f.h > 0).reduce((a, f) => (Math.hypot(f.x - 4867.1, f.z - 403.2) < Math.hypot(a.x - 4867.1, a.z - 403.2) ? f : a));
+  assert.ok(Math.hypot(PALM.x - 4867.1, PALM.z - 403.2) < 3, `the palm at (4867.1, 403.2): ${PALM.x}, ${PALM.z}`);
   // Two curb spaces of Ocean Drive's parking lane are by the spot (the parked cars).
   const spots = W.city.parkingSpots.filter((s) => Math.hypot(s.x - X, s.z - Z) < 8);
   assert.ok(spots.length >= 1, 'curb spaces by the spot');
-  // From the east curb into the palm at (4863.66, 390.18), the gas held.
-  const v = createVehicle('sedan', 4858.2, 379.4, 1.12);
+  // Along the street into that palm, the gas held.
+  const v = createVehicle('sedan', PALM.x - 12 * Math.cos(1.12), PALM.z - 12 * Math.sin(1.12), 1.12);
   let run = 0, most = 0;
   for (let i = 0; i < 300; i++) {
     stepVehicle(v, gas(1), DT, W.world);
-    if (Math.hypot(v.vx, v.vz) < 0.3 && Math.hypot(v.x - 4863.66, v.z - 390.18) < 3.2) { run++; if (run > most) most = run; } else run = 0;
+    if (Math.hypot(v.vx, v.vz) < 0.3 && Math.hypot(v.x - PALM.x, v.z - PALM.z) < 3.2) { run++; if (run > most) most = run; } else run = 0;
   }
   assert.ok(most / 60 <= GRIND_T + 0.3, `stuck at the palm ${(most / 60).toFixed(2)} s`);
   assert.ok(v.unsticks >= 1, 'pushed out');

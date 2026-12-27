@@ -2,6 +2,7 @@
 // ground"): lawn, planting, sand, asphalt, paving, courts on every 2 m, read
 // from the public aerial photo by scripts/real-buildings/cover.py. Pure: no
 // three.js, no DOM.
+import { eachRealTree } from './realtrees.js';
 import { COVER_X0, COVER_Z0, COVER_CELL, COVER_W, COVER_H, COVER_DATA } from './cover.gen.js';
 
 /** The kinds of ground, in the order of the raster's values. */
@@ -108,6 +109,7 @@ export function coverLotType(type, x0, z0, x1, z1, built) {
   let all = 0;
   for (let k = 0; k < 8; k++) all += n[k];
   if (!all) return type;
+  if (n[COVER.sand] > all * 0.4 && n[COVER.sand] + n[COVER.planting] > all * 0.7) return 'beach';
   const green = n[COVER.lawn] + n[COVER.planting];
   if (green > all * 0.35) return built ? 'yard' : 'grass';
   if (n[COVER.asphalt] > all * 0.45) return 'carpark';
@@ -137,8 +139,28 @@ export function coverFits(kind, x, z, heading, l) {
   return true;
 }
 
-/** Whether a parking bay (2.5 by 5 m, its row along x or z) with its middle at (x, z) lies on asphalt or paving. */
+// A bit per cell of the raster with a tree trunk in it.
+let trunkBits = null;
+function trunks() {
+  if (trunkBits) return trunkBits;
+  const G = coverGrid();
+  trunkBits = new Uint8Array((G.w * G.h + 7) >> 3);
+  eachRealTree((x, z) => {
+    const i = Math.floor((x - G.x0) / G.cell), j = Math.floor((z - G.z0) / G.cell), k = j * G.w + i;
+    if (i >= 0 && j >= 0 && i < G.w && j < G.h) trunkBits[k >> 3] |= 1 << (k & 7);
+  });
+  return trunkBits;
+}
+
+/** Whether a parking bay (2.5 by 5 m, its row along x or z) with its middle at (x, z) lies on asphalt or paving, with no tree in it. */
 export function bayFits(x, z, alongX) {
+  const G = coverGrid(), T = trunks(), hx = alongX ? 1.25 : 2.5, hz = alongX ? 2.5 : 1.25;
+  for (let j = Math.floor((z - hz - G.z0) / G.cell); j <= (z + hz - G.z0) / G.cell; j++) {
+    for (let i = Math.floor((x - hx - G.x0) / G.cell); i <= (x + hx - G.x0) / G.cell; i++) {
+      const k = j * G.w + i;
+      if (i >= 0 && j >= 0 && i < G.w && j < G.h && T[k >> 3] & (1 << (k & 7))) return false;
+    }
+  }
   for (let k = -1; k <= 1; k++) {
     const c = coverAt(alongX ? x : x + k * 1.8, alongX ? z + k * 1.8 : z);
     if (c > COVER.asphalt) return false;

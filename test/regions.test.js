@@ -175,7 +175,11 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // use, floors, year and pitched roof (tag r), and 106 buildings stand in their real height steps (world/sbsteps.gen.js),
 // so buildings, lots and lot grids re-pin here, on the Beach and in the whole box; nodes and edges as before.
 // Was buildings fc0cab8f, lots 2546d791, lotGrid 2843052d (Beach 4ab072e0, 07aab861, b6722361; whole box 4743b8c7, adf28e32, 7da36487).
-const SB_PIN = { nodes: 'ab1c0fdb', edges: '777392a6', buildings: 'ad5a8e89', lots: '71258bec', lotGrid: '4cbb40a7' };
+// 2026-12-27 (owner: streets, parking lots, grass, sand, beach and boardwalk must match the real place too,
+// docs/REAL_BUILDINGS.md "The ground"): the slice's streets have their measured widths and places and its lots the real
+// ground, so all five re-pin here, on the slice alone.
+// Was nodes ab1c0fdb, edges 777392a6, buildings ad5a8e89, lots 71258bec, lotGrid 4cbb40a7.
+const SB_PIN = { nodes: '52ebd924', edges: '3c6b7f2c', buildings: '3cf4fd54', lots: 'f1b85478', lotGrid: '483d9ed8' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).
@@ -571,8 +575,10 @@ test('a region 300 m inside its edges holds the whole box\'s buildings and lots'
     // a 6.2 m median on Washington Avenue and one curb on Ocean Drive:
     // so the buildings beside Washington and Collins Avenue and 17th Street
     // step back from the wider roads: its floor is its measured share.)
-    assert.ok(bs >= (id === SLICE ? 0.985 : 0.99), `${id}: ${(bs * 100).toFixed(1)} % of the whole box's buildings`);
-    assert.ok(ls >= (id === SLICE ? 0.5 : 0.98), `${id}: ${(ls * 100).toFixed(1)} % of the whole box's lots`);
+    // (2026-12-27: the slice alone has the measured street widths, so more of its fronts stand elsewhere: 92.6 %
+    // measured; and its lots have the type of their real ground: 44.2 % the same.)
+    assert.ok(bs >= (id === SLICE ? 0.92 : 0.99), `${id}: ${(bs * 100).toFixed(1)} % of the whole box's buildings`);
+    assert.ok(ls >= (id === SLICE ? 0.44 : 0.98), `${id}: ${(ls * 100).toFixed(1)} % of the whole box's lots`);
     assert.equal(c.lotGrid.cell, whole.lotGrid.cell);
     // (Math.abs: a grid north of the box's lies a whole number of cells
     // before it, -0 here.)

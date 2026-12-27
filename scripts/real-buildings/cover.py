@@ -10,7 +10,7 @@ Never imported by src/, never run at runtime.
     python scripts/real-buildings/cover.py apply     src/world/cover.gen.js
     python scripts/real-buildings/cover.py picture x0 z0 x1 z1 out.png   the photo beside what was read from it
 """
-import glob, json, sys, time, urllib.error, urllib.parse, urllib.request
+import glob, io, json, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -22,23 +22,36 @@ TILES = A.CACHE / 'infrared'  # near infrared, red, green, on the grid of aerial
 SERVER = 'https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage'
 
 
+def ask(w, n, pw, ph, tries=5):
+    """A picture of pw x ph pixels from its northwest corner, or None."""
+    q = urllib.parse.urlencode({'bbox': f'{w},{n - ph * A.DY},{w + pw * A.DX},{n}', 'bboxSR': 4326, 'imageSR': 4326, 'size': f'{pw},{ph}', 'bandIds': '3,0,1', 'format': 'jpg', 'f': 'image'})
+    for k in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(f'{SERVER}?{q}', headers={'User-Agent': 'map-build-tool/0.1 (dev tool)'}), timeout=60) as r:
+                b = r.read()
+            if b[:2] == b'\xff\xd8':
+                return Image.open(io.BytesIO(b)).convert('RGB')
+        except OSError:
+            pass
+        time.sleep(3 * (k + 1))
+    return None
+
+
 def tile(i, j):
+    """One tile in four quarters: the service gives up on whole ones when it is busy."""
     f = TILES / f'{i}-{j}.jpg'
     if f.exists() and f.stat().st_size > 3000:
         return True
-    w, n = A.W + i * A.TW * A.DX, A.N - j * A.TH * A.DY
-    q = urllib.parse.urlencode({'bbox': f'{w},{n - A.TH * A.DY},{w + A.TW * A.DX},{n}', 'bboxSR': 4326, 'imageSR': 4326, 'size': f'{A.TW},{A.TH}', 'bandIds': '3,0,1', 'format': 'jpg', 'f': 'image'})
-    for k in range(6):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(f'{SERVER}?{q}', headers={'User-Agent': 'map-build-tool/0.1 (dev tool)'}), timeout=90) as r:
-                b = r.read()
-            if b[:2] == b'\xff\xd8':
-                f.write_bytes(b)
-                return True
-        except OSError:
-            pass
-        time.sleep(4 * (k + 1))
-    return False
+    w, n, pw, ph = A.W + i * A.TW * A.DX, A.N - j * A.TH * A.DY, A.TW // 2, A.TH // 2
+    out = Image.new('RGB', (A.TW, A.TH))
+    for a in range(2):
+        for b in range(2):
+            q = ask(w + a * pw * A.DX, n - b * ph * A.DY, pw, ph)
+            if q is None:
+                return False
+            out.paste(q, (a * pw, b * ph))
+    out.save(f, quality=92)
+    return True
 
 
 def map_area(w, s, e, n, depth=0):
@@ -65,7 +78,9 @@ def fetch():
         for j in range(5):
             map_area(w + (e - w) / 3 * i, s + (n - s) / 5 * j, w + (e - w) / 3 * (i + 1), s + (n - s) / 5 * (j + 1))
     TILES.mkdir(parents=True, exist_ok=True)
-    jobs = [(i, j) for j in range(A.NY) for i in range(A.NX)]
+    # The tiles over the map (X0 .. Z1).
+    a, b = A.px(X0, Z0), A.px(X1, Z1)
+    jobs = [(i, j) for j in range(int(a[1] // A.TH), int(b[1] // A.TH) + 1) for i in range(int(a[0] // A.TW), int(b[0] // A.TW) + 1)]
     with ThreadPoolExecutor(3) as ex:
         ok = list(ex.map(lambda t: tile(*t), jobs))
     print(f'infrared: {sum(ok)} of {len(jobs)} tiles')
@@ -155,6 +170,8 @@ def build():
     lum = rgb.mean(2)
     marks = Image.new('L', (w, h), 255)  # what the map's shapes say, over what the photo shows
     hint = Image.new('L', (w, h), 0)  # 1: beach, 2: dune or scrub
+    park = Image.new('1', (w, h), 0)
+    square = Image.new('L', (w, h), 255)  # walking areas: what is not green in them
     dm, dh = ImageDraw.Draw(marks), ImageDraw.Draw(hint)
     at = lambda p: [(x - X0, z - Z0) for x, z in p]
 
@@ -167,6 +184,9 @@ def build():
     for p, t, ring in ways:
         if ring and (t.get('natural') in ('scrub', 'heath', 'dune') or t.get('landuse') == 'dune'):
             dh.polygon(at(p), fill=2)
+    for p, t, ring in ways:
+        if ring and (t.get('leisure') in ('park', 'garden', 'golf_course', 'playground') or t.get('landuse') in ('grass', 'cemetery')):
+            ImageDraw.Draw(park).polygon(at(p), fill=1)
     for p, t, ring in ways:
         if ring and t.get('amenity') == 'parking' and t.get('parking', 'surface') in ('surface', 'street_side', 'lane'):
             dm.polygon(at(p), fill=ASPHALT)
@@ -181,7 +201,7 @@ def build():
             named = 'oardwalk' in t.get('name', '') or 'each Walk' in t.get('name', '') or 'eachwalk' in t.get('name', '')
             kind = SAND if surf in ('sand', 'ground', 'dirt', 'unpaved') else PAVERS if named or surf in STONE else PAVED
             if ring and (t.get('area') == 'yes' or k == 'pedestrian'):
-                dm.polygon(at(p), fill=kind)
+                ImageDraw.Draw(square).polygon(at(p), fill=kind)
             else:
                 line(p, 5 if named else 6 if k == 'pedestrian' else 3 if kind == SAND else 2.4, kind)
     for p, t, ring in ways:
@@ -190,10 +210,11 @@ def build():
             dm.polygon(at(p), fill=CLAY if t.get('surface') == 'clay' else SAND if 'beach' in sport or t.get('surface') == 'sand' else COURT if any(q in sport for q in ('tennis', 'basketball', 'pickleball', 'padel', 'paddle')) else LAWN)
         elif ring and t.get('golf') == 'bunker':
             dm.polygon(at(p), fill=SAND)
-    marks, hint = np.asarray(marks), np.asarray(hint)
+    marks, hint, park, square = np.asarray(marks), np.asarray(hint), np.asarray(park), np.asarray(square)
     green = ndvi > 0.08
     blind = ir.sum(2) < 1  # no infrared here: green as the eye sees it
     green[blind] = (2 * rgb[..., 1] - rgb[..., 0] - rgb[..., 2] > 14)[blind]
+    marks = np.where((marks == 255) & ~green, square, marks)
     dark = lum < 62  # in the shade: read from around it
     kind = np.full((h, w), PAVED, np.uint8)
     kind[(lum < 128) & ~green] = ASPHALT
@@ -204,10 +225,14 @@ def build():
     # Pale bare ground beside the beach and the dunes is sand, and so are the footpaths over them.
     strand = box_sum(hint > 0, 9) > 90
     kind[strand & (kind == PAVED)] = SAND
-    kind[strand & (hint > 0) & ~green] = SAND
+    kind[strand & (hint == 1) & ~green] = SAND
+    kind[(hint == 2) & ~green] = np.where(lum > 160, SAND, PLANTING)[(hint == 2) & ~green]  # dry scrub is no sand
     # The commonest kind within 2 m (shade has no say).
     votes = np.stack([box_sum((kind == k) & ~(dark & ~green), 2) for k in range(8)])
     kind = votes.argmax(0).astype(np.uint8)
+    # Dark ground in a park is the shade of its trees, not asphalt.
+    shade = park & (kind == ASPHALT)
+    kind[shade] = np.where(box_sum(green, 6)[shade] > 40, LAWN, PAVED)
     kind = np.where(marks < 255, np.where((marks == PAVED) & (box_sum(hint > 0, 4) > 60), SAND, marks), kind)
     # 2 m cells: a marked kind (a path, a drive) counts double.
     c = CELL
