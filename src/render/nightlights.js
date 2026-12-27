@@ -122,8 +122,10 @@ const LAYOUT_MAP = `
 			vec2 rwIn = clamp( ( rwC - 0.5 ) / clamp( rwPx, 0.1, 1.0 ) + 0.5, 0.0, 1.0 );
 			float rwCov = mix( rwIn.x * rwIn.y, rwC.x * rwC.y, smoothstep( 0.7, 1.6, rwPx ) );
 			vec2 rwPane = rwM / vec2( 1.4, 1.5 );
-			vec2 rwGl = vec2( floor( rwPane.x ) + 0.2 + 0.6 * fract( rwPane.x ), 0.8 - 0.6 * fract( rwPane.y ) - floor( rwPane.y ) ) * 0.25;
-			vec2 rwWl = vec2( floor( rwM.x / 3.0 ) + 0.02 + 0.09 * fract( rwM.x / 3.0 ), - rwM.y / 3.0 ) * 0.25;
+			// (The clear window of the picture; the whole numbers tell the panes apart at night.)
+			vec2 rwGl = ( uRwPane + 4.0 * vec2( floor( rwPane.x ), - floor( rwPane.y ) ) + vec2( 0.21 + 0.58 * fract( rwPane.x ), 0.78 - 0.6 * fract( rwPane.y ) ) ) * 0.25;
+			// (Between its windows and floor lines.)
+			vec2 rwWl = ( floor( rwM / 3.0 ) + vec2( 0.02 + 0.09 * fract( rwM.x / 3.0 ), 0.14 + 0.7 * fract( - rwM.y / 3.0 ) ) ) * 0.25;
 			vec4 rwGlass = textureGrad( map, rwGl, rwQx * vec2( 0.107, 0.1 ), rwQy * vec2( 0.107, 0.1 ) );
 			vec4 rwWall = textureGrad( map, rwWl, rwQx * 0.03, rwQy * 0.03 );
 			// A light frame round each window.
@@ -137,6 +139,7 @@ const LAYOUT_MAP = `
 
 export function patchWindows(mats, atlas) {
   const lay = { value: layoutTexture() };
+  const pane = { value: new THREE.Vector2().fromArray((mats.stucco && mats.stucco.map && mats.stucco.map.userData.clearPane) || [0, 0]) };
   const shared = {
     uWinAtlas: { value: atlas },
     uWinNight: { value: 0 },
@@ -154,8 +157,9 @@ export function patchWindows(mats, atlas) {
       shader.uniforms.uWinTime = shared.uWinTime;
       shader.uniforms.uWinStyle = style;
       shader.uniforms.uRwLay = lay;
+      shader.uniforms.uRwPane = pane;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D uWinAtlas;\nuniform float uWinNight;\nuniform float uWinTime;\nuniform vec3 uWinStyle;\nuniform highp sampler2D uRwLay;' + HASH)
+        .replace('#include <common>', '#include <common>\nuniform sampler2D uWinAtlas;\nuniform float uWinNight;\nuniform float uWinTime;\nuniform vec3 uWinStyle;\nuniform highp sampler2D uRwLay;\nuniform vec2 uRwPane;' + HASH)
         .replace('#include <uv_pars_fragment>', '#include <uv_pars_fragment>' + LAYOUT_HEAD)
         .replace('#include <map_fragment>', LAYOUT_MAP)
         .replace('#include <emissivemap_fragment>', WINDOW_FRAG);
