@@ -10,7 +10,7 @@ export const CHECK_GAP = 80; // meters between race checkpoints at least
 export const FARE_SIDE = 3.6; // meters from the middle of the lane to where the taxi fare waits
 export const RIVAL_LEAD = 12; // meters before the start where the rival's line begins (room for a grid place behind the player)
 export const RIVAL_CUT = 9; // meters before and after a junction where its line leaves and joins the lane
-export const ACROSS = 9.5; // meters from the hotel-side curb of Ocean Drive to the park-side sidewalk
+export const ACROSS = 2.2; // meters past the park-side curb of Ocean Drive: on the park-side sidewalk
 
 const titleCase = (s) => s.toLowerCase().replace(/(^|[\s-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -152,7 +152,7 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
   // The bay: on the first cross street down Ocean Drive (one way south) that may be
   // entered toward Collins, at a curb spot between the two avenues.
   let street = '', bays = [];
-  for (let node = beside ? beside.to : -1, tries = 0; node >= 0 && tries < 4 && !bays.length; tries++) {
+  for (let node = beside ? beside.to : -1, tries = 0; node >= 0 && tries < 8 && !bays.length; tries++) {
     const cross = crossName(city, node, OCEAN), k = cross ? J(COLLINS, cross) : -1;
     if (k >= 0) {
       const A = city.nodes[node], B = city.nodes[k];
@@ -269,7 +269,11 @@ export function buildJobs(city, fronts = city ? city.fronts : null) {
   if (wanted.length === 3 && from) {
     // The start and the rings stand across Ocean Drive, on the park side: the whole front fits
     // the frame from there and nobody has to stand in or cross the lane for a picture.
-    const across = (m) => ({ x: r1(m.x + m.nx * (m.gap + ACROSS)), z: r1(m.z + m.nz * (m.gap + ACROSS)) });
+    const across = (m) => {
+      const b = edgeBeside(city, OCEAN, m.x, m.z), e = b && edgeBetween(city, b.from, b.to);
+      const out = m.gap + (e ? e.width : 7.3) + ACROSS;
+      return { x: r1(m.x + m.nx * out), z: r1(m.z + m.nz * out) };
+    };
     const s = across(from);
     jobs.push({
       id: 'photo', type: 'photo', name: 'Deco Snapshots', needs: 'any', limit: 175, par: 70, maxHits: -1,

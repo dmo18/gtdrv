@@ -31,6 +31,7 @@ import { LIDAR_SHAPES } from './lidarshapes.gen.js';
 import { deckOf, MATCH_STEPS } from './sbmatch.js';
 import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
 import { aerialRoof } from './aerial.gen.js';
+import { realWidths, realPlaces } from './realstreets.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -3042,6 +3043,8 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   }
   // One cross section along each street (0.13.7 road logic).
   harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S), rules: S.streetRules ? { capClass: S.streetRules.capClass, parkCenter: S.streetRules.curbParking, parkRight: S.streetRules.parkRight } : null });
+  // (regions.js streets.realWidths) The real width of each street in place of its lane count's (world/realstreets.js).
+  if (S.streetRules?.realWidths) realWidths(g.nodes, g.edges);
   // (After a collapse the nodes and edges changed: keepMainNetwork joins
   // the network again from scratch.)
   // (0.15 build time: keepMainNetwork joins every edge itself; was a
@@ -3198,7 +3201,8 @@ export function createMiamiCity(data, opts = {}) {
   // The South Beach slice reaches the bay shore past its style box (world/sbstyle.js WEST_BOX).
   const SB_WEST = SB_NORTH && crop.x0 < WEST_BOX.x1;
   const marginOf = (side) => (boxSide[side] ? BOX_INSET : LAND_MARGIN);
-  const S = regionSpots(opts.spots || MIAMI_SPOTS, region);
+  let S = regionSpots(opts.spots || MIAMI_SPOTS, region);
+  if (opts.guessedStreets) S = { ...S, streetRules: { ...S.streetRules, realWidths: false } }; // (scripts/real-buildings/street-edges.mjs: the streets as the lane counts make them)
   const seed = opts.seed ?? CITY_SEED;
   const rng = createRng(seed);
   const timings = {};
@@ -3482,6 +3486,7 @@ export function createMiamiCity(data, opts = {}) {
   // Divided roads (2.1 item 4): one-way carriageways of one name paired,
   // with a raised median as wide as the data gap leaves.
   graphStats.paired = pairDivided(nodes, edges, edgesNear, S.streetRules ? S.streetRules.medians || null : null);
+  if (S.streetRules?.realWidths) realPlaces(nodes, edges);
   // Junction polygons, strip ends, bends and tapers (world/junctions.js).
   const roadGeo = buildRoadGeo(nodes, edges, edgesNear);
   // Where the strip of edge e starts, from node id: past the junction box

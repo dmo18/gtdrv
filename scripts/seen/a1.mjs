@@ -290,7 +290,7 @@ export async function run(h) {
     const r = await f.page.evaluate(() => ({ map: window.__rw.city.mapId, x: window.__rw.city.spawn.x, z: window.__rw.city.spawn.z, mem: performance.memory ? performance.memory.usedJSHeapSize : 0 }));
     numbers.freshLoadMs = f.ms;
     numbers.freshMemMB = Math.round(r.mem / 1e6);
-    numbers.freshStartOffM = +Math.hypot(r.x - 4959.1, r.z + 124.3).toFixed(2);
+    numbers.freshStartOffM = +Math.hypot(r.x - 4957.9, r.z + 124.5).toFixed(2);
     check(r.map === SB && numbers.freshStartOffM < 1, 'fresh profile not on Ocean Drive in South Beach: ' + JSON.stringify(r));
     await f.page.click('#mapbtn');
     await f.page.waitForSelector('[data-role="map-picker"]');

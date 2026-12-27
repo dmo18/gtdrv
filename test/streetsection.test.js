@@ -146,7 +146,9 @@ test('a long pair that is one road but for one wide spot is one road', () => {
 test('every region: R2 street audit bounds', () => {
   const tot = { w1: 0, cls: 0, park: 0, kindLanes: 0, med: 0 };
   for (const id of REGION_IDS) {
-    const a = auditRoads(regionCity(id));
+    // (2026-12-27: the slice's streets have their real widths; roadprofile.test.js
+    // holds them to the measured curbs, and these bounds the joints that are not measured.)
+    const a = auditRoads(regionCity(id), id === 'south-beach' ? { real: 0 } : {});
     if (id === 'south-beach') {
       // (A1c) The slice has its own pinned bounds (measured 15, 8, 1, 4, 1);
       // the totals below stay the five preview regions' as before.
@@ -159,9 +161,12 @@ test('every region: R2 street audit bounds', () => {
       // 2026-12-13: grown south to South Pointe and the MacArthur Causeway,
       // with the causeway's ramps, Alton Road's south end and Washington
       // Avenue's two-way south end as the data tags them: 53, 23, 1, 11, 20.)
-      const o = auditRoads(regionCity(id), { inside: (x, z) => x >= 4317 && x <= 5500 && z >= -1460 && z <= 690 });
+      const o = auditRoads(regionCity(id), { real: 0, inside: (x, z) => x >= 4317 && x <= 5500 && z >= -1460 && z <= 690 });
       assert.ok(o.cont.w1 <= 15 && o.cont.cls <= 8 && o.cont.park <= 1 && (o.cont.kindLanes || 0) <= 4 && o.median.toggles <= 1, id + ' old crop ' + JSON.stringify(o.cont));
       assert.ok(a.cont.w1 <= 53 && a.cont.cls <= 23 && a.cont.park <= 1 && (a.cont.kindLanes || 0) <= 11 && a.median.toggles <= 20, id + ' ' + JSON.stringify(a.cont));
+      // Where a measured block meets one the county has no curbs for.
+      const m = auditRoads(regionCity(id), { real: 1 });
+      assert.ok(m.cont.w1 <= 40 && m.cont.park <= 14, id + ' measured beside guessed ' + JSON.stringify(m.cont));
       continue;
     }
     tot.w1 += a.cont.w1;
