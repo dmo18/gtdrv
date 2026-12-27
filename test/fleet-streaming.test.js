@@ -34,3 +34,31 @@ test('a timed-out model reduction is retried and reaches the cars already spawne
     setStreamTimings({ limit: [20000, 45000, 90000], pause: [3000, 15000] });
   }
 });
+
+// Owner 2026-12-27: "cars show up as their lower end version of themselves
+// until you literally hit them". A car drawn once with the stand-in body
+// was locked to it until it left sight; it takes its model when it is in.
+test('a car already drawn with its stand-in takes its own model once that is loaded', async () => {
+  globalThis.Worker = class {
+    postMessage(input) {
+      const levels = reduceFleet(input);
+      setTimeout(() => this.onmessage({ data: levels }), 0);
+    }
+    terminate() {}
+  };
+  try {
+    startFleetStreaming(VEHICLE_SPECS.sedan);
+    const v = createVehicle('sports', 0, 0, 0);
+    const m = createVehicleMesh(v.spec, v.color);
+    updateVehicleMesh(m, v, 1, 0);
+    assert.ok(!m.userData.modelFamily, 'the stand-in first');
+    m.userData.body.onBeforeRender(); // drawn on screen
+    assert.equal(m.userData.fallbackShown, true);
+    await requestVehicleModel(v.spec);
+    updateVehicleMesh(m, v, 1, 0);
+    assert.ok(m.userData.modelFamily, 'its own model while still in view');
+    assert.equal(m.userData.fallbackShown, false);
+  } finally {
+    delete globalThis.Worker;
+  }
+});

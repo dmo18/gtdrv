@@ -47,6 +47,15 @@ First-pass inventory (each item classified once; revisit only what a task touche
 | Measurement | open | local diagnostics only; no new SDK without D. |
 | Store claims | open | `README.md:5` says "blood"; `docs/STORE.md:84,234` and `public/privacy.html:42` say none. Reconcile, then licenses and Play requirements. |
 
+## Traffic cars keep their own model (thread "Show high-quality cars at all times", 2026-12-27 18:40 UTC)
+Branch `claude/project-thread-1sqodi`, base 0.58.97. Owner on every phone: cars "show up as their lower end
+version of themselves until you literally hit them". Cause: `fallbackShown` in `src/render/vehiclemesh.js` locked a
+car drawn once with its stand-in body to it until it left sight (170 m), and models were asked for only when a car
+spawned, so the cars around the player stayed stand-ins (headless probe: 7 of 8 nearby cars locked after 15 s).
+Fix: a car takes its model the moment it is loaded; `preloadFleetModels` (main.js) asks for every traffic model once
+the game runs. Proof: `test/fleet-streaming.test.js`; headless at 915x412, nearby cars on their own model. Not
+measured: a phone. Rides with the next release (integration owner); no version change, no baseline proposal here.
+
 ## Release record
 | Field | Value |
 |---|---|

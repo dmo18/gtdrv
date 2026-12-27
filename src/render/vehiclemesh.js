@@ -318,6 +318,13 @@ function attemptModel(spec, key, n) {
 let inFlight = 0;
 export function vehicleModelsPending() { return inFlight; }
 export function vehicleModelsIdle() { return Promise.allSettled([...requests.values()]).then(() => inFlight); }
+// Every traffic model, asked for once the game runs (main.js), behind the
+// models of the cars already on the road (one queue, `tail`): a car met
+// later is then drawn with its own model from its first frame, not with
+// the stand-in while its model downloads.
+export function preloadFleetModels(specs) {
+  for (const id in specs) if (isFleetModel(specs[id])) requestVehicleModel(specs[id]);
+}
 export function requestVehicleModel(spec) {
   if (!streaming || !spec) return null;
   const key = modelKey(spec);
@@ -402,6 +409,7 @@ function applyHero(ud, on) {
   ud.lampLevels[0].geometry = l0 ? l0.lamps : off.lamps;
   if (ud.labSpec && ud.fleet) {
     ud.modelFamily = lab;
+    if (lab) ud.fallbackShown = false;
     ud.bodyMid.geometry = lab ? (heroOk ? lab.mid : lab.low) : e.mid;
     ud.labLow = !heroOk;
     ud.far.geometry = lab ? lab.far : e.far;
@@ -772,8 +780,12 @@ function createFleetMesh(spec, col, e) {
   // dissolves over them): their `visible` reads that; writing the lamps' visible switches far / not far (game.js),
   // writing the wheels' is ignored (they follow the level).
   if (streaming && ud.labSpec) {
-    // A late download can upgrade a car before first draw or while hidden,
-    // never halfway through a visible approach.
+    // Drawn with the plainer stand-in body while its model downloads
+    // (runreport.js reports it). The car takes its own model the moment it
+    // is in: until 0.58.97 a car seen with the stand-in kept it until it
+    // was out of sight, so the cars around the player stayed stand-ins
+    // (owner 2026-12-27: "lower end version of themselves until you
+    // literally hit them").
     const mark = () => { if (!ud.modelFamily) ud.fallbackShown = true; };
     body.onBeforeRender = bodyMid.onBeforeRender = far.onBeforeRender = mark;
   }
@@ -1043,7 +1055,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // The fire engine too (its service kit body is the boxy fallback).
   const always = !!ud.spec.model || ud.spec.service === 'fire';
   const hero = (heroOk || always) && (ud.own || ((!!ud.spec.unit || always || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
-  if (!ud.fallbackShown && (hero !== !!ud.heroOn || (hero && !ud.labSpec && ud.heroVer !== authoredVersion()) ||
+  if ((hero !== !!ud.heroOn || (hero && !ud.labSpec && ud.heroVer !== authoredVersion()) ||
       (ud.labSpec && (!ud.modelFamily || ud.labLow !== !heroOk)))) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
     const far = !ud.own && (!!v.lodFar || ud.lodDist === true);

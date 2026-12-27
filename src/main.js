@@ -1,7 +1,7 @@
 import { loadCrafts } from './render/craftmodels.js';
 import { backStep } from './ui/backnav.js';
 import { createGameSteps } from './game.js';
-import { startFleetStreaming } from './render/vehiclemesh.js';
+import { startFleetStreaming, preloadFleetModels } from './render/vehiclemesh.js';
 import { VEHICLE_SPECS, setGripCornering } from './entities/vehicle.js';
 import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
@@ -377,6 +377,7 @@ async function startUp() {
   }
   const game = step.value;
   window.__rw = game;
+  preloadFleetModels(VEHICLE_SPECS);
   title.setProgress('Starting', 95);
   await yieldToBrowser();
   game.draw(1, 0);
