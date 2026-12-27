@@ -631,7 +631,8 @@ export const CHECKS = {
       return { x: v.x, z: v.z, spec: v.spec.id, color: v.color, balance: g.wallet.balance, owned: g.progress.wallet.owned.slice().sort(),
         fuel: Math.round(g.fuel.level), total: g.progress.score.total };
     });
-    const p = await host.restart({ background: true });
+    // Continue, as a returning player taps it: Play starts a new game at the start spot.
+    const p = await host.restart({ background: true, resume: true });
     const after = await p.evaluate(() => {
       const g = window.__rw, v = g.player.vehicle;
       return { x: v && v.x, z: v && v.z, spec: v && v.spec.id, color: v && v.color, balance: g.wallet.balance,
