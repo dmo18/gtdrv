@@ -317,6 +317,46 @@ async function touchRun() {
     check(out.gestures.every((g) => Math.abs(g.steerAfterLift) < 0.2), 'touch: the wheel lets go when the finger lifts', out.gestures.map((g) => g.steerAfterLift).join(', '));
     check(out.gestures.every((g) => g.headingChangeDeg * (g.dir === 'right' ? 1 : -1) > 0), 'touch: the car turns the way it is steered', tell);
     check(!out.asked && out.interruptions === 0, 'touch: no question, pause or title in the way of the first drive', `${out.interruptions} interruptions`);
+    // Pause and resume by touch, with a finger still on GAS when Pause is
+    // tapped: the game pauses, a held GAS does not survive into the menu or
+    // out of it, Resume gives the game back, and GAS drives again.
+    await page.evaluate(() => window.__rw.loop.start());
+    const pauseBtn = await rect('.rw-touch .rw-pause');
+    out.pause = { paused: false, resumed: false, stuckThrottle: null, drivesAgain: false };
+    if (pauseBtn) {
+      await down(1, gas.x, gas.y);
+      await page.waitForTimeout(300);
+      await down(2, pauseBtn.x, pauseBtn.y);
+      await up(2);
+      await up(1);
+      await page.waitForFunction(() => window.__rw.paused, null, { timeout: 5000 }).catch(() => {});
+      out.pause.paused = (await state()).paused;
+      const resume = await rect('[data-role="resume"]');
+      if (resume) {
+        await down(1, resume.x, resume.y);
+        await up(1);
+        await page.waitForFunction(() => !window.__rw.paused, null, { timeout: 5000 }).catch(() => {});
+      }
+      await page.waitForTimeout(300);
+      const back = await state();
+      out.pause.resumed = !back.paused;
+      out.pause.stuckThrottle = back.throttle;
+      const gas2 = await rect('.rw-touch .rw-gas');
+      if (gas2 && out.pause.resumed) {
+        const p0 = await state();
+        await down(1, gas2.x, gas2.y);
+        for (let k = 0; k < 100 && !out.pause.drivesAgain; k++) {
+          await page.waitForTimeout(50);
+          const q = await state();
+          out.pause.drivesAgain = q.throttle > 0 && Math.hypot(q.x - p0.x, q.z - p0.z) > 0.5;
+        }
+        await up(1);
+      }
+    }
+    check(!!pauseBtn && out.pause.paused, 'touch: a tap on Pause pauses the game, GAS finger down', pauseBtn ? '' : 'no Pause button on screen');
+    check(out.pause.resumed, 'touch: a tap on Resume gives the game back');
+    check(out.pause.stuckThrottle === 0, 'touch: no GAS is left held after pause and resume', String(out.pause.stuckThrottle));
+    check(out.pause.drivesAgain, 'touch: GAS drives again after resume');
     check(errors.length === 0, 'touch: no page errors', errors.slice(0, 3).join(' | '));
     await page.screenshot({ path: `${OUT}/3-touch-drive.jpg`, type: 'jpeg', quality: 70, timeout: SHOT_MS });
   } catch (e) {
