@@ -35,8 +35,6 @@ import { safetyCurve, bassCurve, BASS_HELPER } from '../audio/master.js';
 const HEARING = 70; // meters for crash sounds
 const OTHER_RANGE = 70; // meters for other craft engines
 const OTHERS = 4;
-const TWIN = 0.81; // the second copy of a road or wind loop plays this much slower
-const TWIN_GAIN = 0.74; // two copies that do not line up add 3 dB: taken back
 const UPDATE_EVERY = 1 / 30; // seconds between parameter pushes
 // Engine response (0.58.25, owner: delayed audio): how fast the sound
 // follows the gearbox rpm and the throttle (per second), and the time
@@ -484,13 +482,11 @@ export function createAudio(game) {
 
   function buildFx() {
     fx = {
-      // road and wind play twice over, at two speeds that share no beat (TWIN): the
-      // 2 s road loop alone came round every 1.4 s at 100 mph
-      road: bed('road', bus.tires, { stereo: true }),
+      road: bed('road', bus.tires),
       gravel: bed('gravel', bus.tires),
       squeal: bed('squeal', bus.tires),
       wet: bed('wet', bus.tires),
-      rush: bed('wind', bus.tires, { filterType: 'bandpass', f: 600, q: 0.6, stereo: true }),
+      rush: bed('wind', bus.tires, { filterType: 'bandpass', f: 600, q: 0.6 }),
       wash: bed('wash', bus.tires),
       buffet: bed('buffet', bus.tires),
       scrape: bed('scrape', bus.effects),
@@ -756,9 +752,10 @@ export function createAudio(game) {
     // a fixed level and pitch were the same sound over and over at speed
     const gu = pv.gust.step(dt);
     const gu2 = pv.gust2.step(dt);
-    level(fx.road, isCar ? 0.55 * TWIN_GAIN * Math.pow(sf, 1.2) * (off ? 0.35 : 1) * (1 + 0.22 * gu2) : 0, now);
-    if (fx.road.srcs[0]) set(fx.road.srcs[0].playbackRate, (0.7 + 0.55 * sf) * (1 + 0.07 * gu2), now, 0.3);
-    if (fx.road.srcs[1]) set(fx.road.srcs[1].playbackRate, (0.7 + 0.55 * sf) * TWIN * (1 - 0.07 * gu2), now, 0.3);
+    level(fx.road, isCar ? 0.55 * Math.pow(sf, 1.2) * (off ? 0.35 : 1) * (1 + 0.22 * gu2) : 0, now);
+    // (the road's speed drifts by up to a fifth: its 2 s loop came round every 1.4 s at 100 mph.
+    // A second copy at another speed measured the same and cost a running loop.)
+    if (fx.road.s) set(fx.road.s.playbackRate, (0.7 + 0.55 * sf) * (1 + 0.18 * gu2 + 0.11 * gu), now, 0.3);
     level(fx.gravel, off ? 0.6 * clamp(speed / 18, 0, 1) : 0, now);
     if (fx.gravel.s) set(fx.gravel.s.playbackRate, 0.8 + 0.4 * sf, now);
     const slip = isCar ? fin(c.slip) : 0;
@@ -774,10 +771,9 @@ export function createAudio(game) {
     if (isCar) rush = windGain(speed);
     else if (isBoat) rush = 0.15 * Math.pow(sf, 2);
     else if (isAir) rush = 0.5 * Math.pow(clamp(speed / maxS, 0, 1.3), 2);
-    level(fx.rush, rush * TWIN_GAIN * (1 + 0.4 * gu), now, 0.15);
+    level(fx.rush, rush * (1 + 0.4 * gu), now, 0.15);
     set(fx.rush.f.frequency, (380 + speed * (isAir ? 14 : 24)) * (1 + 0.2 * gu2 + 0.1 * gu), now, 0.15);
-    if (fx.rush.srcs[0]) set(fx.rush.srcs[0].playbackRate, 1 + 0.12 * gu2, now, 0.4);
-    if (fx.rush.srcs[1]) set(fx.rush.srcs[1].playbackRate, TWIN * (1 - 0.12 * gu), now, 0.4);
+    if (fx.rush.s) set(fx.rush.s.playbackRate, 1 + 0.12 * gu2, now, 0.4); // (one copy: gusts and this drift are enough for the wind)
     level(fx.wash, isBoat ? 0.5 * clamp(fin(c.wake), 0, 1) + 0.25 * sf : 0, now, 0.1);
     if (fx.wash.s) set(fx.wash.s.playbackRate, 0.8 + 0.4 * sf, now);
     level(fx.buffet, isAir && c.stalled ? 0.55 : 0, now, 0.08);

@@ -204,26 +204,23 @@ export function renderRush(bank, seconds, gusts) {
   const n = Math.round(seconds * SR);
   const o = new Float32Array(n);
   const wind = reader(bank.buffers.wind);
-  const wind2 = reader(bank.buffers.wind, 0.55);
   const road = reader(bank.buffers.road, 0.4);
-  const road2 = reader(bank.buffers.road, 0.8);
   const lo = lowpass();
   const hi = lowpass();
   const g1 = createWander(createRng(0x5eed5a), { rate: 0.55 });
   const g2 = createWander(createRng(0x5eed5b), { rate: 0.3 });
   let gu = 0, gu2 = 0, a = 0, b = 0;
   const speed = 45, sf = 45 / 35;
-  const TWIN = 0.81, TWIN_GAIN = 0.74;
   for (let k = 0; k < n; k++) {
     if (gusts && k % 735 === 0) { a = g1.step(1 / 30); b = g2.step(1 / 30); }
     gu += (a - gu) * 0.0003;
     gu2 += (b - gu2) * 0.0003;
     const fc = (380 + speed * 24) * (1 + 0.2 * gu2 + 0.1 * gu);
-    const w = gusts ? (wind(1 + 0.12 * gu2) + wind2(TWIN * (1 - 0.12 * gu))) * TWIN_GAIN : wind(1);
+    const w = wind(gusts ? 1 + 0.12 * gu2 : 1); // one copy: the gusts and the wandering rate are enough for the wind
     // a band around fc (the game's band-pass, near enough)
     const band = lo(w, fc * 1.6) - hi(w, fc * 0.6);
     const rr = 0.7 + 0.55 * sf;
-    const rd = gusts ? (road(rr * (1 + 0.07 * gu2)) + road2(rr * TWIN * (1 - 0.07 * gu2))) * TWIN_GAIN : road(rr);
+    const rd = road(gusts ? rr * (1 + 0.18 * gu2 + 0.11 * gu) : rr);
     o[k] = band * 0.33 * (1 + 0.4 * gu) * 1.6 + rd * 0.55 * Math.pow(sf, 1.2) * (1 + 0.22 * gu2) * 0.5;
   }
   return o;

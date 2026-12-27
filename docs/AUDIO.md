@@ -656,10 +656,12 @@ the TikTok generation."
   best over 2 to 15 s (the old loop: 1.0 at 5.5 s by construction).
 - **Wind and road at speed.** This was the "same thing over and over" at
   100 mph: the 2 s road loop came round every 1.4 s and the 2.5 s wind
-  loop carried seven fixed gusts. Both now play twice at two speeds that
-  share no beat (`TWIN` 0.81, 3 dB taken back), gusts are made at run time
-  (`pv.gust`, `pv.gust2`) and the wind loop's baked swell went from 0.38 to
-  0.1. Measured: 0.84 before, 0.33 now (same measure, 1 to 6 s).
+  loop carried seven fixed gusts. Now gusts are made at run time
+  (`pv.gust`, `pv.gust2`), both loops drift in speed (the road by up to a
+  fifth) and the wind loop's baked swell went from 0.38 to 0.1. Measured:
+  0.84 before, 0.36 now (same measure, 1 to 6 s). A second copy of each
+  loop at another speed measured the same (0.33) but cost running loops
+  (the soak's live-loop check went red), so it was dropped.
 - **Held engine.** With the revs held about a second (`pv.steady`) the mix
   moves toward both neighboring rpm loops (same note, different loops,
   different rates) and drifts (`soften`, `drift` in setEngine). The
