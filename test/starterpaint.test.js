@@ -2,7 +2,7 @@
 // still purple") and a save that kept the old factory paint.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { STARTER_SPEC, OLD_STARTER_RGB, starterPaint } from '../src/core/wallet.js';
+import { OLD_STARTER_SPEC as STARTER_SPEC, OLD_STARTER_RGB, starterPaint } from '../src/core/wallet.js';
 import { LAB_FLEET } from '../src/entities/labfleet.js';
 import { paintCode, codeRgb, codeFinish } from '../src/core/custom.js';
 
@@ -14,14 +14,14 @@ const hue = (rgb) => {
   return (h * 60 + 360) % 360;
 };
 
-test('the starter car is factory painted a clear blue, not violet', () => {
+test('the Baywood Grand is factory painted a clear blue, not violet', () => {
   const c = LAB_FLEET[STARTER_SPEC].color;
   assert.notEqual(c, OLD_STARTER_RGB);
   const h = hue(c);
   assert.ok(h >= 200 && h <= 230, `hue ${h.toFixed(0)} is blue`);
 });
 
-test('a saved starter in the old factory paint comes back in the new one', () => {
+test('a saved Baywood Grand in the old factory paint comes back in the new one', () => {
   const now = LAB_FLEET[STARTER_SPEC].color;
   assert.equal(starterPaint(STARTER_SPEC, OLD_STARTER_RGB), now);
   const code = paintCode(OLD_STARTER_RGB, 4, 0);
