@@ -1,15 +1,16 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/393
-Reason: Real photographed skies (PR 393), approved by D 2026-12-25 20:58 UTC ("A": publish it to the site). 13 scenes x 3 tiers change in the sky only; every sheet looked at by the release owner.
+Review: https://github.com/dmo18/gtdrv/pull/397
+Reason: D chose Publish it on the card Publish the corrected Miami Beach buildings (2026-12-26 23:31 UTC), which also approves the new reference pictures. 39 pictures on Low, Normal and High: building heights and shapes from the laser scan, and the lawn patches PR 397 moves. Every sheet read; no car, person or interface change.
 By: dmo18
-From: v0.58.92 db78797
+From: v0.58.93 8efd84c
 
-Pictures (41):
+Pictures (42):
 - low/cockpit.png
 - low/hud-drive.png
 - low/menu-pause.png
 - low/on-foot.png
+- low/overhead-shadows.png
 - low/police-night-fq.png
 - low/starter-day-fq.png
 - low/starter-level-distant.png
