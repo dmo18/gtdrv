@@ -205,6 +205,8 @@ export function tintGlassOverShell(model) {
     if (s.done) return s.value;
   }
 }
+const UNDER_TASK_MS = 6;
+const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : 0);
 function* tintGlassOverShellParts(model) {
   const body = model && model.body, glass = model && model.glass;
   if (!body || !glass || !glass.index || !body.index || !glass.attributes.uv || !glass.attributes.normal) return 0;
@@ -233,9 +235,14 @@ function* tintGlassOverShellParts(model) {
   const gp = glass.attributes.position.array, gn = glass.attributes.normal.array, gk = glass.attributes.aCls.array;
   const uvA = glass.attributes.uv, U = uvA.array, sz = uvA.itemSize;
   const count = glass.attributes.position.count, over = new Uint8Array(count);
-  let n = 0;
+  let n = 0, t0 = nowMs();
   for (let v = 0; v < count; v++) {
-    if (v % 256 === 255) yield;
+    // A task per UNDER_TASK_MS of work, not per so many corners: the corners of one pane over a
+    // dense shell cost far more than the rest, and the first car's pass runs before the engine
+    // has compiled this loop, about 30 times slower (172 ms in one task at 4x CPU behind the
+    // title, glitch-lab run 52132901252). The clock only cuts the work into tasks; the result
+    // is the same however it is cut.
+    if (nowMs() - t0 >= UNDER_TASK_MS) { yield; t0 = nowMs(); }
     if (gk[v] > 8.5 || !(U[v * sz] < 0 && U[v * sz] > -UNDER_GLASS_ALPHA)) continue; // the contact shadow; a pane already as opaque
     const ox = gp[v * 3], oy = gp[v * 3 + 1], oz = gp[v * 3 + 2];
     const dx = -gn[v * 3], dy = -gn[v * 3 + 1], dz = -gn[v * 3 + 2];
