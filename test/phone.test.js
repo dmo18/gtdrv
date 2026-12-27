@@ -11,7 +11,7 @@ import { createPhone } from '../src/systems/phone.js';
 const pic = (n = 0) => ({ data: 'data:image/jpeg;base64,' + 'AAAA'.repeat(10) + String(n).padStart(4, 'A'), w: 960, h: 443, label: 'Ocean Drive, 1:00 PM' });
 const memory = (limit = Infinity) => {
   const m = new Map();
-  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem(k, v) { if (String(v).length > limit) throw new Error('quota'); m.set(k, String(v)); } };
+  return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem(k, v) { if (String(v).length > limit) throw Object.assign(new Error('quota'), { name: 'QuotaExceededError', code: 22 }); m.set(k, String(v)); } };
 };
 
 test('phone: the game runs behind the phone only on foot or stopped', () => {

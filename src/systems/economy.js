@@ -2,7 +2,7 @@
 // traveled, first-visit flags). There is no money, shop or purchase any
 // more: everything is available from the start and the only progression
 // is score (src/systems/score.js).
-import { loadProgress, saveProgress, defaultProgress } from '../core/save.js';
+import { loadProgress, saveProgress, saveFailure, defaultProgress } from '../core/save.js';
 import { applyTestPrivileges } from '../core/testmode.js';
 import { applyRefunds } from '../core/wallet.js';
 import { setHandlingMode, setHandlingPreset } from '../entities/vehicle.js';
@@ -40,6 +40,7 @@ export function createEconomy(game, storage) {
   let dirty = false;
   let saveWarned = false; // one toast per run of failed saves
   let sinceSave = 0;
+  let lastFailure = ''; // why the last save failed ('' when it did not)
   let lastX = NaN, lastZ = NaN;
 
   function applySettings() {
@@ -80,15 +81,28 @@ export function createEconomy(game, storage) {
     events.emit('progress');
   }
 
+  // Why a save failed, in the player's words (core/save.js saveFailure).
+  const SAVE_FAIL_TEXT = {
+    quota: 'Could not save progress: storage is full',
+    newer: 'This save is from a newer version of the game. Update to keep saving',
+  };
   function save() {
-    dirty = false;
     sinceSave = 0;
     let ok = saveProgress(storage, progress);
-    // Storage full: the progress save always wins over the photo roll, which
-    // shares the quota. Photos go oldest first until the save fits.
-    while (!ok && storage && dropPhoto()) ok = saveProgress(storage, progress);
-    if (!ok && storage && !saveWarned && game.hud && game.hud.toast) game.hud.toast('Could not save progress: storage is full', 4);
+    let why = ok ? '' : saveFailure(storage);
+    // Storage full, and only then: the progress save wins over the photo roll,
+    // which shares the quota. Photos go oldest first until the save fits (the
+    // roll is finite, so this ends). No other failure costs a photo.
+    while (!ok && why === 'quota' && dropPhoto()) {
+      ok = saveProgress(storage, progress);
+      why = ok ? '' : saveFailure(storage);
+    }
+    // A failed save stays dirty: the timer tries again every SAVE_EVERY
+    // seconds, never every frame. One warning per run of failures.
+    dirty = !ok && !!storage;
+    if (!ok && storage && !saveWarned && game.hud && game.hud.toast) game.hud.toast(SAVE_FAIL_TEXT[why] || 'Could not save progress. Trying again shortly', 4);
     saveWarned = !ok;
+    lastFailure = why;
     return ok;
   }
   function dropPhoto() {
@@ -148,6 +162,8 @@ export function createEconomy(game, storage) {
       if (dirty && (sinceSave += dt) >= SAVE_EVERY) save();
     },
     save, applySettings,
+    /** Why the last save failed: 'quota', 'newer', 'inaccessible', 'error', or ''. */
+    get saveFailure() { return lastFailure; },
     reset() {
       assignInPlace(progress, testing ? applyTestPrivileges(defaultProgress()) : defaultProgress());
       applySettings();

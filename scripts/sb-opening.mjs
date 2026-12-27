@@ -117,6 +117,12 @@ try {
   check(errors.length === 0, 'no page errors', errors.slice(0, 3).join(' | '));
   await ctx.close();
 
+  // The same first install with real touches (Director brief, first assignment
+  // 2): PLAY is tapped, GAS is held by one finger and the wheel is turned by a
+  // second one, both ways, from the upper and the lower half of the wheel. No
+  // keyboard, no autostart, nothing placed by the script.
+  result.touch = await touchRun();
+
   // Development access: ?map= on this loopback test server still opens another map.
   const dev = await browser.newPage({ viewport: { width: W, height: H } });
   await dev.goto(origin + '?autostart&map=miami-downtown');
@@ -153,6 +159,8 @@ const md = [
   '',
   `Title ready ${fmt(result.titleReadyS)}; control after PLAY ${fmt(result.controlAfterPlayS)}; moving under GAS ${fmt(result.driveAfterPlayS)} after PLAY; launch to driving ${fmt(result.launchToDriveS)} (target ${TARGET_S} s; headless, not a phone measurement).`,
   '',
+  result.touch ? `Real touches: control ${fmt(result.touch.playTapToControlS)} after the tap on PLAY; moving ${fmt(result.touch.gasToMoveS)} after the finger on GAS; launch to moving ${fmt(result.touch.launchToMoveS)}; wrong-way turns ${result.touch.wrongWay} of 4; GAS lost ${result.touch.gasLost} of 4.` : 'Real touches: not run.',
+  '',
   '| Check | Result | Detail |',
   '|---|---|---|',
   ...checks.map((c) => `| ${c.name} | ${c.ok ? 'pass' : 'FAIL'} | ${c.detail.replace(/\|/g, '/')} |`),
@@ -163,5 +171,113 @@ const md = [
 await writeFile(`${OUT}/opening.md`, md);
 console.log(result.pass ? 'OPENING PASSED' : 'OPENING FAILED');
 process.exit(result.pass ? 0 : 1);
+
+async function touchRun() {
+  const out = { playTapToControlS: null, gasToMoveS: null, gasToDriveS: null, launchToMoveS: null, asked: false, gestures: [], wrongWay: 0, gasLost: 0, interruptions: 0 };
+  const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  try {
+    const page = await ctx.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const t0 = Date.now();
+    await page.goto(origin);
+    await page.waitForFunction(() => { const p = document.getElementById('play'); return !!(window.__rw && p && !p.disabled && p.offsetParent); }, null, { timeout: 120000 });
+    const titleS = (Date.now() - t0) / 1000;
+    const cdp = await ctx.newCDPSession(page);
+    const fingers = new Map();
+    const send = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts || [...fingers].map(([id, q]) => ({ x: q.x, y: q.y, id })) });
+    const down = async (id, x, y) => { fingers.set(id, { x, y }); await send('touchStart'); };
+    const move = async (id, x, y) => { fingers.set(id, { x, y }); await send('touchMove'); };
+    const up = async (id) => { const q = fingers.get(id); fingers.delete(id); await send('touchEnd', [{ x: q.x, y: q.y, id }]); };
+    const rect = (sel) => page.evaluate((q) => {
+      const e = [...document.querySelectorAll(q)].find((n) => n.getBoundingClientRect().width > 0 && getComputedStyle(n).visibility !== 'hidden');
+      if (!e) return null;
+      const r = e.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+    }, sel);
+    const state = () => page.evaluate(() => {
+      const g = window.__rw, v = g.player.vehicle, i = g.input;
+      return {
+        ask: !!(g.menu && g.menu.isAsking && g.menu.isAsking()), title: !!(g.titleCam && g.titleCam.active), paused: !!g.paused,
+        speed: v ? v.speed : 0, x: v ? v.x : 0, z: v ? v.z : 0, heading: v ? v.heading : 0, steer: i.steer, throttle: i.throttle,
+      };
+    });
+
+    // PLAY, by a tap.
+    const play = await rect('#play');
+    await down(1, play.x, play.y);
+    await up(1);
+    const tPlay = Date.now();
+    let s = await state();
+    while ((Date.now() - tPlay) / 1000 < 60 && (s.title || s.paused || !(await rect('.rw-touch .rw-gas')))) {
+      if (s.ask) out.asked = true;
+      await page.waitForTimeout(100);
+      s = await state();
+    }
+    out.playTapToControlS = (Date.now() - tPlay) / 1000;
+    const gas = await rect('.rw-touch .rw-gas');
+    const wheel = await rect('.rw-touch .rw-wheel');
+    check(!!gas && !!wheel, 'touch: GAS and the wheel are on screen after a tap on PLAY', `${out.playTapToControlS.toFixed(1)} s after the tap`);
+    if (!gas || !wheel) return out;
+
+    // GAS held by one finger.
+    const start = { x: s.x, z: s.z };
+    await down(1, gas.x, gas.y);
+    const tGas = Date.now();
+    while ((Date.now() - tGas) / 1000 < 30 && out.gasToDriveS === null) {
+      s = await state();
+      const t = (Date.now() - tGas) / 1000;
+      if (s.ask) out.asked = true;
+      if (out.gasToMoveS === null && Math.hypot(s.x - start.x, s.z - start.z) > 0.5) out.gasToMoveS = t;
+      if (s.speed > 3) out.gasToDriveS = t;
+      else await page.waitForTimeout(50);
+    }
+    out.launchToMoveS = out.gasToMoveS === null ? null : titleS + out.playTapToControlS + out.gasToMoveS;
+    check(out.gasToMoveS !== null, 'touch: the car moves under a finger on GAS', out.gasToMoveS === null ? 'never' : out.gasToMoveS.toFixed(2) + ' s after the touch');
+    check(out.launchToMoveS !== null && out.launchToMoveS <= TARGET_S, `touch: moving within ${TARGET_S} s of launch (headless upper bound)`, out.launchToMoveS === null ? 'never' : out.launchToMoveS.toFixed(1) + ' s');
+
+    // The wheel, by a second finger, GAS still held: right and left, from the
+    // upper and the lower half. A slide right must steer right in both halves.
+    for (const [half, dir] of [['upper', 1], ['upper', -1], ['lower', 1], ['lower', -1]]) {
+      const y0 = wheel.y + (half === 'upper' ? -1 : 1) * wheel.h * 0.3;
+      const x0 = wheel.x - dir * 30;
+      const before = await state();
+      await down(2, x0, y0);
+      for (let k = 1; k <= 8; k++) { await move(2, x0 + dir * k * 10, y0); await page.waitForTimeout(16); }
+      let peak = 0, wrong = false, lost = false;
+      for (let k = 0; k < 10; k++) {
+        await page.waitForTimeout(40);
+        const q = await state();
+        if (Math.abs(q.steer) > Math.abs(peak)) peak = q.steer;
+        if (q.steer * dir < -0.05) wrong = true;
+        if (!(q.throttle > 0)) lost = true;
+        if (q.title || q.paused || q.ask) out.interruptions++;
+      }
+      const after = await state();
+      await up(2);
+      await page.waitForTimeout(400);
+      const settled = await state();
+      const turned = Math.atan2(Math.sin(after.heading - before.heading), Math.cos(after.heading - before.heading));
+      const g = { half, dir: dir > 0 ? 'right' : 'left', peakSteer: Math.round(peak * 100) / 100, wrongWay: wrong || peak * dir <= 0.2, gasHeld: !lost, headingChangeDeg: Math.round(turned * 1800 / Math.PI) / 10, steerAfterLift: Math.round(settled.steer * 100) / 100, speed: Math.round(after.speed * 10) / 10 };
+      out.gestures.push(g);
+      if (g.wrongWay) out.wrongWay++;
+      if (lost) out.gasLost++;
+    }
+    await up(1);
+    const tell = out.gestures.map((g) => `${g.half} ${g.dir}: steer ${g.peakSteer}, heading ${g.headingChangeDeg} deg`).join('; ');
+    check(out.wrongWay === 0, 'touch: the wheel steers the way the finger slides, upper and lower half, GAS held', tell);
+    check(out.gasLost === 0, 'touch: GAS stays held while the second finger steers', `${out.gasLost} of 4 turns lost it`);
+    check(out.gestures.every((g) => Math.abs(g.steerAfterLift) < 0.2), 'touch: the wheel lets go when the finger lifts', out.gestures.map((g) => g.steerAfterLift).join(', '));
+    check(out.gestures.every((g) => g.headingChangeDeg * (g.dir === 'right' ? 1 : -1) > 0), 'touch: the car turns the way it is steered', tell);
+    check(!out.asked && out.interruptions === 0, 'touch: no question, pause or title in the way of the first drive', `${out.interruptions} interruptions`);
+    check(errors.length === 0, 'touch: no page errors', errors.slice(0, 3).join(' | '));
+    await page.screenshot({ path: `${OUT}/3-touch-drive.jpg`, type: 'jpeg', quality: 70, timeout: SHOT_MS });
+  } catch (e) {
+    check(false, 'touch opening run', e.message);
+  } finally {
+    await ctx.close();
+  }
+  return out;
+}
 
 function fmt(s) { return s === null || s === undefined ? 'n/a' : s.toFixed(1) + ' s'; }
