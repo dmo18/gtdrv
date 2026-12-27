@@ -115,7 +115,7 @@ export const UNLISTED = Object.keys(PRICES).filter((k) => k.startsWith('car-') &
 // open each key, about 12 minutes of typical play per video, at most 5 a
 // day (core/rewarded.js LIMITS.unlock). The points price always works too.
 export const VIDEO_KEYS = [
-  'car-causeway-xl', 'car-ember-428', 'car-voltline-gt', 'car-keyrunner',
+  'car-causeway-xl', 'car-ember-428', 'car-voltline-gt',
   // The Kestrel: the car a new game opens in on loan (core/loaner.js, owner decision 2026-12-22:
   // the player works back to it with points or optional videos).
   'car-sports',
@@ -137,18 +137,25 @@ export const JOB_PAY = { min: 900, max: 1800 };
 // impression). Ownership is derived (owns: free or owned), so every existing
 // save keeps what it had and gains it; nothing is taken away.
 // The showroom still lists them; taking delivery costs nothing.
-export const STARTER_CARS = ['car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup'];
-// The car a new game, and a fresh start without a favorite, puts the player in.
-export const STARTER_SPEC = 'baywood-grand';
-// The starter's factory paint was an indigo (0x392965) until 0.58.51; on a
+// The Keyrunner joined them when it became the car a new game hands over
+// (owner 2026-12-27: the blue Baywood Grand sedan "says I was just fired from
+// my job"; the first car has to look like fun; D picked the coral red
+// Keyrunner over the Ember 428 and the Pocket Coupe). The Baywood stays free.
+export const STARTER_CARS = ['car-keyrunner', 'car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup'];
+// The car a new game, and a fresh start without a favorite, puts the player in:
+// the coral red sports car.
+export const STARTER_SPEC = 'keyrunner';
+// The starter until then, whose paint rule below is still needed for old saves.
+export const OLD_STARTER_SPEC = 'baywood-grand';
+// The Baywood Grand's factory paint was an indigo (0x392965) until 0.58.51; on a
 // phone it read purple (owner 2026-12-20: "the first car ... is still
 // purple"), so it is a clear blue now. A car a save kept in the old factory
 // paint comes back in the new one (finish and decal bits kept); any other
 // color is the player's own and stays.
 export const OLD_STARTER_RGB = 0x392965;
 export function starterPaint(specId, color) {
-  if (specId !== STARTER_SPEC || typeof color !== 'number' || color % 0x1000000 !== OLD_STARTER_RGB) return color;
-  return color - OLD_STARTER_RGB + LAB_FLEET[STARTER_SPEC].color;
+  if (specId !== OLD_STARTER_SPEC || typeof color !== 'number' || color % 0x1000000 !== OLD_STARTER_RGB) return color;
+  return color - OLD_STARTER_RGB + LAB_FLEET[OLD_STARTER_SPEC].color;
 }
 // Owned from the start and never sold: the player always has something in hand.
 export const FREE = ['weapon-wrench', 'outfit-street', ...STARTER_CARS];
@@ -230,9 +237,16 @@ export function sanitizeWallet(raw, total = 0) {
  * as owned paid exactly 8800 earned points. Builds before 0.58.1 never priced
  * it. The amount is fixed here, not read from PRICES, so a later price change
  * cannot change what was paid.
+ *
+ * Keyrunner: sold for 28800 points (115 minutes), or opened by 10 optional
+ * videos, until it became the free starter (owner 2026-12-27). A save that
+ * lists it as owned got it one of those two ways; the save does not say
+ * which, so both get the full price back (no live videos were ever on, so a
+ * video unlock there came from a test provider only).
  */
 export const REFUNDS = [
   { id: 'baywood-grand-0.58.3', key: 'car-baywood-grand', points: 8800, label: 'Baywood Grand' },
+  { id: 'keyrunner-starter', key: 'car-keyrunner', points: 28800, label: 'Keyrunner' },
 ];
 
 /**
