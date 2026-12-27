@@ -20,6 +20,7 @@ import { findRespawnSpot, respawnHeading } from './core/respawn.js';
 import { planTeleport } from './core/teleport.js';
 import { createSpots } from './systems/spots.js';
 import { createFlightProbe } from './core/flightprobe.js';
+import { createPlayLog } from './core/playlog.js';
 import { createLoop, STEP } from './core/loop.js';
 import { loopOf } from './core/records.js';
 import { keepShown, shownY } from './core/camfollow.js';
@@ -699,6 +700,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.parkedCars = game.addSystem(createParkedCars(game));
   game.map = game.addSystem(createMapUi(game, uiRoot));
   game.audio = game.addSystem(createAudio(game));
+  game.playLog = game.addSystem(createPlayLog(game)); // this run's counts, for the player's own report (core/playlog.js)
   installPress(game); // menu taps: a short buzz and a quiet tick (ui/press.js)
   game.radio = game.addSystem(createRadio(game, uiRoot));
   game.peds = game.addSystem(createPeds(game));

@@ -222,7 +222,7 @@ async function touchRun() {
     if (!gas || !wheel) return out;
 
     // GAS held by one finger.
-    const start = { x: s.x, z: s.z };
+    const start = { x: s.x, z: s.z, heading: s.heading };
     await down(1, gas.x, gas.y);
     const tGas = Date.now();
     // (0.58.96) Both readings are waited for: with the Arcade punch a quick car passes 3 m/s
@@ -317,6 +317,61 @@ async function touchRun() {
     check(out.gestures.every((g) => Math.abs(g.steerAfterLift) < 0.2), 'touch: the wheel lets go when the finger lifts', out.gestures.map((g) => g.steerAfterLift).join(', '));
     check(out.gestures.every((g) => g.headingChangeDeg * (g.dir === 'right' ? 1 : -1) > 0), 'touch: the car turns the way it is steered', tell);
     check(!out.asked && out.interruptions === 0, 'touch: no question, pause or title in the way of the first drive', `${out.interruptions} interruptions`);
+    // The opening mission by fingers only (first corner, then as far as 100 s
+    // of game time take it), then a crash and the way out of it. A thumb
+    // driver decides what a player would do (follow the GPS line, slow for a
+    // turn, back out when stuck: the driver of scripts/opening-film.mjs); the
+    // script does it with real touches: one finger on the wheel, slid to the
+    // lock wanted, one on GAS or BRAKE. The game clock is stepped 6 steps
+    // (0.1 s) between finger moves.
+    out.mission = await touchMission({ page, down, move, up, fingers, gas, brake, wheel, from: start });
+    const ms = out.mission;
+    check(ms.firstCorner >= 0, 'touch: the first corner is taken by fingers only', ms.firstCorner >= 0 ? `${ms.firstCorner.toFixed(1)} s of game time, ${ms.cornerDeg} deg` : `never; heading changed ${ms.cornerDeg} deg`);
+    check(ms.stages.length >= 2, 'touch: the opening mission moves on under fingers only', `stages ${ms.stages.join(' > ') || 'none'} in ${ms.seconds} s; backed out ${ms.backOuts} times`);
+    check(ms.maxStuckS < 6, 'touch: never stuck for 6 s in the mission', `longest ${ms.maxStuckS.toFixed(1)} s`);
+    check(ms.crash.hit && ms.crash.backedM >= 1 && ms.crash.drivesAgain && ms.crash.health > 0, 'touch: after a crash, BRAKE backs the car out and GAS drives it again',
+      `hit ${ms.crash.hit}, backed ${ms.crash.backedM.toFixed(1)} m, drives again ${ms.crash.drivesAgain}, health ${Math.round(ms.crash.health)}`);
+
+    // Pause and resume by touch, with a finger still on GAS when Pause is
+    // tapped: the game pauses, a held GAS does not survive into the menu or
+    // out of it, Resume gives the game back, and GAS drives again.
+    await page.evaluate(() => window.__rw.loop.start());
+    const pauseBtn = await rect('.rw-touch .rw-pause');
+    out.pause = { paused: false, resumed: false, stuckThrottle: null, drivesAgain: false };
+    if (pauseBtn) {
+      await down(1, gas.x, gas.y);
+      await page.waitForTimeout(300);
+      await down(2, pauseBtn.x, pauseBtn.y);
+      await up(2);
+      await up(1);
+      await page.waitForFunction(() => window.__rw.paused, null, { timeout: 5000 }).catch(() => {});
+      out.pause.paused = (await state()).paused;
+      const resume = await rect('[data-role="resume"]');
+      if (resume) {
+        await down(1, resume.x, resume.y);
+        await up(1);
+        await page.waitForFunction(() => !window.__rw.paused, null, { timeout: 5000 }).catch(() => {});
+      }
+      await page.waitForTimeout(300);
+      const back = await state();
+      out.pause.resumed = !back.paused;
+      out.pause.stuckThrottle = back.throttle;
+      const gas2 = await rect('.rw-touch .rw-gas');
+      if (gas2 && out.pause.resumed) {
+        const p0 = await state();
+        await down(1, gas2.x, gas2.y);
+        for (let k = 0; k < 100 && !out.pause.drivesAgain; k++) {
+          await page.waitForTimeout(50);
+          const q = await state();
+          out.pause.drivesAgain = q.throttle > 0 && Math.hypot(q.x - p0.x, q.z - p0.z) > 0.5;
+        }
+        await up(1);
+      }
+    }
+    check(!!pauseBtn && out.pause.paused, 'touch: a tap on Pause pauses the game, GAS finger down', pauseBtn ? '' : 'no Pause button on screen');
+    check(out.pause.resumed, 'touch: a tap on Resume gives the game back');
+    check(out.pause.stuckThrottle === 0, 'touch: no GAS is left held after pause and resume', String(out.pause.stuckThrottle));
+    check(out.pause.drivesAgain, 'touch: GAS drives again after resume');
     check(errors.length === 0, 'touch: no page errors', errors.slice(0, 3).join(' | '));
     await page.screenshot({ path: `${OUT}/3-touch-drive.jpg`, type: 'jpeg', quality: 70, timeout: SHOT_MS });
   } catch (e) {
@@ -325,6 +380,134 @@ async function touchRun() {
     await ctx.close();
   }
   return out;
+}
+
+// The thumb driver's wish for this instant, computed in the page (no input is
+// written by it), and the mission's state.
+function thumbInstall(from) {
+  const g = window.__rw, v0 = g.player.vehicle;
+  // Until the GPS line shows, the start street: from where and how the car stood at PLAY, not from
+  // wherever the turns before this left it.
+  const line = { x: from.x, z: from.z, dx: Math.cos(from.heading), dz: Math.sin(from.heading) };
+  const td = (window.__td = { stuck: 0, rev: 0, revSteer: 0, maxStuck: 0, backOuts: 0, h0: v0.heading, turned: 0, last: v0.heading, t: 0, stages: [], firstCorner: -1 });
+  td.tick = (n) => {
+    for (let i = 0; i < n; i++) {
+      g.step(1 / 60);
+      td.t += 1 / 60;
+      const v = g.player.vehicle;
+      if (!v) continue;
+      td.turned += Math.atan2(Math.sin(v.heading - td.last), Math.cos(v.heading - td.last));
+      td.last = v.heading;
+      const sp = Math.abs(v.speed);
+      td.stuck = sp < 1 ? td.stuck + 1 / 60 : 0;
+      if (td.stuck > td.maxStuck) td.maxStuck = td.stuck;
+      if (td.rev > 0) td.rev -= 1 / 60;
+      else if (td.stuck > 1.5) { td.rev = 1.6; td.backOuts++; td.stuck = 0; td.revSteer = 0; }
+      // The first corner: turned a quarter circle from the start heading, rolling.
+      if (td.firstCorner < 0 && Math.abs(td.turned) > 1.2 && sp > 3) td.firstCorner = td.t;
+      const key = g.story && g.story.stage ? g.story.stage.key : '';
+      if (key && td.stages[td.stages.length - 1] !== key) td.stages.push(key);
+    }
+  };
+  td.want = () => {
+    const v = g.player.vehicle;
+    if (!v) return { steer: 0, gas: false, brake: false };
+    const sp = Math.abs(v.speed);
+    let pt = null;
+    const tr = g.objective && g.objective.tracker;
+    if (tr && tr.active && tr.route && tr.route.ok && tr.route.n >= 2) {
+      const r = tr.route, want = Math.min(r.length, tr.along + Math.max(8, 5 + sp * 0.7));
+      let i = Math.max(0, tr.seg);
+      while (i + 2 < r.n && r.cum[i + 1] < want) i++;
+      const l = r.cum[i + 1] - r.cum[i] || 1, t = Math.max(0, Math.min(1, (want - r.cum[i]) / l));
+      pt = { x: r.x[i] + (r.x[i + 1] - r.x[i]) * t, z: r.z[i] + (r.z[i + 1] - r.z[i]) * t };
+    }
+    if (!pt) {
+      const a = (v.x - line.x) * line.dx + (v.z - line.z) * line.dz + 14 + sp * 0.7;
+      pt = { x: line.x + line.dx * a, z: line.z + line.dz * a };
+    }
+    let err = Math.atan2(pt.z - v.z, pt.x - v.x) - v.heading;
+    err = Math.atan2(Math.sin(err), Math.cos(err));
+    let want = 16;
+    if (tr && tr.active && tr.route && tr.route.ok) {
+      const t = tr.next();
+      if (t && t.kind !== 'arrive' && t.kind !== 'depart' && tr.toTurn < 16 + sp * 2.2) want = 8;
+    }
+    want = Math.max(6, want - want * 0.6 * Math.min(1, Math.abs(err) / 0.7));
+    if (td.rev > 0) {
+      if (!td.revSteer) td.revSteer = err >= 0 ? -0.9 : 0.9;
+      return { steer: td.revSteer, gas: false, brake: true };
+    }
+    return { steer: Math.max(-1, Math.min(1, err * 2.2)), gas: sp < want, brake: sp > want + 3 };
+  };
+  return true;
+}
+
+async function touchMission({ page, down, move, up, fingers, gas, brake, wheel, from }) {
+  const FULL = 80; // px of wheel travel for full lock (ui/wheel.js)
+  await page.evaluate(thumbInstall, from);
+  const x0 = wheel.x, y0 = wheel.y - wheel.h * 0.38; // the upper rim: a slide and a turn of the wheel agree there
+  const set = async (id, on, at) => {
+    if (on && !fingers.has(id)) await down(id, at.x, at.y);
+    else if (!on && fingers.has(id)) await up(id);
+  };
+  await down(2, x0, y0);
+  const apply = async (w) => {
+    await set(1, w.gas, gas);
+    if (brake) await set(3, w.brake, brake);
+    // A thumb slides, it does not jump: 10 px at most per step of the game.
+    // (One big jump reads as a turn of the drawn wheel, not a slide, on the
+    // small wheel of a 568 px screen, and steers nowhere.)
+    const x = x0 + Math.max(-1, Math.min(1, w.steer)) * FULL;
+    let used = 0;
+    while (Math.abs(fingers.get(2).x - x) >= 1) {
+      const cur = fingers.get(2).x;
+      await move(2, cur + Math.max(-10, Math.min(10, x - cur)), y0);
+      if (Math.abs(fingers.get(2).x - x) >= 1) { await page.evaluate(() => window.__td.tick(1)); used++; }
+    }
+    return used;
+  };
+  const SECONDS = 100;
+  let used = 0;
+  while (await page.evaluate(() => window.__td.t) < SECONDS) {
+    const w = await page.evaluate((n) => { window.__td.tick(n); return window.__td.want(); }, Math.max(1, 6 - used));
+    used = await apply(w);
+  }
+  const res = await page.evaluate(() => { const t = window.__td; return { firstCorner: t.firstCorner, cornerDeg: Math.round(t.turned * 180 / Math.PI), stages: t.stages, seconds: Math.round(t.t), backOuts: t.backOuts, maxStuckS: t.maxStuck }; });
+
+  // A crash, and the way out: GAS with the wheel held over until the car has
+  // stopped against something, then BRAKE alone to back out, then GAS alone.
+  const st = () => page.evaluate(() => { const v = window.__rw.player.vehicle; return v ? { x: v.x, z: v.z, speed: v.speed, health: v.health } : { x: 0, z: 0, speed: 0, health: 0 }; });
+  const crash = { hit: false, backedM: 0, drivesAgain: false, health: 0 };
+  await set(3, false);
+  await set(1, true, gas);
+  await apply({ steer: 1, gas: true, brake: false });
+  let moved = false, still = 0;
+  for (let k = 0; k < 400 && !crash.hit; k++) {
+    await page.evaluate(() => window.__td.tick(6));
+    const q = await st();
+    if (Math.abs(q.speed) > 5) moved = true;
+    still = Math.abs(q.speed) < 0.7 ? still + 1 : 0;
+    if (moved && still >= 5) crash.hit = true;
+  }
+  await apply({ steer: 0, gas: false, brake: false });
+  const at = await st();
+  if (brake) {
+    await down(3, brake.x, brake.y);
+    await page.evaluate(() => window.__td.tick(150));
+    await up(3);
+  }
+  const back = await st();
+  crash.backedM = Math.hypot(back.x - at.x, back.z - at.z);
+  await set(1, true, gas);
+  for (let k = 0; k < 60 && !crash.drivesAgain; k++) {
+    await page.evaluate(() => window.__td.tick(6));
+    crash.drivesAgain = (await st()).speed > 3;
+  }
+  crash.health = (await st()).health;
+  await set(1, false);
+  await up(2);
+  return { ...res, crash };
 }
 
 function fmt(s) { return s === null || s === undefined ? 'n/a' : s.toFixed(1) + ' s'; }

@@ -1,6 +1,6 @@
 {
   "name": "palmjacked",
-  "version": "0.58.98",
+  "version": "0.58.99",
   "private": true,
   "type": "module",
   "description": "Palmjacked: an original open-world driving, boating and flying playground for mobile browsers",
@@ -10,7 +10,7 @@
     "dev": "node scripts/build.mjs --serve",
     "test": "node --test \"test/*.test.js\"",
     "test:ci": "node --expose-gc --test --test-skip-pattern=\"build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap\" \"test/*.test.js\"",
-    "test:perf": "node --test --test-name-pattern=\"build budget|builds in under 3 s|H1 budget|cost under 0.05 ms|helpers are cheap\" \"test/*.test.js\"",
+    "test:perf": "node scripts/perf-tests.mjs",
     "lint": "eslint .",
     "presmoke": "node --test --test-name-pattern=\"collision during a distance|stopping against a parked\" test/vehicle-continuity.test.js test/parkedfield.test.js",
     "smoke": "node scripts/smoke.mjs",

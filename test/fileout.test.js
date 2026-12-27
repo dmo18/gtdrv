@@ -31,7 +31,7 @@ test('app: the file is copied once in pieces, then shared and saved natively', a
   assert.equal(out.canShare, true, 'the app shares even with no Web Share');
   const f = file('palmjacked-clip-2.mp4', 2 * 1024 * 1024); // two pieces
   out.prepare(f);
-  assert.equal(await out.share(f), 'shared');
+  assert.equal(await out.share(f), 'opened');
   assert.equal(await out.save(f), 'gallery');
   const writes = calls.filter((c) => c[1] === 'write');
   assert.equal(writes.length, 2, 'copied once, in two pieces');
@@ -56,7 +56,7 @@ test('app on Android 9: SAVE hands the file to the share sheet', async () => {
   const seen = [];
   const cap = { isNativePlatform: () => true, nativePromise: async (p, m) => { seen.push(m); if (m === 'save') throw { message: 'old android' }; } };
   const out = createFileOut({ Capacitor: cap });
-  assert.equal(await out.save(file()), 'shared');
+  assert.equal(await out.save(file()), 'opened');
   assert.deepEqual(seen, ['write', 'save', 'share']);
 });
 
@@ -207,13 +207,13 @@ test('app: a cached file that went missing is copied again once, then shared', a
     return m === 'save' ? { where: 'gallery' } : undefined;
   });
   const f = file();
-  assert.equal(await out.share(f), 'shared');
+  assert.equal(await out.share(f), 'opened');
   gone = true; // Android cleared the app's cache
-  assert.equal(await out.share(f), 'shared');
+  assert.equal(await out.share(f), 'opened');
   assert.deepEqual(calls, ['write', 'share', 'share', 'write', 'share'], 'one new copy, one new ask');
   gone = true;
   assert.equal(await out.save(f), 'gallery');
-  assert.equal(await out.share(f), 'shared', 'and it stays copied: no further write');
+  assert.equal(await out.share(f), 'opened', 'and it stays copied: no further write');
   assert.equal(calls.filter((m) => m === 'write').length, 3);
 });
 
@@ -233,4 +233,20 @@ test('app: a failed or closed share is never asked twice', async () => {
     assert.equal(await out.share(file()), 'failed');
     assert.deepEqual(calls, ['write', 'share'], msg + ': one chooser at most');
   }
+});
+
+test('app: the share sheet opening is not called a share, and a second tap opens no second sheet', async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const { out, calls } = appWith(async (m) => { if (m === 'share') await gate; });
+  const f = file();
+  const first = out.share(f);
+  assert.equal(await out.share(f), 'busy');
+  assert.equal(await out.share(f), 'busy');
+  release();
+  assert.equal(await first, 'opened');
+  assert.equal(calls.filter((m) => m === 'share').length, 1, 'one sheet');
+  assert.equal(await out.share(f), 'opened', 'free again afterwards');
+  assert.equal(resultText('clip', 'opened'), '');
+  assert.equal(resultText('clip', 'busy'), '');
 });
