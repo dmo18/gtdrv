@@ -15,7 +15,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildGame, serve } from './build.mjs';
-import { WHEEL_SHOW_DEG } from '../src/ui/wheel.js';
+import { WHEEL_SHOW_DEG, DRAG_FULL_PX } from '../src/ui/wheel.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, '..', 'dist', 'touch-test');
@@ -252,12 +252,13 @@ try {
       if (style === 'wheel') {
         // The drawn wheel shows the input; it springs back on release.
         await down(2, W0.x - 10, W0.y + 10);
-        await move(2, W0.x + 30, W0.y + 10);
+        // (Owner 2026-12-27, "the steering ratio needs to be at least 50% harder": full input is DRAG_FULL_PX, 52 px; it was 80.)
+        await move(2, W0.x - 10 + DRAG_FULL_PX / 2, W0.y + 10);
         const half = await read();
         const rot = await pg.evaluate(() => document.querySelector('.rw-wheel-rot').style.transform);
         await up(2);
         const rotUp = await pg.evaluate(() => document.querySelector('.rw-wheel-rot').style.transform);
-        check(`${tag} wheel: 40 px of travel is about half input and the drawn wheel turns right; back to center on release`,
+        check(`${tag} wheel: half the full travel (${DRAG_FULL_PX / 2} px) is about half input and the drawn wheel turns right; back to center on release`,
           half.s > 0.4 && half.s < 0.6 && /rotate\(\d/.test(rot) && rotUp === '', JSON.stringify([half.s, rot, rotUp]));
         // Rotation about the center: dragging down the right side turns right.
         await down(2, W0.r - 8, W0.y - 20);
@@ -275,8 +276,8 @@ try {
     judge('left-handed wheel, GAS held', await sweep(2, (lz.l + lz.r) / 2, (lz.t + lz.b) / 2), { fullPx: 85, held: 'GAS', heldOk: (r) => r.t === 1 });
     await up(1);
     await pg.evaluate(() => { window.__rw.touch.setLeftHanded(false); window.__rw.touch.update(1 / 60); });
-    // Sensitivity: 1.5 needs less travel, 0.5 more (full input at 80 / sensitivity px).
-    for (const [sens, px] of [[1.5, 55], [0.5, 165]]) {
+    // Sensitivity: 1.5 needs less travel, 0.5 more (full input at DRAG_FULL_PX / sensitivity px, a few px over).
+    for (const [sens, px] of [[1.5, Math.ceil(DRAG_FULL_PX / 1.5) + 2], [0.5, DRAG_FULL_PX * 2 + 4]]) {
       await pg.evaluate((s) => window.__rw.touch.setSteering('wheel', s), sens);
       const x0 = W0.x - 20, y0 = W0.y + 10;
       await down(2, x0, y0);
@@ -288,20 +289,21 @@ try {
       check(`${tag} wheel at sensitivity ${sens}: full input at about ${px} px`, full.s >= 0.999 && halfway.s < 0.6 && halfway.s > 0.3, JSON.stringify([halfway.s, full.s]));
     }
     await pg.evaluate(() => window.__rw.touch.setSteering('wheel', 1));
-    // Past the stop (task GRIP): push to 150 percent of the travel (120 px), then back 40 px: the
+    // Past the stop (task GRIP): push to 150 percent of the travel, then back half the travel: the
     // steer drops by about half (at most 10 percent of the travel is stored past full lock), and
     // the drawn wheel shows the steer sent all the way.
     {
       const x0 = W0.x - 20, y0 = W0.y + 60, rows = [];
       const drawn = () => pg.evaluate(() => { const t = document.querySelector('.rw-wheel-rot').style.transform; const m = /rotate\((-?[\d.]+)deg\)/.exec(t || ''); return m ? +m[1] : 0; });
       await down(2, x0, y0);
-      for (let px = 10; px <= 120; px += 10) { await move(2, x0 + px, y0); rows.push({ s: (await read()).s, d: await drawn() }); }
+      const F = DRAG_FULL_PX;
+      for (let k = 1; k <= 12; k++) { await move(2, x0 + F * 1.5 * k / 12, y0); rows.push({ s: (await read()).s, d: await drawn() }); }
       const atFull = rows[rows.length - 1].s;
-      for (let px = 110; px >= 80; px -= 10) { await move(2, x0 + px, y0); rows.push({ s: (await read()).s, d: await drawn() }); }
+      for (let k = 1; k <= 4; k++) { await move(2, x0 + F * 1.5 - F * 0.5 * k / 4, y0); rows.push({ s: (await read()).s, d: await drawn() }); }
       const back = rows[rows.length - 1].s;
       await up(2);
       const agree = rows.every((r) => Math.abs(r.d - r.s * WHEEL_SHOW_DEG) < 0.11);
-      check(`${tag} wheel past the stop: 150 percent travel then 40 px back drops the steer by about 0.5, drawn wheel agrees`, atFull >= 0.999 && atFull - back > 0.35 && atFull - back < 0.6 && agree,
+      check(`${tag} wheel past the stop: 150 percent travel then half the travel back drops the steer by about 0.5, drawn wheel agrees`, atFull >= 0.999 && atFull - back > 0.35 && atFull - back < 0.6 && agree,
         `full ${f2(atFull)} back ${f2(back)} | ${rows.map((r) => `${f2(r.s)}/${r.d}`).join(' ')}`);
     }
 

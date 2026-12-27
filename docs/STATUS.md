@@ -1,3 +1,11 @@
+## The wheel turns the car over half as much again for the same thumb move (2026-12-27; not released)
+
+Owner on 0.58.98: "The steering ratio needs to be at least 50% harder meaning when I turn it should turn a lot more".
+What: the touch wheel is at full input after 52 px of thumb travel or 32 degrees of rotation (`DRAG_FULL_PX`, `ROT_FULL_DEG`, `src/ui/wheel.js`); it was 80 px and 50 degrees (1.54 and 1.56 times). The car's own turn at full input (`TURN_G`), the speed curve and the sensitivity slider are unchanged.
+Also, found at the quicker ratio: when a held stroke ran out of patience a shaky slide could be re-read as a turn in the same sample, and a shaky turn settled as a slide. The reads taken during the hold now vote, a player known to slide is only re-read by the strict check, a held slide catches up at 0.75 of each move on top of it (it was 1.7, which would now be a jump), and nothing is owed past the stop.
+Pins moved on purpose, with the owner's words in the tests: `test/touch-steer.test.js` (52 px, 32 degrees), `scripts/touch-test.mjs` (the travel checks follow `DRAG_FULL_PX`; limits unchanged).
+Checks: full unit suite 2,946 pass, lint, smoke, touch gate (only the failures main has). Not played on a phone. History to keep in mind: 55 px and 34 degrees were "trigger happy" for the owner on 2026-12-09.
+
 ## The touch wheel never starts the wrong way, and learns how the player uses it (2026-12-27; not released)
 
 Owner on 0.58.92 (phone, wheel): "And steering is still unusable". The report: 19 wheel swings a minute at 40 to 70 mph, 5 collisions in 20 s (and frame stalls, which belong to the smoothness work).
