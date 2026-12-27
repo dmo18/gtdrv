@@ -47,9 +47,31 @@ IMPORTANT BLOCKER), a recommendation with its reason, lettered or clickable
 choices with the recommended one first, replies like `1A, 2B`. Silence is
 never approval. Include this rule in every handoff.
 
-Current campaign: `docs/directives/2026-12-20-master-engineering-directive.md`
+Director brief (D 2026-12-27, standing workflow, wins over older publishing
+rules): `docs/directives/Palmjacked-Director.md`. Before acting, verify the
+release, working branch, current code, open work and matching GitHub evidence.
+Skip verified fixes, verify uncertain ones and avoid overlapping work. Use
+GitHub Actions for repeatable processing within confirmed free capacity. Reuse
+matching runs, read summaries first, inspect only new failures, link dispatched
+jobs and stop polling. Preserve progress, offline play, approved design, player
+agency and performance budgets. Prioritize a memorable first drive, reliable
+controls and repeatable, shareable Miami moments. Prove each change with the
+smallest meaningful regression and the relevant player outcome. Never infer
+device performance or growth from CI. Consult only the relevant heading of the
+brief; never load it whole. Keep one short evidence handoff
+(`docs/ACTIVE_WORK.md`) and stop when verified.
+
+Approval each time (D 2026-12-27, replaces the earlier standing permission to
+publish verified web updates): no merge, publish, art promotion, signing or
+repository-setting change, paid service, new external tracking, production
+ads, cloud activation or purchase without D's explicit approval for that
+item. Work on an isolated branch, open the PR, show the evidence, then ask.
+Everything else runs autonomously.
+
+Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`
 (shared generation engine before mass regeneration, one vehicle identity at
 every distance, Low budgets never raised, GitHub Actions does the heavy work).
+Its publishing cadence is superseded by the approval rule above.
 
 Release versions: development branches never change the version (package.json,
 package-lock, android, version.properties). Only the integration owner sets

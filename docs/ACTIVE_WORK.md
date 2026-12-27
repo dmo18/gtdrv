@@ -11,7 +11,13 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 **Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
-## Standing rules (from D, 2026-12-20)
+## Standing rules (from D, 2026-12-20; approval rule 2026-12-27)
+- **Approval each time (D 2026-12-27, answer "B").** The Director brief
+  `docs/directives/Palmjacked-Director.md` is followed as written: no merge
+  and no publish (the test site included) without D's explicit approval for
+  that item. Open PRs and held releases wait for D's yes; everything else
+  runs autonomously. This replaces the standing permission to publish
+  verified web updates.
 - Owner communication: `docs/OWNER_COMMUNICATION.md` (section 26). Every
   agent, every thread, every handoff.
 - Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`.

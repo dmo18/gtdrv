@@ -18,6 +18,9 @@ Owner communication (permanent, D 2026-12-20): follow
 heading with a red marker, recommendation first, lettered choices, replies
 like `1A, 2B`; silence is never approval). Include it in every handoff.
 Current campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`.
+Director brief (D 2026-12-27): `docs/directives/Palmjacked-Director.md`; its
+short form and the approval rule are in `CLAUDE.md`. No merge or publish
+without D's explicit approval each time; check what is already fixed first.
 
 Integration: send PRs to the default branch named in `docs/ACTIVE_WORK.md`
 (the old integration branch is QA only), one branch per assignment, after `npm run lint`,

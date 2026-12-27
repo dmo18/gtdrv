@@ -1,6 +1,8 @@
 # Release
 
 Any push to the default working branch publishes the game to GitHub Pages.
+From 2026-12-27 (D, `docs/directives/Palmjacked-Director.md`) every merge and every
+publish needs D's explicit approval for that item; green checks alone no longer publish.
 So only push after the gate below passes. Never push work in progress there.
 
 ## Steps, in order
