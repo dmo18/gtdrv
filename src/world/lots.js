@@ -15,7 +15,7 @@ import { promOffset, promSlope } from './beachlife.js';
 import { SERVICE_SPOTS } from '../entities/servicevehicles.js';
 import { onJunction, junctionsInBox, pairGap } from './junctions.js';
 import { groundOf } from './ground.js';
-import { COVER, coverMost, coverLotType, coverFits } from './cover.js';
+import { COVER, coverMost, coverLotType, coverFits, bayFits } from './cover.js';
 import { PROP_SOLIDS } from './propsolid.js';
 import { discOnRoad, rowOnRoad, ROAD_REACH } from './streetscape.js';
 
@@ -1898,6 +1898,18 @@ export function dressLot(city, lot, out = [], baysOnly = false, garagesAt = unde
       const rowHead = alongX ? 0 : Math.PI / 2;
       for (let k = 0; k < rows.length; k += 3) {
         const n = rows[k + 1], a = rows[k] + ((n - 1) * 2.5) / 2, d = rows[k + 2];
+        if (cover) {
+          // (Only the bays on the lot's real asphalt or concrete, in runs.)
+          for (let i = 0; i < n; i++) {
+            let m = i;
+            while (m < n && bayFits(alongX ? rows[k] + m * 2.5 : d, alongX ? d : rows[k] + m * 2.5, alongX)) m++;
+            if (m === i) continue;
+            const mid = rows[k] + ((i + m - 1) * 2.5) / 2;
+            put('bay', alongX ? mid : d, alongX ? d : mid, rowHead, (m - i) * 2.5, 5, 0, 0, false, rng.int(0, 3));
+            i = m;
+          }
+          continue;
+        }
         put('bay', alongX ? a : d, alongX ? d : a, rowHead, n * 2.5, 5, 0, 0, false, rng.int(0, 3));
       }
       // Nothing after this point adds, moves or drops a bay.

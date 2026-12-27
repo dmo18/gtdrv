@@ -1,6 +1,6 @@
 // Dev-time helper of cover.py (docs/REAL_BUILDINGS.md "The ground"): where the
 // ground of the South Beach build shows, a byte per 2 m cell: 1 for land with
-// no road or building on it.
+// no road or building on it, 2 where that is a parking lot.
 // usage: node scripts/real-buildings/open-ground.mjs [out.bin]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +19,12 @@ for (let j = 0; j < h; j++) {
     if (a < 0 || b < 0 || a >= G.w || b >= G.h || !G.data[b * G.w + a] || c.onRoad(x, z) || c.inBuilding(x, z)) continue;
     bytes[j * w + i] = 1;
     n++;
+  }
+}
+for (const l of c.lots) {
+  if (l.type !== 'carpark') continue;
+  for (let j = Math.ceil((l.z0 - z0) / CELL - 0.5); j < (l.z1 - z0) / CELL - 0.5; j++) {
+    for (let i = Math.ceil((l.x0 - x0) / CELL - 0.5); i < (l.x1 - x0) / CELL - 0.5; i++) if (bytes[j * w + i]) bytes[j * w + i] = 2;
   }
 }
 fs.mkdirSync(path.dirname(out), { recursive: true });

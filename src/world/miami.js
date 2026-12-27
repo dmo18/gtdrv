@@ -32,6 +32,7 @@ import { deckOf, MATCH_STEPS } from './sbmatch.js';
 import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
 import { aerialRoof } from './aerial.gen.js';
 import { eachRealTree } from './realtrees.js';
+import { REAL_FURNITURE } from './realfurniture.gen.js';
 import { realWidths, realPlaces } from './realstreets.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
@@ -4485,6 +4486,23 @@ export function createMiamiCity(data, opts = {}) {
         const k = Math.imul((Math.round(x * 10) * 73856093) ^ (Math.round(z * 10) * 19349663), 0x9e3779b1) >>> 0;
         furniture.push({ type: palm ? 'palmtree' : 'streettree', x, z, rot: (k % 6283) / 1000, q: 0, v: ((k >>> 13) % 1000) / 1000, osm: palm ? 1 : 2, h });
       });
+      // The bus shelters, hydrants, benches, bins, bike racks and bollards that are really there, turned to their street.
+      const near4 = [];
+      for (const type in REAL_FURNITURE) {
+        const list = REAL_FURNITURE[type];
+        for (let i = 0; i < list.length; i += 2) {
+          const x = list[i] / 10, z = list[i + 1] / 10;
+          if (!inCrop(x, z) || inBuilding(x, z, 0.4) || onOtherRoad(x, z, null, 1.5)) continue;
+          let near = Infinity, rot = 0;
+          edgesNear(x, z, 12, near4);
+          for (const id of near4) {
+            const e = edges[id], a = nodes[e.a], o = (x - a.x) * -e.uz + (z - a.z) * e.ux - (e.off || 0);
+            if (Math.abs(o) < near) { near = Math.abs(o); rot = Math.atan2(-e.ux * Math.sign(o), e.uz * Math.sign(o)); }
+          }
+          const v = (Math.imul(list[i] ^ (list[i + 1] << 9), 0x9e3779b1) >>> 0) / 4294967296;
+          furniture.push({ type, x, z, rot, q: 0, v, real: true });
+        }
+      }
     }
     for (let t = 0; t < 2 && !scanned; t++) {
       const list = t ? data.trees : data.palms;

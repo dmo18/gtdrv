@@ -136,3 +136,12 @@ export function coverFits(kind, x, z, heading, l) {
   }
   return true;
 }
+
+/** Whether a parking bay (2.5 by 5 m, its row along x or z) with its middle at (x, z) lies on asphalt or paving. */
+export function bayFits(x, z, alongX) {
+  for (let k = -1; k <= 1; k++) {
+    const c = coverAt(alongX ? x : x + k * 1.8, alongX ? z + k * 1.8 : z);
+    if (c > COVER.asphalt) return false;
+  }
+  return true;
+}

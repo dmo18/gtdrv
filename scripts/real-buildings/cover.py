@@ -10,7 +10,7 @@ Never imported by src/, never run at runtime.
     python scripts/real-buildings/cover.py apply     src/world/cover.gen.js
     python scripts/real-buildings/cover.py picture x0 z0 x1 z1 out.png   the photo beside what was read from it
 """
-import glob, json, math, sys, time, urllib.parse, urllib.request
+import glob, json, sys, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -41,7 +41,29 @@ def tile(i, j):
     return False
 
 
+def map_area(w, s, e, n, depth=0):
+    """One piece of the map's raw data (the server's limit halves it)."""
+    f = OSM / f'{w:.5f}_{s:.5f}_{e:.5f}_{n:.5f}.json'
+    if f.exists():
+        return
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f'https://api.openstreetmap.org/api/0.6/map.json?bbox={w:.5f},{s:.5f},{e:.5f},{n:.5f}', headers={'User-Agent': 'map-build-tool/0.1 (dev tool)'}), timeout=60) as r:
+            f.write_bytes(r.read())
+        time.sleep(1)
+    except urllib.error.HTTPError as x:
+        if x.code != 400 or depth > 3:
+            raise
+        m, k = (w + e) / 2, (s + n) / 2
+        for q in ((w, s, m, k), (m, s, e, k), (w, k, m, n), (m, k, e, n)):
+            map_area(*q, depth + 1)
+
+
 def fetch():
+    OSM.mkdir(parents=True, exist_ok=True)
+    w, s, e, n = -80.168, 25.744, -80.115, 25.827
+    for i in range(3):
+        for j in range(5):
+            map_area(w + (e - w) / 3 * i, s + (n - s) / 5 * j, w + (e - w) / 3 * (i + 1), s + (n - s) / 5 * (j + 1))
     TILES.mkdir(parents=True, exist_ok=True)
     jobs = [(i, j) for j in range(A.NY) for i in range(A.NX)]
     with ThreadPoolExecutor(3) as ex:
@@ -170,25 +192,63 @@ def build():
             dm.polygon(at(p), fill=SAND)
     marks, hint = np.asarray(marks), np.asarray(hint)
     green = ndvi > 0.08
+    blind = ir.sum(2) < 1  # no infrared here: green as the eye sees it
+    green[blind] = (2 * rgb[..., 1] - rgb[..., 0] - rgb[..., 2] > 14)[blind]
     dark = lum < 62  # in the shade: read from around it
     kind = np.full((h, w), PAVED, np.uint8)
     kind[(lum < 128) & ~green] = ASPHALT
     kind[green] = LAWN
-    beach = box_sum(hint == 1, 6) > 20
     kind[(hint == 1) & ~green] = SAND
     kind[(hint == 2) & green] = PLANTING
     kind[(hint == 1) & green] = PLANTING
+    # Pale bare ground beside the beach and the dunes is sand, and so are the footpaths over them.
+    strand = box_sum(hint > 0, 9) > 90
+    kind[strand & (kind == PAVED)] = SAND
+    kind[strand & (hint > 0) & ~green] = SAND
     # The commonest kind within 2 m (shade has no say).
     votes = np.stack([box_sum((kind == k) & ~(dark & ~green), 2) for k in range(8)])
     kind = votes.argmax(0).astype(np.uint8)
-    kind = np.where(marks < 255, marks, kind)
+    kind = np.where(marks < 255, np.where((marks == PAVED) & (box_sum(hint > 0, 4) > 60), SAND, marks), kind)
     # 2 m cells: a marked kind (a path, a drive) counts double.
     c = CELL
     hh, ww = h // c, w // c
     v = np.stack([((kind == k) * (1 + (marks == k)))[:hh * c, :ww * c].reshape(hh, c, ww, c).sum((1, 3)) for k in range(8)])
     out = v.argmax(0).astype(np.uint8)
+    # A patch of concrete under 100 m2 inside asphalt is a stain or a worn spot, and the other way round.
+    fixed = (marks[c // 2::c, c // 2::c][:hh, :ww] < 255)
+    settle(out, fixed, 25)
     np.save(COVER, out)
     print(f'cover {ww} x {hh}: ' + ', '.join(f'{n} {100 * (out == k).mean():.1f}%' for k, n in enumerate('paved asphalt lawn planting sand pavers court clay'.split())))
+
+
+def settle(a, fixed, most):
+    """Patches of up to `most` cells of concrete or asphalt become the other kind when that is most of what is round them."""
+    h, w = a.shape
+    f, keep = a.ravel().tolist(), fixed.ravel().tolist()
+    seen = bytearray(h * w)
+    for s in range(h * w):
+        k = f[s]
+        if seen[s] or k > ASPHALT:
+            continue
+        seen[s] = 1
+        todo, n, edge, held = [s], 0, [0] * 8, False
+        while n < len(todo):
+            i = todo[n]
+            n += 1
+            held = held or keep[i]
+            x = i % w
+            for q, ok in ((i - 1, x > 0), (i + 1, x < w - 1), (i - w, i >= w), (i + w, i < (h - 1) * w)):
+                if not ok:
+                    continue
+                if f[q] != k:
+                    edge[f[q]] += 1
+                elif not seen[q]:
+                    seen[q] = 1
+                    todo.append(q)
+        if n <= most and not held and edge[1 - k] * 2 > sum(edge):
+            for i in todo:
+                f[i] = 1 - k
+    a[:] = np.array(f, np.uint8).reshape(h, w)
 
 
 DIGITS = ''.join(chr(c) for c in range(35, 127) if c != 92)
@@ -286,7 +346,9 @@ def text(b):
 def apply():
     c = np.load(COVER)
     h, w = c.shape
-    free = np.frombuffer((A.CACHE / 'ground' / 'open.bin').read_bytes(), np.uint8).reshape(h, w) > 0
+    free = np.frombuffer((A.CACHE / 'ground' / 'open.bin').read_bytes(), np.uint8).reshape(h, w)
+    c[(free == 2) & (c == PAVED)] = ASPHALT  # a parking lot, worn pale
+    free = free > 0
     # Under water, roads and buildings nothing shows: the kind left of it (or above), which costs nothing.
     near = box_sum(free, 1) > 0
     at = np.where(near, np.arange(w), -1)
