@@ -496,7 +496,7 @@ function roundCanopy(B, n0, cx, cy, cz, k) {
   }
 }
 
-function makeMiamiTemplates(rng, R) {
+function makeMiamiTemplates(rng, R, girth = 1) {
   const T = { canopies: [], foliage: [], palmTrunks: [], palmCrowns: [] };
   const jit = () => rng.next() - 0.5;
   for (let v = 0; v < 6; v++) {
@@ -506,9 +506,9 @@ function makeMiamiTemplates(rng, R) {
     const bark = hexShade(0x5e4632, rng.range(0.85, 1.15));
     const g = LEAF[v];
     const th = rng.range(0.3, 0.4);
-    t.cyl(0, 0, 0, th + 0.12, 0.05, 0.032, 6, bark, false, 0.65, 1);
+    t.cyl(0, 0, 0, th + 0.12, 0.05 * girth, 0.032 * girth, 6, bark, false, 0.65, 1);
     for (const a of [rng.range(0, TAU), rng.range(0, TAU)]) {
-      t.cyl(Math.cos(a) * 0.05, Math.sin(a) * 0.05, th, th + 0.18, 0.022, 0.012, 4, bark, false, 0.8, 1);
+      t.cyl(Math.cos(a) * 0.05 * girth, Math.sin(a) * 0.05 * girth, th, th + 0.18, 0.022 * girth, 0.012 * girth, 4, bark, false, 0.8, 1);
     }
     // A hidden core, then a dome of smaller clumps round it: reads as
     // foliage, not as one ball.
@@ -832,7 +832,7 @@ function baseTemplates(city) {
 }
 function miamiTemplates(city, R) {
   let MT = templateCache.get(city);
-  if (!MT) templateCache.set(city, (MT = makeMiamiTemplates(createRng(city.seed + 9191), R)));
+  if (!MT) templateCache.set(city, (MT = makeMiamiTemplates(createRng(city.seed + 9191), R, city.cover ? 0.5 : 1)));
   return MT;
 }
 const hash2 = (x, z) => {
@@ -1024,7 +1024,8 @@ export function addProps(C, own = null, side = true, lists = null) {
     if (MT) {
       const v = 0.86 + hash(x + 3, z) * 0.3;
       const gy = C.groundY(x, z);
-      const w = h * (1.15 + hash(x, z + 1) * 0.3);
+      // (The real trees stand up to 24 m tall: a tall one is slimmer for its height, and so is its trunk.)
+      const w = (city.cover ? Math.min(h, 4 + h * 0.55) : h) * (1.15 + hash(x, z + 1) * 0.3);
       const i = (k * MT.canopies.length) | 0;
       if (C.treeSink) C.treeSink(SP_TREE + i, x, gy - 0.04, z, k * TAU, w, h, w, v);
       else {

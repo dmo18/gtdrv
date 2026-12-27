@@ -42,6 +42,9 @@ const SPOTS = {
   'bay-islands-air': [3700, -2300, -1.2, 150, 280],
   'mid-beach-homes-air': [4500, -3600, -1.3, 150, 280],
   // Parking garages, the beach, its walk and dunes, and Lummus Park.
+  'pine-tree-drive': [5264, -3285, -1.45, 2.2, 60],
+  'ocean-drive-street': [4928, 25, -1.38, 2.2, 60],
+  'meridian-street': [4368, -521, -1.59, 2.2, 60],
   'garage-17th': [4440, -1225, -0.75, 3, 30],
   'garage-17th-air': [4400, -1180, -0.75, 45, 110],
   'garage-7th': [4775, 425, -2.6, 3, 40],
