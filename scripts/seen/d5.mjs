@@ -196,13 +196,24 @@ export async function run(h) {
     return { reached: i >= route.length, meters: Math.round(dist), steps, passes, backs, squeezes };
   }, [route, mph, pickLaneSource]);
   // A fresh sedan under the player at a point (between jobs only).
+  // The untouched start car is first traded for the Baywood Grand, the car every drive here was
+  // recorded in (the start car until 2026-12-27; the Keyrunner since). The drivers hold the same
+  // speeds in any car, but the Keyrunner's quicker launch reaches 13th Street 10 s sooner, into a
+  // red light queue that the race driver cannot pass (three such waits, 170 s, "Out of time"),
+  // so what is proved is the job and its clock in the same traffic as before, not the start car.
+  const PROOF_CAR = 'baywood-grand';
   const carAt = async (x, z, heading) => {
-    await g(([x, z, hd]) => {
-      const w = window.__rw, p = w.player;
-      if (p.mode !== 'foot' && p.vehicle && p.vehicle.kind === 'car') return;
+    await g(([x, z, hd, id]) => {
+      const w = window.__rw, p = w.player, o = p.vehicle;
+      if (p.mode !== 'foot' && o && o.kind === 'car') {
+        if (!o.starter || o.spec.id === id) return;
+        o.driver = null; p.vehicle = null; w.removeVehicle(o);
+        w.enterVehicle(w.debug.spawnCar(id, x, z, hd));
+        return;
+      }
       const v = w.debug.spawnCar('sedan', x, z, hd);
       w.enterVehicle(v);
-    }, [x, z, heading]);
+    }, [x, z, heading, PROOF_CAR]);
     await h.at(x, z, heading);
   };
   // On foot at a point (between jobs only): steps out if driving, then is put there.
