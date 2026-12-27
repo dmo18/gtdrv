@@ -20,6 +20,13 @@ import { pickLaneSource } from './avoid.mjs';
 export const item = 'd5';
 // The same play on any machine: the city stream's draw-time work counted, not timed (scripts/seen.mjs).
 export const fixedWork = true;
+// The car the game starts in for this run (main.js ?startcar, automated runs only): the Baywood
+// Grand, the start car every drive here was recorded in (the Keyrunner is the start car since
+// 2026-12-27). The drivers hold the same speeds in any car, but the Keyrunner's quicker launch
+// reaches 13th Street 10 s sooner, into a red light queue the race driver cannot pass (three such
+// waits, 170 s, "Out of time"). What is proved is each job and its clock in the same street as
+// before, not the start car; no par, limit or route is changed.
+export const startCar = 'baywood-grand';
 const EAST = { x: 0.981, z: 0.194 }; // across Ocean Drive, from the hotels to the park
 const MAX_PROGRAMS = 60, MAX_TIME = 180;
 
@@ -196,24 +203,13 @@ export async function run(h) {
     return { reached: i >= route.length, meters: Math.round(dist), steps, passes, backs, squeezes };
   }, [route, mph, pickLaneSource]);
   // A fresh sedan under the player at a point (between jobs only).
-  // The untouched start car is first traded for the Baywood Grand, the car every drive here was
-  // recorded in (the start car until 2026-12-27; the Keyrunner since). The drivers hold the same
-  // speeds in any car, but the Keyrunner's quicker launch reaches 13th Street 10 s sooner, into a
-  // red light queue that the race driver cannot pass (three such waits, 170 s, "Out of time"),
-  // so what is proved is the job and its clock in the same traffic as before, not the start car.
-  const PROOF_CAR = 'baywood-grand';
   const carAt = async (x, z, heading) => {
-    await g(([x, z, hd, id]) => {
-      const w = window.__rw, p = w.player, o = p.vehicle;
-      if (p.mode !== 'foot' && o && o.kind === 'car') {
-        if (!o.starter || o.spec.id === id) return;
-        o.driver = null; p.vehicle = null; w.removeVehicle(o);
-        w.enterVehicle(w.debug.spawnCar(id, x, z, hd));
-        return;
-      }
+    await g(([x, z, hd]) => {
+      const w = window.__rw, p = w.player;
+      if (p.mode !== 'foot' && p.vehicle && p.vehicle.kind === 'car') return;
       const v = w.debug.spawnCar('sedan', x, z, hd);
       w.enterVehicle(v);
-    }, [x, z, heading, PROOF_CAR]);
+    }, [x, z, heading]);
     await h.at(x, z, heading);
   };
   // On foot at a point (between jobs only): steps out if driving, then is put there.

@@ -27,6 +27,12 @@ import { registerCloudScreen } from './ui/cloudsync.js';
 
 // How long the first picture waits for the start car's model (loading, not simulation).
 const STARTER_MODEL_WAIT_MS = 4000;
+// The car a run starts in. Automated runs only (?autostart&startcar=<car id>: the job proofs keep
+// the car they were recorded in, scripts/seen/d5.mjs); a player always gets the start car.
+const START_CAR = (() => {
+  const q = new URLSearchParams(location.search), id = q.has('autostart') ? q.get('startcar') : null;
+  return id && VEHICLE_SPECS[id] && VEHICLE_SPECS[id].body ? id : STARTER_SPEC;
+})();
 
 // A full reset (About, hidden) asked for on the last page: erase the game
 // keys again before anything reads them (core/reset.js).
@@ -334,7 +340,7 @@ async function startUp() {
   // The start car's model first (the Keyrunner): the player's own car is never out of sight, so a
   // model that lands after its first draw is not taken (vehiclemesh.js fallbackShown) and the car
   // would keep its stand-in body. Then the sedan, the commonest car on the street.
-  const starterModel = startFleetStreaming(VEHICLE_SPECS[STARTER_SPEC]);
+  const starterModel = startFleetStreaming(VEHICLE_SPECS[START_CAR]);
   startFleetStreaming(VEHICLE_SPECS.sedan);
   const baseTextures = chosenMap() !== 'island' ? startBaseTextures(CITY_SEED + 7, lowBoot ? TIERS.Low.textureCap : 0) : null;
   await yieldToBrowser();
@@ -369,6 +375,7 @@ async function startUp() {
     // The title shows sooner: car bodies are built behind it (game.js).
     warmBehindTitle: !new URLSearchParams(location.search).has('autostart'),
     fixedWork: FIXED_WORK,
+    startCar: START_CAR,
     baseTextures,
   });
   let sliceStart = performance.now();

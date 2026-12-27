@@ -87,7 +87,7 @@ export async function openGame(opts = {}) {
   // game through, d5; not for one that times draws: the work per draw is fixed).
   // --people=v2: the People v2 lab style before the first figure is built (core/peoplestyle.js).
   if (opts.flags && opts.flags.people === 'v2') await page.addInitScript(() => { globalThis.__pjPeopleV2 = true; });
-  await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${opts.fixedWork ? '&fixedwork' : ''}&map=${map}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${opts.fixedWork ? '&fixedwork' : ''}${opts.startCar ? '&startcar=' + opts.startCar : ''}&map=${map}`);
   // Stop the game's own loop in the same animation frame it starts in (this
   // poll runs on requestAnimationFrame too, ahead of the loop's first frame),
   // so no wall clock steps happen before the script takes the clock: on a
@@ -375,7 +375,7 @@ export async function runSeen(item, flags = {}) {
   const file = item.endsWith('.mjs') ? resolve(ROOT, item) : join(ROOT, 'scripts/seen', `${item}.mjs`);
   const mod = await import(pathToFileURL(file).href);
   const size = flags.size ? String(flags.size).split('x').map(Number) : undefined;
-  const h = await openGame({ build: !flags['no-build'], size, map: flags.map, item: mod.item || item, quick: !!flags.quick, flags, fixedWork: !!mod.fixedWork });
+  const h = await openGame({ build: !flags['no-build'], size, map: flags.map, item: mod.item || item, quick: !!flags.quick, flags, fixedWork: !!mod.fixedWork, startCar: mod.startCar || '' });
   let result = null, problems;
   try {
     result = await mod.run(h);
