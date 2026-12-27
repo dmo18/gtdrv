@@ -297,7 +297,7 @@ def walls(photo, S, i, lean):
                 continue
             t = bilinear(im.astype(np.float32), X - x0 - 0.5, Y - y0 - 0.5)
             hid = ahead(g + n * 0.3, (vx, vz), y)
-            out.append({'part': part, 'edge': k, 'n': n, 'see': see, 'h': h, 'foot': foot, 'L': L, 'im': t, 'hid': hid})
+            out.append({'part': part, 'edge': k, 'n': n, 'see': see, 'h': h, 'foot': foot, 'L': L, 'im': t, 'hid': hid, 'a': a, 'b': b})
     return out
 
 
@@ -624,6 +624,191 @@ def apply():
     print(len(S), 'buildings:', dict(n), len(out), 'bytes')
 
 
+COLS = 96  # columns a side is told in
+
+
+def side_reads(job):
+    """Every side of every building in one flight: how dark each column is above the ground floor, and each row, measured
+    against the wall round it. Columns run along the side over the footprint's box, rows down from the roof."""
+    flight, ids, L = job
+    S, photo = load_solids(), Photo(flight)
+    out = {}
+    for i in ids:
+        if str(i) not in L or L[str(i)][2] < 1.2 or S[i][0][0] < 5.5:
+            continue
+        p0 = S[i][0][1]
+        lo, hi = p0.min(0), p0.max(0)
+        acc = {}
+        for w in walls(photo, S, i, L[str(i)]):
+            if w['see'] < 0.33 or w['part'] or w['L'] < 5:
+                continue
+            sd = SIDE(w['n'])
+            ax = 1 if sd in (0, 2) else 0
+            if abs(w['n'][1 - ax]) < 0.8:
+                continue
+            H, n = w['im'].shape[:2]
+            lum = w['im'].mean(2)
+            ok = ~w['hid']
+            y = w['h'] - (np.arange(H) + 0.5) * STEP
+            up = (y > (3.8 if w['h'] > 6.5 else 0.8)) & (y < w['h'] - 0.7)
+            m = ok & up[:, None]
+            if m.sum() < 80 or m.sum() < 0.5 * up.sum() * n:
+                continue
+            # The wall round a pixel: the bright part of its own neighborhood (a shadow across the wall is not a window).
+            k = int(3.2 / STEP)
+            v = np.where(m, lum, np.nan)
+            base = np.empty_like(lum)
+            for c in range(0, n, 4):
+                q = v[:, max(0, c - k):c + k + 4]
+                for r in range(0, H, 4):
+                    z = q[max(0, r - k):r + k + 4]
+                    z = z[~np.isnan(z)]
+                    base[r:r + 4, c:c + 4] = np.quantile(z, 0.75) if len(z) > 20 else np.nan
+            d = np.clip(1 - lum / np.maximum(base, 8), 0, 0.6)
+            d[~m] = np.nan
+            pa, pb = w['a'], w['b']
+            t = pa[ax] + (np.arange(n) + 0.5) * STEP / w['L'] * (pb[ax] - pa[ax])
+            x = ((t - lo[ax]) / max(hi[ax] - lo[ax], 1) * COLS)
+            acc.setdefault(sd, []).append((d, x, w['see'], w['h']))
+        res = {}
+        for sd, ws in acc.items():
+            R = int(math.ceil(max(w[3] for w in ws) / STEP))
+            num, den = np.zeros((R, COLS)), np.zeros((R, COLS))
+            for d, x, see, h in ws:
+                g = ~np.isnan(d)
+                # (Spread each picture column over the columns it covers.)
+                for c in range(COLS):
+                    j = int(np.clip(np.interp(c + 0.5, x if x[0] < x[-1] else x[::-1], np.arange(len(x)) if x[0] < x[-1] else np.arange(len(x))[::-1]), 0, len(x) - 1))
+                    if min(x[0], x[-1]) - 1 <= c + 0.5 <= max(x[0], x[-1]) + 1:
+                        num[:len(d), c] += np.where(g[:, j], np.nan_to_num(d[:, j]), 0)
+                        den[:len(d), c] += g[:, j]
+            with np.errstate(invalid='ignore'):
+                res[sd] = np.where(den > 0, num / np.maximum(den, 1), np.nan).astype(np.float32)
+        if res:
+            out[i] = res
+    return flight, out
+
+
+def corr(a, b):
+    k = ~np.isnan(a) & ~np.isnan(b)
+    if k.sum() < 40:
+        return -1
+    a, b = a[k] - a[k].mean(), b[k] - b[k].mean()
+    d = math.sqrt((a * a).sum() * (b * b).sum())
+    return float((a * b).sum() / d) if d > 0 else 0
+
+
+def shift(m, dr, dc):
+    o = np.full_like(m, np.nan)
+    H, W = m.shape
+    r0, r1, c0, c1 = max(0, dr), min(H, H + dr), max(0, dc), min(W, W + dc)
+    o[r0:r1, c0:c1] = m[r0 - dr:r1 - dr, c0 - dc:c1 - dc]
+    return o
+
+
+def agree(maps):
+    """The flights' pictures of one side laid on each other (each may sit a little off), and how well two of them agree."""
+    if len(maps) < 2:
+        return None, 0
+    best = (0, None)
+    for a in range(len(maps)):
+        tot, n = maps[a].copy(), 1
+        got = []
+        for b in range(len(maps)):
+            if a == b or maps[b].shape != maps[a].shape:
+                continue
+            c = max(((corr(maps[a], shift(maps[b], dr, dc)), dr, dc) for dr in range(-3, 4) for dc in range(-5, 6)), key=lambda t: t[0])
+            if c[0] > 0.3:
+                q = shift(maps[b], c[1], c[2])
+                tot = np.where(np.isnan(tot), q, np.where(np.isnan(q), tot, tot + q))
+                n += 1
+                got.append(c[0])
+        if got and max(got) + 0.05 * n > best[0]:
+            best = (max(got) + 0.05 * n, tot / n, max(got))
+    return (best[1], best[2]) if best[1] is not None else (None, 0)
+
+
+def lay(m, width):
+    """Window columns and storeys of an agreed side: {cols: bits, f, phase (roof to the top of a window), tall}, or None."""
+    with np.errstate(all='ignore'):
+        row = np.nanmean(m, 1)
+    ok = ~np.isnan(row)
+    if ok.sum() < 8:
+        return None
+    H = len(row)
+    best = None
+    # Storeys: the storey height and offset whose bands hold the most of the dark.
+    span = ok.sum() * STEP
+    r = np.where(ok, row - np.nanmean(row), 0)
+    for f in np.arange(2.6, 4.61, 0.1):
+        if span < 1.15 * f:
+            break
+        for tall in (0.35, 0.5, 0.65):
+            for ph in np.arange(0, f, 0.2):
+                q = (((np.arange(H) + 0.5) * STEP - ph) % f) < tall * f
+                q = np.where(ok, q - q[ok].mean(), 0)
+                d = math.sqrt((q * q).sum() * (r * r).sum())
+                c = (q * r).sum() / d if d > 0 else 0
+                if best is None or c > best[0]:
+                    best = (c, f, ph, tall)
+    if best is None:
+        best = (0, 0, 0.9, 0.45)
+    c, f, ph, tall = best
+    band = (((np.arange(H) + 0.5) * STEP - ph) % f) < tall * f if f else ok
+    with np.errstate(all='ignore'):
+        col = np.nanmean(np.where((band & ok)[:, None], m, np.nan), 0)
+    k = ~np.isnan(col)
+    if k.sum() < 0.6 * COLS:
+        return None
+    col = np.where(k, col, np.nanmedian(col))
+    lo, hi = np.quantile(col, 0.12), np.quantile(col, 0.93)
+    if hi < 0.07:
+        bits = np.zeros(COLS, int)  # a blank wall
+    elif lo > 0.45 * hi and lo > 0.12:
+        bits = np.ones(COLS, int)  # a band from end to end: ribbon windows, balconies
+    else:
+        bits = (col > (lo + hi) / 2).astype(int)
+    # (Nothing narrower than half a meter, no gap under a third.)
+    cell = width / COLS
+    for val, least in ((0, 0.35), (1, 0.55)):
+        n = 0
+        while n < COLS:
+            e = n
+            while e < COLS and bits[e] == bits[n]:
+                e += 1
+            if bits[n] == val and (e - n) * cell < least and 0 < n and e < COLS:
+                bits[n:e] = 1 - val
+            n = e
+    return {'cols': ''.join(map(str, bits)), 'f': round(float(f), 1), 'ph': round(float(ph), 1), 'tall': tall, 'fit': round(float(c), 2), 'deep': round(float(hi), 2)}
+
+
+def sides(ids, jobs):
+    L = json.loads((CACHE / 'street' / 'lean.json').read_text())
+    S = load_solids()
+    parts = [ids[k::4] for k in range(4)]
+    R = defaultdict(lambda: defaultdict(list))
+    with cf.ProcessPoolExecutor(jobs) as ex:
+        for f, o in ex.map(side_reads, [(f, q, L[f]) for f in FLIGHTS for q in parts]):
+            for i, r in o.items():
+                for sd, m in r.items():
+                    R[i][sd].append(m)
+    out, seen = {}, 0
+    for i in R:
+        p = S[i][0][1]
+        ext = p.max(0) - p.min(0)
+        for sd, maps in R[i].items():
+            seen += 1
+            m, c = agree(maps)
+            if m is None or c < 0.42:
+                continue
+            l = lay(m, float(ext[1 if sd in (0, 2) else 0]))
+            if l:
+                l['agree'], l['n'] = round(c, 2), len(maps)
+                out.setdefault(i, {})[sd] = l
+    (CACHE / 'street' / 'sides.json').write_text(json.dumps(out))
+    print(f'{seen} sides of {len(R)} buildings seen, {sum(map(len, out.values()))} agreed on {len(out)} buildings')
+
+
 def pick(S, box):
     x0, z0, x1, z1 = box
     return [i for i, s in S.items() if x0 <= s[0][1][:, 0].mean() <= x1 and z0 <= s[0][1][:, 1].mean() <= z1]
@@ -631,7 +816,7 @@ def pick(S, box):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['fetch', 'lean', 'read', 'apply', 'sheet'])
+    ap.add_argument('cmd', choices=['fetch', 'lean', 'read', 'sides', 'apply', 'sheet'])
     ap.add_argument('--box', default='1300,-6000,9000,6000')
     ap.add_argument('--fp', default='')
     ap.add_argument('--out', default=str(CACHE / 'street' / 'walls.jpg'))
@@ -660,6 +845,8 @@ def main():
             print(f, len(l), 'median lean', np.round(np.median(v[:, :2], 0), 2) if len(v) else '', 'peak', round(float(np.median(v[:, 2])), 2) if len(v) else '')
     if o.cmd == 'read':
         read(ids, o.jobs)
+    if o.cmd == 'sides':
+        sides(ids, o.jobs)
     if o.cmd == 'apply':
         apply()
     if o.cmd == 'sheet':
