@@ -641,6 +641,8 @@ def apply():
             if S[i][0][0] < 6.5 or not w or not w['paint'] or (l['rows'] and (l['agree'] < 0.5 or l['fit'] < 0.55)):
                 continue
             ax = 1 if sd in '02' else 0
+            if not l['order']:
+                continue
             wide = hi[ax] - lo[ax]
             lay_out += digits(i - last, 2) + digits(int(sd), 1) + digits(int((lo[ax] + 9000) * 10), 3) + digits(int(wide * 10), 2)
             lay_out += digits(int(89 * l['seen'][0] / wide), 1) + digits(min(89, round(89 * l['seen'][1] / wide)), 1) + digits(len(l['rows']), 1)
@@ -892,6 +894,37 @@ def lay_down(m, width):
     return best
 
 
+def tidy(l, high):
+    """Drops the marks of a layout that do not stand like windows (each has others like it in its row or column, none
+    lies across another). True when what is left is most of what was read, and as much as such a wall has."""
+    W = [(x, t, w, h) for t, h, ws in l['rows'] for x, w in ws]
+    if not W:
+        return True
+    def cross(a, b):
+        return min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    def mates(a, W):
+        n = 0
+        for b in W:
+            ox, oy = cross(a, b)
+            if a is not b and max(a[3], b[3]) < 1.7 * min(a[3], b[3]) and max(a[2], b[2]) < 2.4 * min(a[2], b[2]):
+                n += (oy > 0.7 * min(a[3], b[3])) + (ox > 0.7 * min(a[2], b[2]))
+        return n
+    keep = sorted(W, key=lambda a: -mates(a, W))
+    out = []
+    for a in keep:
+        if all(min(cross(a, b)) < 0.15 for b in out):
+            out.append(a)
+    # (A tall stair window stands alone; nothing else does.)
+    out = [a for a in out if mates(a, out) > 0 or (a[3] > 3.5 and a[2] < 4)]
+    if len(out) < 3:
+        return False
+    was, now = (sum(q[2] * q[3] for q in Q) for Q in (W, out))
+    ok = set(out)
+    l['rows'] = [[t, h, q] for t, h, ws in l['rows'] for q in [[[x, w] for x, w in ws if (x, t, w, h) in ok]] if q]
+    area = (l['seen'][1] - l['seen'][0]) * max(high - 4, 3)
+    return now >= 0.7 * was and len(out) >= area / 60 and now > 0.04 * area
+
+
 def sides(ids, jobs):
     L = json.loads((CACHE / 'street' / 'lean.json').read_text())
     S = load_solids()
@@ -920,6 +953,7 @@ def sides(ids, jobs):
             l = lay_down(m, float(ext[1 if sd in (0, 2) else 0]))
             if l:
                 l['agree'], l['n'] = round(c, 2), len(maps)
+                l['order'] = int(tidy(l, S[i][0][0]))
                 out.setdefault(i, {})[sd] = l
     (CACHE / 'street' / 'sides.json').write_text(json.dumps(out))
     print(f'{seen} sides of {len(R)} buildings seen, {sum(map(len, out.values()))} agreed on {len(out)} buildings')
