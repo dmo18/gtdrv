@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { setCarGloss, setVehicleEnvMap, tickVehicleFades, carEnvIntensity, paintIsPhysical } from './vehiclemats.js';
-import { prebuildInWorker, noteVehicleHit, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
+import { prebuildInWorker, noteVehicleHit, standInRelease, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
 // cars around you should look like the real thing, not toys).
@@ -546,6 +546,8 @@ export function createGraphics(game) {
       // Cross-fades between the levels, and the dissolve at the hide
       // distance (vehiclemesh.js: a car is never drawn in part).
       const dx = v.x - cx, dz = v.z - cz;
+      // A stand-in body gives way to the car's own model out of the picture or far off.
+      if (m.userData.fallbackShown && standInRelease(m.userData, dx * dx + dz * dz > FLEET_L2_M * FLEET_L2_M)) v.meshDirty = true;
       const e = (carHideR - Math.sqrt(dx * dx + dz * dz)) / EDGE_BAND_M;
       stepVehicleFade(m, dt, e < 0 ? 0 : e > 1 ? 1 : e, m.visible);
     }

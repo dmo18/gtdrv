@@ -10,6 +10,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { referenceBuild } from './fixtures/reference-build.mjs';
 
 // Cold builds, each in its own process between calibration runs
 // (test/fixtures/build-budget-run.mjs); the best ratio counts, so a burst
@@ -92,6 +94,29 @@ const total = ratioOf(best);
 test(`build budget: whole box / calibration ${total.toFixed(1)} (build ${best.wall.toFixed(0)} ms, calibration ${best.calWall.toFixed(0)} ms)`, () => {
   assert.ok(best.lots > 10000 && best.buildings > 25000);
   assert.ok(total < TOTAL_LIMIT, `whole build is ${total.toFixed(2)} calibrations (limit ${TOTAL_LIMIT}; ${runs.map(ratioOf).map((x) => x.toFixed(2)).join(', ')})`);
+});
+
+// The whole box against the same build of a fixed earlier release, both on
+// this machine, taking turns: main-thread CPU time, the best of 7 runs each,
+// and up to 7 more of each only while over the limit. The calibration loop
+// above does not track the build on every machine (one and the same code read
+// 15.7 to 25.5 on GitHub's runners, 2026-12-27); this ratio is 1 wherever the
+// code is as fast as the reference.
+const REFERENCE_LIMIT = 1.15;
+const reference = path.join(referenceBuild(), 'test', 'fixtures', 'build-budget-run.mjs');
+const mainMs = (file) => {
+  const r = spawnSync(process.execPath, [file], { encoding: 'utf8' });
+  if (r.status !== 0) throw new Error(r.stderr);
+  const j = JSON.parse(r.stdout.trim().split('\n').pop());
+  return j.thread > 0 ? j.thread : j.cpu;
+};
+const now = [], then = [];
+const against = () => Math.min(...now) / Math.min(...then);
+for (let k = 0; k < 14 && (k < 7 || against() >= REFERENCE_LIMIT); k++) {
+  if (k % 2) { now.push(mainMs(runner)); then.push(mainMs(reference)); } else { then.push(mainMs(reference)); now.push(mainMs(runner)); }
+}
+test(`build budget: whole box / release 0.58.94 on this machine ${against().toFixed(3)} (${Math.min(...now).toFixed(0)} ms, then ${Math.min(...then).toFixed(0)} ms, ${now.length} runs each)`, () => {
+  assert.ok(against() < REFERENCE_LIMIT, `the whole build is ${against().toFixed(3)} times the reference (limit ${REFERENCE_LIMIT}); now ${now.map(Math.round).join(', ')}; then ${then.map(Math.round).join(', ')}`);
 });
 
 test(`build budget: no stage regresses against the calibration (best of ${runs.length} runs)`, () => {
