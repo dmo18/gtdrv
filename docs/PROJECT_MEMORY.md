@@ -342,8 +342,12 @@ detail, start time and window glass, car shadows).
   ratio). Normal costs nearly as much main thread as High; only Low's draw ranges save much.
   Owner report 2026-12-26 (0.58.92) and card choice "Sharpness first, keep detail": warm, the
   phone is GPU bound too (27 to 44 fps at 2.25 on any tier, 60 from 1.75 down). The verdict now
-  needs about half the pixels gone (`noGainPixels`), a frame's work counts as for one step, and
-  the hold on the ratio ends once all detail is shed.
+  needs about half the pixels gone (`noGainPixels`) and the hold on the ratio ends once all
+  detail is shed. Owner report 2026-12-28 (0.58.105: Low at 1x for good after one heavy plaza):
+  never count a late frame's work "as for one step" (it hid main-thread frames); detail shed at
+  the floor and the ratio come back by tries on budget, since a screen paced at 60 never shows a
+  frame under it (`shedCalm`, `holdWait`); a session starts at least 60 % of the way up from the
+  floor (`graphics.js` `START_SHARE`).
   One flight probe only (`session.js` makes it): two made the report's parts list empty.
 - Paced frames are never judged (owner 2026-12-23, S24 Ultra "starts on low resolution"): the title
   draws 30 pictures a second on purpose, so `graphics.js` feeds the adaptive resolution nothing

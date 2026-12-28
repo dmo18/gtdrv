@@ -184,6 +184,7 @@ vec3 CustomToneMapping( vec3 color ) {
 // are not read again.)
 const RES_KEY = 'rustwater.res2';
 const START_GRACE_S = 4;
+const START_SHARE = 0.6;
 function loadRes(max) {
   try {
     const m = /^(\d(?:\.\d+)?)@(\d(?:\.\d+)?)$/.exec(window.localStorage.getItem(RES_KEY) || '');
@@ -1071,8 +1072,13 @@ export function createGraphics(game) {
   }
   const dpr0 = window.devicePixelRatio || 1;
   const resMax = capFor(dpr0, window.innerWidth, window.innerHeight);
-  const saved = loadRes(resMax);
-  res = createAdaptiveRes({ max: resMax, min: floorFor(dpr0), start: saved || resMax, firstWait: saved && saved < resMax ? 10 : 0 });
+  // (A session starts no lower than START_SHARE of the way from the floor
+  // to the cap, 1.75 for 1.05 to 2.25: what was kept may come from a warm
+  // phone or one heavy minute, and a new session's phone is cool. Until
+  // 0.58.105 it began where the last one ended, at the floor if need be.)
+  const kept = loadRes(resMax), floor0 = floorFor(dpr0);
+  const saved = kept ? Math.min(resMax, Math.max(kept, Math.round((floor0 + (resMax - floor0) * START_SHARE) * 20) / 20)) : 0;
+  res = createAdaptiveRes({ max: resMax, min: floor0, start: saved || resMax, firstWait: saved && saved < resMax ? 10 : 0 });
   let resApplied = res.scale, resSaved = saved, resSavedMax = resMax;
   let playT = 0; // seconds of play since the title (START_GRACE_S)
   let graceSlow = 0; // frames at the loop's cap in a row during that grace
@@ -1410,7 +1416,7 @@ export function createGraphics(game) {
         if (graceSlow >= 3) playT = START_GRACE_S;
       }
       const judged = playT >= START_GRACE_S || !tc;
-      if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0, game.frameSteps) !== resApplied || pressureChanged) && game.resize) {
+      if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
       }

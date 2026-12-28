@@ -594,3 +594,57 @@ test('after a crawl the detail comes back once the device is calm (a start that 
   assert.equal(res.shed, 0, 'both steps given back');
   assert.ok(res.scale > 1, `the ratio climbs again (${res.scale})`);
 });
+
+// 0.58.105: the owner's report. The ratio was at its floor 47 s in; a heavy
+// plaza (frames the main thread made late: 36 ms of work in a 50 ms frame)
+// then took detail to Normal and Low, and with 59 fps for the last 45 s
+// nothing came back: Low at 1x on a phone that starts on High.
+test('frames the main thread made late at a heavy spot cost neither ratio nor detail', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.05, start: 2.25 });
+  run(c, 1 / 60, 20);
+  // 15 s at 20 to 30 fps, two or three steps a frame.
+  for (let t = 0; t < 15;) { const dt = t % 0.2 < 0.1 ? 0.05 : 1 / 30; c.update(dt, dt * 0.7, 0.01); t += dt; }
+  assert.equal(c.scale, 2.25);
+  assert.equal(c.shed, 0);
+});
+
+test('detail shed at the floor comes back on a screen paced at 60, then the ratio', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.05, start: 1.05 });
+  // The pixels' fault at the floor (light JavaScript): both steps of detail go.
+  let t = 0;
+  while (c.shed < 2 && t < 60) { c.update(1 / 40, 0.004, 0.004); t += 1 / 40; }
+  assert.equal(c.shed, 2);
+  assert.equal(c.scale, 1.05);
+  // Exactly 60 from here on, as a paced loop shows it: never a frame under budget.
+  const at = (stop, limit) => { let s = 0; while (!stop() && s < limit) { c.update(1 / 60, 0.004, 0.004); s += 1 / 60; } return s; };
+  const t1 = at(() => c.shed === 1, 100);
+  assert.ok(t1 > 11 && t1 < 14, `first step back after ${t1.toFixed(1)} s`);
+  const t0 = at(() => c.shed === 0, 100);
+  assert.ok(t0 > 11 && t0 < 14, `second after ${t0.toFixed(1)} s more`);
+  const up = at(() => c.scale > 1.05, 100);
+  assert.ok(up < 30, `the ratio probes up ${up.toFixed(1)} s later`);
+});
+
+test('a step of detail that cannot be held is tried again later each time, not every 12 s', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.05, start: 1.05 });
+  // The device holds 60 only with one step shed.
+  const waits = [];
+  let t = 0, since = 0, last = 0;
+  while (t < 400) {
+    const dt = c.shed >= 1 ? 1 / 60 : 1 / 40;
+    c.update(dt, 0.004, 0.004);
+    t += dt;
+    since += dt;
+    if (c.shed !== last) { if (c.shed === 0) waits.push(Math.round(since)); if (c.shed === 1) since = 0; last = c.shed; }
+  }
+  assert.ok(waits.length >= 3, `tries: ${waits.join(', ')}`);
+  for (let i = 1; i < waits.length; i++) assert.ok(waits[i] >= waits[i - 1] * 1.8 || waits[i] >= 190, `waits ${waits.join(', ')} s`);
+  assert.ok(c.shed <= 1);
+});
+
+test('held steps up (fast driving) still get a probe after a long calm spell', () => {
+  const c = createAdaptiveRes({ max: 2.25, min: 1.05, start: 1.45, firstWait: 10 });
+  c.holdUp(true);
+  assert.equal(run(c, 1 / 60, 40), 1.45, 'not in the first 40 s');
+  assert.ok(run(c, 1 / 60, 10) > 1.45, 'one after 45 s');
+});

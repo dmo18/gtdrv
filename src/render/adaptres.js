@@ -38,7 +38,8 @@
 //   the floor is reached and frames are still over budget for `shedAfter`
 //   seconds, `shed` goes up by one (at most 2): the caller then drops
 //   detail instead (graphics.js: smaller shadow map, lower draw tier).
-//   It comes down one step after `shedCalm` seconds well under budget.
+//   It comes down one step after `shedCalm` seconds on budget (a try:
+//   shed again soon after, the next try waits twice as long).
 // All times are sums of the dt values given, never wall-clock reads.
 
 export const BUDGET = 1 / 60;
@@ -60,9 +61,12 @@ export const DEFAULTS = {
   smooth: 0.05, // weight of each new sample in the average
   roomAt: 0.8, // under budget * roomAt (a fast screen with room): bigger, quicker steps up
   shedAfter: 2, // seconds over budget at the floor before shedding detail
-  shedCalm: 12, // seconds under budget * roomAt before taking one step back
+  shedCalm: 12, // seconds on budget (upAt) before one step of detail is tried again
+  shedFail: 15, // shed again this soon after a step came back: the next try waits twice as long
+  shedCalmMax: 192,
   shedMax: 2,
   minGap: 5, // seconds at least between two resolution changes
+  holdWait: 45, // seconds of calm before a probe up goes ahead although held (holdUp)
   ceilWait: 60, // seconds a level whose probe failed is not tried again (doubles each failure, to ceilWaitMax)
   ceilWaitMax: 600,
   goodAfter: 10, // seconds a level must hold to count as good
@@ -125,10 +129,12 @@ export const DEFAULTS = {
   // at all until a frame fits the beat: after 0.3 off the ratio the frame
   // time was the same and the verdict fell on the pixels' side wrongly.
   // Now a run must also have taken noGainPixels of the pixels off, about
-  // half: 2.25 to 1.65. And the frame's JavaScript is counted for one
-  // step: the second and third step of a late frame are what the late
-  // frame before it cost, not a main thread that cannot keep up; with them
-  // a 33 ms frame of 9 ms steps read as half JavaScript.)
+  // half: 2.25 to 1.65. (0.58.93 also counted a late frame's work as for
+  // one step. That hid the frames the main thread itself made late, 36 ms
+  // of work in a 50 ms frame at a heavy plaza, and they were charged to
+  // the pixels: the owner's 0.58.105 report, the ratio at its floor within
+  // 47 s. Taken out again; the pixel share above is what the warm phone
+  // needed.)
   noGainDrop: 0.3,
   noGainPixels: 0.55,
   noGainKeep: 0.92,
@@ -145,7 +151,7 @@ export function createAdaptiveRes(opts = {}) {
     crawl: 0, crawls: 0,
     scale: 0, avg: o.budget, sinceChange: 0, sinceUp: 1e9, sinceDrop: 0,
     wait: o.firstWait > 0 ? o.firstWait : o.upWait, samples: 0, changes: 0, shed: 0, overFloor: 0, calmFloor: 0,
-    sinceScale: 1e9, held: 0, good: 0, cpuFrames: 0,
+    sinceScale: 1e9, held: 0, good: 0, cpuFrames: 0, shedWait: o.shedCalm, sinceShedBack: 1e9,
     // The CPU shed (cpuShedAt): the real frame time averaged (not the
     // masked one), seconds over and under, the step it holds, its wait.
     real: o.budget, sinceCpuBack: 1e9, cpuOver: 0, cpuUnder: 0, cpuShed: 0, cpuWait: o.cpuCalm, cpuShedN: 0,
@@ -256,11 +262,9 @@ export function createAdaptiveRes(opts = {}) {
     // frame's own JavaScript time up to issuing its draw (the steps and
     // the systems' updates, never the draw calls, where a GPU-bound phone
     // waits). `draw` (optional, seconds): the JavaScript time of the draw
-    // calls themselves, used only for the no-gain rule (noGainJs). `steps`
-    // (optional): the simulation steps in `work`; over one, the work is
-    // counted as for one step (see noGainPixels).
+    // calls themselves, used only for the no-gain rule (noGainJs).
     // Returns the scale to use.
-    update(dt, work, draw, steps) {
+    update(dt, work, draw) {
       // Pauses, hidden tabs and loading stalls tell nothing about load.
       if (!(dt > 0) || dt > 0.25) return st.scale;
       // A crawl (crawlAt): everything goes at once.
@@ -283,7 +287,6 @@ export function createAdaptiveRes(opts = {}) {
           }
         }
       } else st.crawl = 0;
-      if (steps > 1 && work > 0) work /= steps;
       if (work >= 0) st.js += ((work + (draw > 0 ? draw : 0)) - st.js) * o.smooth;
       if (st.downHold > 0) st.downHold -= dt;
       // The GPU's hitch after a resize: not load (see hitchAt).
@@ -309,6 +312,7 @@ export function createAdaptiveRes(opts = {}) {
       }
       st.sinceChange += dt;
       st.sinceScale += dt;
+      st.sinceShedBack += dt;
       st.sinceUp += dt;
       st.sinceDrop += dt;
       st.ceilT += dt;
@@ -333,6 +337,8 @@ export function createAdaptiveRes(opts = {}) {
           st.overFloor += dt;
           st.calmFloor = 0;
           if (st.overFloor >= o.shedAfter && st.shed < o.shedMax) {
+            if (st.sinceShedBack < o.shedFail) st.shedWait = Math.min(o.shedCalmMax, st.shedWait * 2);
+            st.sinceShedBack = 1e9;
             st.shed++;
             st.overFloor = 0;
             st.sinceChange = 0;
@@ -343,10 +349,16 @@ export function createAdaptiveRes(opts = {}) {
           }
         } else {
           st.overFloor = 0;
-          st.calmFloor = st.avg < o.budget * o.roomAt ? st.calmFloor + dt : 0;
+          // (On budget is calm enough: a screen paced at 60 never shows a
+          // frame under it, and until 0.58.105 this asked for frames well
+          // under, so detail shed at the floor could not come back, nor
+          // the ratio after it. One step is tried; shed again within
+          // shedFail seconds, the next try waits twice as long.)
+          st.calmFloor = st.avg < o.budget * o.upAt ? st.calmFloor + dt : 0;
           // (The step the CPU shed holds is its own to give back: cpuWatch.)
-          if (st.shed > st.cpuShed && st.calmFloor >= o.shedCalm) {
+          if (st.shed > st.cpuShed && st.calmFloor >= st.shedWait) {
             st.shed--;
+            st.sinceShedBack = 0;
             st.calmFloor = 0;
             st.sinceChange = 0;
             st.avg = o.budget;
@@ -430,8 +442,11 @@ export function createAdaptiveRes(opts = {}) {
         set(st.scale - (far ? o.stepDown * 2 : o.stepDown));
         // The level it had to leave is not good any more.
         if (st.good > st.scale) st.good = st.scale;
-      } else if (st.holdUp) {
-        // Steps up wait (holdUp): only a needed step down resizes now.
+      } else if (st.holdUp && st.sinceChange < Math.max(st.wait, o.holdWait)) {
+        // Steps up wait (holdUp): only a needed step down resizes now. (Not
+        // for ever: a player who drives fast all session never had a probe,
+        // and a ratio lost in the first minute stayed lost. After holdWait
+        // calm seconds one goes ahead.)
       } else if (st.avg < o.budget * o.roomAt && st.sinceChange >= o.settle * 2 && st.scale < o.max) {
         // Clear headroom (frames well under budget): climb faster.
         if (set(up(o.stepDown))) { st.sinceUp = 0; st.runFrom = 0; }
