@@ -56,15 +56,14 @@ const stageOf = (r, keys) => {
 // same), places 0.7 to 0.8. Each limit is about 1.7 times the slowest
 // value measured now on a quiet machine plus room for
 // the rest of the suite running beside it (npm test runs files in
-// parallel): a regression of about 1.7 times in a stage, or 1.5 times in
-// the whole build, fails.
+// parallel): a regression of about 1.7 times in a stage fails (the whole
+// build is compared with an earlier release below).
 // Roads, measured again 2026-12-09 (0.24.1): 1.86 to 2.29 on a quiet
 // 4 core box, 2.36 best of six on the CI runner. The stage gained two
 // passes after the 1.9 limit was set (collapsePairs and harmonizeStreets,
 // together about 45 percent of it by a CPU profile; both trimmed in
 // 0.14.1 with no change in output), so the old limit read every run as a
 // regression. New limit 3.0: about 1.3 times the slowest value seen.
-const TOTAL_LIMIT = 22;
 const STAGES = {
   land: [['land.coast', 'land.fill', 'land.votes', 'land.walls', 'land.water', 'land'], 1.9],
   roads: [['graph', 'network'], 3.0],
@@ -87,21 +86,19 @@ const overBudget = () => {
   return bad;
 };
 for (let k = 0; k < 3; k++) runOnce();
-while (runs.length < 6 && (overBudget().length || ratioOf(runs.reduce((a, r) => (ratioOf(r) < ratioOf(a) ? r : a))) >= TOTAL_LIMIT)) runOnce();
+while (runs.length < 6 && overBudget().length) runOnce();
 const best = runs.reduce((a, r) => (ratioOf(r) < ratioOf(a) ? r : a));
-const total = ratioOf(best);
 
-test(`build budget: whole box / calibration ${total.toFixed(1)} (build ${best.wall.toFixed(0)} ms, calibration ${best.calWall.toFixed(0)} ms)`, () => {
+test('build budget: the measured build is the whole city', () => {
   assert.ok(best.lots > 10000 && best.buildings > 25000);
-  assert.ok(total < TOTAL_LIMIT, `whole build is ${total.toFixed(2)} calibrations (limit ${TOTAL_LIMIT}; ${runs.map(ratioOf).map((x) => x.toFixed(2)).join(', ')})`);
 });
 
 // The whole box against the same build of a fixed earlier release, both on
 // this machine, taking turns: main-thread CPU time, the best of 7 runs each,
-// and up to 7 more of each only while over the limit. The calibration loop
-// above does not track the build on every machine (one and the same code read
-// 15.7 to 25.5 on GitHub's runners, 2026-12-27); this ratio is 1 wherever the
-// code is as fast as the reference.
+// and up to 7 more of each only while over the limit. It replaces a limit of
+// 22 calibration loops for the whole box (D 2026-12-27): the loop does not
+// track the build on every machine (one and the same code read 15.7 to 25.5 on
+// GitHub's runners), while this ratio read 0.989 to 1.025 in six runs there.
 const REFERENCE_LIMIT = 1.15;
 const reference = path.join(referenceBuild(), 'test', 'fixtures', 'build-budget-run.mjs');
 const mainMs = (file) => {

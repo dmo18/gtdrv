@@ -94,7 +94,9 @@ measured: a phone. Rides with the next release (integration owner); no version c
 - After the merge: one manual run of `Real buildings` on the publishing branch, so its scan cache serves every pull request.
 - Next: more walls with real windows (232 qualify; trees and stepped fronts hide the rest).
 ## Real ground (thread "Match Miami Beach to real streets", 2026-12-27 22:00 UTC)
-- Branch `claude/project-thread-1avacw`, after PR 422 (tests only: city build speed against release 0.58.94).
+- Branch `claude/project-thread-1avacw`, PR 422. D approved publishing it, reference pictures included (2026-12-27 22:49 UTC):
+  proposal `visual-baselines-proposal/52183394930`. Also in it: the city build speed test against release 0.58.94
+  replaces the limit of 22 (D 2026-12-27), cars keep their ground shadow past the near level.
 - Owns `scripts/real-buildings/`, `src/world/real*.js`, `cover*.js`, `parkdecks.js`, `src/render/covermat.js`, `garage` in
   `src/render/buildings.js`. docs/REAL_BUILDINGS.md "The ground".
 - South Beach's streets have their measured widths; its ground, trees, garages and street furniture are the real ones.

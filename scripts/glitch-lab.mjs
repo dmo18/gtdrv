@@ -465,19 +465,28 @@ const LEVEL_FN = `(async (d, keep) => {
   window.__lv[keep] = { A, B };
   return { lvl };
 })`;
+// Nobody walking in the picture: every draw takes the passers-by out first.
+const NO_PEOPLE_FN = `(() => {
+  const g = window.__rw, r = g.renderer, real = r.render;
+  r.render = function (scene, camera) {
+    if (g.peds && g.peds.slots) for (const s of g.peds.slots) if (s.mesh) s.mesh.visible = false;
+    return real.call(this, scene, camera);
+  };
+})()`;
 const LEVEL_CMP = `(() => {
   const P = window.__lv.a, Q = window.__lv.b;
   const dd = (X, Y, i) => Math.abs(X[i] - Y[i]) + Math.abs(X[i + 1] - Y[i + 1]) + Math.abs(X[i + 2] - Y[i + 2]);
-  let n = 0, ch = 0, ra = 0, ga = 0, ba = 0, rb = 0, gb = 0, bb = 0, na = 0, nb = 0;
+  // The mean color over the same pixels in both pictures, the car's in
+  // either: a tire over its dark shadow stands out at one level only, and
+  // two different sets of pixels then compare as a color change.
+  let n = 0, ch = 0, r = 0, g = 0, b = 0;
   for (let i = 0; i < P.A.length; i += 4) {
-    const ina = dd(P.A, P.B, i) > 30, inb = dd(Q.A, Q.B, i) > 30;
-    if (ina) { na++; ra += P.A[i]; ga += P.A[i + 1]; ba += P.A[i + 2]; }
-    if (inb) { nb++; rb += Q.A[i]; gb += Q.A[i + 1]; bb += Q.A[i + 2]; }
-    if (!ina && !inb) continue;
+    if (dd(P.A, P.B, i) <= 30 && dd(Q.A, Q.B, i) <= 30) continue;
     n++;
+    r += P.A[i] - Q.A[i]; g += P.A[i + 1] - Q.A[i + 1]; b += P.A[i + 2] - Q.A[i + 2];
     if (dd(P.A, Q.A, i) / 3 > ${LEVEL_PX_DELTA}) ch++;
   }
-  const delta = na && nb ? Math.hypot(ra / na - rb / nb, ga / na - gb / nb, ba / na - bb / nb) : 0;
+  const delta = n ? Math.hypot(r, g, b) / n : 0;
   // The two pictures side by side, cut to the car (evidence).
   let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
   const W = window.__rw.renderer.domElement.width, H = window.__rw.renderer.domElement.height;
@@ -506,6 +515,9 @@ async function checkLevels(browser, base) {
       const g = window.__rw, p = g.player.vehicle;
       for (const u of g.vehicles) if (u !== p && Math.hypot(u.x - p.x, u.z - p.z) < 300) { u.x += 4000; u.px = u.x; }
     });
+    // Without the passers-by, as in checkRoad: two walking near the camera
+    // counted as pixels of the car (2026-12-28, 435 for a car of 204).
+    await page.evaluate(NO_PEOPLE_FN);
     const rows = [], cars = [];
     // A fleet sedan (most traffic) and a plain-bodied tow truck, one at a time.
     for (const spec of ['sedan', 'towtruck']) {
@@ -604,13 +616,7 @@ async function checkRoad(browser, base) {
     // of the same moment, so a pair near the camera was up to 300 changed
     // pixels with nothing switched, more on a slow runner (as the picture
     // captures: visual-regress/entry.js hidePeople).
-    await page.evaluate(() => {
-      const g = window.__rw, r = g.renderer, real = r.render;
-      r.render = function (scene, camera) {
-        if (g.peds && g.peds.slots) for (const s of g.peds.slots) if (s.mesh) s.mesh.visible = false;
-        return real.call(this, scene, camera);
-      };
-    });
+    await page.evaluate(NO_PEOPLE_FN);
     const spots = [];
     for (const along of [0, 60, 120, 180, 240]) {
       const r = await page.evaluate(`(async () => {
