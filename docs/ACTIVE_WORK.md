@@ -155,7 +155,20 @@ model is in; not measured on a phone.
   quicker ratio a shaky stroke could be re-read the wrong way when its hold ran out: the reads now vote, a known
   slider is only re-read by the strict check, and the catch-up after a hold is slower (`DEBT_PAY` 1.07).
   Note for D if it feels twitchy: 34 degrees was "trigger happy" on 2026-12-09; the sensitivity slider is unchanged.
-- Next: D plays it once released; read the steering and wheel lines of D's next report before any further change.
+- D on 0.58.103, 2026-12-28 15:03 and 15:17 UTC: "Car handling is still a major issue ... the car either turns really
+  really fast so you can't really control it or it turns slow. So you can't make the turn and you run into a wall ...
+  like the steering motor is broken." Two causes measured, both fixed in one PR from this branch:
+  1. Wheel (`src/ui/wheel.js`): the same 30 px thumb move gave 0.05 to 0.98 of full input by where the thumb landed
+     and by what the tracker had guessed (turn or slide), sometimes the wrong way. The guessing (holds, learned style,
+     curl reads, rotation in degrees) is REMOVED. One rule per mode, no state: `turn` (travel along the circle about
+     the wheel's center, default) or `slide` (sideways travel); 61 px is full input in both. D on the card 15:29 UTC:
+     "Not sure, a bit of both", so both are in Settings > Controls > Wheel (`wheelMode` in the save, absent = turn).
+  2. Car (`src/entities/vehicle.js`): `TURN_YAW_MAX` 1.8 rad/s caps the player's full wheel (it was 150 deg/s at 20
+     mph, 82 at 60; now 46 deg per half second from 15 to 30 mph, 36 to 44 up to 75). `CORNER_HOLD`: from 0.6 of the
+     wheel the engine lets go and up to 0.85 g comes off, down to 11.5 m/s, so a gas-held right-angle turn from 20 to
+     40 mph takes 8 to 10 m sideways (it was 15 m from 40 mph, gaining speed). Benches at a held speed switch it off
+     with `controls.cornerHold === false`. New `test/corner-hold.test.js`; grip-cornering baseline re-pinned.
+- Next: D plays it once released and says which wheel mode fits; then read the report's wheel line before any change.
   The frame stalls in the same report (27 to 44 fps flags) belong to the choppiness thread.
   Owner communication rule: `docs/OWNER_COMMUNICATION.md`. Scratch scripts were in /tmp and are not kept.
 
