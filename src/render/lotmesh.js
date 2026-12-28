@@ -655,7 +655,7 @@ export function drawLotFeatures(C, lot, feats, n, stamps, from = 0) {
         const hgt = f.h || 1.6, col = WALLS[f.v % WALLS.length];
         S.obox(x, z, hl, Math.max(0.12, hw), y, y + hgt, h, col, col, 0.62, 1);
         // A coping on a wall; a seat wall (under 0.6 m) is one block.
-        if (hgt > 0.6) S.obox(x, z, hl + 0.04, Math.max(0.12, hw) + 0.05, y + hgt, y + hgt + 0.1, h, shadeHex(col, 1.06), 0xf4f2ec);
+        if (hgt > 0.6 && !f.plain) S.obox(x, z, hl + 0.04, Math.max(0.12, hw) + 0.05, y + hgt, y + hgt + 0.1, h, shadeHex(col, 1.06), 0xf4f2ec);
         break;
       }
       case 'gate': {

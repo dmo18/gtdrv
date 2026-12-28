@@ -228,7 +228,7 @@ const GRASS_COLOR = `
 // space variation over the tiled pictures, so a street or a beach never
 // shows its 5 to 10 m repeat. Asphalt: slow tone drift, a second rotated
 // read of its grain, repair patches with dark seams and fields of
-// alligator cracks (Normal and High only, faded out with distance).
+// (The cell cracks of worn fields went on 2026-12-28: they read as cobblestone.)
 // Paving: every slab its own tone, some stained. Sand: drift, a second
 // grain, low dune swells, a darker wet band, glossy swash and a foam line
 // at the water's edge. Paint: grime and wear in world space. Grass: a
@@ -283,23 +283,6 @@ const GROUND_COLOR = `
 					diffuseColor.rgb *= mix( 1.0, rwTone * ( 0.96 + 0.08 * rwgNoise( rwW * 2.3 ) ), rwIn * rwFade );
 					float rwSeam = 1.0 - smoothstep( 0.02, 0.02 + rwAa * 1.5, abs( rwSd ) );
 					diffuseColor.rgb *= 1.0 - 0.35 * rwSeam * rwFade;
-				}
-				// Alligator cracks in worn fields (Normal and High).
-				float rwMask = smoothstep( 0.56, 0.72, rwgNoise( rwW * 0.045 + 31.0 ) );
-				if ( rwDet > 0.5 && rwMask > 0.0 && rwDist < 70.0 ) {
-					vec2 rwP = rwW / 0.9;
-					vec2 rwI = floor( rwP ), rwF = fract( rwP );
-					float rwD1 = 8.0, rwD2 = 8.0;
-					for ( int j = -1; j <= 1; j ++ ) for ( int i = -1; i <= 1; i ++ ) {
-						vec2 rwO = vec2( float( i ), float( j ) );
-						vec2 rwR = rwO + rwgHash2( rwI + rwO ) * 0.85 - rwF;
-						float rwDd = dot( rwR, rwR );
-						if ( rwDd < rwD1 ) { rwD2 = rwD1; rwD1 = rwDd; } else if ( rwDd < rwD2 ) rwD2 = rwDd;
-					}
-					float rwE = sqrt( rwD2 ) - sqrt( rwD1 );
-					float rwEw = max( fwidth( rwE ), 0.01 );
-					float rwLine = 1.0 - smoothstep( 0.035, 0.035 + rwEw * 1.5, rwE );
-					diffuseColor.rgb *= 1.0 - 0.6 * rwLine * rwMask * ( 1.0 - smoothstep( 35.0, 70.0, rwDist ) );
 				}
 			}
 		} else if ( uRwGround < 2.5 ) {

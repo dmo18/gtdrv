@@ -385,6 +385,9 @@ even after a failure, so a re-run asks only for the rest.
 - **Trees** replace every made-up one. A crown peak needs 2.5 to 30 m over bare ground and room round it.
 - **Garages** are drawn as open decks (`render/buildings.js` `garage`): rails, dark open storeys, piers, tube lights,
   marked bays on the roof.
+- **Pools and dunes**: a pool on the ground has a 1.1 m garden wall round it (`lots.js` `poolYards`), so no car drives
+  over the water. Beach plants stand on sand or green only; planting out on the sand is the real dunes and has beach
+  grass (Normal and High). Specks of sand or green under 48 m2 in the aerial photo take the ground round them.
 - **Medians**: a divided road whose measured curbs leave 1.5 m or more between its halves has that raised median
   (`realstreets.js` `realPlaces`, `junctions.js` `medianFrom`), whatever the guessed widths said.
 - **Street lights** (`reallamps.js`): the county's inventory and OpenStreetMap list 368 on the island's streets (Alton Road,
