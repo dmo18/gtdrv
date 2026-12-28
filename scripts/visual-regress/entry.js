@@ -97,6 +97,7 @@ function unlock() {
     ud.heroNear = false;
     v.meshDirty = true;
   }
+  if (G().parkedCars && G().parkedCars.showOwnModels) G().parkedCars.showOwnModels(); // the drawn ones too
 }
 
 // The player's car stands on its start spot (every step: nothing drifts).

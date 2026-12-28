@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { castBlob, CAST_OPACITY, CAST_MAX_RATIO } from '../src/render/castblob.js';
+import { castBlob, CAST_OPACITY, CAST_MAX_RATIO, BARE_SHADOW } from '../src/render/castblob.js';
+import { CONTACT_CORE } from '../src/render/carbody.js';
 
 const o = () => ({ x: 9, z: 9, op: 9 });
 
@@ -61,4 +62,9 @@ test('the ground blob is a soft rounded oblong, not a box (D 2026-12-20)', async
   // About a car's half width (the quad is 1.2 widths): partly shaded, never full.
   const side = blobAlpha(0, 1 / 1.2);
   assert.ok(side > 0.2 && side < 0.8, 'at the body side ' + side);
+});
+
+test('a car past the near level keeps the ground as dark as its two near shadows did', () => {
+  const near = 1 - (1 - 0.62) * (1 - CONTACT_CORE);
+  assert.ok(Math.abs(BARE_SHADOW - near) < 0.02, `${BARE_SHADOW} against ${near.toFixed(3)}`);
 });

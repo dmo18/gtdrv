@@ -17,7 +17,7 @@ import { setLampNight, setVehicleEnvMap, carEnvIntensity } from './vehiclemats.j
 import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
 import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
-import { castBlob, liftFade, liftGrow, blobAlpha } from './castblob.js';
+import { castBlob, liftFade, liftGrow, blobAlpha, BARE_SHADOW, BARE_SPREAD_M } from './castblob.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
@@ -1606,6 +1606,11 @@ export function createEffects(game) {
         if ((v.wade || 0) > 0.3 && !air) continue; // a car in the sea casts none on the sea floor
         const spec = v.spec;
         let L = spec.length * 1.08, Wd = spec.width * 1.2;
+        // Past the near level the car's own contact shadow (carbody.js, in
+        // the glass) is not drawn: this blob takes its darkness and spread,
+        // so the ground under a car does not lighten when its level changes.
+        const ud = v.mesh.userData, bare = !air && (ud.l0On === false || !!ud.lodFar);
+        if (bare) { L += BARE_SPREAD_M; Wd += BARE_SPREAD_M; }
         if (air) {
           L = spec.length * 0.9;
           Wd = v.kind === 'heli' ? spec.length * 0.35 : spec.width * 0.6;
@@ -1618,7 +1623,7 @@ export function createEffects(game) {
           Wd *= g;
         }
         const fade = lift > 0 ? liftFade(lift) : 1;
-        const op = (air ? 0.4 * (1 - y / 12) : 0.62 * fade) * (1 - smooth(80 * 80, 110 * 110, d2));
+        const op = (air ? 0.4 * (1 - y / 12) : (bare ? BARE_SHADOW : 0.62) * fade) * (1 - smooth(80 * 80, 110 * 110, d2));
         const h = v.mesh.rotation.y;
         const c = Math.cos(h), s = Math.sin(h);
         const o = n * 16;
@@ -1704,6 +1709,8 @@ export function createEffects(game) {
       if (game.chase && game.chase.setShake) game.chase.setShake(k);
     },
     /** The player's car's ground blob this frame: [x, z] or null. */
+    // The blobs again for levels set after this frame's update (the vehicle lab's forced ones).
+    refreshShadows: updateShadows,
     playerBlob() { return blobAt[2] ? [blobAt[0], blobAt[1]] : null; },
     counts() {
       let sh = 0;

@@ -103,9 +103,49 @@ export function homesOf(city) {
     const ca = Math.cos(H.a), sa = Math.sin(H.a);
     const m = H.wings.reduce((q, w) => ((w.u1 - w.u0) * (w.v1 - w.v0) > (q.u1 - q.u0) * (q.v1 - q.v0) ? w : q));
     const u = (m.u0 + m.u1) / 2, v = (m.v0 + m.v1) / 2;
-    r.list.push({ fp, b, a: H.a, x: H.x, z: H.z, ca, sa, wings: H.wings, year: yearOf(b.tags), real: !!t, main: m, cx: H.x + u * ca - v * sa, cz: H.z + u * sa + v * ca });
+    const at = t ? besideRoad(city, H, ca, sa) : H;
+    r.list.push({ fp, b, a: H.a, x: at.x, z: at.z, ca, sa, wings: H.wings, year: yearOf(b.tags), real: !!t, main: m, cx: at.x + u * ca - v * sa, cz: at.z + u * sa + v * ca });
   }
   return r;
+}
+
+// A house of the scan against a street as the game draws it (straight where
+// the real curb bends): its place, or the nearest one up to 3 m back from the
+// street where every wall stands clear of the road and its curb.
+const WALL_CLEAR = 1.4; // m
+function besideRoad(city, H, ca, sa) {
+  if (!city.onRoad || !city.edgesNear) return H;
+  const near = [], spots = (city.parkingSpots || []).filter((p) => !p.lot && Math.abs(p.x - H.x) < 60 && Math.abs(p.z - H.z) < 60);
+  const hit = (x, z) => {
+    for (const w of H.wings) for (const s of wingSides(w)) {
+      const n = Math.max(1, Math.ceil(s.L));
+      for (let k = 0; k <= n; k++) {
+        const a = (s.L * k) / n, u = s.u + s.tu * a + s.nu * WALL_CLEAR, v = s.v + s.tv * a + s.nv * WALL_CLEAR;
+        const px = x + u * ca - v * sa, pz = z + u * sa + v * ca;
+        if (city.onRoad(px, pz)) return [px, pz];
+      }
+    }
+    for (const p of spots) {
+      const u = (p.x - x) * ca + (p.z - z) * sa, v = -(p.x - x) * sa + (p.z - z) * ca;
+      for (const w of H.wings) if (u > w.u0 - WALL_CLEAR && u < w.u1 + WALL_CLEAR && v > w.v0 - WALL_CLEAR && v < w.v1 + WALL_CLEAR) return [p.x, p.z];
+    }
+    return null;
+  };
+  const at = { x: H.x, z: H.z };
+  for (let k = 0; k < 10; k++) {
+    const p = hit(at.x, at.z);
+    if (!p) return at;
+    // Straight back from the street it touches.
+    let e = null, s = 0, bd = Infinity;
+    for (const id of city.edgesNear(p[0], p[1], 4, near)) {
+      const q = city.edges[id], a = city.nodes[q.a], o = -(p[0] - a.x) * q.uz + (p[1] - a.z) * q.ux - (q.off || 0);
+      if (Math.abs(o) - q.width / 2 < bd) { bd = Math.abs(o) - q.width / 2; e = q; s = o > 0 ? 0.3 : -0.3; }
+    }
+    if (!e) return H;
+    at.x -= e.uz * s;
+    at.z += e.ux * s;
+  }
+  return hit(at.x, at.z) ? H : at;
 }
 
 // The four sides of a wing, each running left to right as seen from

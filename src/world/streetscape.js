@@ -501,8 +501,8 @@ export function curbSpot(city, G, e, d, side, want, r, kind, out) {
 }
 
 // Footprint radius of a street prop type (the disc that holds its solid).
-// (A planter is the one wider than the default: world/sbkit.js plants them on Lincoln Road.)
-const RADIUS = { lamp: 0.18, streettree: 0.25, palmtree: 0.3, tree: 0.3, palm: 0.3, signal: 0.16, stopsign: 0.08, streetsign: 0.08, namesign: 0.08, planter: 0.65 };
+// (A planter is the one wider than the default: world/sbkit.js plants them on Lincoln Road; and a real bus shelter.)
+const RADIUS = { lamp: 0.18, streettree: 0.25, palmtree: 0.3, tree: 0.3, palm: 0.3, signal: 0.16, stopsign: 0.08, streetsign: 0.08, namesign: 0.08, planter: 0.65, shelter: 1.75 };
 export const propRadius = (type) => RADIUS[type] ?? 0.35;
 
 // Settles a city's street props on the real profile. `specs` maps a
@@ -604,6 +604,7 @@ function makeSettler(city, specs) {
       stats.dropped++;
       return false;
     }
+    if (item.h > 0) return true; // (a real tree, on open ground already: scripts/real-buildings/trees.py)
     if (footClear(city, G, item.x, item.z, r)) { stats.kept++; return true; }
     for (let rr = 0.25; rr <= 2.001; rr += 0.25) {
       for (let k = 0; k < RING_N; k++) {

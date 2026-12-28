@@ -12,7 +12,7 @@ import { roadProfile, pairDivided, harmonizeStreets, divideOf, isLocalClass, PED
 import { buildRoadGeo, onJunction, curbsAt } from './junctions.js';
 import { collapsePairs } from './pairmerge.js';
 import { MIAMI_CROP, MIAMI_CORE, LAND_MARGIN, MIAMI_SPOTS, MIAMI_LANDMARKS } from './miami-spots.js';
-import { makeBeachStrip, inStripBox } from './sbbeach.js';
+import { makeBeachStrip, inStripBox, LUMMUS_Z0, LUMMUS_Z1, CROSS_EVERY } from './sbbeach.js';
 import { underWalk } from './landmarkshapes.js';
 import { applyDistrictStyles, WEST_BOX } from './sbstyle.js';
 import { tagStyle, tagWall } from './buildlook.js';
@@ -31,6 +31,9 @@ import { LIDAR_SHAPES } from './lidarshapes.gen.js';
 import { deckOf, MATCH_STEPS } from './sbmatch.js';
 import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
 import { aerialRoof } from './aerial.gen.js';
+import { eachRealTree } from './realtrees.js';
+import { REAL_FURNITURE } from './realfurniture.gen.js';
+import { realWidths, realPlaces } from './realstreets.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
 
@@ -3042,6 +3045,8 @@ function buildRoadGraph(data, S, crop, landCell, coastLand, baseLand) {
   }
   // One cross section along each street (0.13.7 road logic).
   harmonizeStreets(g.nodes, g.edges, pm.made || null, { curb: bothCurbs(S), rules: S.streetRules ? { capClass: S.streetRules.capClass, parkCenter: S.streetRules.curbParking, parkRight: S.streetRules.parkRight } : null });
+  // (regions.js streets.realWidths) The real width of each street in place of its lane count's (world/realstreets.js).
+  if (S.streetRules?.realWidths) realWidths(g.nodes, g.edges);
   // (After a collapse the nodes and edges changed: keepMainNetwork joins
   // the network again from scratch.)
   // (0.15 build time: keepMainNetwork joins every edge itself; was a
@@ -3198,7 +3203,8 @@ export function createMiamiCity(data, opts = {}) {
   // The South Beach slice reaches the bay shore past its style box (world/sbstyle.js WEST_BOX).
   const SB_WEST = SB_NORTH && crop.x0 < WEST_BOX.x1;
   const marginOf = (side) => (boxSide[side] ? BOX_INSET : LAND_MARGIN);
-  const S = regionSpots(opts.spots || MIAMI_SPOTS, region);
+  let S = regionSpots(opts.spots || MIAMI_SPOTS, region);
+  if (opts.guessedStreets) S = { ...S, streetRules: { ...S.streetRules, realWidths: false } }; // (scripts/real-buildings/street-edges.mjs: the streets as the lane counts make them)
   const seed = opts.seed ?? CITY_SEED;
   const rng = createRng(seed);
   const timings = {};
@@ -3482,6 +3488,7 @@ export function createMiamiCity(data, opts = {}) {
   // Divided roads (2.1 item 4): one-way carriageways of one name paired,
   // with a raised median as wide as the data gap leaves.
   graphStats.paired = pairDivided(nodes, edges, edgesNear, S.streetRules ? S.streetRules.medians || null : null);
+  if (S.streetRules?.realWidths) realPlaces(nodes, edges);
   // Junction polygons, strip ends, bends and tapers (world/junctions.js).
   const roadGeo = buildRoadGeo(nodes, edges, edgesNear);
   // Where the strip of edge e starts, from node id: past the junction box
@@ -4471,7 +4478,33 @@ export function createMiamiCity(data, opts = {}) {
     // ('palmtree') or another tree ('streettree', osm 2: never drawn as a
     // palm). Where the map has trees, the made-up street trees keep
     // MAP_TREE_GAP m off them (the map's own street trees replace them).
-    for (let t = 0; t < 2; t++) {
+    // Every tree the laser scan has (regions.js cover), in place of those and of all made-up ones.
+    const scanned = !!(region && region.cover) && !opts.guessedStreets;
+    if (scanned) {
+      eachRealTree((x, z, h, palm) => {
+        if (!inCrop(x, z) || inBuilding(x, z, 0.5) || onOtherRoad(x, z, null, 0.5)) return;
+        const k = Math.imul((Math.round(x * 10) * 73856093) ^ (Math.round(z * 10) * 19349663), 0x9e3779b1) >>> 0;
+        furniture.push({ type: palm ? 'palmtree' : 'streettree', x, z, rot: (k % 6283) / 1000, q: 0, v: ((k >>> 13) % 1000) / 1000, osm: palm ? 1 : 2, h });
+      });
+      // The bus shelters, hydrants, benches, bins, bike racks and bollards that are really there, turned to their street.
+      const near4 = [];
+      for (const type in REAL_FURNITURE) {
+        const list = REAL_FURNITURE[type];
+        for (let i = 0; i < list.length; i += 2) {
+          const x = list[i] / 10, z = list[i + 1] / 10;
+          if (!inCrop(x, z) || inBuilding(x, z, 0.4) || onOtherRoad(x, z, null, 1.5)) continue;
+          let near = Infinity, rot = 0;
+          edgesNear(x, z, 12, near4);
+          for (const id of near4) {
+            const e = edges[id], a = nodes[e.a], o = (x - a.x) * -e.uz + (z - a.z) * e.ux - (e.off || 0);
+            if (Math.abs(o) < near) { near = Math.abs(o); rot = Math.atan2(-e.ux * Math.sign(o), e.uz * Math.sign(o)); }
+          }
+          const v = (Math.imul(list[i] ^ (list[i + 1] << 9), 0x9e3779b1) >>> 0) / 4294967296;
+          furniture.push({ type, x, z, rot, q: 0, v, real: true });
+        }
+      }
+    }
+    for (let t = 0; t < 2 && !scanned; t++) {
       const list = t ? data.trees : data.palms;
       if (!Array.isArray(list)) continue;
       for (let i = 0; i + 1 < list.length; i += 2) {
@@ -4520,7 +4553,7 @@ export function createMiamiCity(data, opts = {}) {
           const x = a.x + e.ux * d + rx * lo, z = a.z + e.uz * d + rzv * lo;
           if (!blockAt(x, z) || inBuilding(x, z, 1) || onOtherRoad(x, z, e, 0.5)) continue;
           // (The draws a tree takes are still taken: the trees after it stay as they were.)
-          if (palmRow || mapTreeNear(x, z, MAP_TREE_GAP)) { dr.range(0, TAU); dr.next(); continue; }
+          if (palmRow || scanned || mapTreeNear(x, z, MAP_TREE_GAP)) { dr.range(0, TAU); dr.next(); continue; }
           furniture.push(spec({ type: 'streettree', x, z, rot: dr.range(0, TAU), q: 0, v: dr.next() }, eIdx, side, d, 1.15));
         }
       }
@@ -4764,6 +4797,16 @@ export function createMiamiCity(data, opts = {}) {
     // Beach slice since 2026-12-06): world/sbstyle.js dresses it too.
     const view = { edges, nodes, buildings, furniture, mainShore, beachStrip: null, sbNorth: SB_NORTH, sbWest: SB_WEST };
     sbStrip = view.beachStrip = makeBeachStrip(view);
+    // Lummus Park's real trees stand close: a straight way for a car from Ocean Drive to the sand every
+    // CROSS_EVERY m (z 5 past each), kept by moving the few trees and benches in it aside, 3 m at most.
+    if (sbStrip && region && region.cover && !opts.guessedStreets) {
+      for (const f of furniture) {
+        if (f.z < LUMMUS_Z0 - 5 || f.z > LUMMUS_Z1 + 5 || !(f.h > 0 || f.real) || !(sbStrip.d(f.x, f.z) > 0)) continue;
+        const o = f.z - 5 - CROSS_EVERY * Math.round((f.z - 5) / CROSS_EVERY);
+        const by = f.h > 0 ? 1.8 : 3;
+        if (Math.abs(o) < by) f.z += (o < 0 ? -by : by) - o;
+      }
+    }
     // South Beach: style, color and height cap by district (world/sbstyle.js),
     // wherever the build holds it (the lot types follow the heights).
     if (sbStrip) applyDistrictStyles(view, buildings, (x, z) => createRng(hash32(seed ^ 0x5b57, Math.round(x * 4), Math.round(z * 4))), GLASS_TINTS);
@@ -5443,6 +5486,7 @@ export function createMiamiCity(data, opts = {}) {
   const laterLots = [], heldSpots = new Map(), spotDrops = [];
   let lotSpotsOf = null;
   (function lotsAndBays() {
+    if (region && region.cover && !opts.guessedStreets) city.cover = true;
     lotIn.timings = timings;
     // South Beach: the beach strip east of Ocean Drive is laid out by rule.
     if (sbStrip) {
@@ -5476,7 +5520,7 @@ export function createMiamiCity(data, opts = {}) {
       let n = 0;
       for (let k = 0; k < furniture.length; k++) {
         const f = furniture[k];
-        if (f.osm && (MAP_TREE_OFF.has(city.lotTypeAt(f.x, f.z)) || inStripBox(f.x, f.z) || underWalk(city, f.x, f.z))) continue;
+        if (f.osm && ((!city.cover && (MAP_TREE_OFF.has(city.lotTypeAt(f.x, f.z)) || inStripBox(f.x, f.z))) || underWalk(city, f.x, f.z))) continue;
         furniture[n++] = f;
       }
       furniture.length = n;
@@ -5513,6 +5557,7 @@ export function createMiamiCity(data, opts = {}) {
           if (s < c) { bayAt(f, s, BAY); break; }
           s -= c;
         }
+        if (region && region.cover && inBuilding(BAY[0], BAY[1], 5.5)) continue; // (a house stands where the scan has it, a little off its outline)
         list.push({ x: BAY[0], z: BAY[1], heading: BAY[2], lot: true });
       }
     };

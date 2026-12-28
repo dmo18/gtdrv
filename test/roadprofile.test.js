@@ -3,6 +3,7 @@
 // its own, then every edge of every Miami region.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { realStreet } from '../src/world/realstreets.js';
 import fs from 'node:fs';
 import {
   roadProfile, profileWidth, profileLaneOffset, divideOf, paintLines, pairDivided, laneCaps,
@@ -142,7 +143,13 @@ test('every edge: width = profile sum, lanes from the tag, no wide untagged road
     let wide = 0, tagged = 0, median = 0;
     for (const e of c.edges) {
       assert.ok(near(e.width, profileWidth(e), 0.011), `${id} edge ${e.id} width ${e.width} vs ${profileWidth(e)}`);
-      assert.ok(e.laneW === LANE_W || e.laneW === LANE_W_FAST, `${id} edge ${e.id} lane width`);
+      // (2026-12-27: a street measured on the real curbs is as wide as they
+      // are apart, and its lanes share what parking and gutters leave.)
+      if (e.real) {
+        const a = c.nodes[e.a], b = c.nodes[e.b], q = realStreet(a.x, a.z, b.x, b.z);
+        assert.ok(id === 'south-beach' && q && near(e.width, q.width, 0.06), `${id} edge ${e.id} ${e.name} ${e.width} m, measured ${q && q.width}`);
+        assert.ok(e.laneW >= (e.width < 6.2 ? 1.95 : 2.7), `${id} edge ${e.id} ${e.name} lane ${e.laneW}`);
+      } else assert.ok(e.laneW === LANE_W || e.laneW === LANE_W_FAST, `${id} edge ${e.id} lane width`);
       assert.ok(e.lanesF >= 1 && (e.oneway ? e.lanesB === 0 : e.lanesB >= 1), `${id} edge ${e.id} lanes`);
       // Lanes from the tag (a merged pair carries both carriageways' tags)
       // inside the class's lanes (0.13.7 road logic, laneCaps): a two-way
@@ -152,7 +159,7 @@ test('every edge: width = profile sum, lanes from the tag, no wide untagged road
       if (e.oneway) assert.ok(e.lanesF <= cap[3] && !e.center, `${id} edge ${e.id} ${e.name} ${e.cls}: ${e.lanesF} lanes one-way`);
       else if (!e.causeway) assert.ok(e.lanesF === e.lanesB && e.lanesF <= cap[1] && (!e.center || cap[4]), `${id} edge ${e.id} ${e.name} ${e.cls}: ${e.lanesF} + ${e.lanesB}`);
       if (tag) tagged++;
-      if (e.width > MAX_UNTAGGED_W) {
+      if (e.width > MAX_UNTAGGED_W && !e.real) {
         wide++;
         assert.ok(tag >= 4, `${id} edge ${e.id} ${e.name} ${e.width} m wide, tag ${tag}`);
       }
@@ -162,7 +169,7 @@ test('every edge: width = profile sum, lanes from the tag, no wide untagged road
         const o = c.edges[e.pair];
         assert.ok(o.oneway && o.name === e.name && e.ux * o.ux + e.uz * o.uz < -0.85, `${id} edge ${e.id} partner`);
       }
-      if (e.off) assert.ok(e.divided && (e.median === 0 || medianOverride(id, e)), `${id} edge ${e.id} off only on tight pairs`);
+      if (e.off && !e.real) assert.ok(e.divided && (e.median === 0 || medianOverride(id, e)), `${id} edge ${e.id} off only on tight pairs`);
       assert.ok(e.parkL === 0 || e.parkL === PARK_W);
     }
     stats.push(`${id}: ${c.edges.length} edges, ${tagged} tagged, ${wide} over 15 m, ${median} with a median`);

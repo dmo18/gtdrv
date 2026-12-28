@@ -24,7 +24,7 @@ import { buildCar, buildWheel, wheelLayout, wheelStyle, isFleetModel } from './c
 export const GLASS_ORDER = 1;
 import { seatsBehindDriver } from './carinterior.js';
 import { decodeLevels } from './lodpack.js';
-import { loadAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, crumpleLamps } from './authored.js';
+import { loadAuthored, fetchAuthored, hasAuthored, authoredParts, authoredVersion, withShadow, crumpleLamps } from './authored.js';
 import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
@@ -367,6 +367,8 @@ export function requestVehicleModel(spec, urgent = true) {
     return requests.get(key);
   }
   inFlight++;
+  // The queue decodes one model at a time; the files of those needed now come side by side.
+  if (urgent) fetchAuthored(key);
   const p = attemptModel(spec, key, 0, urgent).finally(() => { inFlight--; });
   requests.set(key, p);
   return p;
@@ -424,6 +426,8 @@ export function labEntry(spec, levels = null) {
   LAB_STATS.built++;
   return l;
 }
+// The levels of a car's own model if they are in, else null; never builds any.
+export const labLevels = (spec) => (spec && isFleetModel(spec) && labCache.get(modelKey(spec))) || null;
 // Load-time cost of the reductions (tools: the gameplay lab reports it).
 export const LAB_STATS = { built: 0, ms: 0 };
 
@@ -649,7 +653,7 @@ export const FLEET_L0_M = 20, FLEET_L2_M = 60, FLEET_HIDE_M = 170, FLEET_L0_MAX 
 export const FLEET_L0_TIER_M = Object.freeze([FLEET_L0_M, 28, 34]);
 export const FLEET_L0_TIER_MAX = Object.freeze([1, 5, 6]);
 // Medium-level (L1) car count by tier beyond the L0 ones (graphics.js adaptive far radius), and the nearest that radius goes.
-export const FLEET_L1_TIER_MAX = Object.freeze([4, 10, 16]);
+export const FLEET_L1_TIER_MAX = Object.freeze([3, 10, 16]);
 export const FLEET_L1_MIN_M = Object.freeze([18, 24, 24]);
 
 // A car is never drawn in part (owner report: wheels first, then a car

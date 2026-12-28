@@ -124,9 +124,9 @@ export const TREE_DETAIL_R = [70, 110, 200];
 // With the tree batch (treebatch.js, the default on the Miami map) every
 // tree is drawn as far as its tile is; within this distance (m, by tier)
 // in its full shape, past it in its low far shape.
-export const TREE_NEAR_R = [30, 45, 75];
+export const TREE_NEAR_R = [28, 45, 75];
 // Past this (m, by tier) the far shape gives way to the distant one.
-export const TREE_FAR_R = [90, 120, 180];
+export const TREE_FAR_R = [60, 120, 180];
 // The finest tree shape drawn, by tier (2 near, 1 far). The Low tier drew
 // only the far shape, so the palms beside the car were a few flat
 // triangles (owner: "your graphics are not at high level"); the near shape
@@ -135,11 +135,11 @@ export const TREE_FAR_R = [90, 120, 180];
 // Tree cells wholly past TREE_HIDE_R are left out on Low (the haze and the
 // far level carry the block there).
 export const TREE_TOP = [2, 2, 2];
-export const TREE_HIDE_R = [200, Infinity, Infinity];
+export const TREE_HIDE_R = [160, Infinity, Infinity];
 // The near shape's smallest ring (m, by tier): treebatch.js NO_POP_R (64) on
-// Normal and High; Low keeps it to the trees beside the street (36), so its
+// Normal and High; Low keeps it to the trees beside the street (30), so its
 // city share at the Downtown start stays inside the budget.
-export const TREE_MIN_NEAR = [36, 64, 64];
+export const TREE_MIN_NEAR = [30, 64, 64];
 
 // Near-tile mesh arrays come from the builders' pool (views of pooled
 // arrays, the pooled array kept on the attribute as rwPool) and go back
@@ -530,7 +530,7 @@ export const FAR_SMALL_H = 9;
 export const FAR_DETAIL = 750; // m from the camera to a tile's edge
 // By quality tier (Low, Normal, High): Low drops the far detail sooner
 // (A2: 120k triangles), where the haze already carries the block.
-export const FAR_DETAIL_BY_TIER = [300, FAR_DETAIL, FAR_DETAIL];
+export const FAR_DETAIL_BY_TIER = [200, FAR_DETAIL, FAR_DETAIL];
 // walls, plain: the always-drawn level; detail: parapets and roof plant.
 // The caller passes detail-level builders as walls and plain for a
 // small building.
@@ -659,7 +659,7 @@ const TILE_KEYS = [
   ['paint', true, 2], ['decal', true, 1], ['ao', false, 1], ['aoCast', false, 1], ['plain', false, 1], ['detail', true, 1], ['glow', false, 1],
   ['glass', true, 1], ['brick', true, 1], ['office', true, 1], ['stucco', true, 1], ['siding', true, 1], ['corrugated', true, 1],
   ['roofing', true, 1], ['shopfront', true, 1], ['props', false, 1], ['propsDetail', true, 1], ['havana', true, 1], ['treeDetail', true, 1],
-  ['sand', true, 6], ['lotSolid', false, 1], ['trim', false, 1],
+  ['sand', true, 6], ['cover', true, 4.8], ['lotSolid', false, 1], ['trim', false, 1],
 ];
 // key: material, draw options, hidden at the middle level
 function tileMeshPlan(M) {
@@ -682,6 +682,8 @@ function tileMeshPlan(M) {
     ['treeDetail', M.detailMat, { ...solid, name: 'trees-detail' }],
     // Lot ground in sand and dirt (beaches, building sites).
     ['sand', M.lotSandMat, ground],
+    // The land of a city with its real cover (world/cover.js): every kind of ground in one surface.
+    ['cover', M.coverMat, ground],
     // Lot hedges, walls, parked cars, stacks: drawn at the middle level, no cast shadow (contact shadows under
     // them instead): the shadow map pass is the dearest part of a dense
     // street.

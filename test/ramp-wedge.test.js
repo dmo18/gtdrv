@@ -197,15 +197,22 @@ test('South Beach: curb spaces lie inside the Ocean Drive jump ramp, and no park
   const kicker = ramps.find((r) => Math.hypot(r.x - 4856.7, r.z - 389.6) < 0.5);
   assert.ok(kicker, 'the jump ramp of the report on Ocean Drive');
   assert.equal(kicker.width, RAMP_LAND.width);
-  // The cause: two curb spaces inside the ramp's footprint.
-  const inside = city.parkingSpots.filter((s) => !s.lot && rampHeight(kicker, s.x, s.z) > 0);
-  assert.ok(inside.length >= 2, `${inside.length} curb spaces inside the ramp`);
-  assert.equal(rampUnder([kicker], inside[0].x, inside[0].z, inside[0].heading, 2.6, 1), kicker);
+  // The cause was two curb spaces inside the ramp's footprint. Between the
+  // real curbs (2026-12-27) the Kicker stands clear of them, so the same ramp
+  // is put over the curb nearest it as well, where two spaces lie inside.
+  const curb = city.parkingSpots.filter((s) => !s.lot);
+  assert.equal(curb.filter((s) => rampHeight(kicker, s.x, s.z) > 0).length, 0, 'the Kicker stands clear of the curb spaces');
+  const near = curb.filter((s) => Math.hypot(s.x - kicker.x, s.z - kicker.z) < 60).map((s) => makeSpot('stunt_c', 'C', s.x, s.z, kicker.heading, RAMP_LAND, false));
+  const over = near.find((r) => curb.filter((s) => rampHeight(r, s.x, s.z) > 0).length >= 2);
+  assert.ok(over, 'a ramp over the curb');
+  ramps.push(over);
+  const inside = curb.filter((s) => rampHeight(over, s.x, s.z) > 0);
+  assert.equal(rampUnder([over], inside[0].x, inside[0].z, inside[0].heading, 2.6, 1), over);
   assert.equal(rampUnder([kicker], kicker.x - kicker.az * 6, kicker.z + kicker.ax * 6, kicker.heading, 2.6, 1), null, 'a car beside the ramp is not on it');
 
   const W = buildWorld('south-beach', city);
-  const fill = (spots) => {
-    const g = makeFightGame({ city, collision: W.collision, px: kicker.x - kicker.ax * 25, pz: kicker.z - kicker.az * 25 });
+  const fill = (spots, back = 25) => {
+    const g = makeFightGame({ city, collision: W.collision, px: kicker.x - kicker.ax * back, pz: kicker.z - kicker.az * back });
     g.clock = 13;
     g.kinds = { car: {}, boat: {}, plane: {}, heli: {}, tank: {} };
     g.stunts = { spots };
@@ -216,14 +223,14 @@ test('South Beach: curb spaces lie inside the Ocean Drive jump ramp, and no park
   const onAny = (list, x, z, yaw, hl, hw) => list.some((r) => rectRectDepth(x, z, yaw, hl, hw, r.x, r.z, r.heading, r.half, r.width / 2) > 0);
   // Without the ramps a car parks in each of those spaces (as 0.19.0 had it with them).
   const before = fill([]);
-  const there = before.g.vehicles.filter((v) => v.parked && rampHeight(kicker, v.x, v.z) > 0);
+  const there = before.g.vehicles.filter((v) => v.parked && rampHeight(over, v.x, v.z) > 0);
   assert.ok(there.length >= 2, `${there.length} parked cars where the ramp is`);
   // With them: none on a ramp, live or drawn, and the street still has its parked cars.
   const { g, p } = fill(ramps);
   const live = g.vehicles.filter((v) => v.parked);
   assert.ok(live.length >= 10, `${live.length} live parked cars near`);
   for (const v of live) assert.ok(!onAny(ramps, v.x, v.z, v.heading, v.spec.length / 2, v.spec.width / 2), `a ${v.spec.id} parked on a ramp at ${v.x.toFixed(1)}, ${v.z.toFixed(1)}`);
-  const f = p.curbField;
+  const f = fill(ramps, 80).p.curbField; // (most near ones are live: seen from further back)
   assert.ok(f && f.n > 0, 'drawn curb cars near');
   for (let i = 0; i < f.n; i++) assert.ok(!onAny(ramps, f.x[i], f.z[i], f.yaw[i], 2.0, 0.9), `a drawn curb car on a ramp at ${f.x[i].toFixed(1)}, ${f.z[i].toFixed(1)}`);
   // A ramp that appears under a parked car (a mission's ramp truck): the car goes.

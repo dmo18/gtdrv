@@ -144,6 +144,7 @@ export function miamiPalmSpots(city) {
   if (out) return out;
   out = [];
   palmCache.set(city, out);
+  if (city.cover) return out; // (every real palm stands in city.furniture, world/realtrees.js)
   if (city.map !== 'miami' || typeof city.placeOf !== 'function' || typeof city.blockAt !== 'function') return out;
   const hash = propHash;
   const lampNear = new Set();

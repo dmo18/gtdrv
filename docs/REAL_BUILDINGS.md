@@ -356,3 +356,34 @@ looked right while about half of a random sample was wrong. The last sample (202
 have frames or shutters.
 
 `node scripts/real-buildings/shots.mjs --walls 21483W,21060W --out dir` takes a wall from the photo's side.
+
+## The ground (2026-12-27)
+
+D, 2026-12-27: streets, parking lots, grass, sand, beach, boardwalk and parking buildings must match like the buildings
+do, since that is what a driver sees; an in-game Street View without images and without spending tokens. Everything
+below is numbers read by scripts from public sources. `scripts/real-buildings/ground-all.sh` runs it all (the `ground`
+job of `Real buildings` on GitHub); no photo is committed or shipped. The infrared photo's public server can be very
+slow (38 minutes for 32 of 40 tiles on 2026-12-27): quarters already fetched are kept, on GitHub in the job's cache
+even after a failure, so a re-run asks only for the rest.
+
+| What | Read from | Tool | Ships as |
+|---|---|---|---|
+| Street widths and center lines | Miami-Dade County curb lines (2019) | `street-edges.mjs`, `ground.py streets` | `realstreets.gen.js` |
+| Ground per 2 m: concrete, asphalt, lawn, planting, sand, pavers, courts, clay | NAIP infrared and color aerial photo, OpenStreetMap shapes | `cover.py`, `open-ground.mjs` | `cover.gen.js` |
+| Every tree: place, height, palm or not | USGS laser scan | `trees.py` | `realtrees.gen.js` |
+| Bus shelters, hydrants, benches, bins, bike racks, bollards | County list, OpenStreetMap | `furniture.py` | `realfurniture.gen.js` |
+| Parking garages | OpenStreetMap, county records | by hand from the match | `parkdecks.js` |
+
+- **Streets** (`realstreets.js`, region flag `streets.realWidths`). Curb to curb width is measured every few meters, then
+  smoothed along the whole street with a cost for every step, so a street does not wobble. Blocks without a measurement
+  and bridges take their street's width; causeways keep the game's own. `ground.py check`: within 1.5 m of the real curbs
+  on about 88 % of the length (27 % before).
+- **Cover** (`cover.js`, region flag `cover`). Infrared tells plants from ground, so shade and green paint do not fool it;
+  OpenStreetMap adds what it knows (parking, paths, beach, dunes, courts). Packed with an adaptive range coder, unpacked
+  once in about 50 ms, drawn by one shader (`render/covermat.js`) as one surface. Lot types and features follow it: no
+  shrub on asphalt, no bay on grass. A tile with no infrared falls back to greenness in the color photo.
+- **Trees** replace every made-up one. A crown peak needs 2.5 to 30 m over bare ground and room round it.
+- **Garages** are drawn as open decks (`render/buildings.js` `garage`): rails, dark open storeys, piers, tube lights,
+  marked bays on the roof.
+- **Not real yet**: street lights (evenly spaced; the public lists hold few), Alton Road's merged median by 5th Street.
+- `cover.py picture x0 z0 x1 z1 out.png` puts the photo beside what was read from it.

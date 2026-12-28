@@ -54,6 +54,8 @@ test('tree batch on Low: the near shape by the street, the far shape past it, fa
   for (let k = 0; k < n; k++) {
     const r0 = Math.max(TREE_MIN_NEAR[0], TREE_NEAR_R[0]);
     if (xOf(k) < r0) assert.equal(e.lod[k], 2, `near shape at ${xOf(k)} m`);
+    // (a tree already drawn near keeps that shape for 4 m more: treebatch.js, no flicker at the edge)
+    else if (xOf(k) < r0 + 4) assert.equal(e.lod[k], 2, `near shape kept at ${xOf(k)} m`);
     else if (xOf(k) < NO_POP_R) assert.equal(e.lod[k], 1, `far shape at ${xOf(k)} m`);
     const cellFar = Math.floor(xOf(k) / CELL) * CELL + CELL / 2;
     const vis = batch.mesh.getVisibleAt(e.ids[k]);
@@ -61,6 +63,12 @@ test('tree batch on Low: the near shape by the street, the far shape past it, fa
     if (cellFar + CELL < TREE_HIDE_R[0]) assert.equal(vis, true, `tree at ${xOf(k)} m drawn`);
   }
   assert.ok(batch.stats.tris[2] > 0 && batch.stats.drawn < n);
+  // A game started on Low has nothing to keep: the far shape from the ring itself on, the distant one from TREE_FAR_R.
+  const fresh = createTreeBatch(sp, new THREE.MeshBasicMaterial(), 64);
+  fresh.addTile(0, data, n, 0, -150, 300, true);
+  fresh.update(cam, TREE_NEAR_R[0], TREE_FAR_R[0], TREE_TOP[0], TREE_HIDE_R[0], TREE_MIN_NEAR[0]);
+  const f = fresh.tiles.get(0), ring = Math.max(TREE_MIN_NEAR[0], TREE_NEAR_R[0]);
+  for (let k = 0; k < n; k++) if (f.px[k] < NO_POP_R) assert.equal(f.lod[k], f.px[k] < ring ? 2 : f.px[k] < TREE_FAR_R[0] ? 1 : 0, `started on Low, ${f.px[k]} m`);
   // Back to Normal: everything as before.
   batch.update(cam, 45, 120);
   for (let k = 0; k < n; k++) {

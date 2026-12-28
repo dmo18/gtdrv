@@ -5,12 +5,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
+import { COVER, coverAt } from '../src/world/cover.js';
 import { dressLot } from '../src/world/lots.js';
 import { eachStreetProp, PROP_SOLIDS, SOFT_FENCE, SOFT_H, SOFT_Y } from '../src/world/propsolid.js';
 import { createWalker, stepWalker } from '../src/entities/onfoot.js';
 import { createVehicle, stepVehicle } from '../src/entities/vehicle.js';
 import { createCollisionWorld, fillCollision, addLotSolids } from '../src/world/collision.js';
-import { stripCensus, inStripBox, ROW_STEP, CURB_ROW, LAWN, PROM_BAND, TOWER_BACK, LUMMUS_Z0, LUMMUS_Z1 } from '../src/world/sbbeach.js';
+import { stripCensus, inStripBox, LAWN, PROM_BAND, TOWER_BACK, LUMMUS_Z0, LUMMUS_Z1 } from '../src/world/sbbeach.js';
 
 const city = regionCity('south-beach');
 const S = city.beachStrip;
@@ -49,38 +50,42 @@ test('numbers: blocking props in the strip (5,206 before, 2,542 of them trees)',
   const c = stripCensus(city, S, dressLot, eachStreetProp, PROP_SOLIDS);
   console.log(`# beach strip: ${c.blocking} blocking props (${c.trees} trees), ${c.soft} soft, ${c.smash} smashable; ${JSON.stringify(c.byKind)}`);
   assert.ok(c.smash > 100, `smashable umbrellas, lounge chairs and coolers: ${c.smash}`);
-  assert.ok(c.blocking <= 800, `blocking ${c.blocking}`);
-  assert.ok(c.trees <= 560, `trees ${c.trees}`);
+  // (2026-12-27: the trees are the real park's, from the laser scan, D: grass, sand, beach and boardwalk
+  // match the real place. The ways between them are kept: "scripted walk and drive" below.)
+  assert.ok(c.trees <= 1100, `trees ${c.trees}`);
+  assert.ok(c.blocking - c.trees <= 240, `blocking ${c.blocking - c.trees} besides the trees`);
   // (One piece of chain link: the mapped building site north of 17th
   // Street stands at the strip's edge, its fence 0.6 m inside the line.)
   assert.ok((c.byKind.fence || 0) <= 1, `${c.byKind.fence} fences`);
-  for (const k of Object.keys(c.byKind)) assert.ok(['tree', 'palm', 'lamp', 'bench', 'lifeguard', 'streetsign', 'stopsign', 'signal', 'namesign', 'fence'].includes(k), `${k} blocks in the strip`);
+  for (const k of Object.keys(c.byKind)) assert.ok(['tree', 'palm', 'lamp', 'bench', 'lifeguard', 'streetsign', 'stopsign', 'signal', 'namesign', 'fence', 'streettree', 'palmtree', 'wall', 'bin', 'bikes', 'bollard', 'shelter'].includes(k), `${k} blocks in the strip`);
 });
 
-test('the strip lots hold rows, the promenade, towers, umbrellas and lounge chairs, and nothing else', () => {
+test('the strip lots hold lamps, benches, towers, umbrellas and lounge chairs, and nothing else; its trees and walk are the real ones', () => {
   const kinds = {};
-  let offRow = 0, trees = 0, extra = 0;
+  let trees = 0;
   for (const lot of lots) {
     for (const f of featsOf(lot)) {
       kinds[f.kind] = (kinds[f.kind] || 0) + 1;
-      if (f.kind !== 'tree') continue;
-      trees++;
-      assert.ok(f.v === 0 || f.v === 1, 'palms only');
-      const d = S.d(f.x, f.z), lw = S.lawn(f.z);
-      let onRow = Math.abs(d - CURB_ROW) < 0.6 || Math.abs(d - (lw - 2.5)) < 0.6 || Math.abs(d - (lw * 0.5 + 2)) < 0.9;
-      // (A sliver under the density floor gets further rows, 6 m apart,
-      // on the same 10 m lattice: few.)
-      if (!onRow && Math.abs((d - CURB_ROW) / 6 - Math.round((d - CURB_ROW) / 6)) < 0.1) { onRow = true; extra++; }
-      const onStep = Math.abs(f.z / ROW_STEP - Math.round(f.z / ROW_STEP)) < 0.01;
-      if (!onRow || !onStep) offRow++;
+      if (f.kind === 'tree') trees++;
     }
   }
   console.log('# strip features: ' + JSON.stringify(kinds));
-  for (const k of Object.keys(kinds)) assert.ok(['tree', 'path', 'lamp', 'bench', 'lifeguard', 'umbrella', 'lounger'].includes(k), k);
-  assert.equal(offRow, 0, `${offRow} of ${trees} palms off the rows`);
-  assert.ok(trees >= 200 && trees <= 560, `${trees} palms`);
-  assert.ok(extra <= 40, `${extra} palms in further rows`);
-  assert.ok(kinds.path >= 150, 'the promenade runs the length of the strip');
+  for (const k of Object.keys(kinds)) assert.ok(['lamp', 'bench', 'lifeguard', 'umbrella', 'lounger'].includes(k), k);
+  assert.equal(trees, 0, 'no made-up palm rows between the real trees');
+  let real = 0, palms = 0;
+  for (const f of city.furniture) {
+    if (!(f.h > 0) || f.z < LUMMUS_Z0 || f.z > LUMMUS_Z1 || S.d(f.x, f.z) < 0) continue;
+    real++;
+    if (f.type === 'palmtree') palms++;
+  }
+  assert.ok(real >= 600 && palms >= 100, `${real} real trees in the park, ${palms} of them palms`);
+  // The beach walk: pavers across every line from the street to the sand.
+  let walk = 0, all = 0;
+  for (let z = LUMMUS_Z0 + 40; z < LUMMUS_Z1 - 40; z += 20) {
+    all++;
+    for (let d = 5; d < 130; d += 2) if (coverAt(S.refX(z) + d, z) === COVER.pavers) { walk++; break; }
+  }
+  assert.ok(walk > all * 0.9, `the walk on ${walk} of ${all} lines`);
   assert.ok(kinds.lifeguard >= 8 && kinds.lifeguard <= 14, `${kinds.lifeguard} lifeguard towers`);
   // Sparse: under one umbrella per 25 m of beach.
   assert.ok(kinds.umbrella >= 20 && kinds.umbrella <= (crop.z1 - crop.z0) / 25, `${kinds.umbrella} umbrellas`);

@@ -54,6 +54,9 @@ function applyForce() {
     v.meshDirty = true;
     updateVehicleMesh(m, v, 1, G().time);
   }
+  // The ground shadow follows the level drawn (in the game the level is chosen before it).
+  const fx = G().effects;
+  if (force !== 'auto' && fx && fx.refreshShadows) fx.refreshShadows();
 }
 
 function hookRender() {

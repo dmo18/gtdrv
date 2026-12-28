@@ -58,7 +58,9 @@ function sig(e) {
 
 // opts.inside(x, z): count the street continuity (cont, median) only at
 // the joints and junctions it accepts (South Beach's old crop, test/
-// streetsection.test.js); every joint by default.
+// streetsection.test.js); every joint by default. opts.real: only the
+// joints where this many of the two blocks (0, 1, 2) are measured on the real
+// curbs (world/realstreets.js): between two of those a step is the street's own.
 export function auditRoads(c, opts = {}) {
   const geo = c.roadGeo, N = c.nodes, E = c.edges;
   const inside = opts.inside || null;
@@ -70,6 +72,7 @@ export function auditRoads(c, opts = {}) {
   const seenPair = new Set();
   const visit = (e, f, n, ue, uf, x, z, inJ) => {
     if (inside && !inside(x, z)) return;
+    if (opts.real !== undefined && (e.real ? 1 : 0) + (f.real ? 1 : 0) !== opts.real) return;
     const key = e.id < f.id ? e.id * 1e6 + f.id : f.id * 1e6 + e.id;
     if (seenPair.has(key)) return;
     seenPair.add(key);
