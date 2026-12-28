@@ -371,7 +371,7 @@ even after a failure, so a re-run asks only for the rest.
 | Street widths and center lines | Miami-Dade County curb lines (2019) | `street-edges.mjs`, `ground.py streets` | `realstreets.gen.js` |
 | Ground per 2 m: concrete, asphalt, lawn, planting, sand, pavers, courts, clay | NAIP infrared and color aerial photo, OpenStreetMap shapes | `cover.py`, `open-ground.mjs` | `cover.gen.js` |
 | Every tree: place, height, palm or not | USGS laser scan | `trees.py` | `realtrees.gen.js` |
-| Bus shelters, hydrants, benches, bins, bike racks, bollards | County list, OpenStreetMap | `furniture.py` | `realfurniture.gen.js` |
+| Bus shelters, hydrants, benches, bins, bike racks, bollards, the listed street lights | County lists, OpenStreetMap | `furniture.py` | `realfurniture.gen.js` |
 | Parking garages | OpenStreetMap, county records | by hand from the match | `parkdecks.js` |
 
 - **Streets** (`realstreets.js`, region flag `streets.realWidths`). Curb to curb width is measured every few meters, then
@@ -385,5 +385,9 @@ even after a failure, so a re-run asks only for the rest.
 - **Trees** replace every made-up one. A crown peak needs 2.5 to 30 m over bare ground and room round it.
 - **Garages** are drawn as open decks (`render/buildings.js` `garage`): rails, dark open storeys, piers, tube lights,
   marked bays on the roof.
-- **Not real yet**: street lights (evenly spaced; the public lists hold few), Alton Road's merged median by 5th Street.
+- **Medians**: a divided road whose measured curbs leave 1.5 m or more between its halves has that raised median
+  (`realstreets.js` `realPlaces`, `junctions.js` `medianFrom`), whatever the guessed widths said.
+- **Street lights** (`reallamps.js`): the county's inventory and OpenStreetMap list 368 on the island's streets (Alton Road,
+  Dade Boulevard, 21st to 23rd Street, Pine Tree Drive, Venetian Way). 271 of them stand in the game (63 in South Beach
+  below Dade Boulevard and 23rd Street), in place of the evenly spaced ones along those streets. **Not real yet**: all other lights; no public list has them and the laser scan shows fewer than one pole in five.
 - `cover.py picture x0 z0 x1 z1 out.png` puts the photo beside what was read from it.

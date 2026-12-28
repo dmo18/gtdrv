@@ -15,6 +15,7 @@ const TRIES = 240; // random cells tried per district
 const NEAR_ROAD = { flag: 9, cabana: 22 }; // m: a prop stands within this of a road...
 const ROAD_CLEAR = { flag: 1.6, cabana: 2.6 }; // ...but this far off it
 const HOUSE_CLEAR = { flag: 1.2, cabana: 2.6 }; // m from any building
+const START_CLEAR = 120; // m round the first drive's start: the opening view stays South Beach's own
 const ITEM_CLEAR = 2.2; // m from street furniture and props
 const DIRS = 8;
 
@@ -104,9 +105,9 @@ function itemNear(list, x, z, r) {
 export function placeAnchorProps(city, grid, seed = PROP_SEED) {
   const out = [];
   if (!grid || !grid.cols || !city) return out;
-  const rng = createRng(seed);
   const onRoad = typeof city.onRoad === 'function' ? city.onRoad : () => false;
   const inBuilding = typeof city.inBuilding === 'function' ? city.inBuilding : () => false;
+  const start = city.start || city.spawn || null;
   // The street furniture and props on the grid, bucketed by cell.
   const head = new Int32Array(grid.cols * grid.rows).fill(-1);
   const items = [];
@@ -145,12 +146,16 @@ export function placeAnchorProps(city, grid, seed = PROP_SEED) {
       // The second half of the tries takes any open ground (the beach, the pier deck).
       for (let t = 0; t < TRIES && placed < PROP_COUNT[kind]; t++) {
         const anyGround = t >= TRIES / 2;
+        // Every try draws from its own seed: a spot newly taken (a street light, a wider road)
+        // moves that one prop, not every prop after it.
+        const rng = createRng((seed + k * 1000003 + (kind === 'flag' ? 0 : 500009) + t * 7919) | 0);
         const ci = cells[Math.floor(rng.next() * cells.length)];
         // Rounded to 0.1 m before the checks, as it is stored (a point a few
         // cm inside its cell could round into the next one).
         const x = Math.round((grid.x0 + ((ci % grid.cols) + rng.next()) * grid.cell) * 10) / 10;
         const z = Math.round((grid.z0 + (Math.floor(ci / grid.cols) + rng.next()) * grid.cell) * 10) / 10;
         if (gridDistrict(grid, x, z) !== d || itemNear(out, x, z, PROP_SPACING)) continue;
+        if (start && Math.hypot(x - start.x, z - start.z) < START_CLEAR) continue;
         const clear = ROAD_CLEAR[kind];
         if (onRoad(x, z) || onRoad(x + clear, z) || onRoad(x - clear, z) || onRoad(x, z + clear) || onRoad(x, z - clear)) continue;
         if (inBuilding(x, z, HOUSE_CLEAR[kind])) continue;

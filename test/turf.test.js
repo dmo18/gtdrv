@@ -120,6 +120,16 @@ test('grid: 200 seeded points read the district of their cell; the six are found
   assert.equal(gridDistrict(grid, grid.x1 + 10, grid.z1 + 10), '');
 });
 
+test('props: something new on one prop\'s spot moves props of its own district only', () => {
+  const at = (p) => [p.kind, p.x, p.z, p.heading].join();
+  const before = placeAnchorProps(city, grid), first = before[0];
+  const after = placeAnchorProps({ ...city, props: [...city.props, { type: 'lamp', x: first.x, z: first.z }] }, grid);
+  const places = new Set(after.map(at));
+  assert.ok(!places.has(at(first)), 'the taken spot is left');
+  const moved = before.filter((p) => !places.has(at(p)));
+  assert.ok(moved.every((p) => p.district === first.district) && moved.length <= 3, moved.length + ' moved');
+});
+
 test('props: flags and cabanas in every district, in it, off roads and buildings, spaced, two tiers, seeded', () => {
   const props = placeAnchorProps(city, grid);
   assert.deepEqual(placeAnchorProps(city, grid), props, 'same seed, same props');
@@ -130,8 +140,10 @@ test('props: flags and cabanas in every district, in it, off roads and buildings
     assert.ok(cabanas.length >= 1 && cabanas.length <= PROP_COUNT.cabana, d + ' cabanas ' + cabanas.length);
     assert.ok(flags.some((p) => p.tier === 0) && flags.some((p) => p.tier === 1), d + ' both tiers');
   }
+  const start = city.start || city.spawn;
   for (const p of props) {
     assert.equal(gridDistrict(grid, p.x, p.z), p.district);
+    assert.ok(Math.hypot(p.x - start.x, p.z - start.z) >= 120, 'in the opening view');
     assert.ok(!city.onRoad(p.x, p.z), 'on a road at ' + p.x + ', ' + p.z);
     assert.ok(!city.inBuilding(p.x, p.z, 1), 'in a building at ' + p.x + ', ' + p.z);
     assert.ok(Number.isFinite(p.heading));
