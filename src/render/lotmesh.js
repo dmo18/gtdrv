@@ -113,7 +113,7 @@ function cellHash(i, j) {
 const RUN = 24;
 export function lotGround(city, B, i0, i1, j0, j1) {
   const G = city.lotGrid;
-  if (!G || !city.lots) return 0;
+  if (!G || !city.lots || city.cover) return 0; // (city.cover: citymesh.js realLand draws it)
   // (The ground a lot cell shows is lotGrid.ground where the grid has one:
   // the lot's own type but for the middle of a wide median, lawn.)
   return groundRuns(B, G, i0, i1, j0, j1, G.ground || G.type, true);
@@ -258,7 +258,7 @@ function cutStrip(bld, c, toward, d0, d1, y, col) {
 // the two are one surface that ends under the real sidewalk or curb.
 export function lotFringe(city, B, i0, i1, j0, j1) {
   const G = city.lotGrid;
-  if (!G || !city.lots || !G.ground) return 0;
+  if (!G || !city.lots || city.cover || !G.ground) return 0;
   return groundRuns(B, G, i0, i1, j0, j1, G.ground, false);
 }
 
@@ -276,7 +276,7 @@ const CURB_COL = 0xd4d0c6, VERGE_COL = 0x7a9a50, PLANT_COL = 0x628a44;
 const T_CARPARK = LOT_TYPES.indexOf('carpark') + 1;
 export function lotEdges(city, B, i0, i1, j0, j1) {
   const G = city.lotGrid;
-  if (!G || !city.lots) return 0;
+  if (!G || !city.lots || city.cover) return 0;
   // (A neighbor is judged by its drawn ground: no edging where a lawn
   // runs on under the sidewalk.)
   const { x0, z0, cell, w, h, id, type } = G, ground = G.ground || G.type;

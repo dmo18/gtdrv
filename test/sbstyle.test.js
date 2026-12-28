@@ -114,6 +114,8 @@ test('street trees: palms where the table says palm, shade trees where it says t
     const want = SB_DISTRICTS[at(x, z)].tree === 'palm' ? 'palmtree' : 'streettree';
     if (type !== want) bad.push(`${at(x, z)} ${type}`);
   }
-  assert.ok(n >= 100, `${n} street trees`);
+  // (2026-12-27: every tree is a real one, from the laser scan; none is made up by the table any more.)
+  assert.equal(n, 0, `${n} made-up street trees between the real ones`);
+  assert.ok(city.furniture.filter((f) => f.osm && f.h > 0).length > 25000, 'the real trees');
   assert.deepEqual(bad, []);
 });

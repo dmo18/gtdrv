@@ -63,8 +63,11 @@ test('places: with the street collision every door is one a walker reaches from 
     assert.equal(f.real, false);
     assert.ok(reach(p.frame.ox + f.nx * (f.gap - 0.9), p.frame.oz + f.nz * (f.gap - 0.9), p.door.x, p.door.z), p.id + ': the door cannot be walked to');
   }
-  // a hedge stands in front of the nearest wide front: it is passed over
-  assert.notDeepEqual(open.map((p) => p.front), places.map((p) => p.front));
+  // a front that cannot be walked to (a hedge in the way) is passed over
+  const shut = places[0].door;
+  const round = planPlaces(city, (x0, z0, x1, z1) => Math.hypot(x1 - shut.x, z1 - shut.z) > 1 && reach(x0, z0, x1, z1));
+  assert.equal(round.length, 3);
+  assert.ok(!round.some((p) => p.front === places[0].front));
   // a street where nothing can be walked to has no places
   assert.deepEqual(planPlaces(city, () => false), []);
 });

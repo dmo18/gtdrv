@@ -195,7 +195,8 @@ export const REGIONS = [
     // Mile needs the Sandbar adventure, which lies outside the slice).
     leaves: ['a-beach-mile', 'a-sandbar', 'g-beach', 'street-x-beach'],
     // (A1c: re-snapped 1.2 m east: Ocean Drive parks on its west curb only, 6.3 m wide.)
-    start: { street: 'Ocean Drive', x: 4959.1, z: -124.3, heading: 1.766 },
+    // (2026-12-27: 1.2 m west, the lane between the real curbs, parked on both sides.)
+    start: { street: 'Ocean Drive', x: 4957.9, z: -124.5, heading: 1.766 },
     // Street overrides (A1b, docs/SB_STREETS.md), read by the road build for
     // this region only (the previews and their pins do not change):
     // curbParking: streets that park on both curbs (Collins Avenue, one lane
@@ -205,7 +206,11 @@ export const REGIONS = [
     // medians: the median those halves are moved apart to make (m);
     // capClass: the class whose lane caps a street gets (17th Street is
     //   tagged 2 + 2; a tertiary is capped at 1 + 1).
+    // cover: the ground as the public aerial photo shows it (world/cover.js).
+    cover: true,
     streets: {
+      // realWidths: curb to curb as the county's road edges have it (world/realstreets.js), over what the lines below would give.
+      realWidths: true,
       curbParking: ['Washington Avenue', 'Collins Avenue'],
       keepPairs: ['Washington Avenue'],
       // medians: a planted median (m) between the kept pair's halves.

@@ -260,6 +260,62 @@ jobs:
           name: real-buildings-walls
           retention-days: 14
           path: build/real-buildings/walls.patch
+  # Streets, ground cover, trees and street furniture (docs/REAL_BUILDINGS.md "The ground").
+  ground:
+    needs: rebuild
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --no-audit --no-fund
+      - run: python -m pip install numpy==2.5.5 pillow==13.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: real-buildings-grid
+          path: build/real-buildings/grid
+      # Kept even when a source did not answer, so the next run asks only for the rest.
+      - name: Aerial photos and map shapes (cached)
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            build/real-buildings/aerial
+            build/real-buildings/infrared
+            build/real-buildings/ground
+          key: real-buildings-ground-1-${{ github.run_id }}
+          restore-keys: real-buildings-ground-1-
+      - name: Fetch what is missing
+        run: |
+          python3 scripts/real-buildings/ground.py fetch
+          python3 scripts/real-buildings/aerial.py fetch
+          python3 scripts/real-buildings/cover.py fetch
+      - name: Keep the photos and shapes
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            build/real-buildings/aerial
+            build/real-buildings/infrared
+            build/real-buildings/ground
+          key: real-buildings-ground-1-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Read the ground
+        run: |
+          scripts/real-buildings/ground-all.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          git diff --binary -- src/world > build/real-buildings/ground.patch || true
+          node --test test/cover.test.js test/roadprofile.test.js
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-buildings-ground
+          retention-days: 14
+          path: build/real-buildings/ground.patch
   # The pictures of the rebuilt data, in four jobs side by side: a hosted runner draws High in software, about a
   # minute a picture (39 minutes for the spots alone on 2026-12-26, which ran the rebuild job into its limit).
   pictures:

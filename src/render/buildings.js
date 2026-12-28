@@ -6,8 +6,9 @@ import { createRng } from '../core/rng.js';
 import { SIDEWALK } from '../world/citygen.js';
 import { SHOP_NAMES } from './textures.js';
 import { lookOf, CROWN_LIT } from './miamilook.js';
-import { floorsOf } from '../world/buildlook.js';
+import { floorsOf, useOf, USE_SHOP, USE_MIXED, USE_FOOD } from '../world/buildlook.js';
 import { facadeOf, layoutOf, layoutAt, ATLAS } from '../world/facades.js';
+import { parkDeck } from '../world/parkdecks.js';
 import { softStrip } from './lotmesh.js';
 import { LOW_ONLY } from './meshbuilder.js';
 
@@ -1664,11 +1665,77 @@ function container(C, b) {
   C.plain.at(cx, cz).flat(x0, z0, x1, z1, y0 + h, shade(b.color, 0.8));
 }
 
+// An open parking deck (world/parkdecks.js): a concrete rail and a dark
+// open storey, level over level, piers between, tube lights under the
+// slabs, and marked bays on the roof. Shops at street level where the
+// county records list them.
+const DECK_DARK = 0x2b2c2e;
+function garage(C, b, levels) {
+  const { x0, z0, x1, z1, h } = b, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, foot = b.foot || 0;
+  const P = C.plain.at(cx, cz), PN = C.plain.at(cx, cz, 1), L = lookOf(C.city, b);
+  const wall = L ? mixHex(L.wall, 0xc9c6bf, 0.35) : 0xc9c6bf, under = shade(wall, 0.45);
+  const fh = h / levels, use = useOf(b.tags), shops = use === USE_SHOP || use === USE_MIXED || use === USE_FOOD;
+  const rail = Math.min(1.05, fh * 0.34), slabH = 0.35;
+  for (const s of sidesOf(x0, z0, x1, z1)) {
+    const street = !!(b.street & s.m) && s.L >= 5, n = Math.max(1, Math.round(s.L / 8.5)), step = s.L / n;
+    span(P, s, 0, s.L, foot || 0.16, h - 0.6, 0, DECK_DARK, 0, 0, 1, 1, 0.8, 0.8);
+    for (let k = Math.round(foot / fh); k < levels; k++) {
+      const y = k * fh;
+      if (k === 0) {
+        if (street && shops) {
+          const m = Math.max(1, Math.round(s.L / 4));
+          span(C.shopfront.at(cx, cz), s, 0, s.L, 0.16, fh - slabH, 0.12, wall, 0, 0, m / 4, 1, 0.68, 1);
+          continue;
+        }
+        // The street wall, with a way in and out in the middle of a street side.
+        const gap = street && s.L > 18 ? 3.6 : 0, mid = s.L / 2;
+        if (gap) {
+          slab(P, s, 0, mid - gap, 0.2, 0.16, rail, wall, under);
+          slab(P, s, mid + gap, s.L, 0.2, 0.16, rail, wall, under);
+          frameBox(PN, s, mid - gap, mid + gap, 0, 0.24, fh - slabH - 0.55, fh - slabH - 0.2, 0xe0b040);
+        } else slab(P, s, 0, s.L, 0.2, 0.16, rail, wall, under);
+        continue;
+      }
+      slab(P, s, 0, s.L, 0.2, y - slabH, y + rail, wall, under);
+    }
+    slab(P, s, 0, s.L, 0.2, h - slabH - 0.3, h, wall, under);
+    for (let k = 0; k <= n; k++) {
+      const a = Math.min(s.L - 0.5, Math.max(0, k * step - 0.25));
+      fin(k === 0 || k === n ? P : PN, s, a, a + 0.5, 0.28, foot || 0.16, h, shade(wall, 0.94));
+    }
+    // Tube lights under each slab, seen from the street.
+    const G = C.glow.at(cx, cz);
+    if (street) {
+      for (let k = Math.round(foot / fh) + (shops ? 1 : 0); k < levels; k++) {
+        for (let i = 0; i < n; i++) {
+          const a = (i + 0.5) * step, y = (k + 1) * fh - slabH - 0.42;
+          if (y < h - 0.8) span(G, s, a - 0.7, a + 0.7, y, y + 0.09, 0.03, 0xf2efdc, 0, 0, 1, 1, 1, 1);
+        }
+      }
+    }
+  }
+  // The roof is the top level: a deck a meter down behind the rail, with its bays marked.
+  const deck = 0x9c9a94, y = h - 0.9;
+  C.plain.at(cx, cz, LOW_ONLY).flat(x0, z0, x1, z1, h, deck, 0.95);
+  PN.flat(x0 + 0.25, z0 + 0.25, x1 - 0.25, z1 - 0.25, y, deck, 0.95);
+  PN.innerWalls(x0 + 0.25, z0 + 0.25, x1 - 0.25, z1 - 0.25, y, h, wall, 0.6, 0.9);
+  PN.ring(x0 - 0.2, z0 - 0.2, x1 + 0.2, z1 + 0.2, 0.45, h, wall);
+  const long = x1 - x0 >= z1 - z0, a0 = (long ? x0 : z0) + 3, a1 = (long ? x1 : z1) - 3, c0 = (long ? z0 : x0) + 0.4, c1 = (long ? z1 : x1) - 0.4;
+  if (c1 - c0 < 15) return;
+  for (let a = a0; a <= a1; a += 2.7) {
+    for (const c of [c0, c1 - 5]) {
+      if (long) PN.flat(a - 0.06, c, a + 0.06, c + 5, y + 0.02, 0xeeeeea, 1);
+      else PN.flat(c, a - 0.06, c + 5, a + 0.06, y + 0.02, 0xeeeeea, 1);
+    }
+  }
+}
+
 export function addBuilding(C, b) {
   if (b.style === 'house') house(C, b);
   else if (b.style === 'container') container(C, b);
   else if (b.style === 'shed' || b.style === 'hangar') shed(C, b);
   else if (b.kind === 'warehouse') brickWarehouse(C, b);
+  else if (parkDeck(b.fp, b.h) && C.city && C.city.map === 'miami' && !(C.city.frontBoxes && C.city.frontBoxes.get(b))) garage(C, b, parkDeck(b.fp, b.h));
   else tower(C, b);
   // Contact shadow on the ground all round the footprint; on the Low tier
   // the same frame becomes the building's sun-cast shadow (castshade.js).

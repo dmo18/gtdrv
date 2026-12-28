@@ -14,16 +14,18 @@ const city = regionCity('south-beach');
 
 test('lot cars: no car on the 5th Street island, and only a handful of bays are given up', () => {
   const X = 3969.7, Z = 646.8;
+  // (2026-12-27: the real ground there is no parking lot; the field's cars are looked for on one that is, off 41st Street.)
+  const LOT = [3800, -3721];
   const f = createParkedLotField(city, {});
   f.update(X, Z, 1, 0, 22);
   for (let k = 0; k < 200; k++) f.step(240, true);
   f.update(X, Z, 1, 0, 22);
   let near = 0, row = 0;
-  for (let i = 0; i < f.n; i++) {
-    const d = Math.hypot(f.x[i] - X, f.z[i] - Z);
-    if (d < 1.5) near++;
-    if (d < 10) row++;
-  }
+  for (let i = 0; i < f.n; i++) if (Math.hypot(f.x[i] - X, f.z[i] - Z) < 1.5) near++;
+  f.update(LOT[0], LOT[1], 1, 0, 22);
+  for (let k = 0; k < 200; k++) f.step(240, true);
+  f.update(LOT[0], LOT[1], 1, 0, 22);
+  for (let i = 0; i < f.n; i++) if (Math.hypot(f.x[i] - LOT[0], f.z[i] - LOT[1]) < 30) row++;
   assert.ok(row >= 1, 'the lot\'s other cars are there: ' + row);
   assert.equal(near, 0, 'a lot car on the island');
   // The rest of the lots keep their cars: of 15,106 bays, 21 had no room before the check.

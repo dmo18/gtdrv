@@ -80,7 +80,8 @@ test('no text in the game names a metric unit', () => {
       if (block) { if (t.includes('*/')) block = false; continue; }
       if (t.startsWith('/*')) { if (!t.includes('*/')) block = true; continue; }
       if (t.startsWith('//') || t.startsWith('*')) continue;
-      for (const s of quotedTexts(line)) if (metricIn(s)) found.push(relative(ROOT, f) + ':' + (n + 1) + ' ' + JSON.stringify(s.slice(0, 80)));
+      // (A packed data string, thousands of characters without a space, is no text.)
+      for (const s of quotedTexts(line)) if (!(s.length > 2000 && !s.includes(' ')) && metricIn(s)) found.push(relative(ROOT, f) + ':' + (n + 1) + ' ' + JSON.stringify(s.slice(0, 80)));
     }
   }
   assert.deepEqual(found, [], 'metric units in player text (use core/units.js):\n' + found.join('\n'));

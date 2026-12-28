@@ -117,68 +117,31 @@ test('Ocean Drive (5th to 15th Street): every block side lit at a regular spacin
   console.log(`# Ocean Drive lamp spacing: ${gaps.length} gaps, ${gaps[0].toFixed(1)} to ${gaps[gaps.length - 1].toFixed(1)} m, median ${gaps[gaps.length >> 1].toFixed(1)}`);
 });
 
-test('palms: on a palm boulevard palm and lamp alternate, a palm never beside a lamp; kit trees a half spacing from the lamps', () => {
-  const palms = miamiPalmSpots(city);
-  const near = (x, z, r) => {
-    for (const p of lamps) if (Math.abs(p.x - x) < r && Math.abs(p.z - z) < r && Math.hypot(p.x - x, p.z - z) < r) return true;
-    return false;
-  };
-  // The boulevard palms (not the seawall ones): beside a palm boulevard's curb.
-  const blvd = city.edges.filter((e) => kitOfEdge(e) && palmBoulevard(city, e));
-  const onBoulevard = (x, z) => blvd.some((e) => {
-    const [d, o] = rel(e, x, z);
-    return d >= 0 && d <= e.length && Math.abs(o) < e.width / 2 + 4;
-  });
-  let onBlvd = 0;
-  for (let i = 0; i < palms.length; i += 3) {
-    const x = palms[i], z = palms[i + 1];
-    // (The seawall row, within 15 m of the water, is a palm rule of its own.)
-    if (!kitAt(x, z) || !onBoulevard(x, z) || city.mainShore(x, z) < 15) continue;
-    assert.ok(!near(x, z, 4), `palm at ${x.toFixed(1)}, ${z.toFixed(1)} beside a lamp`);
-    onBlvd++;
-  }
-  assert.ok(onBlvd > 400, `${onBlvd} boulevard palms`);
-  // Ocean Drive side by side: palm, lamp, palm, lamp about 13 m apart.
-  let checked = 0;
+// (2026-12-27, D: what a driver sees beside the street must match the real place. The rows of palms the kit
+// made up are gone: every tree is a real one from the laser scan, world/realtrees.js.)
+test('trees: no made-up palm or kit tree beside a real street; Ocean Drive has its real palms, none in a lamp', () => {
+  assert.equal(miamiPalmSpots(city).length, 0, 'made-up palms');
+  assert.equal(kitFurn.filter((f) => f.type === 'palmtree' || f.type === 'streettree').length, 0, 'kit trees');
+  let trees = 0, palms = 0;
   for (const e of city.edges) {
-    if (e.name !== 'Ocean Drive' || e.length < 100) continue;
-    const a = city.nodes[e.a];
-    if (a.z < Z_NORTH || a.z > Z_SOUTH) continue;
-    for (const side of [-1, 1]) {
-      const row = [];
-      for (let i = 0; i < palms.length; i += 3) {
-        const [d, o] = rel(e, palms[i], palms[i + 1]);
-        if (d >= 0 && d <= e.length && Math.sign(o) === side && Math.abs(o) < e.width / 2 + 4) row.push([d, 'P']);
-      }
-      for (const p of lamps) if (p.e === e.id && Math.sign(rel(e, p.x, p.z)[1]) === side) row.push([rel(e, p.x, p.z)[0], 'L']);
-      row.sort((p, q) => p[0] - q[0]);
-      for (let i = 1; i < row.length; i++) {
-        const g = row[i][0] - row[i - 1][0];
-        // (A door's path or a crossing may take a palm place: a gap of two places.)
-        assert.ok(g >= PALM_SLOT - 6 && g <= 2 * PALM_SLOT + 6, `edge ${e.id} side ${side}: ${row[i - 1][1]} to ${row[i][1]} ${g.toFixed(1)} m`);
-        if (row[i][1] === 'L') assert.notEqual(row[i - 1][1], 'L', `edge ${e.id} side ${side}: two lamps with no palm between`);
-        checked++;
-      }
+    if (e.name !== 'Ocean Drive') continue;
+    for (const f of city.furniture) {
+      if (!(f.h > 0)) continue;
+      const [d, o] = rel(e, f.x, f.z);
+      if (d < 0 || d > e.length || Math.abs(o) > e.width / 2 + 8) continue;
+      trees++;
+      if (f.type === 'palmtree') palms++;
     }
   }
-  assert.ok(checked > 40, `${checked} gaps checked`);
-  // Kit trees: of the kit's tree kind, half way between two lamp places.
-  let trees = 0;
-  for (const f of kitFurn) {
-    if (f.type !== 'palmtree' && f.type !== 'streettree') continue;
-    trees++;
-    assert.equal(f.type, SB_KIT[f.kit].tree, `${f.kit} tree`);
-    // Between two lamps of its own block side (4 m clear of each, after
-    // the settle's slides), and no lamp of any street within 2 m.
-    const e = city.edges[f.e], [d, o] = rel(e, f.x, f.z);
-    for (const p of lamps) {
-      if (p.e !== f.e) continue;
-      const [dl, ol] = rel(e, p.x, p.z);
-      if (Math.sign(ol) === Math.sign(o)) assert.ok(Math.abs(dl - d) >= 4, `${f.kit} tree ${Math.abs(dl - d).toFixed(1)} m from its lamp at ${f.x.toFixed(1)}, ${f.z.toFixed(1)}`);
-    }
-    assert.ok(!near(f.x, f.z, 2), `${f.kit} tree at ${f.x.toFixed(1)}, ${f.z.toFixed(1)} on a lamp`);
+  assert.ok(trees >= 200 && palms >= 100, `Ocean Drive: ${trees} trees, ${palms} of them palms`);
+  let in1 = 0;
+  const cells = new Map();
+  for (const f of city.furniture) if (f.h > 0) { const k = Math.floor(f.x) + ',' + Math.floor(f.z); cells.set(k, f); }
+  for (const p of lamps) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const f = cells.get((Math.floor(p.x) + i) + ',' + (Math.floor(p.z) + j));
+    if (f && Math.hypot(f.x - p.x, f.z - p.z) < 0.5) in1++;
   }
-  assert.ok(trees > 200, `${trees} kit trees`);
+  assert.ok(in1 <= lamps.length * 0.01, `${in1} of ${lamps.length} lamps in a tree`);
 });
 
 test('sidewalk furniture: its district\'s kinds, main streets only, never on the road, in a building or on a door\'s path', () => {

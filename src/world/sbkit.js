@@ -429,7 +429,7 @@ export function applyStreetKit(city, props, furniture, spec, specOf, trimAt) {
             if (f) { furniture.push(f); stats.furniture++; stats[type] = (stats[type] || 0) + 1; }
           }
         }
-        if (K.tree && !boulevard) {
+        if (K.tree && !boulevard && !city.cover) {
           // Half way to the next lamp place; before the first lamp half
           // way back as well.
           for (let q = i ? 1 : 0; q <= 1; q++) {

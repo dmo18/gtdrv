@@ -101,6 +101,17 @@ model is in; not measured on a phone.
 - D approved publishing on 2026-12-27 00:57 UTC. Needs a reviewed baseline proposal: buildings change color and windows.
 - After the merge: one manual run of `Real buildings` on the publishing branch, so its scan cache serves every pull request.
 - Next: more walls with real windows (232 qualify; trees and stepped fronts hide the rest).
+## Real ground (thread "Match Miami Beach to real streets", 2026-12-27 22:00 UTC)
+- Branch `claude/project-thread-1avacw`, PR 422. D approved publishing it, reference pictures included (2026-12-27 22:49 UTC):
+  proposal `visual-baselines-proposal/52183394930`. Also in it: the city build speed test against release 0.58.94
+  replaces the limit of 22 (D 2026-12-27), cars keep their ground shadow past the near level.
+- Owns `scripts/real-buildings/`, `src/world/real*.js`, `cover*.js`, `parkdecks.js`, `src/render/covermat.js`, `garage` in
+  `src/render/buildings.js`. docs/REAL_BUILDINGS.md "The ground".
+- South Beach's streets have their measured widths; its ground, trees, garages and street furniture are the real ones.
+  Other regions are unchanged (flags `cover` and `streets.realWidths` in `regions.js`).
+- Needs D's approval with comparison pictures and a reviewed baseline proposal before it publishes.
+- Side job: once the 15 % comparison has held steady on GitHub next to the old limit of 22, retire the old one.
+
 ## Speed feel (thread "Make driving feel fast and fun", 2026-12-27 00:40 UTC)
 - Branch `claude/project-thread-1pq203`. D on 0.58.92: "Going at full speed feels like you're going slow ... missing its soul."
 - Measured on D's street (report flag 4): at 77 mph the chase view stood 11.2 m behind the car (6.4 parked, 2.5 speed
