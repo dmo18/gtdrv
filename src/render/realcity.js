@@ -24,6 +24,7 @@
 // whatever is drawn: only meshes stream, never collision shapes, so the
 // simulation does not depend on when a frame happened.
 import * as THREE from 'three';
+import { boxCull } from './boxcull.js';
 import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic, TIER_PARTS, TIER_ORDER, tierRanges, setTierRange } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
@@ -48,7 +49,7 @@ import { horizonLife, beachLife } from '../world/beachlife.js';
 import { BEACH_SMASH } from '../world/propsolid.js';
 
 export const TILE = 300; // m, a near-detail tile
-export const SUPER = 4; // tiles per far block side
+export const SUPER = 2; // tiles per far block side
 export const LOD = { near: 340, mid: 170, build: 520, drop: 860, hyst: 40 };
 // Near-detail distance by quality tier (Low, Normal, High; m to a tile's
 // edge): past it the far level draws the tile. 0.13.8: Normal 340 to 300
@@ -484,10 +485,12 @@ class FarChunks {
     g.setIndex(new THREE.BufferAttribute(idx.slice(), 1));
     g.index.setUsage(THREE.DynamicDrawUsage);
     g.computeBoundingSphere();
+    g.computeBoundingBox();
     for (const k2 of ['position', 'normal', 'color', 'aWin']) g.attributes[k2].onUpload(dropArray);
     const m = new THREE.Mesh(g, material);
     m.matrixAutoUpdate = false;
     m.name = 'far';
+    boxCull(m);
     m.userData.far = { full: idx, ranges, state: new Uint8Array(ranges.length).fill(2) };
     return m;
   }
@@ -1247,7 +1250,7 @@ export function buildRealCity(city, collision, opts = {}) {
     m.userData.key = key; // (scripts/perf-views.mjs --breakdown)
     // Low tier building shadows reach past the tile's own buildings (castshade.js).
     if (key === 'aoCast' && m.geometry.boundingSphere) m.geometry.boundingSphere.radius += CAST_REACH;
-    return m;
+    return boxCull(m, key === 'aoCast' ? CAST_REACH : 0);
   }
   // One tile, built a slice at a time (see above). A tile a worker has
   // filled and packed already (prefilled, tilefetch below) only has its

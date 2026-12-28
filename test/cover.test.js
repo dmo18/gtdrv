@@ -7,6 +7,8 @@ import { parkDeck } from '../src/world/parkdecks.js';
 import { groundOf } from '../src/world/ground.js';
 import { placeRealLamps } from '../src/world/reallamps.js';
 import { regionCity } from './regionfixture.js';
+import { beachLife, BK } from '../src/world/beachlife.js';
+import { clearWalkways, dressLot } from '../src/world/lots.js';
 
 const city = regionCity('south-beach');
 
@@ -80,4 +82,39 @@ test('street lights: a city without listed ones keeps its own', () => {
   const props = [{ type: 'lamp', x: 0, z: 0 }];
   assert.deepEqual(placeRealLamps(city, props, (i) => i, () => undefined, []), { placed: 0, removed: 0 });
   assert.equal(props.length, 1);
+});
+
+test('beach plants and boardwalks stand on sand or green, never on paving; the real dunes have their grass', () => {
+  let dune = 0;
+  for (const i of beachLife(city)) {
+    if (i.k !== BK.tuft && i.k !== BK.oats && i.k !== BK.walk) continue;
+    const k = coverAt(i.x, i.z);
+    assert.ok(k === COVER.sand || k === COVER.lawn || k === COVER.planting, `kind ${i.k} on ground ${k} at ${i.x.toFixed(1)}, ${i.z.toFixed(1)}`);
+    if (k === COVER.planting) dune++;
+  }
+  assert.ok(dune > 1000, `${dune} on the dunes`);
+});
+
+test('a pool on the ground has a wall all round it: no car drives over the water', () => {
+  let pools = 0;
+  for (const P of city.pools) {
+    if (P.roof) continue;
+    pools++;
+    // Out from the middle on each side: a wall, a building, or no lot to drive on (past the pool beside it, if any).
+    const cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2;
+    const lots = city.lots.filter((l) => l.x1 > cx - 60 && l.x0 < cx + 60 && l.z1 > cz - 60 && l.z0 < cz + 60);
+    const walls = [];
+    for (const lot of lots) for (const f of clearWalkways(city, lot, dressLot(city, lot, []))) if (f.plain && f.solid) walls.push(f);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let shut = false, t = 0;
+      for (; !shut && t < 50; t += 0.2) {
+        const x = cx + dx * t, z = cz + dz * t;
+        shut = walls.some((f) => (f.heading ? Math.abs(f.x - x) < 0.2 && Math.abs(f.z - z) <= f.l / 2 : Math.abs(f.z - z) < 0.2 && Math.abs(f.x - x) <= f.l / 2))
+          || city.inBuilding(x, z) || !lots.some((l) => x >= l.x0 && x < l.x1 && z >= l.z0 && z < l.z1);
+        if (!shut) assert.ok(!city.onRoad(x, z), `open side of the pool at ${cx.toFixed(1)}, ${cz.toFixed(1)} toward ${dx}, ${dz}`);
+      }
+      assert.ok(shut, `open side of the pool at ${cx.toFixed(1)}, ${cz.toFixed(1)} toward ${dx}, ${dz}`);
+    }
+  }
+  assert.ok(pools > 100, `${pools} pools`);
 });

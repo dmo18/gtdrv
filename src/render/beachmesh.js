@@ -230,8 +230,8 @@ export function drawBeachItem(C, it) {
       const P = near(it.v % 3 ? 1 : 0);
       const n = 6, L = it.l;
       for (let i = 0; i < n; i++) {
-        const a = h + i * 1.0472, ca = Math.cos(a), sa = Math.sin(a), len = L * (0.6 + 0.08 * ((i * 3 + it.v) % 5));
-        const bx = x + ca * 0.06, bz = z + sa * 0.06, wx = -sa * 0.075, wz = ca * 0.075;
+        const a = h + i * 1.0472, ca = Math.cos(a), sa = Math.sin(a), len = 0.7 * L * (0.6 + 0.08 * ((i * 3 + it.v) % 5));
+        const bx = x + ca * 0.06, bz = z + sa * 0.06, wx = -sa * 0.045, wz = ca * 0.045;
         tri2(P, bx - wx, y, bz - wz, bx + wx, y, bz + wz, x + ca * len * 0.42, y + len, z + sa * len * 0.42, GRASS[(it.v + i) & 7], 0.75);
       }
       break;
@@ -239,16 +239,16 @@ export function drawBeachItem(C, it) {
     case BK.oats: {
       const P = near(1);
       for (let i = 0; i < 3; i++) {
-        const a = h + i * 2.1, ca = Math.cos(a), sa = Math.sin(a), len = 1.05 + 0.18 * i + 0.2 * it.l;
+        const a = h + i * 2.1, ca = Math.cos(a), sa = Math.sin(a), len = 0.75 + 0.14 * i + 0.15 * it.l;
         const tx = x + ca * len * 0.16, tz = z + sa * len * 0.16, wx = -sa * 0.025, wz = ca * 0.025;
         tri2(P, x - wx, y, z - wz, x + wx, y, z + wz, tx, y + len, tz, 0x9aa060, 0.75);
         // The seed head: a golden spike down the top of the stalk.
-        tri2(P, tx - wx * 3, y + len - 0.4, tz - wz * 3, tx + wx * 3, y + len - 0.4, tz + wz * 3, tx + ca * 0.05, y + len + 0.06, tz + sa * 0.05, 0xd8b45c, 0.8);
+        tri2(P, tx - wx * 1.6, y + len - 0.3, tz - wz * 1.6, tx + wx * 1.6, y + len - 0.3, tz + wz * 1.6, tx + ca * 0.05, y + len + 0.06, tz + sa * 0.05, 0xd8b45c, 0.8);
       }
       // Low leaves round its foot.
       for (let i = 0; i < 3; i++) {
         const a = h + 0.6 + i * 2.1, ca = Math.cos(a), sa = Math.sin(a);
-        tri2(P, x - sa * 0.05, y, z + ca * 0.05, x + sa * 0.05, y, z - ca * 0.05, x + ca * 0.5, y + 0.45, z + sa * 0.5, GRASS[(it.v + i + 2) & 7], 0.75);
+        tri2(P, x - sa * 0.05, y, z + ca * 0.05, x + sa * 0.05, y, z - ca * 0.05, x + ca * 0.35, y + 0.32, z + sa * 0.35, GRASS[(it.v + i + 2) & 7], 0.75);
       }
       break;
     }

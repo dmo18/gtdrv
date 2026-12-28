@@ -13,7 +13,7 @@ import { craftBox } from '../entities/onfoot.js';
 import { createPersonMesh, updatePersonMesh, releasePersonMesh, personPose, setPersonCheap, personGeometry, dressPerson, lookReady, PERSON_PALETTES, LOOKS_BY_ZONE } from '../render/personmesh.js';
 import { ZONE_SHARE } from '../render/personlooks.js';
 import { createCrowd } from '../render/crowd.js';
-import { tierFor } from '../core/tiers.js';
+import { tierFor, drawnQuality } from '../core/tiers.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
 import { inRoadway, inRoadwayTry, inRoadwayJob, leaveRoadJob, crossingAheadJob, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, safeFleeDirJob, safeFleeDirTry, fleeOffRoadJob, fleeOffRoadTry, curbHoldTry, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT, curbHold, spawnAhead } from '../core/pedsense.js';
@@ -1463,7 +1463,7 @@ export function createPeds(game, { max = 30 } = {}) {
   }
 
   function cap() {
-    const q = game.quality === undefined ? 1 : clamp(+game.quality || 1, 0.25, 1);
+    const q = clamp(+drawnQuality(game) || 1, 0.25, 1);
     // Fewer people at night and where the place is quiet at this hour.
     const busy = crowdAt(city.districtOf ? city.districtOf(game.player.x, game.player.z) : 'downtown', clockNow());
     const n = Math.max(1, Math.round(max * q * (0.3 + 0.7 * busy)));
@@ -2026,7 +2026,7 @@ export function createPeds(game, { max = 30 } = {}) {
         crowd = createCrowd(max + STAGE_MAX);
         game.scene.add(crowd.mesh);
       }
-      const q = game.quality === undefined ? 1 : game.quality;
+      const q = drawnQuality(game) ?? 1;
       const cam = game.camera && game.camera.position ? game.camera.position : game.player;
       drawLow = q < 1;
       drawX = cam.x;

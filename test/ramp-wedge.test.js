@@ -191,11 +191,19 @@ test('two cars one clear above the other do not touch; at the same height, or on
   assert.ok(v.x > 20, 'went on');
 });
 
+// The ramp of the reports stood on Ocean Drive until 2026-12-28 (the owner flagged it: it hid the street). The same
+// ramp is put back at its place here, the busiest curb in the region, so the rules are still tried there.
+function oceanKicker(ramps) {
+  assert.ok(!ramps.some((r) => Math.hypot(r.x - 4856.8, r.z - 389.6) < 200), 'no jump ramp on Ocean Drive');
+  const r = makeSpot('stunt_ocean', 'Ocean Dr Kicker', 4856.8, 389.6, 1.764, RAMP_LAND, false);
+  ramps.push(r);
+  return r;
+}
+
 test('South Beach: curb spaces lie inside the Ocean Drive jump ramp, and no parked car, live or drawn, stands on any ramp', () => {
   const city = regionCity('south-beach');
   const ramps = [...(city.rampSpots || []).filter((r) => !r.water && !r.event), ...eventRamps(placeEvents(city))];
-  const kicker = ramps.find((r) => Math.hypot(r.x - 4856.7, r.z - 389.6) < 0.5);
-  assert.ok(kicker, 'the jump ramp of the report on Ocean Drive');
+  const kicker = oceanKicker(ramps);
   assert.equal(kicker.width, RAMP_LAND.width);
   // The cause was two curb spaces inside the ramp's footprint. Between the
   // real curbs (2026-12-27) the Kicker stands clear of them, so the same ramp
@@ -254,7 +262,7 @@ test('South Beach: curb spaces lie inside the Ocean Drive jump ramp, and no park
 test('South Beach: no parked car, live or drawn, stands in the landing run of a ramp', () => {
   const city = regionCity('south-beach');
   const ramps = [...(city.rampSpots || []).filter((r) => !r.water && !r.event), ...eventRamps(placeEvents(city))];
-  const kicker = ramps.find((r) => Math.hypot(r.x - 4856.7, r.z - 389.6) < 0.5);
+  const kicker = oceanKicker(ramps);
   // The run is as long as the fastest flight a jump event asks for, and a car.
   assert.ok(RAMP_RUN >= jumpDistance(JUMP_CAP, kicker.angle, kicker.height) + 5, 'the run covers a jump event\'s longest flight');
   // The rule itself: a car on the ramp's line 30 m past its middle is in the run, one beside the line is not.

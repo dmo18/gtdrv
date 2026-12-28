@@ -74,4 +74,4 @@ export function blobAlpha(u, v) {
 // The blob under a car drawn without its own contact shadow (the middle and
 // far levels): as dark as the near level's two layers together (0.62 under
 // carbody.js CONTACT_CORE), and wider by part of that shadow's long tail.
-export const BARE_SHADOW = 0.95, BARE_SPREAD_M = 0.5;
+export const BARE_SHADOW = 0.95, BARE_SPREAD_M = 0.25;

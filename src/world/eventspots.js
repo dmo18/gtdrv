@@ -29,6 +29,7 @@ export const DASH_RANGE = [380, 760]; // m (street blocks: |dx| + |dz|) to the d
 // on a 70 s clock, no medal possible).
 export const DASH_DETOUR = 1.3;
 const NO_CLASS = { motorway: 1, motorway_link: 1, trunk_link: 1, primary_link: 1, secondary_link: 1, tertiary_link: 1, pedestrian: 1, living_street: 1, causeway: 1 };
+const SHOW_STREETS = new Set(['Ocean Drive', 'Lincoln Road', 'Collins Avenue', 'Alton Road']);
 const MAIN = { trunk: 1, primary: 1, secondary: 0.85, tertiary: 0.7 };
 const SLUGS = { 'miami-beach': 'beach', 'miami-downtown': 'downtown', 'miami-north': 'north', 'miami-west': 'west', 'miami-south': 'south', miami: 'miami', island: 'island' };
 export const REGION_SLUGS = Object.values(SLUGS);
@@ -274,7 +275,8 @@ export function placeEvents(city, seed = EVENT_SEED) {
 
   // --- 3. Jumps: a ramp 95 m past the gate on a quiet straight street. ---
   const need = RAMP_LAND.slope * 2 + RAMP_LAND.top / 2 + 6;
-  for (const c of nearFirst(order('jump', (e) => !MAIN[e.cls] || e.cls === 'tertiary'))) {
+  // (Never on a drive known by its own look: a ramp across Ocean Drive hides it.)
+  for (const c of nearFirst(order('jump', (e) => (!MAIN[e.cls] || e.cls === 'tertiary') && !SHOW_STREETS.has(e.name)))) {
     if ((counts.jump || 0) >= QUOTA.jump) break;
     if (walk(city, c.e, c.from, 420, S, main) < JUMP_RUN + JUMP_LAND + 60) continue;
     const g = gateOn();
