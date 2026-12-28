@@ -1,3 +1,23 @@
+## Turning is the same every time: one rule for the wheel, an even turn rate, and corners that fit the street (2026-12-28; not released)
+
+Owner on 0.58.103: "Car handling is still a major issue." Then: "When you're driving and you try to turn left or right, the car either turns really really fast so you can't really control it or it turns slow. So you can't make the turn and you run into a wall. It needs to handle turning better ... It's not just about sensitivity. It feels like almost like the steering motor is broken or something."
+Measured, two causes:
+- The wheel. The same 30 px thumb move gave 0.05 to 0.98 of full input depending on where the thumb landed on the wheel and on what the tracker had guessed about the player (turns the wheel, slides across it, not known yet). With the style not known, a move in the lower half was held and gave next to nothing; with "turns" guessed, a slide there steered the wrong way.
+- The car. A full wheel turned it 65 degrees in half a second at 20 mph, 46 at 40 and 39 at 50; a half wheel 33 and 18. With the gas held (the car reaches 60 mph in 2.4 s since the Arcade punch) a right-angle turn on a full wheel carried it 15 m sideways from 40 mph and 19 m from 60, and it gained speed in the corner. A street is 10 to 12 m wide.
+What:
+- `src/ui/wheel.js`: the guessing is gone (holds, learned style, curl reads, rotation in degrees). A move counts in one way: in `turn` mode the thumb's travel along the circle about the wheel's center, the same at any distance from it; in `slide` mode its sideways travel. 61 px is full input in both. No state: the same move from the same place always gives the same steer. Owner on the card: "Not sure, a bit of both", so both are in Settings > Controls > Wheel ("Turn it", the default, and "Slide across").
+- `src/entities/vehicle.js`: `TURN_YAW_MAX` (1.8 rad/s) caps the player's full wheel, and `CORNER_HOLD` lets the engine go and takes up to 0.85 g off from 0.6 of the wheel, down to 26 mph. Not on the handbrake, in reverse, for AI cars or in Real and Sim.
+
+| full wheel, gas held | 10 | 15 | 20 | 30 | 40 | 50 | 60 | 75 mph |
+|---|---|---|---|---|---|---|---|---|
+| degrees in half a second, before (muscle car) | 47 | 62 | 65 | 54 | 46 | 39 | 42 | 44 |
+| now | 47 | 46 | 46 | 45 | 44 | 39 | 42 | 44 |
+| right-angle turn: sideways room, before | | | 6.5 m | 10.6 | 14.9 | 17.5 | 18.6 | |
+| now | | | 8.4 m | 9.0 | 9.9 | 12.0 | 15.0 | |
+
+Pins moved on purpose, with the owner's words in the tests: `test/touch-steer.test.js` and `test/steer-ratio.test.js` (the wheel tests rewritten for the one rule), `test/grip-cornering.test.js` (its "today" baseline), `test/thumbdriver.js` (the two held-speed benches run with the hold off). New: `test/corner-hold.test.js`. `scripts/touch-test.mjs` checks both wheel modes.
+Checks: unit suite 2,959 pass (the H1 machine speed test fails on this machine with and without the change), lint, smoke, touch gate (only the failures main has). Not played on a phone. Costs to know: a full wheel in town turns a third slower than before at 15 to 25 mph, and a hard turn at speed now takes speed off.
+
 ## The wheel turns the car 30 percent more for the same thumb move (2026-12-27; not released)
 
 Owner on 0.58.98: "The steering ratio needs to be at least 50% harder meaning when I turn it should turn a lot more", then at 19:55 UTC, before it shipped: "Make it 30% more, not 50".

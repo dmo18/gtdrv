@@ -34,7 +34,7 @@ import {
 import { WEAPONS, WEAPON_IDS } from '../core/weapons.js';
 import { hudScale, hudSizeName, DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import {
-  HOLD_MS, RING_PX, WHEEL_KEEP, WHEEL_CANCEL, WHEEL_SHOW_DEG, wheelIndex, placeWheel, createDragSteer, driveWeapons, nextInList,
+  HOLD_MS, RING_PX, WHEEL_KEEP, WHEEL_CANCEL, WHEEL_SHOW_DEG, WHEEL_MODES, wheelIndex, placeWheel, createDragSteer, driveWeapons, nextInList,
 } from './wheel.js';
 
 const STICK_RANGE = 56; // px of drag for full stick
@@ -1196,7 +1196,9 @@ export function createTouchControls(root, input, opts = {}) {
       }
       return style;
     },
-    getSteering: () => ({ style, sensitivity, leftHanded }),
+    getSteering: () => ({ style, sensitivity, leftHanded, wheelMode: drag.mode }),
+    /** How the wheel style reads the thumb: 'turn' (round the wheel's center, the default) or 'slide' (sideways). */
+    setWheelMode(m) { drag.mode = WHEEL_MODES.includes(m) ? m : WHEEL_MODES[0]; return drag.mode; },
     registerAction: addAction,
     // fn(weaponId): called when the weapon wheel picks a weapon.
     setWeaponPicker(fn) { picker = typeof fn === 'function' ? fn : null; },

@@ -546,6 +546,19 @@ const HANDLING = {
 // It is a straight-line pull: it fades with the steering wheel, to nothing at `steer` (0.8 of the
 // wheel) and in any slide, so cornering under power is as approved (test/grip-cornering.test.js).
 export const ARCADE_PUNCH = Object.freeze({ force: 1.7, grip: 1.7, steer: 0.8 });
+// Corner hold (owner 2026-12-27 "when I turn it should turn a lot more", 2026-12-28 "Car handling is still a
+// major issue"). With the gas held, the way a phone is driven, a full-wheel right-angle turn carried the car
+// 15 m sideways from 40 mph and 19 m from 60 (it gained speed in the corner), and a street is 10 to 12 m
+// wide. From `from` of the wheel the engine lets go and the tires take speed off, up to `g` at the stop,
+// down to `v` m/s: the player's Arcade car only, forward, not on the handbrake. A bench that measures the
+// turn at a held speed switches it off with controls.cornerHold === false.
+export const CORNER_HOLD = { from: 0.6, v: 11.5, g: 0.85, ease: 4 };
+export function cornerHoldShare(as) {
+  const C = CORNER_HOLD;
+  if (as <= C.from) return 0;
+  const t = as >= 1 ? 1 : (as - C.from) / (1 - C.from);
+  return t * t * (3 - 2 * t);
+}
 let handlingMode = 'arcade';
 let H = HANDLING.arcade;
 const FALL = HANDLING.sim.fall; // Sim: tire force falls this much past the peak slip
@@ -673,6 +686,13 @@ export const TALL_SSF = [1.45, 1.3], TALL_K = [0.8, 0.65];
 // Grippier cars (the sports cars) turn up to TURN_GRIP_MAX times harder:
 // spec.grip over TURN_GRIP_REF, at least 1.
 export const TURN_GRIP_REF = 0.82, TURN_GRIP_MAX = 1.1;
+// Owner 2026-12-28: "the car either turns really really fast so you can't really control it or it turns slow.
+// So you can't make the turn and you run into a wall ... like the steering motor is broken". The full wheel
+// turned the car 150 degrees a second at 20 mph, 97 at 40 and 82 at 60: the same thumb move was a spin in town
+// and a wide arc two seconds of gas later. The player's full wheel now turns the car at most TURN_YAW_MAX rad/s
+// (103 degrees a second), so from 15 to 60 mph it is within a quarter of the same rate, and CORNER_HOLD brings
+// the speed down to where that rate is a street corner.
+export const TURN_YAW_MAX = 1.8;
 function turnTable(mph) {
   const T = TURN_G;
   if (mph <= T[0][0]) return T[0][1];
@@ -700,8 +720,11 @@ export function playerLatG(spec, u = 0) {
   const base = arcadeLatA(spec, au, kLock) / G;
   const pv = presetValues();
   const gk = spec.grip / TURN_GRIP_REF;
-  const g = turnTable(au * MPH) * (gk < 1 ? 1 : gk > TURN_GRIP_MAX ? TURN_GRIP_MAX : gk) * tallK(spec) * pv.turnK * pv.gripK * turnShare(feelOf(spec), au * MPH);
-  return g > base ? g : base;
+  let g = turnTable(au * MPH) * (gk < 1 ? 1 : gk > TURN_GRIP_MAX ? TURN_GRIP_MAX : gk) * tallK(spec) * pv.turnK * pv.gripK * turnShare(feelOf(spec), au * MPH);
+  if (g < base) g = base;
+  // The full wheel never spins the car faster than TURN_YAW_MAX (see there): under about 45 mph that is the limit.
+  const gy = TURN_YAW_MAX * au / G;
+  return g < gy || au <= H.lockV[0] / MPH ? g : gy;
 }
 function playerK(spec, au, aLat) {
   const kLock = Math.tan(steerMaxOf(spec)) / spec.wheelBase;
@@ -1293,12 +1316,14 @@ export function stepVehicle(v, controls, dt, world) {
     const as = v.steer < 0 ? -v.steer : v.steer;
     punch = as >= ARCADE_PUNCH.steer ? 0 : 1 - as / ARCADE_PUNCH.steer;
   }
+  // Corner hold: its share now (nothing under CORNER_HOLD.v, so a full-lock U-turn pulls away as before).
+  const hold = turn && !reversing && !handbrake && vf0 > CORNER_HOLD.v && controls.cornerHold !== false ? cornerHoldShare(v.steer < 0 ? -v.steer : v.steer) * Math.min(1, (vf0 - CORNER_HOLD.v) / CORNER_HOLD.ease) : 0;
   let driveF = 0;
   if (pedal > 0.02 && !handbrake && !v.wrecked) {
     const limiter = clamp((1 - rWheel) / 0.035, 0, 1);
     driveF = pedal * torque(Math.min(rEng, 1)) * d.P * (1 + (CAR_BOOST.force - 1) * bLevel) / (RP * vRed) * limiter;
     // Arcade punch: the player's own car pulls harder than the real-car table (ARCADE_PUNCH).
-    driveF *= 1 + (ARCADE_PUNCH.force - 1) * punch;
+    driveF *= (1 + (ARCADE_PUNCH.force - 1) * punch) * (1 - hold);
     if (reversing) driveF *= -0.8;
     if (v.shiftT > 0) driveF *= quickShift ? QUICK_SHIFT_DRIVE : 0.2; // torque dip while the clutch is out
     // Badly dented (under 30 percent): 15 percent less power (2.3 item 2).
@@ -1519,6 +1544,7 @@ export function stepVehicle(v, controls, dt, world) {
       if (handbrake) fx -= sgn * HB_K * muLat * fzR * Math.min(1, avf / 0.5); // locked rear wheels
       // Cornering scrub, and the drag of a slide (tires going sideways).
       fx -= sgn * m * (scrubK * (aLat < 0 ? -aLat : aLat) * sinGeo + (psAsk !== 0 ? H.psDrag : H.hbDrag) * muLat * G * Math.abs(Math.sin(v.slide)));
+      if (hold > 0) fx -= m * hold * CORNER_HOLD.g * G;
       if (gripCornering && turn) {
         const over = (aLat < 0 ? -aLat : aLat) - CORNER_FREE * G;
         if (over > 0) fx -= sgn * m * CORNER_DRAG * over;

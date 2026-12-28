@@ -38,15 +38,17 @@ test('grip cornering is off unless asked for', () => {
 
 test('the Baywood Grand at 60 mph on full lock under full power: loses a little speed instead of gaining, turns as far, leans less', () => {
   const a = corner(STARTER_SPEC, 60, 1, false), b = corner(STARTER_SPEC, 60, 1, true);
-  assert.ok(a.mph > 60, `today it gains speed (${a.mph.toFixed(1)} mph)`);
-  assert.ok(b.mph > 50 && b.mph < 59, `grip: ${b.mph.toFixed(1)} mph after 2 s`);
+  // Owner 2026-12-28 ("it turns slow. So you can't make the turn and you run into a wall"): the corner hold
+  // (CORNER_HOLD, on for every player) now takes the speed down to a street corner's; it gained speed before (64 mph).
+  assert.ok(a.mph > 24 && a.mph < 36, `today the corner hold brings it to ${a.mph.toFixed(1)} mph`);
+  assert.ok(b.mph <= a.mph + 0.5 && b.mph > 20, `grip: ${b.mph.toFixed(1)} mph after 2 s`);
   assert.ok(b.turned >= a.turned * 0.95, `turned ${b.turned.toFixed(0)} vs ${a.turned.toFixed(0)} deg`);
   assert.ok(b.roll < 6 && b.roll < a.roll * 0.75, `roll ${b.roll.toFixed(1)} vs ${a.roll.toFixed(1)} deg`);
 });
 
 test('grip cornering: lifting off in a hard corner scrubs more than today; town turns stay sharp; classes keep their order', () => {
   const a = corner(STARTER_SPEC, 60, 0, false), b = corner(STARTER_SPEC, 60, 0, true);
-  assert.ok(b.mph < a.mph - 5, `coasting ${b.mph.toFixed(1)} vs ${a.mph.toFixed(1)} mph`);
+  assert.ok(b.mph < a.mph - 2, `coasting ${b.mph.toFixed(1)} vs ${a.mph.toFixed(1)} mph`); // (was 5 mph apart before the corner hold took most of it)
   const town = corner(STARTER_SPEC, 30, 1, true);
   assert.ok(town.turned > 120, `30 mph full lock turns ${town.turned.toFixed(0)} deg in 2 s`);
   const sports = corner('sports', 60, 1, true), suv = corner('suv', 60, 1, true), own = corner(STARTER_SPEC, 60, 1, true);

@@ -1218,6 +1218,10 @@ try {
   // never from where the thumb is; travel past the stop is held to WHEEL_SLACK. ----
   const WF = DRAG_FULL_PX, WH = WF / 2, X0 = 10; // full and half travel; the drag starts 10 px right of the center
   check('default steering style is wheel', (await page.evaluate(() => rw.touch.getSteering().style)) === 'wheel');
+  // (Owner 2026-12-28: the wheel reads the thumb one of two ways, 'turn' by default. The drags below are sideways
+  // ones, so they run in 'slide'; scripts/touch-test.mjs checks 'turn'.)
+  check('default wheel mode is turn', (await page.evaluate(() => rw.touch.getSteering().wheelMode)) === 'turn');
+  await page.evaluate(() => rw.touch.setWheelMode('slide'));
   const wb = await wheelBox();
   check('wheel ~150px bottom-left', wb.vis && Math.abs(wb.w - 150) < 2 && wb.x < 200 && wb.y > 412 - 140, JSON.stringify(wb));
   let p0 = rimPt(wb, 90); // 3 o'clock on the rim

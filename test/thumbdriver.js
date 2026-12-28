@@ -487,6 +487,10 @@ export function yawDelay(mod, id, mph, steer = 1) {
   for (let i = 0; i < 30; i++) { holdSpeed(v, c, u); mod.stepVehicle(v, c, DT, {}); }
   c.steer = steer;
   const r = [];
+  // (Owner 2026-12-28, the corner hold: a hard turn now takes speed off whatever the pedals do. This bench
+  // measures the answer at a held speed, so it runs with the hold off, controls.cornerHold === false; the
+  // hold has its own tests in test/corner-hold.test.js.)
+  c.cornerHold = false;
   for (let i = 0; i < 90; i++) { holdSpeed(v, c, u); mod.stepVehicle(v, c, DT, {}); r.push(v.yawRate); }
   let fin = 0;
   for (let i = 72; i < 90; i++) fin += r[i] / 18;
@@ -504,6 +508,7 @@ export function fullWheel(mod, id, mph, secs = 1) {
   const v = startAt(mod, id, 0, 0, 0, u), c = controls();
   for (let i = 0; i < 30; i++) { holdSpeed(v, c, u); mod.stepVehicle(v, c, DT, {}); }
   c.steer = 1;
+  c.cornerHold = false; // a bench at a held speed (see yawDelay)
   let head = 0, last = v.heading, slip = 0;
   for (let i = 0; i < Math.round(secs / DT); i++) {
     holdSpeed(v, c, u);
