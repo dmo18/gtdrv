@@ -76,13 +76,14 @@ function facadeKey(x, z, k) {
 // sides that have one, in the stucco builder layB: the texture coordinates then
 // say which layout, how far along it and how far under the roof (u from
 // 1024 up), and the window shader (nightlights.js) sets the windows.
-function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1, s1 = 1, lay = null, layB = fb) {
+function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1, s1 = 1, lay = null, layB = fb, skip = 0) {
   const floors = Math.max(1, Math.round((y1 - y0) / floorH));
   const vo = rng.int(0, 3) / 4 + 64 * (facadeKey(x0, z0, Math.round(y0)) & 15);
   let k = 0;
   for (const s of sidesOf(x0, z0, x1, z1)) {
     const n = Math.max(1, Math.round(s.L / bay));
     const uo = rng.int(0, 3) / 4 + 16 * (facadeKey(x1, z1, ++k) & 63);
+    if (skip & s.m) continue; // (a single tall shop floor: tower)
     const row = lay ? layoutOf(lay.fp, s.m, lay.h) : -1;
     if (row >= 0) {
       const l = layoutAt(row), c = s.nx ? s.az : s.ax, d = s.nx ? s.tz : s.tx;
@@ -277,6 +278,27 @@ function poolDeck(C, b, x0, z0, x1, z1, ry, bx, bz, out) {
   }
 }
 
+const SHOP_MIN = 3.3; // m: the lowest shop floor with another floor over it
+/**
+ * The street floor of a box: { gf: its height, m; single: no floor over it }. A low building is one tall shop
+ * floor under a parapet, not two squashed ones (the real shops of Alton Road are 4 to 6 m tall).
+ */
+export function streetFloor(b, style) {
+  const h = b.h, full = style === 'glass' ? 5.2 : 4.2;
+  const lv = b.tags ? b.tags.lv || floorsOf(b.tags) : 0;
+  const single = h < (lv >= 2 ? 5.4 : 5.9) || (lv === 1 && h < 8);
+  return { gf: Math.min(full, single ? h - Math.min(0.5, h * 0.15) : Math.max(h * 0.45, Math.min(SHOP_MIN, h - 2.4))), single };
+}
+const AWNING_LOW = 2.35; // m: the lowest eave of an awning, over a walker's head
+/** Heights over a shop floor `gf` tall: the awning's eave and top, and the sign's foot for a sign `h` tall. */
+export function shopHeights(gf, h, out = {}) {
+  out.eave = Math.max(AWNING_LOW, gf - 1.85);
+  out.top = out.eave + 0.6;
+  out.sign = Math.max(gf - 0.12 - h, out.top + 0.05);
+  return out;
+}
+const SHOP_Y = { eave: 0, top: 0, sign: 0 };
+
 // Shop signs and awnings along one street-facing side.
 function shopRow(C, b, s, gf, rng) {
   const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
@@ -288,11 +310,13 @@ function shopRow(C, b, s, gf, rng) {
     if (rng.chance(0.82)) {
       const w = Math.min(5.6, slot - 1.6), h = Math.min(1.05, w / 4);
       const r = C.R['sign' + rng.int(0, SHOP_NAMES.length - 1)];
-      panel(D, s, mid - w / 2, mid + w / 2, gf - 0.12 - h, gf - 0.12, 0.1, WHITE, r);
+      // (On a low shop the sign stands up to its parapet.)
+      const y = Math.min(shopHeights(gf, h, SHOP_Y).sign, b.h + 0.35 - h);
+      panel(D, s, mid - w / 2, mid + w / 2, y, y + h, 0.1, WHITE, r);
     }
-    if (rng.chance(0.45)) {
+    if (rng.chance(0.45) && b.h >= AWNING_LOW + 0.7) {
       const w = Math.min(slot - 1.2, 6.5), col = rng.pick(AWNINGS);
-      const a0 = mid - w / 2, a1 = mid + w / 2, yT = gf - 1.25, yB = gf - 1.85, out = 1.25;
+      const a0 = mid - w / 2, a1 = mid + w / 2, yB = shopHeights(gf, 0, SHOP_Y).eave, yT = SHOP_Y.top, out = 1.25;
       const k = Math.hypot(out, yT - yB);
       const ny = out / k, nh = (yT - yB) / k;
       // Sloping top, its underside, the front valance and the two cheeks.
@@ -315,7 +339,6 @@ function tower(C, b) {
   const style = L ? L.style : b.style;
   const F = C[style].at(cx, cz);
   const minDim = Math.min(x1 - x0, z1 - z0);
-  const gf = Math.min(style === 'glass' ? 5.2 : 4.2, h * 0.45);
   // A box behind a street front (world/sbfronts.js): the front draws the
   // relief, deco and balconies; the building wears the front's colors.
   const FR = C.city && C.city.frontBoxes ? C.city.frontBoxes.get(b) : null;
@@ -336,6 +359,12 @@ function tower(C, b) {
   // (Miami Beach deco: lobby and shop glass on every side that faces a street.)
   const decoMask = L && L.deco && !fronted ? decoSides(C.city, b, DECO_RUNS) : 0;
   const S = C.shopfront.at(cx, cz);
+  // The sides with a shop or lobby front: they set the height of the street floor (streetFloor). A single
+  // tall shop floor covers those sides only; the others, and boxes without a shop, keep their windows (gf).
+  let glazed = 0;
+  if (!b.foot) for (const s of sidesOf(x0, z0, x1, z1)) if (s.L >= 5 && (((b.street & s.m) && b.block >= 0) || (decoMask & s.m))) glazed |= s.m;
+  const floor = streetFloor(b, style), single = glazed && floor.single ? glazed : 0;
+  const gf = glazed && !single ? floor.gf : Math.min(style === 'glass' ? 5.2 : 4.2, h * 0.45), sf = single ? floor.gf : gf;
   // A part standing inside a lower part's box (b.foot): no ground floor,
   // its walls start on the lower part's roof.
   const foot = b.foot || 0;
@@ -346,12 +375,12 @@ function tower(C, b) {
     if (!shops && (decoMask & s.m) && s.L >= 5) {
       const n = Math.max(1, Math.round(s.L / 4));
       const uo = rng.int(0, 3) / 4;
-      span(S, s, 0, s.L, 0.16, gf, 0, trim, uo, 0, uo + n / 4, 1, 0.68, 1);
+      span(S, s, 0, s.L, 0.16, sf, 0, trim, uo, 0, uo + n / 4, 1, 0.68, 1);
     } else if (shops) {
       const n = Math.max(1, Math.round(s.L / 4));
       const uo = rng.int(0, 3) / 4;
-      span(S, s, 0, s.L, 0.16, gf, 0, trim, uo, 0, uo + n / 4, 1, 0.68, 1);
-      shopRow(C, b, s, gf, rng);
+      span(S, s, 0, s.L, 0.16, sf, 0, trim, uo, 0, uo + n / 4, 1, 0.68, 1);
+      shopRow(C, b, s, sf, rng);
     } else {
       span(P, s, 0, s.L, 0.16, gf, 0, L ? shade(tint, 0.86) : shade(trim, 0.72), 0, 0, 1, 1, 0.55, 0.92);
       // A blank deco wall with open ground in front (no street, no
@@ -360,7 +389,7 @@ function tower(C, b) {
     }
   }
   // The belt course over the ground floor: Normal and High detail (tier 1, see flatRoof).
-  if (!foot && (style === 'brick' || style === 'stucco' || style === 'havana')) C.plain.at(cx, cz, 1).walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
+  if (!foot && !single && (style === 'brick' || style === 'stucco' || style === 'havana')) C.plain.at(cx, cz, 1).walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
   if (L && !fronted && !foot) groundFloor(C, b, L, style, gf, trim, tint, rng);
 
   // Upper storeys, stepping back on tall towers.
@@ -376,7 +405,9 @@ function tower(C, b) {
   let floors = 1;
   tiers.forEach((t, k) => {
     const ax0 = x0 + t.i, az0 = z0 + t.i, ax1 = x1 - t.i, az1 = z1 - t.i;
-    floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.8, 1, (style === 'stucco' || style === 'havana' || style === 'office') && !fronted ? b : null, C.stucco.at(cx, cz));
+    // Over a single shop floor: the parapet wall, no windows.
+    if (single) for (const s of sidesOf(ax0, az0, ax1, az1)) if (single & s.m) span(P, s, 0, s.L, sf, t.y1, 0, tint, 0, 0, 1, 1, 1, 1);
+    floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.8, 1, (style === 'stucco' || style === 'havana' || style === 'office') && !fronted ? b : null, C.stucco.at(cx, cz), single);
     if (L && !fronted) relief(C, b, L, style, ax0, az0, ax1, az1, t.y0, t.y1, floors, bay, trim, tint, k === 0);
     if (k < tiers.length - 1) {
       const nx = tiers[k + 1].i - t.i;
@@ -400,8 +431,8 @@ function tower(C, b) {
       });
     }
   });
-  if (L && L.deco && !fronted) deco(C, b, L, gf, h, floors, trim, tint, decoMask, DECO_RUNS);
-  if (L && L.balconies && !fronted) balconies(C, b, L, tiers, gf, h, floors, trim);
+  if (L && L.deco && !fronted) deco(C, b, L, sf, h, single ? 0 : floors, trim, tint, decoMask, DECO_RUNS);
+  if (L && L.balconies && !fronted && !single) balconies(C, b, L, tiers, gf, h, floors, trim);
 
   // Hotel balconies with solid white fronts.
   if (style === 'stucco' && !L && !fronted) {
