@@ -86,7 +86,15 @@ export function createTank(specId, x, z, heading = 0, rng = null) {
 function wallCircle(t, col, off, r) {
   const ch = Math.cos(t.heading), sh = Math.sin(t.heading);
   const cx = t.x + ch * off, cz = t.z + sh * off;
-  const res = col.resolveCircle(cx, cz, r, 1);
+  let res = col.resolveCircle(cx, cz, r, 1);
+  // Forty tons go through what a car can knock over (a bench, a sign, a lamp post,
+  // a fence) and into a drawn parked car (collision.js CAR_BRK makes it a real one,
+  // which collideTank shoves or flattens); they used to stop the tank like a wall.
+  for (let tries = 0; tries < 3 && res.brk && col.breakShape; tries++) {
+    if (!(t.vx * t.vx + t.vz * t.vz > TANK_BREAK_V * TANK_BREAK_V)) break;
+    if (!col.breakShape(res.brk, t.vx, t.vz, t)) break;
+    res = col.resolveCircle(cx, cz, r, 1);
+  }
   if (!res.hit) return 0;
   const dx = res.x - cx, dz = res.z - cz;
   const d = Math.sqrt(dx * dx + dz * dz);
@@ -106,6 +114,7 @@ function wallCircle(t, col, off, r) {
 // its four box corners against the 'edges' layer alone. (Was ignored: a
 // tank drove 1 m and more past a sea wall and over a bridge rail;
 // scripts/collision-sweep.mjs, test/collision-sweep.test.js.)
+const TANK_BREAK_V = 0.5; // m/s
 const EDGE_CORNER_R = 0.08;
 const WEDGE_DEPTH = 0.12; // m a body circle may still overlap after the passes
 function edgePoint(t, col, ox, oz, r) {

@@ -218,19 +218,22 @@ model is in; not measured on a phone.
   baselines need a `mode: propose` run and D's look at the before and after sheet.
   Not published; the integration owner sets the version.
 
-## Mid-air crashes (thread "Make crashes and jumps feel real", 2026-12-25)
-- Branch `claude/project-thread-uh276j`. D 2026-12-25: off the opening ramp into a tree "you just pause in the
-  air and fall down". Cause: `systems/stunts.js` stepFlight took four fifths of the speed a step, and
-  `stepVehicle` hit the same tree three steps running (a wreck from full health).
-- Fix: the flight collides the whole body with vehicle.js `collideStatic` (exported; `bodyPush` new), keeps the
-  bounce and the spin (`air.wy`), tumbles, one `vehicleImpact` and one hit of damage; `stepVehicle` skips static
-  collision while `v.air.on`. A crashed jump that lands on its wheels keeps its speed ("Crashed: no points").
-- Second part (D 03:38 UTC: a "locked" car is invincible and wrecks yours): the cars drawn in the parking lanes
-  and lot bays were wall shapes with no vehicle. Their shapes now carry `CAR_BRK` (collision.js); a vehicle that
-  meets one above 2 m/s gets a real car there (`systems/parked.js` shoveStatic through `collision.setCarBreak`),
-  which collideVehicles throws. At most 24 such places at once, given back 220 m away; the real cars are removed
-  far behind out of sight. Tests: `test/shove-static.test.js`. Not changed: car on car damage shares.
-- Checked: lint, unit tests, smoke. Not seen by anyone on a phone. No version change.
+## Parked cars stay in park (thread "Make crashes feel real", 2026-12-28)
+- Branch `claude/project-thread-uh276j` (restarted from 0.58.105). D 2026-12-28: a struck parked car "keeps
+  rolling ... it was initially in park so it should move but stay in park" (a rear hit at 40 mph rolled it 52 m).
+- Fix in `src/entities/vehicle.js` stepVehicle: an empty car with `v.parked` and no controls holds `PARK_BRAKE`
+  both ways and never takes reverse; a hit shoves it 4 to 7 m and it is at rest in about 1.5 s. A car the
+  player jumps out of at speed still rolls on to its stop. Test in `test/shove-static.test.js`.
+- Logic review (D 2026-12-28 "another review for things exactly like that"), same PR 436: any empty car at rest
+  is in park (`v.atRest`; also no more reversing by itself when left in reverse); the tank breaks what a car can
+  knock over and wakes drawn parked cars (`tank.js` wallCircle); explosions wake drawn parked cars and damage
+  them (`combat.js` wakeCars). `test/world-logic.test.js`. Gunfire wakes a drawn car too (`combat.js` wakeShot, D said yes 19:01 UTC). Parked cars show
+  no brake lights (`v.brake` 0 while in park; the visual compare had caught lit ones).
+- Earlier, live since 0.58.87 and 0.58.88 (PR 375): mid-air hits bounce and tumble; a drawn parked car that is
+  rammed becomes a real one (`parked.js` shoveStatic, `collision.js` CAR_BRK).
+- Checked: lint, unit tests, smoke. The H1 step-time test in `test/spatial.test.js` fails on this container
+  with and without the change (wall clock). Not seen on a phone. No version change.
+
 
 ## Premium street cars locked until owned (thread "Stop free theft of premium cars", 2026-12-25 04:15 UTC)
 - Branch `claude/project-thread-nqcr3y`. New `src/core/carlock.js`, `test/carlock.test.js`; small edits in

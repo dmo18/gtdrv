@@ -1261,7 +1261,7 @@ export function createParkedCars(game) {
     return best;
   }
   function shoveStatic(shape, vx, vz, by) {
-    if (!by || !by.spec || by.removed || !game.addVehicle) return false;
+    if (!by || by.removed || !game.addVehicle) return false;
     let f = null, at = -1, x, z, ci = -1;
     if (shape.kind === 0 && lotField) {
       x = (shape.x0 + shape.x1) / 2;

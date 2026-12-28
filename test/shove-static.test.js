@@ -132,3 +132,66 @@ test('a drawn lot bay car hit by a vehicle becomes a real one too, and its bay e
   assert.ok(!collision.resolveCircle(x, z, 0.3, 0).hit || Math.hypot(made.x - x, made.z - z) < 3);
   for (let i = 0; i < f.n; i++) assert.ok(Math.hypot(f.x[i] - x, f.z[i] - z) > 1, 'no drawn car in the bay');
 });
+
+// The owner, 2026-12-28: "once you hit a car it keeps rolling ... it was initially in
+// park so it should move but stay in park". A rear hit at 40 mph rolled it 52 m.
+test('a struck parked car is shoved a few car lengths and stops: it stands in park', () => {
+  for (const [name, yaw] of [['from behind', 0], ['from the side', Math.PI / 2], ['head on', Math.PI], ['at an angle', 0.6]]) {
+    const a = createVehicle('sedan', -8, 0, 0);
+    a.vx = 18;
+    a.speed = 18;
+    const b = createVehicle('sedan', 0, 0, yaw);
+    b.parked = true;
+    let max = 0, stopAt = -1, back = 0;
+    for (let i = 0; i < 600; i++) {
+      stepVehicle(a, { steer: 0, throttle: 0, brake: 1 }, DT, null);
+      stepVehicle(b, null, DT, null);
+      collideVehicles(a, b);
+      const s = Math.hypot(b.vx, b.vz);
+      if (s > max) max = s;
+      if (max > 1 && s < 0.05 && stopAt < 0) stopAt = i * DT;
+      if (stopAt >= 0) back = Math.max(back, s);
+    }
+    assert.ok(max > 8, `${name}: thrown at ${max.toFixed(1)} m/s`);
+    const moved = Math.hypot(b.x, b.z);
+    assert.ok(moved > 2 && moved < 10, `${name}: moved ${moved.toFixed(1)} m`);
+    assert.ok(stopAt > 0 && stopAt < 2.5, `${name}: at rest after ${stopAt.toFixed(1)} s`);
+    assert.ok(back < 0.1, `${name}: and stays there (never backs up or rolls on)`);
+  }
+  // A car somebody drove and left (not parked any more) still coasts as before.
+  const c = createVehicle('sedan', 0, 0, 0);
+  c.vx = 10;
+  c.speed = 10;
+  for (let i = 0; i < 120; i++) stepVehicle(c, null, DT, null);
+  assert.ok(c.x > 12, `a left car rolls on (${c.x.toFixed(1)} m in 2 s)`);
+});
+
+// A rocket beside a drawn parked car did nothing to it (2026-12-28 review).
+test('an explosion beside a drawn parked car makes it a real one and damages it', () => {
+  const { g, p, collision } = setup();
+  const run = sideRun(p, collision);
+  assert.ok(run);
+  const combat = g.combat;
+  combat.explode(run.x, 0.5, run.z, 6);
+  for (let i = 0; i < 30; i++) combat.fixedUpdate(DT);
+  const made = g.vehicles.find((v) => v.shoved && Math.hypot(v.px - run.x, v.pz - run.z) < 12);
+  assert.ok(made, 'a real car stands where the drawn one stood');
+  assert.ok(g.vehicles.some((v) => v.shoved && v.health < v.spec.health), 'and the blast damaged it');
+});
+
+test('shooting a drawn parked car makes it a real one that takes the damage', () => {
+  const { g, p, collision } = setup();
+  const run = sideRun(p, collision);
+  assert.ok(run);
+  const combat = g.combat;
+  const actor = g.player.walker;
+  actor.x = run.x - run.dx * 8;
+  actor.z = run.z - run.dz * 8;
+  for (let i = 0; i < 180; i++) {
+    combat.fire(actor, run.dx, -0.05, run.dz, null, 'pistol');
+    combat.fixedUpdate(DT);
+  }
+  const hit = g.vehicles.find((v) => v.shoved && v.health < v.spec.health);
+  assert.ok(hit, 'a real car, damaged');
+  assert.ok(Math.hypot(hit.x - run.x, hit.z - run.z) < 3);
+});
