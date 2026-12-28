@@ -16,6 +16,11 @@ Commands:
 Conventions:
 - Coordinates: x east, z south, meters, flat ground at y = 0.
   Heading 0 faces +x; heading increases turning toward +z.
+- American units for people (D 2026-12-25 and 12-28): the math, tests and
+  audits stay in meters and m/s, but every text a player reads and every
+  message, report or summary written to D uses feet, miles, mph, pounds and
+  gallons. Convert before you write: 1 m = 3.28 ft, 1 km = 0.62 mi,
+  1 m/s = 2.24 mph. Never paste a raw "52 m" or "30 m/s" from a test or audit.
 - Pure game logic (`src/core`, `src/world`, `src/entities`, and the
   rule/AI cores inside `src/systems`) must run in node tests: no
   three.js, no DOM at import time. A system file may also create its

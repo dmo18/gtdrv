@@ -68,7 +68,7 @@ merged/published, emulated/physical, implemented/verified.
 - [decision] Free infrastructure only: no paid services or external AI APIs
   without D's authorization.
 - Full history of owner asks: `docs/OWNER_REQUESTS.md`.
-- American units only (D 2026-12-25): no metric unit in any text a player reads. Math stays in meters; show with `src/core/units.js`. `test/imperial.test.js` fails on metric text.
+- American units only (D 2026-12-25, 12-28): no metric unit in any text a player reads or in anything written to D (convert first, `docs/OWNER_COMMUNICATION.md` "Units"). Math stays in meters; show with `src/core/units.js`. `test/imperial.test.js` fails on metric text.
 - [decision] Look (D 2026-12-25, permanent, all visual work): "The game needs to be ultra realistic and things need to look like a real life video, not a game being played"; and "realism must be accomplished by scripting and using things like blender, not by using tokens".
 
 ## 3. Architecture and stack

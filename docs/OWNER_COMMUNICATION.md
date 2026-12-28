@@ -41,6 +41,16 @@ independently.
   independent while waiting, never ask D to repeat an approval or to run
   checks the Lab can run.
 
+## Units
+- D reads American units only (D 2026-12-25, 2026-12-28: "why you continue
+  referring to meters instead of miles"). Every message, report, summary and
+  comparison caption written to D uses feet, miles, mph, pounds and gallons.
+- The simulation, tests and audit scripts work in meters and m/s. Convert
+  their numbers before writing them to D: 1 m = 3.28 ft, 1 km = 0.62 mi,
+  1 m/s = 2.24 mph, 1 kg = 2.2 lb. "It rolled 52 m" is written "it rolled
+  170 ft".
+- This covers messages only. Internal math, comments and test output stay metric.
+
 ## Status words
 Keep these distinct and never describe planned work as done: implemented,
 tested, visually verified, integrated, published, awaiting approval, failed,
