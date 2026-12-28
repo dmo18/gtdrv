@@ -381,12 +381,49 @@ def text(b):
     return ''.join(s)
 
 
+def fill(c, free, most=12):
+    """Sand spots in the green and green spots in the sand under 12 cells (48 m2) take the kind round them: they are
+    single trees, towels and worn turf in the photo, and drew as stepping stones."""
+    h, w = c.shape
+    for kind, other in ((SAND, (LAWN, PLANTING)), (LAWN, (SAND,)), (PLANTING, (SAND,))):
+        m = (c == kind) & free
+        seen = np.zeros_like(m)
+        n = 0
+        for j, i in zip(*np.nonzero(m)):
+            if seen[j, i]:
+                continue
+            seen[j, i] = True
+            at, k, edge, by = [(j, i)], 0, 0, {o: 0 for o in other}
+            while k < len(at):
+                y, x = at[k]
+                k += 1
+                for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+                    q, p = y + dy, x + dx
+                    if not (0 <= q < h and 0 <= p < w):
+                        continue
+                    if m[q, p]:
+                        if not seen[q, p]:
+                            seen[q, p] = True
+                            at.append((q, p))
+                    elif c[q, p] in by:
+                        by[c[q, p]] += 1
+                        edge += 1
+                    else:
+                        edge -= 1
+            if len(at) < most and edge > 0:
+                for y, x in at:
+                    c[y, x] = max(by, key=by.get)
+                n += len(at)
+        print(f'{n} cells of kind {kind} filled with {other}')
+
+
 def apply():
     c = np.load(COVER)
     h, w = c.shape
     free = np.frombuffer((A.CACHE / 'ground' / 'open.bin').read_bytes(), np.uint8).reshape(h, w)
     c[(free == 2) & (c == PAVED)] = ASPHALT  # a parking lot, worn pale
     free = free > 0
+    fill(c, free)
     # Under water, roads and buildings nothing shows: the kind left of it (or above), which costs nothing.
     near = box_sum(free, 1) > 0
     at = np.where(near, np.arange(w), -1)

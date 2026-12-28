@@ -76,7 +76,7 @@ function facadeKey(x, z, k) {
 // sides that have one, in the stucco builder layB: the texture coordinates then
 // say which layout, how far along it and how far under the roof (u from
 // 1024 up), and the window shader (nightlights.js) sets the windows.
-function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1, s1 = 1, lay = null, layB = fb, skip = 0) {
+function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1, s1 = 1, lay = null, layB = fb, skip = 0, low = 0) {
   const floors = Math.max(1, Math.round((y1 - y0) / floorH));
   const vo = rng.int(0, 3) / 4 + 64 * (facadeKey(x0, z0, Math.round(y0)) & 15);
   let k = 0;
@@ -84,21 +84,23 @@ function facadeWalls(fb, x0, z0, x1, z1, y0, y1, color, bay, floorH, rng, s0 = 1
     const n = Math.max(1, Math.round(s.L / bay));
     const uo = rng.int(0, 3) / 4 + 16 * (facadeKey(x1, z1, ++k) & 63);
     if (skip & s.m) continue; // (a single tall shop floor: tower)
+    // A side with no shop: its windows go down to the ground floor.
+    const yb = low & s.m ? 0.16 : y0, nf = low & s.m ? Math.max(1, Math.round((y1 - yb) / floorH)) : floors;
     const row = lay ? layoutOf(lay.fp, s.m, lay.h) : -1;
     if (row >= 0) {
       const l = layoutAt(row), c = s.nx ? s.az : s.ax, d = s.nx ? s.tz : s.tx;
       const a0 = Math.min(l.w, Math.max(0, c - l.lo)), a1 = Math.min(l.w, Math.max(0, c + d * s.L - l.lo));
       // (A box on the part of the side that no photo saw keeps the plain picture.)
       if (Math.min(l.s1, Math.max(a0, a1)) - Math.max(l.s0, Math.min(a0, a1)) > 0.5 * Math.abs(a1 - a0)) {
-        const u = 1024 + l.u / 8 / ATLAS, v = l.v / 8 / ATLAS, t0 = Math.max(0, lay.h - y1), t1 = Math.min(l.h + 0.5, lay.h - y0);
+        const u = 1024 + l.u / 8 / ATLAS, v = l.v / 8 / ATLAS, t0 = Math.max(0, lay.h - y1), t1 = Math.min(l.h + 0.5, lay.h - yb);
         if (t1 > t0 + 0.1) span(layB, s, 0, s.L, lay.h - t1, y1, 0, color, u + a0 / 8, v + t1 / 8, u + a1 / 8, v + t0 / 8, s0, s1);
         const foot = Math.min(y1, lay.h - Math.max(t1, t0));
         // Under the lowest window: plain wall (the sheet's edge row, stretched).
-        if (foot > y0 + 0.05) span(layB, s, 0, s.L, y0, foot, 0, color, u + a0 / 8, v + (l.h + 0.5) / 8, u + a1 / 8, v + (l.h + 0.5) / 8, s0, s1);
+        if (foot > yb + 0.05) span(layB, s, 0, s.L, yb, foot, 0, color, u + a0 / 8, v + (l.h + 0.5) / 8, u + a1 / 8, v + (l.h + 0.5) / 8, s0, s1);
         continue;
       }
     }
-    span(fb, s, 0, s.L, y0, y1, 0, color, uo, vo, uo + n / 4, vo + floors / 4, s0, s1);
+    span(fb, s, 0, s.L, yb, y1, 0, color, uo, vo, uo + n / 4, vo + nf / 4, s0, s1);
   }
   return floors;
 }
@@ -368,7 +370,7 @@ function tower(C, b) {
   // A part standing inside a lower part's box (b.foot): no ground floor,
   // its walls start on the lower part's roof.
   const foot = b.foot || 0;
-  let sideK = -1;
+  let sideK = -1, low = 0;
   if (!foot) for (const s of sidesOf(x0, z0, x1, z1)) {
     sideK++;
     const shops = (b.street & s.m) && s.L >= 5 && b.block >= 0;
@@ -381,12 +383,12 @@ function tower(C, b) {
       const uo = rng.int(0, 3) / 4;
       span(S, s, 0, s.L, 0.16, sf, 0, trim, uo, 0, uo + n / 4, 1, 0.68, 1);
       shopRow(C, b, s, sf, rng);
-    } else {
+    } else if (((decoMask >> 8) & s.m) && !(decoMask & s.m)) {
       span(P, s, 0, s.L, 0.16, gf, 0, L ? shade(tint, 0.86) : shade(trim, 0.72), 0, 0, 1, 1, 0.55, 0.92);
       // A blank deco wall with open ground in front (no street, no
       // neighbor): now and then a painted mural (look pass 2026-12-18).
-      if (((decoMask >> 8) & s.m) && !(decoMask & s.m)) mural(C, b, s, DECO_RUNS[2 * sideK], DECO_RUNS[2 * sideK + 1], gf, cx, cz);
-    }
+      mural(C, b, s, DECO_RUNS[2 * sideK], DECO_RUNS[2 * sideK + 1], gf, cx, cz);
+    } else low |= s.m; // (facadeWalls)
   }
   // The belt course over the ground floor: Normal and High detail (tier 1, see flatRoof).
   if (!foot && !single && (style === 'brick' || style === 'stucco' || style === 'havana')) C.plain.at(cx, cz, 1).walls(x0 - 0.12, z0 - 0.12, x1 + 0.12, z1 + 0.12, gf - 0.05, gf + 0.3, trim, 1, 1, 0.85, 1);
@@ -407,7 +409,7 @@ function tower(C, b) {
     const ax0 = x0 + t.i, az0 = z0 + t.i, ax1 = x1 - t.i, az1 = z1 - t.i;
     // Over a single shop floor: the parapet wall, no windows.
     if (single) for (const s of sidesOf(ax0, az0, ax1, az1)) if (single & s.m) span(P, s, 0, s.L, sf, t.y1, 0, tint, 0, 0, 1, 1, 1, 1);
-    floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.8, 1, (style === 'stucco' || style === 'havana' || style === 'office') && !fronted ? b : null, C.stucco.at(cx, cz), single);
+    floors = facadeWalls(F, ax0, az0, ax1, az1, t.y0, t.y1, tint, bay, floorH, rng, k === 0 ? 1 : 0.8, 1, (style === 'stucco' || style === 'havana' || style === 'office') && !fronted ? b : null, C.stucco.at(cx, cz), single, k === 0 ? low : 0);
     if (L && !fronted) relief(C, b, L, style, ax0, az0, ax1, az1, t.y0, t.y1, floors, bay, trim, tint, k === 0);
     if (k < tiers.length - 1) {
       const nx = tiers[k + 1].i - t.i;

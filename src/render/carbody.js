@@ -1899,10 +1899,10 @@ function headliner(acc, G, isGlass, GJ) {
 // SHADOW, u = opacity), pressed onto the ground there.
 // Each ring: [length scale, width scale, pad (m past the body), opacity, exponent].
 export const CONTACT_RINGS = [
-  [0.7, 0.75, 0, 0.88, 4],
-  [0.97, 1.0, 0.04, 0.86, 4],
-  [1.0, 1.0, 0.28, 0.6, 3.2],
-  [1.0, 1.0, 0.85, 0, 2.6],
+  [0.7, 0.75, 0, 0.86, 4],
+  [0.95, 0.96, 0, 0.68, 4],
+  [1.0, 1.0, 0.2, 0.26, 3.2],
+  [1.0, 1.0, 0.62, 0, 2.6],
 ];
 export const CONTACT_CORE = 0.88;
 function contactShadow(acc, sh, spec, near, trim = 0) {

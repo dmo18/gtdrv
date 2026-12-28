@@ -2572,7 +2572,7 @@ const dressCaches = new WeakMap();
 // and what collides both come through here (lotDressCache, the parked
 // field's first bays); dressLot itself is the lot's own dressing.
 export function clearWalkways(city, lot, out) {
-  if (out.length && city.pools && city.pools.length) clearPools(city, lot, out);
+  if (city.pools && city.pools.length) clearPools(city, lot, out);
   if (out.length && city.secretSpots && city.secretSpots.length) clearAlleys(city, lot, out);
   if (out.length) clearHomes(city, lot, out); // off a house's driveway, out of its walls
   // A lot tree within 3 m of one of the map's trees (city.mapTreeNear): the map's stands there.
@@ -2644,10 +2644,32 @@ function clearAlleys(city, lot, out) {
 }
 
 // And those in a pool on the ground (city.pools, from the map; render/
-// poolmesh.js draws them): nothing stands in the water or on its coping.
-const POOL_PAD = 0.8;
+// buildings.js groundPool draws them): nothing stands in the water or on its
+// coping, and a low garden wall goes round it, as real pools are fenced: no car drives over the water.
+const POOL_PAD = 2.2, POOL_WALL = 1.3, POOL_WALL_H = 1.1;
 function inPool(P, x, z) {
   return x > P.x0 - POOL_PAD && x < P.x1 + POOL_PAD && z > P.z0 - POOL_PAD && z < P.z1 + POOL_PAD;
+}
+// The boxes the walls go round: the pools on the ground, those side by side (a pool and its hot tub) as one.
+const yardsOf = new WeakMap();
+function poolYards(city) {
+  let Y = yardsOf.get(city.pools);
+  if (Y) return Y;
+  Y = [];
+  for (const P of city.pools) {
+    if (P.roof) continue;
+    const B = { x0: P.x0, z0: P.z0, x1: P.x1, z1: P.z1 };
+    for (let i = 0; i < Y.length; i++) {
+      const q = Y[i], g = 2 * POOL_WALL + 0.5;
+      if (q.x0 > B.x1 + g || q.x1 < B.x0 - g || q.z0 > B.z1 + g || q.z1 < B.z0 - g) continue;
+      B.x0 = Math.min(B.x0, q.x0); B.z0 = Math.min(B.z0, q.z0); B.x1 = Math.max(B.x1, q.x1); B.z1 = Math.max(B.z1, q.z1);
+      Y.splice(i, 1);
+      i = -1; // (the grown box may reach another)
+    }
+    Y.push(B);
+  }
+  yardsOf.set(city.pools, Y);
+  return Y;
 }
 function clearPools(city, lot, out) {
   const PL = city.pools;
@@ -2662,6 +2684,22 @@ function clearPools(city, lot, out) {
       out[n++] = q;
     }
     out.length = n;
+  }
+  const yards = poolYards(city);
+  for (let k = 0; k < yards.length; k++) {
+    const B = yards[k];
+    if (lot.x1 < B.x0 - POOL_PAD || lot.x0 > B.x1 + POOL_PAD || lot.z1 < B.z0 - POOL_PAD || lot.z0 > B.z1 + POOL_PAD) continue;
+    // The wall's four sides, each lot with the part that stands on it.
+    for (let s = 0; s < 4; s++) {
+      const alongX = s < 2, d = s & 1, W = POOL_WALL + (alongX ? 0.12 : -0.12); // (the corners meet once)
+      const at = alongX ? (d ? B.z1 + POOL_WALL : B.z0 - POOL_WALL) : d ? B.x1 + POOL_WALL : B.x0 - POOL_WALL;
+      if (at < (alongX ? lot.z0 : lot.x0) || at >= (alongX ? lot.z1 : lot.x1)) continue;
+      const a = Math.max(alongX ? B.x0 - W : B.z0 - W, alongX ? lot.x0 : lot.z0), b = Math.min(alongX ? B.x1 + W : B.z1 + W, alongX ? lot.x1 : lot.z1);
+      if (b - a < 0.4) continue;
+      const x = alongX ? (a + b) / 2 : at, z = alongX ? at : (a + b) / 2;
+      if (city.inBuilding && city.inBuilding(x, z)) continue; // (the house is that side's wall)
+      out.push({ kind: 'wall', x, z, heading: alongX ? 0 : Math.PI / 2, l: b - a, w: 0.24, h: POOL_WALL_H, r: 0, solid: true, v: 2, plain: true });
+    }
   }
   return out;
 }

@@ -14,6 +14,7 @@
 // place on the strip (not by the map), so every build that holds the
 // strip lays out the same beach.
 import { createRng } from '../core/rng.js';
+import { COVER, coverAt } from './cover.js';
 import { PROM_BAND, TOWER_EVERY, CROSS_EVERY } from './sbbeach.js';
 
 // The promenade winds: its middle line is PROM_WIGGLE m off the straight
@@ -28,6 +29,7 @@ export const promD = (lawn, z) => lawn + PROM_BAND / 2 + promOffset(z);
 
 export const SLICE = 10; // m of strip per piece of the layout
 export const WALL_OFF = 3.35; // m from the promenade's middle to the wall
+const DUNE_STEP = 2.4; // m between tufts on the real dunes
 export const DUNE_W = 8; // m of dune grass east of the wall
 export const SET_GAP = 4.5; // m between two umbrellas of a row
 export const ACCESS_HALF = 2.2; // m: half the width of a walk over the dune
@@ -74,6 +76,11 @@ export function beachLife(city) {
   const onRoad = city.onRoad || (() => false);
   // Open sand: land of the strip's sand zone, no road, no building, not kept.
   const sand = (x, z, m = 1) => S.zone(x, z) === 1 && shore(x, z) > m && !onRoad(x, z) && !inB(x, z, 1) && !kept(x, z);
+  // Where the real ground is known (world/cover.js): plants and boardwalks on sand or green, not on paving.
+  const soil = (x, z) => {
+    const k = city.cover ? coverAt(x, z) : COVER.sand;
+    return k === COVER.sand || k === COVER.lawn || k === COVER.planting;
+  };
   const add = (k, x, z, y, h, l, v, ax = x, az = z) => { out.push({ k, x, z, y, h, l, v, ax, az }); };
   const towerNear = (z, r) => Math.abs(z - Math.round(z / TOWER_EVERY) * TOWER_EVERY) < r;
   // A walk over the dune where a free line runs from the sidewalk to the water (z = 5 mod CROSS_EVERY).
@@ -106,13 +113,23 @@ export function beachLife(city) {
       const oats = rng.next() < 0.22, v = rng.int(0, 7), h = rng.next() * 6.283;
       if (crossNear(zz, ACCESS_HALF + 0.4)) continue;
       const x = S.refX(zz) + dd;
-      if (!sand(x, zz, 2)) continue;
+      if (!sand(x, zz, 2) || !soil(x, zz)) continue;
       add(oats ? BK.oats : BK.tuft, x, zz, 0, h, 0.7 + rng.next() * 0.6, v);
+    }
+    // The real dunes further out (planting in world/cover.js): beach grass over them, Normal and High only (v % 3).
+    if (city.cover) {
+      const drng = createRng((0x0d43e5 ^ Math.imul(s + 7919, 2654435761)) >>> 0);
+      for (let x = rx + d0 + DUNE_W + drng.next() * DUNE_STEP; x < sx - 8; x += DUNE_STEP) {
+        for (let q = 0; q < SLICE; q += DUNE_STEP) {
+          const px = x + (drng.next() - 0.5) * DUNE_STEP, pz = z + q + drng.next() * DUNE_STEP, v = drng.int(0, 1) * 3 + 1, h = drng.next() * 6.283, l = 0.9 + drng.next() * 0.8;
+          if (coverAt(px, pz) === COVER.planting && sand(px, pz, 2)) add(drng.next() < 0.12 ? BK.oats : BK.tuft, px, pz, 0, h, l, v);
+        }
+      }
     }
     if (crossNear(z + 5, 0.5)) {
       // The walk over the dune at z + 5: from the wall to past the grass.
       const zc = z + 5, x = S.refX(zc) + promD(S.lawn(zc), zc) + WALL_OFF + DUNE_W / 2 + 0.5;
-      if (sand(x, zc, 2)) add(BK.walk, x, zc, 0, Math.atan2(S.slope(zc), 1), DUNE_W + 2.5, 0);
+      if (sand(x, zc, 2) && soil(x, zc)) add(BK.walk, x, zc, 0, Math.atan2(S.slope(zc), 1), DUNE_W + 2.5, 0);
     }
     // ---- Concession blocks: rows of umbrellas with two lounge chairs
     // each, a block about 40 m long every 90 m, three rows deep, past the
