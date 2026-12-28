@@ -74,16 +74,16 @@
    "previous": "1de163d58bfb34547ae940a8e2dd09930d7962eac5e7e7df7baf778b30210c39"
   },
   "low/police-night-fq.png": {
-   "pixels": "e917b128a6724d0684c9956d42aef68cd5f3d927863b6786b0d0bb5a663e14b6",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "aed0910c14a8a5270d69643bddeb5408df2c79e4512b67fb578d2b5f0c4f741e",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:13.972Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.686Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "799789202ad11ef44c2ff6f202a7125b36121c23d7a0de4f91552db2f29c908b"
+   "previous": "e917b128a6724d0684c9956d42aef68cd5f3d927863b6786b0d0bb5a663e14b6"
   },
   "low/sports-studio-fq.png": {
    "pixels": "479033b0ef1f53a790e3c7339b915434ab206413e881036cd5df3dc94d22a45b",
@@ -146,16 +146,16 @@
    "previous": "894a505cd216e17c57af340155687ea6d9fc3efaa99fc8464d1a7e204e379d78"
   },
   "low/starter-night-rq.png": {
-   "pixels": "7d5a9c43e542004987153871ef21989537b851b65e25a3968a1bfe3ff7c869dd",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "81dedbc7ee2c434643297ae8ad90bf667233f7ec8159aeb0c3a33b6fbc3c709f",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.120Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.721Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "123d60e11a796ba0ee35d30f6dc70a6e11ecf430b0cc01fff0aea6044ae96910"
+   "previous": "7d5a9c43e542004987153871ef21989537b851b65e25a3968a1bfe3ff7c869dd"
   },
   "low/starter-studio-fq.png": {
    "pixels": "c83f14351b161d086f389b8f8143ed0cca9a39ff40eea27ab27068233bb51888",
@@ -206,28 +206,28 @@
    "previous": "6b3721d0b5dde95dd46f6078301c2479ad6ad591bc07aec86a4bebc8901e6338"
   },
   "low/street-night.png": {
-   "pixels": "7160cd7e80917162f284f0924992f2ff893f5eb5bfb077ba47c39ba76ea19b1d",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "db1c808bb8d9a36558e73191611361e74d2f6ff5a5346bd7ac1bd8d149c007b0",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.240Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.747Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "bb3ed3953086d92687b94f23862b672bbae12e72147af882a8fcd326c67e1b5d"
+   "previous": "7160cd7e80917162f284f0924992f2ff893f5eb5bfb077ba47c39ba76ea19b1d"
   },
   "low/street-sunset.png": {
-   "pixels": "de2363df2e4b61a1f08b53d82ed29649b23c8172fd07ccade67788a8af769ecd",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "f9eab1ef8ad5b331466b03bb019b4e245302471a02389e2821fb37b6f3465d4e",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.265Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.772Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "b38475beb8673789b747aea4f24cb120aa8cf8b113b7ab29e5c9e6c7892136f2"
+   "previous": "de2363df2e4b61a1f08b53d82ed29649b23c8172fd07ccade67788a8af769ecd"
   },
   "normal/cockpit.png": {
    "pixels": "120d7cc3e9577b6a95b5790ef9f7b0aa18dcd47f713222a5e8dbc1df2c21eb53",
@@ -302,16 +302,16 @@
    "previous": "3a52b69b485187bb4610a618dbc653453130e0e761aadee5ad4007c8b7576953"
   },
   "normal/police-night-fq.png": {
-   "pixels": "d30543d62323d9b2d4c7baffda2e49c95aa8e1d8d3ea51844b658c4d0b00fa43",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "d177692f96e96f63fba4802c2331908890e25b50ec13c9ad71fc1ac29201145b",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.434Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.798Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "a4cbf635d23b1deed733097926fe53e9fb96cd89194b6425bec5b33b475b7eba"
+   "previous": "d30543d62323d9b2d4c7baffda2e49c95aa8e1d8d3ea51844b658c4d0b00fa43"
   },
   "normal/sports-studio-fq.png": {
    "pixels": "99f9ecd644f00cc3d7fffb9647d8a2399141eec4c9ae1aa4e6fa4afeed091f0d",
@@ -374,16 +374,16 @@
    "previous": "5534eda339f943c47e1dc4b997cb36eb92b2d1491aadbe58023323565fb27da5"
   },
   "normal/starter-night-rq.png": {
-   "pixels": "6a91d138ce8f9806ea91b9a4b57b48d9df6a5d7632c3fe89541dae7c2ab35821",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "d6a74149439bb2d3858a29cbd5dcc33b040232b7d019ae70b0e255306d452089",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.586Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.822Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "c7c76a3df9b3cf00039040f8585ba46ca9097808767ed23d31a2ff1a34aa83bd"
+   "previous": "6a91d138ce8f9806ea91b9a4b57b48d9df6a5d7632c3fe89541dae7c2ab35821"
   },
   "normal/starter-studio-fq.png": {
    "pixels": "3b32a99edf3e44f8c50e7ec8574b15f0cfab78cd508b1b1349270011136671ed",
@@ -434,28 +434,28 @@
    "previous": "d3457e60ba80f3edfea65473bea272cf66968460f5afb92904ba7c1f55764fbc"
   },
   "normal/street-night.png": {
-   "pixels": "8c7bd1029344d5fcd3588ae819d2ed4ae3ef00bb047abe9331464baff78478d3",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "6e80f53104fa686d9be2f509659ec094a0f0c2c79643436295bc433b789c7da3",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.700Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.847Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "8aacd3455e36c54f1c42b50025bc6fb9f3b3aff812a9bb66efb695d169acdf55"
+   "previous": "8c7bd1029344d5fcd3588ae819d2ed4ae3ef00bb047abe9331464baff78478d3"
   },
   "normal/street-sunset.png": {
-   "pixels": "306bfe82882a9765450d25e029e55deeb94620227b172f21e6a98ea254f8522a",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "2710075cd700ac007c7db87417c45ebf5801189d2bf9d2b825b8781365d62022",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.726Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.873Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "a9fa253b632123bb1ec48cc5c2617fb77817e2b5b8196430a0c5ff00db0d8e28"
+   "previous": "306bfe82882a9765450d25e029e55deeb94620227b172f21e6a98ea254f8522a"
   },
   "high/cockpit.png": {
    "pixels": "36f6cdbc735eae207bb14feb79f1ac2270a04e6d632c89b409ee550401696081",
@@ -530,16 +530,16 @@
    "previous": "16bbe0a17a70ab0b85f7973394f41a16198cf2fff997d66d57c30e2bfde34aa9"
   },
   "high/police-night-fq.png": {
-   "pixels": "58b7e240584adeff8f91643af166c0de86668f5ca394b8ec447a0e5f738a1475",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "27d195241e4cdbe5c6fdff5aff039816c48fa9cb82d46a01890ab3b16eeeb20c",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:14.897Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.899Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "e7533ceb80f033efb4d6045f8e818d3cb5f5fb4bbe98371953003dcb9e01b9b7"
+   "previous": "58b7e240584adeff8f91643af166c0de86668f5ca394b8ec447a0e5f738a1475"
   },
   "high/sports-studio-fq.png": {
    "pixels": "b1ad9139d4b1bb88d906803fc7ed1ec335e547aff8baf634ffc130db5e1bbf22",
@@ -602,16 +602,16 @@
    "previous": "d548a3dd1eecfdfefc4ba2522334f95ff77fbf4c971d234ab7c0644a76e9c2be"
   },
   "high/starter-night-rq.png": {
-   "pixels": "fb31f0efb6bd5963301722aaba5e02e8d1993a5983e0ce045aa4d88022baa8d8",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "8ba10f4ebf2114962ea20a11d5cc33398dcc96faa40672e39684c118bc096271",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:15.045Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.924Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "50552b2b0ad32669b4e9f04aa9b3311d8677e5323cd8a125b0762858513dcfbd"
+   "previous": "fb31f0efb6bd5963301722aaba5e02e8d1993a5983e0ce045aa4d88022baa8d8"
   },
   "high/starter-studio-fq.png": {
    "pixels": "e72091ea07a6a7d3ec1a8dc73b2ba47f11e88d0d044bce157722b758e59b6f14",
@@ -662,29 +662,29 @@
    "previous": "436d66064ba864839922166c32663e7ec494ca87314b44d59e69ce1f10f1602a"
   },
   "high/street-night.png": {
-   "pixels": "3161f44a2e19ab4f76dfe32f14a0515ebdb8771897fb44e0f121b89fb51aa3b6",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "ecc06d4b8c5f4c510e63ade31a4d2907154a0de94afbffcd6fd530a302b9eccf",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:15.160Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.950Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "1a9ba00593960ded787deb2d4187f494ebf631fae38fc2588e14010be1dce458"
+   "previous": "3161f44a2e19ab4f76dfe32f14a0515ebdb8771897fb44e0f121b89fb51aa3b6"
   },
   "high/street-sunset.png": {
-   "pixels": "66f0cd1e6a6cd8a6fae687de2143e76e6476a329a0ff5d684025671137b9d8f2",
-   "review": "https://github.com/dmo18/gtdrv/pull/426",
-   "reason": "Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget",
+   "pixels": "4edaa698c17abc6afc97ff0f1c609250d4b137938d39ccd76f6b30bb8bb26142",
+   "review": "https://github.com/dmo18/gtdrv/pull/432",
+   "reason": "The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.",
    "by": "dmo18",
-   "at": "2026-12-28T04:34:15.185Z",
-   "commit": "641b6534106aa585b6f6036cb9e7b71b40c93b5e",
-   "version": "0.58.102",
+   "at": "2026-12-28T18:34:04.977Z",
+   "commit": "96c1b041d6bb15eca5412f6ac435b613acaae1a4",
+   "version": "0.58.103",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "7b4d8d72818095c8c4cb33de7244b52ddc2a20d561edc69879dcc12b60185b65"
+   "previous": "66f0cd1e6a6cd8a6fae687de2143e76e6476a329a0ff5d684025671137b9d8f2"
   }
  },
- "source": "v0.58.102 641b653"
+ "source": "v0.58.103 96c1b04"
 }
