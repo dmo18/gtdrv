@@ -1,65 +1,20 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/426
-Reason: Real South Beach streets, ground, park trees, garages and street furniture (PR 422 at a1b46b5), approved by D 2026-12-27 22:49 UTC; curb cars on their own models; car ground shadow kept past the near level; Low trees past 30 m and small far buildings simpler to hold the Low budget
+Review: https://github.com/dmo18/gtdrv/pull/432
+Reason: The doubled lamp reflection on asphalt is removed (D approved the new night road 2026-12-28 18:32 UTC on the decision card of PR 432): no orange lamp glow on the road at night and dusk.
 By: dmo18
-From: v0.58.102 641b653
+From: v0.58.103 96c1b04
 
-Pictures (57):
-- low/cockpit.png
-- low/hud-drive.png
-- low/menu-pause.png
-- low/on-foot.png
-- low/overhead-shadows.png
-- low/pickup-studio-fq.png
+Pictures (12):
 - low/police-night-fq.png
-- low/sports-studio-fq.png
-- low/starter-day-fq.png
-- low/starter-level-distant.png
-- low/starter-level-medium.png
-- low/starter-level-near.png
 - low/starter-night-rq.png
-- low/starter-studio-fq.png
-- low/starter-studio-rq.png
-- low/starter-studio-side.png
-- low/street-day.png
 - low/street-night.png
 - low/street-sunset.png
-- normal/cockpit.png
-- normal/hud-drive.png
-- normal/menu-pause.png
-- normal/on-foot.png
-- normal/overhead-shadows.png
-- normal/pickup-studio-fq.png
 - normal/police-night-fq.png
-- normal/sports-studio-fq.png
-- normal/starter-day-fq.png
-- normal/starter-level-distant.png
-- normal/starter-level-medium.png
-- normal/starter-level-near.png
 - normal/starter-night-rq.png
-- normal/starter-studio-fq.png
-- normal/starter-studio-rq.png
-- normal/starter-studio-side.png
-- normal/street-day.png
 - normal/street-night.png
 - normal/street-sunset.png
-- high/cockpit.png
-- high/hud-drive.png
-- high/menu-pause.png
-- high/on-foot.png
-- high/overhead-shadows.png
-- high/pickup-studio-fq.png
 - high/police-night-fq.png
-- high/sports-studio-fq.png
-- high/starter-day-fq.png
-- high/starter-level-distant.png
-- high/starter-level-medium.png
-- high/starter-level-near.png
 - high/starter-night-rq.png
-- high/starter-studio-fq.png
-- high/starter-studio-rq.png
-- high/starter-studio-side.png
-- high/street-day.png
 - high/street-night.png
 - high/street-sunset.png
