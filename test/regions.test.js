@@ -179,7 +179,9 @@ const inCrop = (c, x, z, m = 0) => x >= c.x0 + m && x <= c.x1 - m && z >= c.z0 +
 // docs/REAL_BUILDINGS.md "The ground"): the slice's streets have their measured widths and places and its lots the real
 // ground, so all five re-pin here, on the slice alone.
 // Was nodes ab1c0fdb, edges 777392a6, buildings ad5a8e89, lots 71258bec, lotGrid 4cbb40a7.
-const SB_PIN = { nodes: '52ebd924', edges: '3c6b7f2c', buildings: '3cf4fd54', lots: 'c2985bb0', lotGrid: '6f41b5a1' };
+// Re-pinned 2026-12-28 (divided roads keep the median their measured curbs leave, Alton Road by 5th Street): was
+// nodes 52ebd924, edges 3c6b7f2c, lots c2985bb0, lotGrid 6f41b5a1; the buildings are unchanged.
+const SB_PIN = { nodes: 'f7dd667f', edges: '1d66ba9b', buildings: '3cf4fd54', lots: '91318f98', lotGrid: 'f747e57a' };
 // Re-pinned on purpose with the owner's OK (beach looked like a jungle): the beach strip and the
 // district style table changed the South Beach buildings and lots (docs/STATUS.md, beach entry).
 // The slice is small on purpose (2.4: 1.2 by 2.15 km, a sixth of the Beach).

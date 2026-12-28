@@ -14,7 +14,7 @@ import { DRAWN_T, FAR_LOT_COL, LOT_TYPES, LOT_GROUND, LAWN_GROUND_T, LOT_Y } fro
 import { makeCoverMaterial } from './covermat.js';
 import { CURB_H, MEDIAN_PLANT, divideOf } from '../world/roadprofile.js';
 import { CW_UV } from './citypatch.js';
-import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
+import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, medianFrom, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
 import { groundFn, groundOf, FILL_STEP, isInnerDeck } from '../world/ground.js';
 // (Q1) An inner deck's strip: under the junctions' asphalt (-0.004), their
 // fan hulls (-0.007) and the narrow-gap net (-0.008).
@@ -1529,7 +1529,7 @@ export function* realEdgeJob(city, B, e, own, over, DR = null) {
     // asphalt, so the two read as one road with a painted middle.
     if (e.divided && e.pair >= 0 && !(e.median > 8) && !geo.inner[e.pair]) {
       const g0 = pairGap(city, e, d0 + k0 * l0, l0), g1 = pairGap(city, e, d1 + k1 * l1, l1);
-      if (g0 < MEDIAN_GAP && g1 < MEDIAN_GAP && (g0 > 0.05 || g1 > 0.05) && !(medianAt(city, e, d0, l0) > 0 && medianAt(city, e, d1, l1) > 0)) {
+      if (g0 < medianFrom(e) && g1 < medianFrom(e) && (g0 > 0.05 || g1 > 0.05) && !(medianAt(city, e, d0, l0) > 0 && medianAt(city, e, d1, l1) > 0)) {
         band(bld, l0 - g0 / 2 - 0.3, l0, l1 - g1 / 2 - 0.3, l1, 0.008, COL.junction);
       }
     }

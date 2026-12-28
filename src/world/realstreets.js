@@ -3,7 +3,7 @@
 // place of the width the lane count would give. The lanes, turn lane and
 // parking lanes are fitted into it. Pure: no three.js, no DOM.
 import { STREETS } from './realstreets.gen.js';
-import { PARK_W, GUTTER } from './roadprofile.js';
+import { PARK_W, GUTTER, MEDIAN_MIN } from './roadprofile.js';
 
 const REC = 15, CELL = 64;
 const LANE_MIN = 2.75; // m, the narrowest lane the game draws
@@ -93,12 +93,39 @@ export function realWidths(nodes, edges) {
 }
 /** After the divided roads are paired (world/roadprofile.js pairDivided): the halves without parking on the median, and every measured roadway where it really lies beside its line. */
 export function realPlaces(nodes, edges) {
+  const mid = new Float64Array(edges.length).fill(NaN); // the measured place of each roadway
   for (let k = 0; k < edges.length; k++) {
     const e = edges[k], a = nodes[e.a], b = nodes[e.b];
     if (e.causeway || e.ped) continue;
     const q = realStreet(a.x, a.z, b.x, b.z);
     if (!q) continue;
     if (e.pair >= 0) fit(e, q.width, true);
-    if (!(e.pair >= 0 && e.median === 0)) e.off = Math.round(q.mid * 100) / 100;
+    mid[k] = Math.round(q.mid * 100) / 100;
+    if (!(e.pair >= 0 && e.median === 0)) e.off = mid[k];
+  }
+  // m from e's left curb to its partner's, at e's middle, each where it was measured.
+  const gap = (k) => {
+    const e = edges[k], o = edges[e.pair], a = nodes[e.a], b = nodes[e.b], p = nodes[o.a];
+    const left = (mid[k] === mid[k] ? mid[k] : e.off || 0) - e.width / 2;
+    const x = (a.x + b.x) / 2 - e.uz * left, z = (a.z + b.z) / 2 + e.ux * left;
+    return mid[o.id] - o.width / 2 - (-(x - p.x) * o.uz + (z - p.z) * o.ux);
+  };
+  // Two halves the map's guessed widths pushed together on one middle line,
+  // whose measured curbs leave a median between them (Alton Road south of 5th
+  // Street): each on its own curbs, with that median. Halves that are each
+  // other's partner go by the mean of their two gaps.
+  const wide = new Float64Array(edges.length);
+  for (let k = 0; k < edges.length; k++) {
+    const e = edges[k], o = edges[e.pair];
+    if (!o || e.bridge || o.bridge || mid[o.id] !== mid[o.id]) continue;
+    e.curbs = mid[k] === mid[k];
+    if (e.median !== 0) continue;
+    const g = gap(k), m = o.pair === k && e.curbs ? (g + gap(o.id)) / 2 : g;
+    if (m >= MEDIAN_MIN && g > 0 && m < 12) wide[k] = m;
+  }
+  for (let k = 0; k < edges.length; k++) {
+    if (!wide[k]) continue;
+    edges[k].median = Math.round(wide[k] * 100) / 100;
+    if (mid[k] === mid[k]) edges[k].off = mid[k];
   }
 }

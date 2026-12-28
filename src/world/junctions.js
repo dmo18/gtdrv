@@ -31,7 +31,7 @@
 // Lateral offsets are meters right of the node line seen a -> b (the edge
 // frame of docs/MAP.md); along distances are meters from node a.
 
-import { GUTTER, paintLines, divideOf, PAIR_MAX, PAIR_END_MAX, endGap, profileLaneOffset } from './roadprofile.js';
+import { GUTTER, MEDIAN_MIN, paintLines, divideOf, PAIR_MAX, PAIR_END_MAX, endGap, profileLaneOffset } from './roadprofile.js';
 import { lanePoint } from './citygen.js';
 
 export const CLUSTER_LEN = 14;
@@ -77,6 +77,10 @@ export function walkLeftOf(e) {
 // varies along a pair; a fixed band left a sliver of ground down the
 // middle or ran onto the partner), up to 4 m.
 export const MEDIAN_GAP = 6;
+// The least gap that holds a median beside edge e: MEDIAN_GAP where the gap
+// is the lane count's guess, MEDIAN_MIN between measured curbs (e.curbs,
+// world/realstreets.js realPlaces): there the gap is the real median.
+export const medianFrom = (e) => (e.curbs ? MEDIAN_MIN : MEDIAN_GAP);
 // The distance from edge e's left curb (lateral lc) at d m along it to
 // the left curb line of its partner (the other half of a divided road);
 // Infinity without a partner.
@@ -98,9 +102,9 @@ export function medianAt(city, e, d, lc) {
   const dist = pairGap(city, e, d, lc);
   // (+0.3 m: the two halves overlap a little, so no ground shows between
   // them where the pair is not parallel.)
-  // A median only where the two curbs are 6 m apart or more; nearer,
+  // A median only where the two curbs are 6 m apart or more (medianFrom); nearer,
   // the gap is asphalt (world/ground.js gapAt).
-  if (dist < MEDIAN_GAP) return 0;
+  if (dist < medianFrom(e)) return 0;
   return Math.max(0, Math.min(4, dist / 2 + 0.3));
 }
 const walkR = (e) => walkOf(e);
@@ -2195,7 +2199,7 @@ function isleOf(D, face, H, list, edges, nodes, edgesNear, inner) {
       const A = list[E.ref], B = list[(E.ref + 1) % list.length];
       // (Two halves of one road: an island only with a median between
       // them, as the strips have.)
-      if (A.partner === B.q && !(medianBand(A.e) > 0 && medianBand(B.e) > 0 && mouthGap(A, B) >= MEDIAN_GAP)) return null;
+      if (A.partner === B.q && !(medianBand(A.e) > 0 && medianBand(B.e) > 0 && mouthGap(A, B) >= medianFrom(A.e))) return null;
       if (A.end === 1 && medianBand(A.e) > 0) isleArms.push(A);
       if (B.end === 0 && medianBand(B.e) > 0) isleArms.push(B);
     } else if (E.kind === 0) {

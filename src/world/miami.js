@@ -33,6 +33,7 @@ import { OUTSIDE_RECORDS } from './mbrecords.gen.js';
 import { aerialRoof } from './aerial.gen.js';
 import { eachRealTree } from './realtrees.js';
 import { REAL_FURNITURE } from './realfurniture.gen.js';
+import { placeRealLamps } from './reallamps.js';
 import { realWidths, realPlaces } from './realstreets.js';
 
 export { MIAMI_CROP, MIAMI_CORE, MIAMI_SPOTS };
@@ -5637,6 +5638,7 @@ export function createMiamiCity(data, opts = {}) {
   // sidewalk furniture, palms and shop neon by district, wherever the
   // district styles apply. ----
   if (sbStrip) graphStats.streetKit = applyStreetKit(city, props, furniture, spec, (item) => SPEC.get(item), trimAt);
+  if (city.cover) graphStats.realLamps = placeRealLamps(city, props, spec, (item) => SPEC.get(item));
   lap('streetkit');
   // ---- 13. Street props on the real profile, off the drivable surface. ----
   settleStreetPropsLater(city, SPEC, graphStats, 'streetProps');

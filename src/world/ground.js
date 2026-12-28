@@ -10,7 +10,7 @@
 // The answer is a pure function of the city and the point.
 
 import { divideOf, GUTTER } from './roadprofile.js';
-import { inJunctionArea, inIsland, pointInRing, ringDist, supAt, curbsAt, fanMouthHull, walkOf, walkLeftOf, medianBand, medianAt } from './junctions.js';
+import { inJunctionArea, inIsland, pointInRing, ringDist, supAt, curbsAt, fanMouthHull, walkOf, walkLeftOf, medianBand, medianAt, medianFrom } from './junctions.js';
 
 export const CURB_H = 0.15; // m, curb step (docs/MAP.md edge contract)
 export const SIDEWALK_W = 2.0; // m, sidewalk on an edge without `sidewalk`
@@ -350,6 +350,8 @@ export function createGround(city) {
         if (s2 > C2.r && facing < 0) g = s2 - C2.r;
         else if (s2 < C2.l && facing > 0) g = C2.l - s2;
         else continue;
+        // (Its own partner across a real median: a median, not a gap.)
+        if (side && e.curbs && edges[k2].curbs && facing > 0 && edges[k2].name === e.name && g >= medianFrom(e)) continue;
         if (g < best) best = g;
       }
       if (best <= GAP_MAX && best > 0.02) f[2 * i + side] = best + 0.05;
