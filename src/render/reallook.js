@@ -57,6 +57,13 @@ export const LEVELS = Object.freeze([
   { scale: 0.62, samples: 0, ao: false, ssr: 10, env: false },
 ]);
 export const SLOW_FPS = 48, FAST_FPS = 57;
+// Most screen pixels a CSS pixel while the look is on. The adaptive
+// resolution had raised it to 2.45 on D's phone (four times the pixels of
+// this), with every pass paid at that size.
+export const REAL_RATIO = 1.2;
+export function cappedRatio(ratio, on) {
+  return on ? Math.min(ratio, REAL_RATIO) : ratio;
+}
 
 // One reading of frames a second (once a second) into the level to use.
 // state: { level, slow, fast, floor }, changed in place. Two slow seconds step
@@ -533,6 +540,7 @@ export function createRealLook(game, opts = {}) {
     fpsN = 0;
     mountChip();
     label();
+    if (game.resize) game.resize(); // the screen's own size follows (cappedRatio)
     return api.on;
   }
   function setWet(v) {
@@ -542,6 +550,7 @@ export function createRealLook(game, opts = {}) {
   function begin() {
     tick();
     if (!api.on) return false;
+    if (game.resize && renderer.getPixelRatio() > REAL_RATIO + 0.01) game.resize();
     resize();
     if (opts.streetEnv !== false && cur().env) streetEnv();
     renderer.setRenderTarget(rtScene);

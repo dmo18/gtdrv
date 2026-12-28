@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { realLookWanted, wetWanted, groundLod, nextLevel, levelWanted, LEVELS } from '../src/render/reallook.js';
+import { realLookWanted, wetWanted, groundLod, nextLevel, levelWanted, cappedRatio, REAL_RATIO, LEVELS } from '../src/render/reallook.js';
 
 test('the real look is off unless the address asks for it', () => {
   assert.equal(realLookWanted(''), false);
@@ -44,4 +44,10 @@ test('the address can hold one level', () => {
   assert.equal(levelWanted('?look=real'), -1);
   assert.equal(levelWanted('?level=1'), 0);
   assert.equal(levelWanted('?level=9'), -1);
+});
+
+test('the screen is drawn no sharper than the cap while the look is on', () => {
+  assert.equal(cappedRatio(2.45, true), REAL_RATIO);
+  assert.equal(cappedRatio(1, true), 1);
+  assert.equal(cappedRatio(2.45, false), 2.45);
 });
