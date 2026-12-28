@@ -1451,7 +1451,9 @@ export function createGraphics(game) {
         lampU.uLampK.value = sky ? 4.6 * sky.lit * (0.4 + 0.6 * sky.night) : 0;
         const cl = game.daynight && game.daynight.carLamps;
         const n = cl ? Math.min(cl.n, CARS) : 0;
-        const k = sky ? sky.lit : 0;
+        // Like the street lamps: by day (lamps on early in rain or fog) a
+        // headlight barely shows on a road the sky already lights.
+        const k = sky ? sky.lit * (0.4 + 0.6 * sky.night) : 0;
         // The headlight throw at half: at full strength it burned the road
         // white for 30 m and its soft sides clipped into hard edges; the red
         // tail glow at 0.75 (it flooded a wet road) (0.13.5).
