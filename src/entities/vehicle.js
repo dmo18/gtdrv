@@ -1160,6 +1160,7 @@ export const GRIND_V = 1.0, GRIND_T = 0.5, UNSTICK_D = 0.12, UNSTICK_V = 1.0;
 // no way out by a push: the sum is small against the lengths).
 let CN_X = 0, CN_Z = 0, CN_L = 0;
 
+export const PARK_BRAKE = 1; // the brake share an empty parked car holds
 export function stepVehicle(v, controls, dt, world) {
   const s = v.spec;
   const d = derive(s);
@@ -1182,6 +1183,12 @@ export function stepVehicle(v, controls, dt, world) {
     handbrake = !!controls.handbrake;
     wantBoost = !!controls.boost;
   }
+  // An empty parked car (parked.js, garages: v.parked until somebody drives it) stands in
+  // park: struck, it is shoved and its locked wheels stop it within a few car lengths
+  // (the owner, 2026-12-28: "once you hit a car it keeps rolling ... it was initially
+  // in park so it should move but stay in park"; a rear hit at 40 mph rolled it 52 m).
+  const inPark = !controls && !!v.parked;
+  if (inPark) brake = PARK_BRAKE;
   if (v.wrecked) throttle = 0;
   // An empty shared reserve (systems/fuel.js): the car crawls, no boost.
   // A loaned car whose time is up (systems/loaner.js) limps the same way until it is pulled over.
@@ -1263,7 +1270,7 @@ export function stepVehicle(v, controls, dt, world) {
   if (brake > 0.02 && vf0 > 0.8) v.revHold = REV_HOLD;
   else if (brake <= 0.02) v.revHold = 0;
   else if (v.revHold > 0 && avf0 < 0.12) v.revHold = Math.max(0, v.revHold - dt);
-  const wantReverse = brake > 0.02 && throttle <= 0.02 && vf0 < 0.8 && !v.wrecked && !(v.revHold > 0);
+  const wantReverse = brake > 0.02 && throttle <= 0.02 && vf0 < 0.8 && !v.wrecked && !(v.revHold > 0) && !inPark; // a car in park holds, it never backs up
   // The player's car shifts quicker and keeps more drive through a shift
   // (owner, 0.58.24 "sluggish": a 0.22 s cut to a fifth of the drive at
   // every upshift read as the car hesitating). Traffic keeps the spec's,
@@ -1347,6 +1354,7 @@ export function stepVehicle(v, controls, dt, world) {
   if (!reversing && brake > 0.02 && (vf0 > 0.8 || v.revHold > 0)) brakeReq = brake;
   if (throttle > 0.02 && vf0 < -0.5) brakeReq = Math.max(brakeReq, throttle);
   if (v.wrecked && brake > 0.02) brakeReq = Math.max(brakeReq, brake);
+  if (inPark) brakeReq = brake; // whichever way it was shoved
   // Hydraulic build-up: the pedal pressure rises over ~0.11 s, the same
   // linear pedal in both modes (half pedal is half the deceleration).
   v.brakeP = approach(v.brakeP, brakePedal(brakeReq), BRAKE_BUILD * dt);
