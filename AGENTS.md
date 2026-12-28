@@ -17,6 +17,9 @@ Owner communication (permanent, D 2026-12-20): follow
 `docs/OWNER_COMMUNICATION.md` whenever D's input is needed (bold capital
 heading with a red marker, recommendation first, lettered choices, replies
 like `1A, 2B`; silence is never approval). Include it in every handoff.
+American units for people (D 2026-12-25 and 12-28): anything a player reads or
+that is written to D uses feet, miles and mph, converted from the internal
+meters (1 m = 3.28 ft, 1 km = 0.62 mi, 1 m/s = 2.24 mph). Details in `CLAUDE.md`.
 Current campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`.
 Director brief (D 2026-12-27): `docs/directives/Palmjacked-Director.md`; its
 short form and the approval rule are in `CLAUDE.md`. Verified web
