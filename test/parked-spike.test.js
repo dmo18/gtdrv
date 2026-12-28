@@ -11,6 +11,10 @@ import { createCollisionWorld, fillCollision, attachLotCollision } from '../src/
 import { createRng } from '../src/core/rng.js';
 import { createParkedCars } from '../src/systems/parked.js';
 import { LOT_CAR_SPECS } from '../src/render/lotmesh.js';
+import { LOT_CAR_MIX } from '../src/world/baycars.js';
+import { VEHICLE_SPECS } from '../src/entities/vehicle.js';
+import { startFleetStreaming, requestVehicleModel, labLevels } from '../src/render/vehiclemesh.js';
+import { reduceFleet } from '../src/render/lablod.js';
 
 const DT = 1 / 60;
 
@@ -74,4 +78,48 @@ test('without a later queue the bodies are still built, between refreshes', () =
   for (let i = 0; i < 60 * 40; i++) parked.fixedUpdate(DT);
   assert.ok(parked.lotView.stats.real >= 0);
   assert.ok(parked.carField.n > 0);
+});
+
+// Release 0.58.102: the cars at the curb were drawn as plain boxy stand-ins
+// for good, although their own models had loaded.
+test('parked cars take their own models: at once before the first picture, else never in front of the player', async () => {
+  globalThis.Worker = class {
+    postMessage(input) {
+      const levels = reduceFleet(input);
+      setTimeout(() => this.onmessage({ data: levels }), 0);
+    }
+    terminate() {}
+  };
+  try {
+    const { game } = setup('downtown', false);
+    const parked = createParkedCars(game), view = parked.lotView, f = parked.carField;
+    for (let i = 0; i < 60; i++) parked.fixedUpdate(DT);
+    const near = () => { let n = 0; for (let i = 0; i < f.n; i++) if (f.dist[i] < 60) n++; return n; };
+    assert.ok(near() > 0, 'cars stand near the start');
+    const drawn = (level) => view.root.children.filter((m) => m.count > 0 && LOT_CAR_SPECS.some((id) => { const l = labLevels(VEHICLE_SPECS[id]); return l && l[level] === m.geometry; })).reduce((n, m) => n + m.count, 0);
+    view.sync();
+    assert.equal(view.stats.standIn, near(), 'no model is in: stand-ins');
+    startFleetStreaming(VEHICLE_SPECS.midsize);
+    await Promise.all([...new Set(LOT_CAR_MIX.downtown)].map((id) => requestVehicleModel(VEHICLE_SPECS[id])));
+    view.sync();
+    assert.equal(view.stats.standIn, near(), 'a car near the player keeps the body it was seen in');
+    parked.showOwnModels();
+    assert.equal(view.stats.standIn, 0);
+    assert.equal(view.stats.hull, f.n);
+    assert.equal(drawn('far'), f.n, 'every car on its own far level');
+    // Low: its nearest cars on the light one-draw level, no real body.
+    view.nearMax = 1;
+    view.nearM = 60;
+    view.release();
+    view.sync();
+    assert.equal(drawn('low'), 1);
+    assert.equal(drawn('far'), f.n - 1);
+    // Parts without shape changes (morph targets): an instanced mesh whose
+    // geometry gained them after it was made stops the whole picture.
+    view.nearMax = 8;
+    view.sync();
+    for (const m of view.root.children) assert.ok(!m.geometry.morphAttributes.position, 'no morph targets');
+  } finally {
+    delete globalThis.Worker;
+  }
 });

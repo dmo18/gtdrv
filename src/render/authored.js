@@ -64,6 +64,11 @@ export function authoredParts(specId) {
   return cache.get(specId) || null;
 }
 
+/** Start the download of a model's file only (its decoding comes with loadAuthored). */
+export function fetchAuthored(id) {
+  if (hasAuthored(id) && !cache.has(id)) SOURCES[id]().catch(() => {});
+}
+
 /** Start loading every model (or one). Resolves when done; never throws. */
 export function loadAuthored(specId = null) {
   const ids = specId ? [specId] : Object.keys(SOURCES);

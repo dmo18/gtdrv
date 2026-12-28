@@ -928,6 +928,10 @@ if (aCls > 8.5) {
   vec4 rwG = modelMatrix * vec4(transformed.x, 0.02, transformed.z, 1.0);
   rwG.xz = mix(rwG.xz, modelMatrix[3].xz, rwFade * 0.45);
   rwG.y = modelMatrix[3].y + 0.02 - rwClr;
+  #ifdef USE_INSTANCING
+  // A parked car (systems/parked.js): each has its own place, always on the ground.
+  rwG = modelMatrix * instanceMatrix * vec4(transformed.x, 0.02, transformed.z, 1.0);
+  #endif
   vRwA *= 1.0 - rwFade;
   mvPosition = viewMatrix * rwG;
   gl_Position = projectionMatrix * mvPosition;

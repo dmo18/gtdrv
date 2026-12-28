@@ -25,8 +25,9 @@ import { rampUnder, RAMP_PARK_GAP, RAMP_RUN } from '../world/stunts.js';
 import { bayRooms, staticPosts, CAR_BRK } from '../world/collision.js';
 import { bayHalfAt, BAY_SIDE } from '../world/baycars.js';
 import { footprintInBuilding, footprintInLayer, footprintOnRoad, rectRectDepth, rectCircleDepth } from '../world/footprint.js';
-import { createVehicleMesh, fleetShell } from '../render/vehiclemesh.js';
-import { paintColor, paintMaterial, carGlassMaterial, wheelMaterial, lotShellMaterial, setShellFar, SHELL_NEAR_FLAG, SHELL_FAR_M } from '../render/vehiclemats.js';
+import { createVehicleMesh, fleetShell, labLevels, GLASS_ORDER } from '../render/vehiclemesh.js';
+import { specEntry } from '../render/carentry.js';
+import { paintColor, paintMaterial, paintIsPhysical, carGlassMaterial, lampMaterial, wheelMaterial, lotShellMaterial, setShellFar, SHELL_NEAR_FLAG, SHELL_FAR_M } from '../render/vehiclemats.js';
 import { isFleetModel } from '../render/carbody.js';
 
 const SPAWN_R = 120;
@@ -207,14 +208,18 @@ export const spotFits = (city, s, collision = null, lot = null) => spotKinds(cit
 // one mesh with its glass and wheels in it), a rounded low-poly hull for
 // the rest, one instanced mesh per model with the color per instance: the
 // fleet bodies' L2 shell (carbody buildCarL2, docs/FLEET.md), the older
-// models' lotmesh buildLotHull. No simulation: cars in bays are scenery
+// models' lotmesh buildLotHull. Both come from the car's own generated model
+// (vehiclemesh labLevels) once it is in; until then from the plainer stand-in
+// body, which a car keeps while it is in the picture and nearer than
+// OWN_FAR_M: it never changes body in front of the player. No simulation: cars in bays are scenery
 // until the player shoots or drives into them (their collision shapes are
 // the lot layer's). All made only when the game has a scene.
 export const LOT_NEAR_M = 24; // the real body inside this camera distance
-export const LOT_NEAR_MAX = 6; // at most this many real bodies at once
+export const OWN_FAR_M = 60;
+export const LOT_NEAR_MAX = 8; // at most this many real bodies at once
 // Real bodies at once by quality tier (Low, Normal, High): the Low tier
-// (120k triangles) keeps the shell on all but the 2 nearest.
-export const LOT_NEAR_TIER_MAX = Object.freeze([2, LOT_NEAR_MAX, LOT_NEAR_MAX]);
+// (120k triangles) keeps the shell on all but the nearest few.
+export const LOT_NEAR_TIER_MAX = Object.freeze([3, LOT_NEAR_MAX, LOT_NEAR_MAX]);
 
 function createLotCarView(game, field) {
   const scene = game.scene;
@@ -228,10 +233,16 @@ function createLotCarView(game, field) {
   const col = new THREE.Color();
   // Hulls: one instanced mesh per model, the paint color per instance.
   const hullMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const hulls = LOT_CAR_SPECS.map((id) => {
+  // hulls[si]: the stand-in's; hulls[nSpec + si]: the own model's far level,
+  // made when it is in; hulls[2 * nSpec + si]: its Low level (Low's near cars:
+  // the same material and one draw a model, no real body).
+  const makeHull = (id, own = null) => {
     const spec = VEHICLE_SPECS[id];
     let g, mat = hullMat;
-    if (isFleetModel(spec)) {
+    if (own) {
+      g = own;
+      mat = lotShellMaterial();
+    } else if (isFleetModel(spec)) {
       g = fleetShell(spec);
       mat = lotShellMaterial();
     } else {
@@ -255,33 +266,65 @@ function createLotCarView(game, field) {
     m.userData.rwShell = mat !== hullMat;
     root.add(m);
     return m;
-  });
+  };
+  const hulls = LOT_CAR_SPECS.map((id) => makeHull(id));
+  const specs = LOT_CAR_SPECS.map((id) => VEHICLE_SPECS[id]);
   // Real bodies, made on first use per model: the template's shared
   // geometry, and one instanced body per color.
-  const real = new Array(nSpec).fill(null);
+  const real = new Array(nSpec * 3).fill(null);
+  // A parked car is never dented nor off the ground, so its parts go without
+  // the shape changes (morph targets) of a moving car's; the data is shared.
+  const still = (geo) => {
+    const g = new THREE.BufferGeometry();
+    g.setIndex(geo.index);
+    for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]);
+    g.boundingSphere = geo.boundingSphere;
+    g.boundingBox = geo.boundingBox;
+    return g;
+  };
+  const pool = (geo, mat, cap, order = 0) => {
+    const m = new THREE.InstancedMesh(still(geo), mat, cap);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.count = 0;
+    m.frustumCulled = false;
+    m.renderOrder = order;
+    root.add(m);
+    return m;
+  };
+  // Empty pools of the own models' parts for the start's shader warm-up
+  // (graphics.js warmDraw); Low never draws them.
+  if (paintIsPhysical()) {
+    const e = specEntry(specs[0]);
+    pool(e.glass, carGlassMaterial('clean'), 1);
+    pool(e.wheel, wheelMaterial(), 4);
+    pool(e.lamps, lampMaterial(false, 0), 1);
+  }
   const realOf = (si) => {
     let r = real[si];
     if (r) return r;
-    const spec = VEHICLE_SPECS[LOT_CAR_SPECS[si]];
+    if (si >= nSpec) {
+      // The near level traffic has (glass with the contact shadow, wheels,
+      // lamps). Low draws none of these (sync).
+      const spec = specs[si - nSpec], lab = labLevels(spec), a = specEntry(spec).anchors;
+      const wheelLocal = new Float32Array(64);
+      for (let w = 0; w < 4; w++) {
+        const right = w % 2 === 0;
+        tmp.makeRotationY(right ? 0 : Math.PI).setPosition(w < 2 ? a.ax : -a.ax, a.wr, right ? a.az : -a.az).toArray(wheelLocal, w * 16);
+      }
+      return (real[si] = { spec, bodyGeo: still(lab.near), byColor: new Map(), n: 0, wheelLocal,
+        glass: pool(lab.glass, carGlassMaterial('clean'), LOT_NEAR_MAX, GLASS_ORDER), wheels: pool(lab.wheel, wheelMaterial(), LOT_NEAR_MAX * 4), lamps: pool(lab.lamps, lampMaterial(false, 0), LOT_NEAR_MAX) });
+    }
+    const spec = specs[si];
     const ud = createVehicleMesh(spec, spec.colors[0]).userData;
-    const mk = (geo, mat, cap) => {
-      const m = new THREE.InstancedMesh(geo, mat, cap);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.count = 0;
-      m.frustumCulled = false;
-      root.add(m);
-      return m;
-    };
     // A fleet body's L1 holds its glass and wheels: one draw per color.
     const own = !ud.fleet;
     r = {
       spec, bodyGeo: ud.bodyMid.geometry, byColor: new Map(),
-      glass: own ? mk(ud.glassLevels[1].geometry, carGlassMaterial('clean'), LOT_NEAR_MAX) : null,
-      wheels: own ? mk(ud.wheelLevels[1].geometry, wheelMaterial(), LOT_NEAR_MAX * 4) : null,
+      glass: own ? pool(ud.glassLevels[1].geometry, carGlassMaterial('clean'), LOT_NEAR_MAX, 1) : null,
+      wheels: own ? pool(ud.wheelLevels[1].geometry, wheelMaterial(), LOT_NEAR_MAX * 4) : null,
       wheelLocal: Float32Array.from(ud.wheelMatrix.array),
       n: 0,
     };
-    if (r.glass) r.glass.renderOrder = 1;
     real[si] = r;
     return r;
   };
@@ -302,20 +345,24 @@ function createLotCarView(game, field) {
     }
     return b;
   };
-  const hullN = new Int32Array(nSpec);
+  const hullN = new Int32Array(nSpec * 3);
+  // The cars in the picture on their stand-in body (keyAt).
+  let held = new Set(), nextHeld = new Set();
   // The field is reordered by distance four times a second. Hold each
   // close bay's body choice until it reaches the shell fade band again.
   let locked = new Map(), nextLocked = new Map();
   const keyAt = i => field.x[i] + ',' + field.z[i];
   let shellFar = SHELL_FAR_M;
   const view = {
-    root, hulls, stats: { hull: 0, real: 0, draws: 0 },
+    root, hulls, stats: { hull: 0, real: 0, draws: 0, standIn: 0 },
     // Build the real body of model si ahead of its first use (and its
     // first paint's instanced body): a mesh build left to the first car
     // that comes within LOT_NEAR_M cost a step a few ms.
     warm(si, color) {
       if (si < 0 || si >= nSpec) return;
-      const r = realOf(si);
+      const lab = labLevels(specs[si]);
+      if (lab && view.nearMax <= LOT_NEAR_TIER_MAX[0]) return; // Low: hulls only (sync)
+      const r = realOf(lab ? si + nSpec : si);
       bodyOf(r, color === undefined ? r.spec.colors[0] : color);
     },
     // A real body sync asked for (model, paint), -1 when none.
@@ -323,13 +370,22 @@ function createLotCarView(game, field) {
     // The distance inside which the real body is drawn (a tool may change it),
     // and how many at most (the quality tier's LOT_NEAR_TIER_MAX).
     nearM: LOT_NEAR_M,
-    nearMax: LOT_NEAR_MAX,
+    // A start on Low says so by its paint; the tier itself is set a moment later.
+    nearMax: paintIsPhysical() ? LOT_NEAR_MAX : LOT_NEAR_TIER_MAX[0],
+    // Nothing has been shown yet (the loading screen): every car may take the
+    // body it should have in the first picture (main.js).
+    release() {
+      held.clear();
+      locked.clear();
+    },
     // Write the field's cars into the instanced meshes.
     sync() {
       // The shells' far dissolve edge: the field's range, or the farthest
       // car a full field keeps; it moves a few meters a refresh, so a car
       // the cap lets in dissolves in instead of popping up.
-      const want = Math.min(SHELL_FAR_M, field.capFar > 0 ? field.capFar : SHELL_FAR_M);
+      // (Along the ground; the shader measures from the camera, so its height counts.)
+      const eye = game.camera && game.camera.position ? game.camera.position.y : 0;
+      const want = Math.min(SHELL_FAR_M, field.capFar > 0 ? Math.hypot(field.capFar, eye) : SHELL_FAR_M);
       shellFar += Math.max(-8, Math.min(3, want - shellFar));
       setShellFar(shellFar);
       hullN.fill(0);
@@ -340,13 +396,31 @@ function createLotCarView(game, field) {
       }
       let nReal = 0, flag = 0, reserved = 0;
       nextLocked.clear();
+      nextHeld.clear();
+      const low = view.nearMax <= LOT_NEAR_TIER_MAX[0];
       for (let i = 0; i < field.n; i++) {
         if (field.dist[i] >= view.nearM) continue;
         const key = keyAt(i);
         if (locked.get(key) === true) reserved++;
       }
       for (let i = 0; i < field.n; i++) {
-        const si = field.spec[i];
+        const s0 = field.spec[i];
+        // Its own model, unless it stands in the picture on the stand-in.
+        const lab = labLevels(specs[s0]);
+        let own = !!lab;
+        if (isFleetModel(specs[s0]) && field.dist[i] < OWN_FAR_M && (!lab || held.size)) {
+          const key = keyAt(i);
+          if (lab && held.has(key)) own = false;
+          if (!own) nextHeld.add(key);
+        }
+        const si = own ? s0 + nSpec : s0;
+        const lowOwn = own && low;
+        if (own) {
+          if (!hulls[si]) hulls[si] = makeHull(LOT_CAR_SPECS[s0], lab.far);
+          if (low && !hulls[si + nSpec]) hulls[si + nSpec] = makeHull(LOT_CAR_SPECS[s0], lab.low);
+          // Its levels are made already: the body costs nothing to add.
+          if (!low && field.dist[i] < view.nearM) bodyOf(realOf(si), field.color[i]);
+        }
         // Heading h (x ahead, z toward +z) is a turn of -h about y.
         tmp.makeRotationY(-field.yaw[i]);
         // On the ground the moving cars stand on (world/ground.js), the
@@ -357,22 +431,23 @@ function createLotCarView(game, field) {
         const r0 = real[si];
         const b0 = r0 ? r0.byColor.get(field.color[i]) : null;
         // Warm before the next refresh can bring a fast car into view.
-        if (field.dist[i] < view.nearM + 16 && !b0 && view.wantSi < 0) {
+        if (!own && field.dist[i] < view.nearM + 16 && !b0 && view.wantSi < 0) {
           view.wantSi = si;
           view.wantColor = field.color[i];
         }
         const key = field.dist[i] < view.nearM ? keyAt(i) : null;
         const prev = key === null ? undefined : locked.get(key);
         if (prev) reserved--;
-        const keep = !!(key !== null && b0 && (prev ? nReal < view.nearMax : prev !== false && nReal + reserved < view.nearMax));
+        const keep = !!(key !== null && (b0 || lowOwn) && (prev ? nReal < view.nearMax : prev !== false && nReal + reserved < view.nearMax));
         if (key !== null) nextLocked.set(key, keep);
-        if (keep) {
-          nReal++;
+        if (keep) nReal++;
+        if (keep && !lowOwn) {
           const r = r0;
           const b = b0;
           b.setMatrixAt(b.userData.n++, tmp);
           if (r.glass) {
             r.glass.setMatrixAt(r.n, tmp);
+            if (r.lamps) r.lamps.setMatrixAt(r.n, tmp);
             for (let w = 0; w < 4; w++) {
               wm.fromArray(r.wheelLocal, w * 16).premultiply(tmp);
               r.wheels.setMatrixAt(r.n * 4 + w, wm);
@@ -385,8 +460,9 @@ function createLotCarView(game, field) {
           if (!hulls[si].userData.rwShell) continue;
           flag = SHELL_NEAR_FLAG;
         }
-        const h = hulls[si];
-        const k = hullN[si]++;
+        const hi = keep && lowOwn ? si + nSpec : si;
+        const h = hulls[hi];
+        const k = hullN[hi]++;
         h.setMatrixAt(k, tmp);
         if (h.userData.rwShell) paintColor(col, field.color[i]);
         else col.setHex(field.color[i]);
@@ -396,9 +472,13 @@ function createLotCarView(game, field) {
       const old = locked;
       locked = nextLocked;
       nextLocked = old;
+      const was = held;
+      held = nextHeld;
+      nextHeld = was;
       let draws = 0, nh = 0;
-      for (let si = 0; si < nSpec; si++) {
+      for (let si = 0; si < nSpec * 3; si++) {
         const h = hulls[si];
+        if (!h) continue;
         h.count = hullN[si];
         h.visible = h.count > 0;
         if (h.count) {
@@ -410,10 +490,12 @@ function createLotCarView(game, field) {
         const r = real[si];
         if (!r) continue;
         if (r.glass) {
-          r.glass.count = r.n;
-          r.wheels.count = r.n * 4;
-          r.glass.visible = r.wheels.visible = r.n > 0;
-          if (r.n) { r.glass.instanceMatrix.needsUpdate = true; r.wheels.instanceMatrix.needsUpdate = true; draws += 2; }
+          const parts = r.n;
+          r.glass.count = parts;
+          r.wheels.count = parts * 4;
+          r.glass.visible = r.wheels.visible = parts > 0;
+          if (r.lamps) { r.lamps.count = parts; r.lamps.visible = parts > 0; r.lamps.instanceMatrix.needsUpdate = parts > 0; }
+          if (parts) { r.glass.instanceMatrix.needsUpdate = true; r.wheels.instanceMatrix.needsUpdate = true; draws += r.lamps ? 3 : 2; }
         }
         for (const b of r.byColor.values()) {
           b.count = b.userData.n;
@@ -424,6 +506,7 @@ function createLotCarView(game, field) {
       view.stats.hull = nh;
       view.stats.real = nReal;
       view.stats.draws = draws;
+      view.stats.standIn = held.size;
     },
   };
   return view;
@@ -840,7 +923,7 @@ export function createParkedCars(game) {
     if (g && typeof g.tierNow === 'function') {
       const t = g.tierNow();
       c = t && t.name === 'Low' ? PARKED_CAP[0] : t && t.name === 'High' ? PARKED_CAP[2] : PARKED_CAP[1];
-      if (lotView) lotView.nearMax = LOT_NEAR_TIER_MAX[t && t.name === 'Low' ? 0 : t && t.name === 'High' ? 2 : 1];
+      if (lotView && t) lotView.nearMax = LOT_NEAR_TIER_MAX[t.name === 'Low' ? 0 : t.name === 'High' ? 2 : 1];
     }
     if (g && g.parkedLive > 0) c = g.parkedLive | 0;
     return c;
@@ -1252,6 +1335,17 @@ export function createParkedCars(game) {
     carSpecs: LOT_CAR_SPECS,
     curbLayer,
     lotView,
+    // The models of the drawn cars round (x, z), and the picture's cars put on
+    // them before anything is shown (main.js, behind the loading screen).
+    modelsAt(x, z) {
+      const mix = LOT_CAR_MIX[game.city.districtOf ? game.city.districtOf(x, z) : 'downtown'] || LOT_CAR_MIX.midtown;
+      return lotView ? [...new Set(mix)].map((id) => VEHICLE_SPECS[id]) : [];
+    },
+    showOwnModels() {
+      if (!lotView) return;
+      lotView.release();
+      lotView.sync();
+    },
     keepClear,
     get cap() {
       return cap;
