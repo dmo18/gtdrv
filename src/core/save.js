@@ -323,6 +323,8 @@ export function sanitizeProgress(raw) {
       if (own(s, 'station') && typeof s.station === 'string' && (STATION_IDS.includes(s.station) || own(LEGACY_STATIONS, s.station))) d.station = sanitizeStation(s.station);
       // Accessibility (core/access.js): text size, reduce motion, high contrast, color-safe markers.
       sanitizeAccess(s, d);
+      // How the touch wheel reads the thumb (ui/wheel.js): absent means 'turn' (travel round the wheel's center).
+      if (own(s, 'wheelMode') && (s.wheelMode === 'turn' || s.wheelMode === 'slide')) d.wheelMode = s.wheelMode;
       if (own(s, 'steerSensitivity') && isNum(s.steerSensitivity)) {
         d.steerSensitivity = Math.round(Math.max(0.5, Math.min(1.5, s.steerSensitivity)) * 100) / 100;
       }

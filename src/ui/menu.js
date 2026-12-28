@@ -621,6 +621,7 @@ export function createMenu(root, game, economy) {
     setHandlingMode(s.handling);
     if (game.touch && game.touch.setLeftHanded) game.touch.setLeftHanded(s.leftHanded);
     if (game.touch && game.touch.setSteering) game.touch.setSteering(s.steering, s.steerSensitivity);
+    if (game.touch && game.touch.setWheelMode) game.touch.setWheelMode(s.wheelMode);
     if (game.touch && game.touch.setHudMode) game.touch.setHudMode(s.hud);
     if (game.touch && game.touch.setHudSize) game.touch.setHudSize(s.hudSize);
     if (game.touch && game.touch.setCompact) game.touch.setCompact(s.newMenu !== false);
@@ -1032,6 +1033,8 @@ export function createMenu(root, game, economy) {
         // setSteering runs inside this tap, which tilt needs for its permission question.
         settings().steering = id; commit(); render();
       }));
+      // The wheel style reads the thumb one of two ways (owner 2026-12-28, "a bit of both": both to try, the real wheel first).
+      if (s.steering === 'wheel') body.appendChild(segRow('Wheel', [['turn', 'Turn it'], ['slide', 'Slide across']], s.wheelMode === 'slide' ? 'slide' : 'turn', 'wheelmode', (id) => { settings().wheelMode = id; commit(); render(); }));
       body.appendChild(sliderRow('Steering sensitivity', 'steerSensitivity', {
         min: 50, max: 150, step: 5, dflt: 1, toUi: (v) => Math.round(v * 100),
         fromUi: (v) => Math.max(0.5, Math.min(1.5, v / 100)), text: (v) => v + '%',
@@ -1050,7 +1053,7 @@ export function createMenu(root, game, economy) {
       body.appendChild(confirmRow('Restore', 'Yes, restore', () => {
         const st = settings();
         st.steering = 'wheel'; st.steerSensitivity = 1; st.leftHanded = false; st.invertPitch = false; st.hudSize = DEFAULT_HUD_SIZE; st.hud = 'minimal';
-        delete st.controlOpacity;
+        delete st.controlOpacity; delete st.wheelMode;
         commit(); render();
       }, { id: 'restoreControls', role: 'restoreControls', text: 'Control defaults' }));
     } else if (group === 'sound') {
