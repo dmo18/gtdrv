@@ -207,7 +207,11 @@ model is in; not measured on a phone.
   rolling ... it was initially in park so it should move but stay in park" (a rear hit at 40 mph rolled it 52 m).
 - Fix in `src/entities/vehicle.js` stepVehicle: an empty car with `v.parked` and no controls holds `PARK_BRAKE`
   both ways and never takes reverse; a hit shoves it 4 to 7 m and it is at rest in about 1.5 s. A car the
-  player drove and left (`parked` false) coasts as before. Test in `test/shove-static.test.js`.
+  player jumps out of at speed still rolls on to its stop. Test in `test/shove-static.test.js`.
+- Logic review (D 2026-12-28 "another review for things exactly like that"), same PR 436: any empty car at rest
+  is in park (`v.atRest`; also no more reversing by itself when left in reverse); the tank breaks what a car can
+  knock over and wakes drawn parked cars (`tank.js` wallCircle); explosions wake drawn parked cars and damage
+  them (`combat.js` wakeCars). `test/world-logic.test.js`. Not changed: gunfire does nothing to a drawn car.
 - Earlier, live since 0.58.87 and 0.58.88 (PR 375): mid-air hits bounce and tumble; a drawn parked car that is
   rammed becomes a real one (`parked.js` shoveStatic, `collision.js` CAR_BRK).
 - Checked: lint, unit tests, smoke. The H1 step-time test in `test/spatial.test.js` fails on this container

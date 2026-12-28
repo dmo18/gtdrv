@@ -10,6 +10,7 @@ import { createMiamiCity } from '../src/world/miami.js';
 import { createCollisionWorld, attachLotCollision, CAR_SHOVE_V } from '../src/world/collision.js';
 import { createParkedCars } from '../src/systems/parked.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles } from '../src/entities/vehicle.js';
+import { createCombat } from '../src/systems/combat.js';
 import { makeFightGame } from './fightgame.js';
 
 const DT = 1 / 60;
@@ -164,4 +165,17 @@ test('a struck parked car is shoved a few car lengths and stops: it stands in pa
   c.speed = 10;
   for (let i = 0; i < 120; i++) stepVehicle(c, null, DT, null);
   assert.ok(c.x > 12, `a left car rolls on (${c.x.toFixed(1)} m in 2 s)`);
+});
+
+// A rocket beside a drawn parked car did nothing to it (2026-12-28 review).
+test('an explosion beside a drawn parked car makes it a real one and damages it', () => {
+  const { g, p, collision } = setup();
+  const run = sideRun(p, collision);
+  assert.ok(run);
+  const combat = createCombat(g);
+  combat.explode(run.x, 0.5, run.z, 6);
+  for (let i = 0; i < 30; i++) combat.fixedUpdate(DT);
+  const made = g.vehicles.find((v) => v.shoved && Math.hypot(v.px - run.x, v.pz - run.z) < 12);
+  assert.ok(made, 'a real car stands where the drawn one stood');
+  assert.ok(g.vehicles.some((v) => v.shoved && v.health < v.spec.health), 'and the blast damaged it');
 });

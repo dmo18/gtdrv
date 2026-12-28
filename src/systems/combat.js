@@ -874,6 +874,8 @@ export function createCombat(game, { seed = 23023 } = {}) {
     e.paint = 0;
   }
 
+  const BLAST_BY = Object.freeze({ kind: 'blast' });
+
   // Breakable street props (posts, bins, benches, hydrants) inside a mine
   // blast shear off, nearest contact first, at most `max` of them.
   function clearProps(x, z, reach, max) {
@@ -891,10 +893,24 @@ export function createCombat(game, { seed = 23023 } = {}) {
     return n;
   }
 
+  // The drawn parked cars in a blast become real ones (collision.js CAR_BRK,
+  // systems/parked.js), so it damages and throws them like any car; they stood
+  // through a rocket untouched.
+  const BLAST_CARS = 6;
+  function wakeCars(x, z, reach, source) {
+    const col = game.collision;
+    if (!col || !col.resolveCircle || !col.breakShape) return;
+    for (let n = 0; n < BLAST_CARS; n++) {
+      const b = col.resolveCircle(x, z, reach, 0).brk;
+      if (!b || !b.brk.car || !col.breakShape(b, 0, 0, source || BLAST_BY)) break;
+    }
+  }
+
   // `count` is the number of mines merged into this blast (0: not a mine).
   function detonate(x, y, z, r, source, depth, craft, scale = 1, count = 0) {
     const mb = count > 0 ? mineBlast(count, MB) : null;
     const boost = mb ? mb.toss : 1;
+    wakeCars(x, z, r, source);
     let tossed = 0, craftHit = 0, peopleHit = 0;
     starts[startHead] = time;
     startHead = (startHead + 1) % starts.length;
