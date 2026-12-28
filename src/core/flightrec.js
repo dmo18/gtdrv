@@ -283,6 +283,7 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
   const s = summarize(rec, seconds), t = rec.total, L = [];
   L.push(`PALMJACKED FEEDBACK v${info.version || '?'}${info.map ? ' ' + info.map : ''}`);
   L.push(`screen ${r0(info.width || 0)}x${r0(info.height || 0)} at ${info.dpr || 1}x, tier ${info.tier || '?'}${info.ratio ? ' drawn at ' + info.ratio + 'x' : ''}${info.shed ? ', shed ' + info.shed : ''}${info.mode ? ', in ' + info.mode : ''}`);
+  if (info.real) L.push(`real look: ${info.real}`);
   if (!s.frames) {
     L.push('no frames recorded yet');
   } else {

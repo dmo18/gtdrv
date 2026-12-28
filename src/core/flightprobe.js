@@ -283,6 +283,7 @@ export function createFlightProbe(game, opts = {}) {
         tier: tier ? tier.name : game.quality <= 0.75 ? 'Low' : game.quality > 1 ? 'High' : 'Normal',
         ratio: tier ? Math.round(tier.ratio * 100) / 100 : 0,
         shed: tier ? tier.shed : 0,
+        real: game.realLook && game.realLook.describe ? game.realLook.describe() : '',
         mode: game.player ? game.player.mode : '',
         settings: game.progress ? game.progress.settings : null,
         errors: errs,

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { realLookWanted, wetWanted, groundLod } from '../src/render/reallook.js';
+import { realLookWanted, wetWanted, groundLod, nextLevel, levelWanted, LEVELS } from '../src/render/reallook.js';
 
 test('the real look is off unless the address asks for it', () => {
   assert.equal(realLookWanted(''), false);
@@ -22,4 +22,26 @@ test('the ground picture gets coarser with distance and at grazing angles', () =
   assert.ok(groundLod(5, 0.5, pix) < groundLod(60, 0.5, pix));
   assert.ok(groundLod(30, 0.8, pix) < groundLod(30, 0.1, pix));
   assert.ok(groundLod(0.5, 1, pix) >= 0);
+});
+
+test('slow seconds step the real look down, and it does not climb back into the slow level', () => {
+  const st = { level: 1, slow: 0, fast: 0, floor: 0 };
+  assert.equal(nextLevel(st, 30), 1); // one slow second is not enough
+  assert.equal(nextLevel(st, 30), 2);
+  for (let i = 0; i < 20; i++) nextLevel(st, 60);
+  assert.equal(st.level, 2);
+  for (let i = 0; i < 20; i++) nextLevel(st, 20);
+  assert.equal(st.level, LEVELS.length - 1);
+});
+
+test('spare frame rate steps the real look up', () => {
+  const st = { level: 1, slow: 0, fast: 0, floor: 0 };
+  for (let i = 0; i < 6; i++) nextLevel(st, 60);
+  assert.equal(st.level, 0);
+});
+
+test('the address can hold one level', () => {
+  assert.equal(levelWanted('?look=real'), -1);
+  assert.equal(levelWanted('?level=1'), 0);
+  assert.equal(levelWanted('?level=9'), -1);
 });

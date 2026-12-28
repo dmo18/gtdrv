@@ -11,6 +11,8 @@
 //   3. bloom on the bright parts (quarter size)
 //   4. camera motion blur, a filmic tone curve, a muted grade, a vignette
 //      and grain
+// The cost follows the phone: LEVELS steps the picture size and the dearest
+// effects down while frames are slow and back up when there is room.
 // The pure helpers (realLookWanted, wetWanted, groundLod) run in node tests.
 import * as THREE from 'three';
 import { setVehicleEnvMap, carEnvIntensity } from './vehiclemats.js';
@@ -45,6 +47,44 @@ export function groundLod(dist, sinDown, pixAngle, tile = GROUND_TILE_M, px = GR
   return Math.max(0, Math.log2(Math.sqrt(across * along) * px / tile));
 }
 
+// Dearest first. scale: the passes' picture against the screen's; samples:
+// edge smoothing; ssr: steps of a wet reflection; env: street reflections on
+// the cars.
+export const LEVELS = Object.freeze([
+  { scale: 1, samples: 2, ao: true, ssr: 18, env: true },
+  { scale: 0.85, samples: 2, ao: true, ssr: 14, env: true },
+  { scale: 0.72, samples: 0, ao: false, ssr: 12, env: true },
+  { scale: 0.62, samples: 0, ao: false, ssr: 10, env: false },
+]);
+export const SLOW_FPS = 48, FAST_FPS = 57;
+
+// One reading of frames a second (once a second) into the level to use.
+// state: { level, slow, fast, floor }, changed in place. Two slow seconds step
+// down; six fast ones step up, but never back to a level that was too slow.
+export function nextLevel(state, fps) {
+  state.slow = fps < SLOW_FPS ? state.slow + 1 : 0;
+  state.fast = fps > FAST_FPS ? state.fast + 1 : 0;
+  if (state.slow >= 2 && state.level < LEVELS.length - 1) {
+    state.level++;
+    state.floor = state.level;
+    state.slow = state.fast = 0;
+  } else if (state.fast >= 6 && state.level > state.floor) {
+    state.level--;
+    state.slow = state.fast = 0;
+  }
+  return state.level;
+}
+
+// "&level=1".."4" holds one of LEVELS (for comparing on a phone); -1: adapt.
+export function levelWanted(search) {
+  try {
+    const n = Number(new URLSearchParams(String(search || '')).get('level'));
+    return Number.isInteger(n) && n >= 1 && n <= LEVELS.length ? n - 1 : -1;
+  } catch {
+    return -1;
+  }
+}
+
 const VS = `
 varying vec2 vUv;
 void main() {
@@ -77,22 +117,22 @@ void main() {
 	float d = texture2D( tDepth, vUv ).r;
 	vec3 P = rlView( vUv, d );
 	float dist = -P.z;
-	if ( dist > 260.0 ) { gl_FragColor = vec4( 1.0, dist, 0.0, 1.0 ); return; }
+	if ( dist > 130.0 ) { gl_FragColor = vec4( 1.0, dist, 0.0, 1.0 ); return; }
 	vec3 N = normalize( cross( dFdx( P ), dFdy( P ) ) );
 	float R = 1.25 + dist * 0.014;
 	vec2 rad = min( uProjScale * R / dist, vec2( 0.13 ) );
 	float a0 = rlHash( gl_FragCoord.xy ) * 6.2831853;
 	float occ = 0.0;
-	for ( int i = 0; i < 8; i ++ ) {
+	for ( int i = 0; i < 6; i ++ ) {
 		float fi = float( i );
 		float a = a0 + fi * 2.39996;
-		vec2 uv = vUv + vec2( cos( a ), sin( a ) ) * rad * sqrt( ( fi + 0.5 ) / 8.0 );
+		vec2 uv = vUv + vec2( cos( a ), sin( a ) ) * rad * sqrt( ( fi + 0.5 ) / 6.0 );
 		vec3 S = rlView( uv, texture2D( tDepth, uv ).r );
 		vec3 v = S - P;
 		float vv = dot( v, v );
 		occ += max( 0.0, dot( v, N ) - 0.02 * dist * 0.1 - 0.015 ) / ( vv + 0.03 ) * step( vv, R * R * 4.0 );
 	}
-	float ao = clamp( 1.0 - occ * 0.3, 0.12, 1.0 );
+	float ao = clamp( 1.0 - occ * 0.4, 0.12, 1.0 );
 	gl_FragColor = vec4( ao, dist, 0.0, 1.0 );
 }`;
 
@@ -126,6 +166,7 @@ uniform float uAO;
 uniform float uGrain;
 uniform float uFrame;
 uniform float uSteps;
+uniform float uGrow;
 uniform float uDebug;
 float rlNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p );
@@ -175,7 +216,7 @@ void main() {
 		float fres = 0.07 + 0.93 * pow( 1.0 - cosT, 3.4 );
 		float gloss = mix( 0.07, 1.0, max( film * 0.9, puddle ) );
 		float k = max( fres * gloss * ( 1.0 + 1.3 * film ), 0.2 * film );
-		if ( k > 0.004 ) {
+		if ( k > 0.004 && uWet > 0.02 ) {
 			vec3 Rd = reflect( V, n );
 			float j = rlHash( gl_FragCoord.xy + uFrame * 7.0 );
 			Rd = normalize( Rd + ( vec3( rlHash( gl_FragCoord.yx + 3.0 ), 0.0, j ) - 0.5 ) * rough * 0.12 );
@@ -207,7 +248,7 @@ void main() {
 					break;
 				}
 				tPrev = t;
-				t *= 1.34;
+				t *= uGrow;
 			}
 			if ( found > 0.5 ) {
 				hit = texture2D( tScene, huv ).rgb;
@@ -272,8 +313,8 @@ void main() {
 	if ( vl > 0.0012 ) {
 		float j = rlHash( gl_FragCoord.xy + uFrame * 3.0 ) - 0.5;
 		col = vec3( 0.0 );
-		for ( int i = 0; i < 7; i ++ ) col += texture2D( tComp, vUv - vel * ( ( float( i ) + j ) / 6.0 - 0.5 ) ).rgb;
-		col /= 7.0;
+		for ( int i = 0; i < 5; i ++ ) col += texture2D( tComp, vUv - vel * ( ( float( i ) + j ) / 4.0 - 0.5 ) ).rgb;
+		col /= 5.0;
 	} else {
 		col = texture2D( tComp, vUv ).rgb;
 	}
@@ -295,7 +336,7 @@ void main() {
 export function createRealLook(game, opts = {}) {
   const { renderer, scene, camera } = game;
   const search = opts.search !== undefined ? opts.search : typeof location !== 'undefined' ? location.search : '';
-  const api = { on: false, ok: true, wet: wetWanted(search), fps: 0, begin, end, set, setWet, dispose, stats: { passes: 7 } };
+  const api = { on: false, ok: true, wet: wetWanted(search), fps: 0, begin, end, set, setWet, dispose, describe, level: 0 };
   if (!renderer || !scene || !camera || !renderer.capabilities || !renderer.capabilities.isWebGL2) {
     api.ok = false;
     return api;
@@ -321,7 +362,7 @@ export function createRealLook(game, opts = {}) {
   const compMat = mat(COMP_FS, {
     tScene: { value: null }, tAO: { value: null }, tGround: { value: null }, uCamPos: { value: new THREE.Vector3() },
     uSky: { value: new THREE.Color(0.6, 0.7, 0.8) }, uWet: { value: 0 }, uPixAngle: { value: 0.001 }, uAO: { value: 0.9 },
-    uGrain: { value: 0 }, uFrame: { value: 0 }, uSteps: { value: 26 }, uDebug: { value: /rldebug/.test(search) ? 1 : 0 },
+    uGrain: { value: 0 }, uFrame: { value: 0 }, uSteps: { value: 18 }, uGrow: { value: 1.51 }, uDebug: { value: /rldebug/.test(search) ? 1 : 0 },
   }, { extensions: { shaderTextureLOD: true } });
   const brightMat = mat(BRIGHT_FS, { tMap: { value: null }, uThreshold: { value: 1.0 } });
   const blurMat = mat(BLUR_FS, { tMap: { value: null }, uStep: { value: new THREE.Vector2() } });
@@ -332,13 +373,32 @@ export function createRealLook(game, opts = {}) {
   const mats = [aoMat, aoBlurMat, compMat, brightMat, blurMat, finalMat];
   const tmp = new THREE.Vector4();
   let prevValid = false;
+  // The first phone report on this look was choppy: start one step down.
+  const pinned = levelWanted(search);
+  const adapt = { level: pinned >= 0 ? pinned : 1, slow: 0, fast: 0, floor: 0 };
+  let seconds = 0;
+  api.level = adapt.level;
+  const cur = () => LEVELS[adapt.level];
+  function applyLevel() {
+    const L = cur();
+    api.level = adapt.level;
+    compMat.uniforms.uSteps.value = L.ssr;
+    compMat.uniforms.uGrow.value = Math.exp(7.4 / L.ssr); // 0.12 m out to about 200 m
+    compMat.uniforms.uAO.value = L.ao ? 0.9 : 0;
+    if (!L.env) dropEnv();
+    w = h = 0; // the pictures are made again at the new size
+  }
+  // For the feedback report.
+  function describe() {
+    return api.on ? `on, level ${adapt.level + 1} of ${LEVELS.length}, ${w}x${h}, ${api.fps.toFixed(0)} fps` : 'off';
+  }
 
   function target(tw, th, o) {
     return new THREE.WebGLRenderTarget(Math.max(4, tw | 0), Math.max(4, th | 0), { type: THREE.HalfFloatType, depthBuffer: false, ...o });
   }
   function resize() {
     renderer.getDrawingBufferSize(size);
-    const nw = Math.max(8, size.x | 0), nh = Math.max(8, size.y | 0);
+    const nw = Math.max(8, (size.x * cur().scale) | 0), nh = Math.max(8, (size.y * cur().scale) | 0);
     if (nw === w && nh === h && rtScene) return;
     release();
     w = nw;
@@ -346,7 +406,7 @@ export function createRealLook(game, opts = {}) {
     const depth = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
     depth.format = THREE.DepthStencilFormat;
     depth.minFilter = depth.magFilter = THREE.NearestFilter;
-    rtScene = target(w, h, { depthBuffer: true, stencilBuffer: true, depthTexture: depth, samples: opts.samples == null ? 4 : opts.samples });
+    rtScene = target(w, h, { depthBuffer: true, stencilBuffer: true, depthTexture: depth, samples: opts.samples == null ? cur().samples : opts.samples });
     rtAO = target(w / 2, h / 2);
     rtAOb = target(w / 2, h / 2);
     rtComp = target(w, h);
@@ -377,7 +437,7 @@ export function createRealLook(game, opts = {}) {
     envAge++;
     if (face < 0) {
       const moved = Math.hypot(at.x - envAt.x, at.z - envAt.z);
-      if (!(envAge > 60 && (moved > 10 || envAge > 600)) && envRT) {
+      if (!(envAge > 180 && (moved > 30 || envAge > 900)) && envRT) {
         // The day and night system sets its own map now and then: take it back.
         if (envAge % 20 === 0) setVehicleEnvMap(envRT.texture, carEnvIntensity(scene) * 1.5);
         return;
@@ -388,12 +448,14 @@ export function createRealLook(game, opts = {}) {
     if (!cube) {
       cubeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
       // near 2.6 m: the player's own car is clipped away from its own mirror.
-      cube = new THREE.CubeCamera(2.6, 600, cubeRT);
+      cube = new THREE.CubeCamera(2.6, 220, cubeRT);
       cube.coordinateSystem = renderer.coordinateSystem;
       cube.updateCoordinateSystem();
       pmrem = new THREE.PMREMGenerator(renderer);
     }
-    // The first capture does all six faces at once, later ones one a frame.
+    // The first capture does all six faces at once, later ones one face
+    // every third frame.
+    if (envRT && envAge % 3 !== 0) return;
     const n = envRT ? 1 : 6;
     const sm = renderer.shadowMap.autoUpdate;
     renderer.shadowMap.autoUpdate = false;
@@ -447,6 +509,11 @@ export function createRealLook(game, opts = {}) {
       api.fps = fpsN * 1000 / (now - fpsT);
       fpsN = 0;
       fpsT = now;
+      // The first seconds load the map and compile: not a fair reading.
+      if (api.on && pinned < 0 && ++seconds > 3) {
+        const before = adapt.level;
+        if (nextLevel(adapt, api.fps) !== before) applyLevel();
+      }
       label();
     }
   }
@@ -454,13 +521,13 @@ export function createRealLook(game, opts = {}) {
     api.on = !!on && api.ok;
     if (api.on) {
       loadGround();
+      applyLevel();
+      seconds = 0;
       prevValid = false;
     } else {
       release();
       w = h = 0;
-      // Back to the normal sky map on the cars.
-      if (envRT && game.envMap) setVehicleEnvMap(game.envMap, carEnvIntensity(scene));
-      releaseEnv();
+      dropEnv();
     }
     fpsT = 0;
     fpsN = 0;
@@ -476,7 +543,7 @@ export function createRealLook(game, opts = {}) {
     tick();
     if (!api.on) return false;
     resize();
-    if (opts.streetEnv !== false) streetEnv();
+    if (opts.streetEnv !== false && cur().env) streetEnv();
     renderer.setRenderTarget(rtScene);
     return true;
   }
@@ -494,10 +561,12 @@ export function createRealLook(game, opts = {}) {
     U.uNearFar.value.set(camera.near, camera.far);
     const pe = camera.projectionMatrix.elements;
     aoMat.uniforms.uProjScale.value.set(pe[0] * 0.5, pe[5] * 0.5);
-    pass(aoMat, rtAO);
-    aoBlurMat.uniforms.tMap.value = rtAO.texture;
-    aoBlurMat.uniforms.uTexel.value.set(1 / rtAO.width, 1 / rtAO.height);
-    pass(aoBlurMat, rtAOb);
+    if (cur().ao) {
+      pass(aoMat, rtAO);
+      aoBlurMat.uniforms.tMap.value = rtAO.texture;
+      aoBlurMat.uniforms.uTexel.value.set(1 / rtAO.width, 1 / rtAO.height);
+      pass(aoBlurMat, rtAOb);
+    }
 
     const cu = compMat.uniforms;
     cu.tScene.value = rtScene.texture;
@@ -542,6 +611,11 @@ export function createRealLook(game, opts = {}) {
     fu.uPrevViewProj.value.copy(U.uViewProj.value);
     prevValid = true;
     renderer.shadowMap.autoUpdate = sm;
+  }
+  // Back to the normal sky map on the cars.
+  function dropEnv() {
+    if (envRT && game.envMap) setVehicleEnvMap(game.envMap, carEnvIntensity(scene));
+    releaseEnv();
   }
   function releaseEnv() {
     if (cubeRT) cubeRT.dispose();
