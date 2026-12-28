@@ -945,12 +945,17 @@ metalnessFactor = 0.0;
 diffuseColor.rgb *= 1.0 - 0.85 * uRwGlass.z;
 float rwK = 0.0;
 if (uRwGlass.x > 0.5) {
+  // Cracks in tinted glass, not a pale cloud: the lines widen to a pixel and fade as they get
+  // finer than one (they broke into white speckles on a phone, D 2026-12-28), and the pane
+  // between them stays nearly as dark and as glossy as sound glass.
   float m = smoothstep(0.32, 0.5, rwNoise(vObj * 2.3));
-  float c1 = 1.0 - smoothstep(0.0, 0.05, abs(rwNoise(vObj * 11.0) - 0.5));
-  float c2 = 1.0 - smoothstep(0.0, 0.06, abs(rwNoise(vObj * 29.0 + 3.1) - 0.5));
+  float n1 = rwNoise(vObj * 11.0), n2 = rwNoise(vObj * 29.0 + 3.1);
+  float w1 = fwidth(n1), w2 = fwidth(n2);
+  float c1 = (1.0 - smoothstep(0.0, 0.02 + 0.6 * w1, abs(n1 - 0.5))) * (0.05 / (0.05 + w1));
+  float c2 = (1.0 - smoothstep(0.0, 0.02 + 0.6 * w2, abs(n2 - 0.5))) * (0.05 / (0.05 + w2));
   rwK = m * max(c1, c2 * 0.85);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.52, 0.54), max(rwK, m * 0.35));
-  roughnessFactor = mix(0.05, 0.6, m);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.5, 0.52, 0.54), max(rwK, m * 0.1));
+  roughnessFactor = mix(0.05, 0.22, m);
 }
 `;
 const GLASS_OUT = /* glsl */`
