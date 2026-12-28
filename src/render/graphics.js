@@ -39,7 +39,7 @@ import { tierName, TIERS } from '../core/tiers.js';
 import { createEnvSlicer, envClockJump } from './envslice.js';
 import { HAZE_DIR, HAZE_COL, HAZE_GLSL_PARS, HAZE_GLSL_COLOR } from './hazeglow.js';
 import { CAST, CAST_MATS, setCast } from './castshade.js';
-import { createRealLook, realLookWanted } from './reallook.js';
+import { createRealLook, realLookWanted, cappedRatio } from './reallook.js';
 
 const SKY_VS = `
 varying vec3 vDir;
@@ -1508,16 +1508,17 @@ export function createGraphics(game) {
     // bounded by the device, the quality setting and the size of the
     // drawing buffer for a w x h CSS px canvas (sizeCapFor).
     resolution(dpr, w, h) {
+      const real = game.realLook && game.realLook.on;
       const max = capFor(dpr, w > 0 ? w : window.innerWidth, h > 0 ? h : window.innerHeight);
       res.setMax(max);
       resApplied = res.scale;
-      if (heldRatio > 0) return Math.max(res.scale, Math.min(max, heldRatio)); // the replay's sharper picture
+      if (heldRatio > 0) return cappedRatio(Math.max(res.scale, Math.min(max, heldRatio)), real); // the replay's sharper picture
       // At sustained maximum pressure draw one pixel per CSS pixel.
       // Preserve the controller's normal floor for recovery and replay.
       // (Not when the controller found the pixels were not the cause: a
       // softer picture would buy nothing, adaptres.js noGain.)
       if (sys.adaptive && shedApplied >= 2 && !(res.noGain > 0)) return Math.min(1, res.scale);
-      return sys.adaptive ? res.scale : max;
+      return cappedRatio(sys.adaptive ? res.scale : max, real);
     },
     // The replay holds a pixel ratio while it plays (0 lets go); the
     // adaptive controller does not judge those frames.

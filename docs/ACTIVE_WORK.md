@@ -642,6 +642,9 @@ do not regenerate unchanged).
   delivers it free).
 
 ## Real-look test switch (thread "Prove realistic graphics on one block", 2026-12-25)
+- 2026-12-28: D (0.58.105 phone, ?look=real): "simply wow" but choppy. Follow-up PR: cost adapts
+  (`LEVELS`, `?level=1..4` holds one), and the feedback report now says `real look: ...` (flightprobe,
+  flightrec, one line each). Device frame rate with the look on is still unmeasured.
 - Branch `claude/project-thread-il59pc`. Owns `src/render/reallook.js`, `scripts/real-look/`, `public/real/`.
   Touches `src/render/graphics.js` (a few lines in `renderFrame`). No version change.
 - Only with `?look=real` (`&wet=1` for a wet street): contact shade, CC0 asphalt grain, screen-space
