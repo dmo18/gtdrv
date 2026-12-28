@@ -90,12 +90,11 @@ export function summarizeSteer(t) {
 
 const pc = (x) => Math.round(x * 100) + '%';
 
-const STYLE_WORDS = ['not known yet', 'slides the thumb', 'turns the wheel'];
 /** One line on how the wheel read the thumb (ui/wheel.js createDragSteer: stats and style); '' without strokes. */
 export function formatWheelRead(w) {
   const st = w && w.stats;
   if (!st || !(st.strokes > 0)) return '';
-  return ` wheel strokes since start: ${st.strokes} (${st.low} begun below the wheel's center), read as a turn ${st.turns}, as a slide ${st.slides}, held until clear ${st.held}, style changes ${st.switches}; the player ${STYLE_WORDS[w.style] || STYLE_WORDS[0]}`;
+  return ` wheel strokes since start: ${st.strokes} (${st.low} begun below the wheel's center); the wheel reads ${w.mode === 'slide' ? 'sideways travel' : 'travel round its center'}`;
 }
 
 /** The report's lines (no trailing newline); '' with nothing recorded. `wheel`: the wheel tracker, for its line. */

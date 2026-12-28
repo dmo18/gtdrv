@@ -3,7 +3,7 @@
 // roads in front of a box's open run, accents never the wall's own hue.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decoSides, sidesOf } from '../src/render/buildings.js';
+import { decoSides, sidesOf, streetFloor, shopHeights } from '../src/render/buildings.js';
 import { lookOf } from '../src/render/miamilook.js';
 
 // One east-west road 12 m wide along z = 30, a box south of nothing and a
@@ -41,4 +41,18 @@ test('deco palette: pastel walls with an accent of another hue', () => {
     const lum = ((L.tint >> 16) & 255) + ((L.tint >> 8) & 255) + (L.tint & 255);
     assert.ok(lum > 520, 'a pastel wall');
   }
+});
+
+test('shops: awnings hang over head height and signs stay on the wall, however low the building', () => {
+  for (let h = 3.1; h < 30; h += 0.1) for (const tags of [undefined, { lv: 1 }, { lv: 2 }, { lv: 5 }]) for (const style of ['stucco', 'glass']) {
+    const { gf, single } = streetFloor({ h, tags }, style), at = `${h.toFixed(1)} m, ${style}, ${tags ? tags.lv : 'no'} floors`;
+    assert.ok(gf >= Math.min(2.6, h) && gf < h, `shop floor ${gf.toFixed(2)} m: ${at}`);
+    assert.ok(single || gf >= 3, `a floor over a shop floor of ${gf.toFixed(2)} m: ${at}`);
+    const y = shopHeights(gf, 1.05);
+    assert.ok(y.eave - 0.22 >= 2.1, `awning ${y.eave.toFixed(2)} m: ${at}`);
+    assert.ok(y.sign >= y.top, `the sign is over the awning: ${at}`);
+  }
+  // Tall buildings keep the heights they had.
+  assert.deepEqual(streetFloor({ h: 20 }, 'stucco'), { gf: 4.2, single: false });
+  assert.ok(Math.abs(shopHeights(4.2, 1.05).sign - 3.03) < 1e-9 && Math.abs(shopHeights(4.2, 1.05).eave - 2.35) < 1e-9);
 });

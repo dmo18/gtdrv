@@ -362,10 +362,13 @@ detail, start time and window glass, car shadows).
   owner's "not enough" and "trigger happy" (guards in power-slide and
   thumb-driver tests). Do not retune it from words: read the steering lines
   of the feedback report (`src/core/steertrace.js`) first.
-- [fact] Touch wheel (2026-12-27): travel and rotation oppose in the lower
-  half of the drawn wheel. `createDragSteer` (`src/ui/wheel.js`) holds such a
-  stroke until its path shows a turn or a slide, then keeps the player's
-  style; never add the two blindly again (it steered the wrong way).
+- [fact] Touch wheel (2026-12-28): one rule per mode, no state, no guessing
+  (`src/ui/wheel.js`): `turn` = travel round the wheel's center (default),
+  `slide` = sideways travel; Settings > Controls > Wheel. A tracker that
+  guessed turn or slide gave 0.05 to 0.98 for one move ("motor is broken").
+- [fact] Car turn (2026-12-28): the player's full wheel is capped at
+  `TURN_YAW_MAX` and `CORNER_HOLD` takes speed off a hard turn, so a
+  gas-held street corner fits the street. Keep both when retuning.
 - [decision] D 2026-12-27: steering ratio "30% more, not 50": the wheel is
   full at 61 px or 38 degrees (was 80 and 50). History: 55/34 felt "trigger
   happy" on 2026-12-09, 80/50 felt like too little. Change only on D's word.

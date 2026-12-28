@@ -53,6 +53,7 @@ export function createEconomy(game, storage) {
     // Hard mode: the player can be hurt and killed (the death flow is combat.js).
     RULES.invulnerable = s.mortal !== true;
     if (game.touch && game.touch.setLeftHanded) game.touch.setLeftHanded(s.leftHanded);
+    if (game.touch && game.touch.setWheelMode) game.touch.setWheelMode(s.wheelMode);
     if (game.touch && game.touch.setSteering) {
       const used = game.touch.setSteering(s.steering, s.steerSensitivity, steerFallback);
       if (used && used !== s.steering) steerFallback(used);

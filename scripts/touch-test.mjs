@@ -99,7 +99,11 @@ try {
       await up(7);
       await pg.waitForTimeout(250);
     };
-    const setStyle = (st) => pg.evaluate((s) => { window.__rw.touch.setSteering(s, 1); window.__rw.touch.update(1 / 60); }, st);
+    // The sweeps below are sideways drags: the wheel runs them in its 'slide' mode. Its default, 'turn' (travel
+    // round the wheel's center), has its own checks in the wheel block (owner 2026-12-28: both, the real wheel first).
+    const wheelModeAtStart = await pg.evaluate(() => window.__rw.touch.getSteering().wheelMode);
+    check(`${W}x${H} wheel: the default way to read the thumb is 'turn'`, wheelModeAtStart === 'turn', String(wheelModeAtStart));
+    const setStyle = (st) => pg.evaluate((s) => { window.__rw.touch.setWheelMode('slide'); window.__rw.touch.setSteering(s, 1); window.__rw.touch.update(1 / 60); }, st);
     const tag = `${W}x${H}`;
     const zone = await rect('.rw-stickzone');
     const map = await rect('.rw-minimap');
@@ -260,12 +264,34 @@ try {
         const rotUp = await pg.evaluate(() => document.querySelector('.rw-wheel-rot').style.transform);
         check(`${tag} wheel: half the full travel (${DRAG_FULL_PX / 2} px) is about half input and the drawn wheel turns right; back to center on release`,
           half.s > 0.4 && half.s < 0.6 && /rotate\(\d/.test(rot) && rotUp === '', JSON.stringify([half.s, rot, rotUp]));
-        // Rotation about the center: dragging down the right side turns right.
+        // Turn mode: the thumb's travel round the wheel's center, the same from every spot on it.
+        await pg.evaluate(() => window.__rw.touch.setWheelMode('turn'));
+        const arcSteer = async (deg0, px, rad = 40) => { // (40 px: at 748x285 a touch 50 px right of the center lands on the next control)
+          const pt = (k) => { const a = deg0 * Math.PI / 180 + (px / rad) * k / 8; return [W0.x + rad * Math.cos(a), W0.y + rad * Math.sin(a)]; };
+          await down(2, ...pt(0));
+          const d0 = (await read()).s;
+          for (let k = 1; k <= 8; k++) await move(2, ...pt(k));
+          const s = (await read()).s;
+          await up(2);
+          return { d0, s, after: (await read()).s };
+        };
+        const halfPx = DRAG_FULL_PX / 2, arcs = [];
+        let arcOk = true;
+        for (const deg0 of [-90, 0, 90, 180, 135]) for (const dir of [1, -1]) {
+          const a = await arcSteer(deg0, dir * halfPx);
+          arcs.push(`${deg0}/${dir}:${f2(a.s)}`);
+          if (!(a.d0 === 0 && a.after === 0 && a.s * dir > 0.4 && a.s * dir < 0.6)) arcOk = false;
+        }
+        check(`${tag} wheel, turn mode: half the travel round the wheel is about half input from the top, right, bottom and left of it, both ways; 0 at touch-down and after lift`, arcOk, arcs.join(' '));
+        const far = await arcSteer(-60, halfPx, 95), near = await arcSteer(-60, halfPx, 32);
+        check(`${tag} wheel, turn mode: the same travel is the same steer close to the hub and outside the drawn wheel`, Math.abs(far.s - near.s) < 0.08 && far.s > 0.4, `${f2(near.s)} ${f2(far.s)}`);
+        // Dragging down the right side turns right.
         await down(2, W0.r - 8, W0.y - 20);
         for (let i = 1; i <= 6; i++) await move(2, W0.r - 8 - i, W0.y - 20 + i * 10);
         const rotR = await read();
         await up(2);
-        check(`${tag} wheel: dragging down the right side of the wheel turns right`, rotR.s > 0.5, f2(rotR.s));
+        check(`${tag} wheel, turn mode: dragging down the right side of the wheel turns right`, rotR.s > 0.5, f2(rotR.s));
+        await pg.evaluate(() => window.__rw.touch.setWheelMode('slide'));
       }
     }
     // Left-handed: the zone and wheel mirror and steer the same way.
