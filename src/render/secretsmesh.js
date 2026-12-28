@@ -5,6 +5,7 @@
 // whole set is a handful of draw calls. Local frame of each piece: +x is
 // the spot's heading.
 import * as THREE from 'three';
+import { hideFar } from './boxcull.js';
 import { cityPatch } from './citypatch.js';
 import { MeshBuilder } from './meshbuilder.js';
 import { createRng } from '../core/rng.js';
@@ -354,6 +355,7 @@ export function createSecretsMeshes(scene, spots, garage, seaY = -0.6) {
   scene.add(root);
   return {
     root,
+    near: hideFar(root),
     update(dt) {
       if (ride) ride.rotation.y += dt * 0.9;
     },

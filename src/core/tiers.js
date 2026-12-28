@@ -39,6 +39,18 @@ export function tierName(quality) {
   return quality < 1 ? 'Low' : quality > 1 ? 'High' : 'Normal';
 }
 
+const TIER_QUALITY = [0.75, 1, 1.25];
+/**
+ * The quality the picture is drawn at now: the setting, or lower while the
+ * graphics have stepped down by themselves (render/graphics.js keeps the drawn
+ * tier in cityMesh.userData.tier). People, traffic and parked cars follow this,
+ * so a step down reaches that tier's whole load, not only its scenery.
+ */
+export function drawnQuality(game) {
+  const q = game.quality, mesh = game.cityMesh, t = mesh && mesh.userData ? TIER_QUALITY[mesh.userData.tier] : undefined;
+  return t < (Number.isFinite(q) ? q : 1) ? t : q;
+}
+
 /** The row of the table for a game.quality value. */
 export function tierFor(quality) {
   return TIERS[tierName(quality)];

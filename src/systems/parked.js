@@ -311,7 +311,7 @@ function createLotCarView(game, field) {
         const right = w % 2 === 0;
         tmp.makeRotationY(right ? 0 : Math.PI).setPosition(w < 2 ? a.ax : -a.ax, a.wr, right ? a.az : -a.az).toArray(wheelLocal, w * 16);
       }
-      return (real[si] = { spec, bodyGeo: still(lab.near), byColor: new Map(), n: 0, wheelLocal,
+      return (real[si] = { spec, shell: true, bodyGeo: still(lab.near), byColor: new Map(), n: 0, wheelLocal,
         glass: pool(lab.glass, carGlassMaterial('clean'), LOT_NEAR_MAX, GLASS_ORDER), wheels: pool(lab.wheel, wheelMaterial(), LOT_NEAR_MAX * 4), lamps: pool(lab.lamps, lampMaterial(false, 0), LOT_NEAR_MAX) });
     }
     const spec = specs[si];
@@ -319,7 +319,7 @@ function createLotCarView(game, field) {
     // A fleet body's L1 holds its glass and wheels: one draw per color.
     const own = !ud.fleet;
     r = {
-      spec, bodyGeo: ud.bodyMid.geometry, byColor: new Map(),
+      spec, shell: isFleetModel(spec), bodyGeo: ud.bodyMid.geometry, byColor: new Map(),
       glass: own ? pool(ud.glassLevels[1].geometry, carGlassMaterial('clean'), LOT_NEAR_MAX, 1) : null,
       wheels: own ? pool(ud.wheelLevels[1].geometry, wheelMaterial(), LOT_NEAR_MAX * 4) : null,
       wheelLocal: Float32Array.from(ud.wheelMatrix.array),
@@ -337,7 +337,8 @@ function createLotCarView(game, field) {
       // then has them, so the shadow pass needs one depth program for all.
       b.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(LOT_NEAR_MAX * 3).fill(1), 3);
       b.frustumCulled = false;
-      b.castShadow = true;
+      // (The shell kept under it casts the same shape at a tenth of the triangles; sync.)
+      b.castShadow = !r.shell;
       b.count = 0;
       b.userData.n = 0;
       root.add(b);

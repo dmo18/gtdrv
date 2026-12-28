@@ -25,6 +25,7 @@ import { turfDistrictFn, STORY_MAP } from '../world/storyplaces.js';
 import { buildTurfGrid, gridDistrict, placeAnchorProps } from '../world/turfmap.js';
 import { loopOf } from '../core/records.js';
 import { createTurfProps } from '../render/turfprops.js';
+import { drawnQuality } from '../core/tiers.js';
 
 export const TINT_ALPHA = 0.5; // the map tint over the drawn map
 export const CHECK_EVERY = 15; // steps between looks at the six meters (missions change them too)
@@ -33,6 +34,7 @@ export const KNOCK_R = { flag: 1.5, cabana: 2.6 }; // m from a prop's foot that 
 export const KNOCK_SPEED = 3; // m/s
 export const KNOCK_FLOW = 60; // flow points for an Anchor prop (3.1)
 const SHOW_EVERY = 30; // steps between looks at what is near
+const FILL_MOVE = 60, FILL_LOW = 240; // m: driven before the mesh is filled again, and how far it reaches on Low
 const ND = TURF_DISTRICTS.length;
 
 export function createTurfSystem(game, opts = {}) {
@@ -145,12 +147,12 @@ export function createTurfSystem(game, opts = {}) {
 
   // ---- the props ----
   const mesh = on && game.scene && typeof document !== 'undefined' && props.length ? createTurfProps(game.scene, props) : null;
-  let shownDirty = true, showT = 0, standing = 0;
+  let shownDirty = true, showT = 0, standing = 0, fillX = Infinity, fillZ = 0;
   function rebuildProps() {
     shownDirty = false;
     standing = 0;
     for (let i = 0; i < props.length; i++) if (standsAt(i)) standing++;
-    if (mesh) mesh.rebuild(standsAt);
+    if (mesh) fillX = Infinity;
     nearLook();
   }
   // The mesh is drawn only while a standing prop is near the player (one draw call then, none otherwise).
@@ -166,6 +168,12 @@ export function createTurfSystem(game, opts = {}) {
       }
     }
     mesh.mesh.visible = near;
+    // Only the props around the player are in the mesh, filled again every FILL_MOVE m.
+    if (near && !(Math.hypot(p.x - fillX, p.z - fillZ) < FILL_MOVE)) {
+      fillX = p.x;
+      fillZ = p.z;
+      mesh.rebuild(standsAt, fillX, fillZ, (drawnQuality(game) < 1 ? FILL_LOW : SHOW_NEAR) + FILL_MOVE);
+    }
   }
   // A car or boat into a standing prop: it goes down (flow and a turf point, at most 5 per district).
   function knockLook() {

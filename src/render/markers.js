@@ -3,6 +3,7 @@
 // pooled; showing a marker only moves and recolors an existing mesh, and
 // update() animates without allocating.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { markerLook } from '../core/access.js';
 
@@ -82,8 +83,38 @@ function geo() {
   return GEO;
 }
 
-// Small icon shapes that float above a start pillar, one per type.
+// The parts of an icon as one shape (one draw a marker, not four), made once
+// a type; the strap keeps its own (another color).
+const ICONS = new Map();
 function makeIcon(type, mat) {
+  let made = ICONS.get(type);
+  if (!made) {
+    const parts = iconParts(type, mat), solid = [], strap = [];
+    for (const m of parts.children) {
+      m.updateMatrix();
+      const f = m.geometry.clone().applyMatrix4(m.matrix);
+      if (!f.attributes.color) whiteColors(f); // (the attributes of the boxes: one shader program for all)
+      (m.userData.strap ? strap : solid).push(f);
+    }
+    made = [solid, strap].map((list) => {
+      const shape = list.length ? mergeGeometries(list) : null;
+      for (const f of list) f.dispose();
+      return shape;
+    });
+    ICONS.set(type, made);
+  }
+  const icon = new THREE.Group();
+  made.forEach((shape, i) => {
+    if (!shape) return;
+    const m = new THREE.Mesh(shape, mat);
+    if (i) m.userData.strap = true;
+    icon.add(m);
+  });
+  return icon;
+}
+
+// Small icon shapes that float above a start pillar, one per type.
+function iconParts(type, mat) {
   const g = geo();
   const icon = new THREE.Group();
   const add = (geom, sx, sy, sz, x, y, z) => {

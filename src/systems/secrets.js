@@ -15,6 +15,8 @@ import {
 } from '../world/secrets.js';
 import { createVehicle } from '../entities/vehicle.js';
 import { createSecretsMeshes } from '../render/secretsmesh.js';
+import { farOut } from '../render/boxcull.js';
+import { drawnQuality } from '../core/tiers.js';
 
 const CHECK_EVERY = 0.2; // s between looks at the player's position
 const DOOR_R = 15; // m from the roller door that opens it
@@ -162,6 +164,7 @@ export function createSecrets(game) {
     render(_alpha, dt) {
       if (!meshes) return;
       meshes.update(dt);
+      if (game.camera) meshes.near(game.camera, farOut(drawnQuality(game)));
       meshes.setDoor(doorT);
     },
   };

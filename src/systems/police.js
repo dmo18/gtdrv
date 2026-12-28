@@ -35,7 +35,7 @@ import { beginSpawnStep, takeSpawn, spawnsLeft, belowLiveCap, createWarmer, SPAW
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 import { TANK_SPECS } from '../entities/tank.js';
 import { AIRCRAFT_SPECS } from '../entities/aircraft.js';
-import { tierFor } from '../core/tiers.js';
+import { tierFor, drawnQuality } from '../core/tiers.js';
 import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
   createHeat, resetHeat, updateHeat, updateCatch, escapeReward, HEAVY_SPEEDING,
@@ -1746,7 +1746,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   // Officers on foot share the near-person cap of the quality tier
   // (core/tiers.js peopleSkinned: 2 on Low), at most OFFICERS_MAX.
   function officerCap() {
-    return Math.min(OFFICERS_MAX, tierFor(game.quality === undefined ? 1 : game.quality).peopleSkinned);
+    return Math.min(OFFICERS_MAX, tierFor(drawnQuality(game) ?? 1).peopleSkinned);
   }
   function officersOut() {
     let n = 0;

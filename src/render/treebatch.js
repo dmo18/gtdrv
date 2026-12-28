@@ -12,8 +12,8 @@
 // is drawn when its bounds meet the view (or it is close enough to cast a
 // shadow into it), and a tree in a drawn cell takes its near shape
 // within nearR of the camera, its far one within farR, else the distant
-// one (a few meters of hysteresis at each edge). The shadow pass culls
-// tree by tree against the shadow camera (TreeBatch.onBeforeShadow).
+// one (a few meters of hysteresis at each edge). Each pass culls tree by
+// tree against its own camera.
 // Instance slots are kept in our own pool (never deleted from the batch,
 // so its internal free list never needs sorting), and nothing is
 // allocated per frame.
@@ -35,9 +35,7 @@ export const NO_POP_R = 64;
 
 class TreeBatch extends THREE.BatchedMesh {
   onBeforeShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, group) {
-    this.perObjectFrustumCulled = true;
     super.onBeforeShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, group);
-    this.perObjectFrustumCulled = false;
     // Private to three (r187, pinned): the view pass rebuilds its list.
     this._visibilityChanged = true;
   }
@@ -69,11 +67,12 @@ export function createTreeBatch(species, material, cap = 4096) {
   mesh.name = 'trees';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  // Culling is ours, by cell (see update); no sorting. The shadow pass
-  // (drawn first in a frame) culls each tree against the shadow camera,
-  // so only the trees in the shadow map's box cast; the view pass then
-  // takes the cell list again.
-  mesh.perObjectFrustumCulled = false;
+  // Culled by cell (see update), then tree by tree in each pass; no
+  // sorting. The shadow pass (drawn first in a frame) takes the trees in
+  // the shadow map's box, the view pass those in the picture: the cells kept
+  // for their shadows alone, beside and behind the camera, held the dearest
+  // (nearest) trees and were drawn into it for nothing.
+  mesh.perObjectFrustumCulled = true;
 
   mesh.sortObjects = false;
   mesh.frustumCulled = false;

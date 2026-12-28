@@ -24,6 +24,8 @@ import { GARAGE_FIND_R } from '../world/garages.js';
 import { trackedElsewhere } from '../core/travel.js';
 import { isLaunchMap } from '../world/regions.js';
 import { createExploreMeshes } from '../render/exploremesh.js';
+import { farOut } from '../render/boxcull.js';
+import { drawnQuality } from '../core/tiers.js';
 import { specOf } from '../core/garage.js';
 
 const CHECK_EVERY = 0.2; // s between looks at the player's position
@@ -405,7 +407,10 @@ export function createAdventures(game, storage) {
       }
     },
     render(_alpha, dt) {
-      if (meshes) meshes.update(dt, nearTalk, game.time || 0);
+      if (meshes) {
+        meshes.update(dt, nearTalk, game.time || 0);
+        if (game.camera) meshes.near(game.camera, farOut(drawnQuality(game)));
+      }
     },
   };
   return api;
