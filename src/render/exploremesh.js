@@ -5,6 +5,7 @@
 // pieces, so it is a handful of draw calls. Local frame of a garage: the
 // group sits on the door line and +x is the way the door faces.
 import * as THREE from 'three';
+import { hideFar } from './boxcull.js';
 import { cityPatch } from './citypatch.js';
 import { MeshBuilder } from './meshbuilder.js';
 import { createPersonMesh, updatePersonMesh, PERSON_PALETTES } from './personmesh.js';
@@ -140,6 +141,7 @@ export function createExploreMeshes(scene, { garages = [], adventures = [], make
     doors.push(door);
     root.add(grp);
   });
+  const near = hideFar(root); // the sheds only: the talkers and the stored cars show and hide by themselves
   const k = new MeshBuilder(), gl = new MeshBuilder();
   for (const a of adventures) {
     if (a.giver.type === 'sign') buildSign(a, k);
@@ -175,6 +177,7 @@ export function createExploreMeshes(scene, { garages = [], adventures = [], make
   };
   return {
     root,
+    near,
     bay,
     // Garage `i` (or -1 for none) shows `n` of `cars` ({ spec, color }).
     setStored(i, cars, n) {

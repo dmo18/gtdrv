@@ -563,3 +563,27 @@ saved setting, South Beach, 0.58.73 and this change side by side, second pass of
 | drive: draw, mean, ms | 10.3, 9.6 | 9.7, 8.8 |
 | drive: allocated a frame | 314, 311 KB | 261, 252 KB |
 | first pass: p99 frame, ms | 108, 88 | 58, 64 |
+
+## Away from the start: the flagged places (2026-12-28)
+
+D's phone report on 0.58.105 flagged slow spots, not faults in the picture. Two causes:
+
+- A step down by itself (High to Low, `adaptres.js` shed 2) changed the scenery only: people,
+  traffic and the police kept the setting's counts. They now follow `drawnQuality` (`core/tiers.js`).
+- Blocks were culled by round bounds far wider than the block. City meshes are also culled by
+  their own box (`render/boxcull.js`), trees one by one in the picture as in the shadow pass, the
+  far level in blocks of 2 by 2 tiles (was 4 by 4), rival props, gates, sheds and secret places
+  by distance. A parked car's near body no longer casts beside its own shell.
+
+Measure with `node scripts/perf-views.mjs --tiers low,shed,high --spots "x,z,heading;..."`
+(`shed`: a High game taken down to Low). South Beach, one sample each, 0.58.105 plus PR 440's
+first part against this change, calls / thousand triangles:
+
+| Place | Low before | Low now | Shed before | Shed now | High before | High now |
+|---|---|---|---|---|---|---|
+| Park, 4860, 408 | 145 / 119 | 124 / 95 | 145 / 170 | 130 / 101 | 235 / 543 | 175 / 352 |
+| Start side, 4971, -120 | 139 / 133 | 125 / 104 | 164 / 204 | 127 / 109 | 215 / 479 | 172 / 311 |
+| Hotel pool, 5161, -1241 | 115 / 132 | 108 / 116 | 115 / 135 | 114 / 119 | 147 / 370 | 140 / 300 |
+
+Low's limit is 130 / 120: the pool and the shed park are close to it. Shader programs stay at 63
+in a shed game (a step down must not compile), so only calls and triangles compare there.

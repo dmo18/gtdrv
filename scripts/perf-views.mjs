@@ -8,6 +8,7 @@
 //   node scripts/perf-views.mjs                      Low and Normal, every view
 //   node scripts/perf-views.mjs --tiers low          one tier
 //   node scripts/perf-views.mjs --views sea,aerial   some views (names below)
+//   node scripts/perf-views.mjs --spots "4915,409,-2.4;5161,-1241,2.8"   the car at those places instead
 //   node scripts/perf-views.mjs --check              fail when a view is over its tier budget
 //   node scripts/perf-views.mjs --out file.json      also write the numbers (default shots/perf-views.json)
 //   node scripts/perf-views.mjs --no-build           use the dist/ already built
@@ -34,7 +35,9 @@ const arg = (k, d) => {
 };
 // lowswitch: a game started at Normal and switched to Low in Settings (tiles
 // built at Normal are rebuilt as they stream; the first views show the mix).
-const TIER_Q = { low: ['Low', 0.75], normal: ['Normal', 1], high: ['High', 1.25], lowswitch: ['Low', 0.75, 1] };
+// shed: a High game the adaptive controller took down to Low (two shed steps), as on
+// a phone after a heavy spot: the setting still says High.
+const TIER_Q = { low: ['Low', 0.75], normal: ['Normal', 1], high: ['High', 1.25], lowswitch: ['Low', 0.75, 1], shed: ['Low', 1.25, 1.25, 2] };
 const tiers = arg('--tiers', 'low,normal').split(',').map((s) => TIER_Q[s.trim().toLowerCase()]).filter(Boolean);
 const outFile = arg('--out', 'shots/perf-views.json');
 const check = argv.includes('--check');
@@ -65,7 +68,9 @@ export const VIEWS = [
   { name: 'roofs', what: 'Helicopter 70 m over the South Beach rooftops', map: '', hour: 13, heli: [4880, -40, 70, -0.97] },
 ];
 const pick = arg('--views', '');
-const views = pick ? VIEWS.filter((v) => pick.split(',').includes(v.name)) : VIEWS;
+// (--spots "x,z,heading;..."; the player's car there by day in South Beach, in place of the named views.)
+const spots = arg('--spots', '').split(';').filter(Boolean).map((s) => s.split(',').map(Number)).map((spot) => ({ name: spot.map((n) => +n.toFixed(1)).join(','), what: 'spot', map: '', hour: 13, spot }));
+const views = spots.length ? spots : pick ? VIEWS.filter((v) => pick.split(',').includes(v.name)) : VIEWS;
 
 if (!argv.includes('--no-build')) await buildGame();
 const server = await serve(0);
@@ -73,7 +78,7 @@ const port = server.address().port;
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 if (shotsDir) await mkdir(shotsDir, { recursive: true });
 
-async function openPage(map, q, q0 = q) {
+async function openPage(map, q, q0 = q, shed = 0) {
   const ctx = await browser.newContext({ viewport: { width: 915, height: 412 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true });
   await ctx.addInitScript((q) => {
     localStorage.setItem('rustwater.save.v1', JSON.stringify({ settings: { quality: q, qualityBenchmarked: true, qualityChosen: true } }));
@@ -89,7 +94,7 @@ async function openPage(map, q, q0 = q) {
   // renderer would otherwise measure the lighter stand-in bodies.
   await page.evaluate(() => window.__rw.loop.stop());
   await page.waitForFunction(() => !(window.__rw.debug && window.__rw.debug.modelsPending && window.__rw.debug.modelsPending()), null, { timeout: 120000 });
-  await page.evaluate((q) => {
+  await page.evaluate(([q, shed]) => {
     const g = window.__rw;
     g.loop.stop();
     g.quality = q;
@@ -97,14 +102,16 @@ async function openPage(map, q, q0 = q) {
     for (const k of ['downtown', 'midtown', 'residential', 'docks', 'industrial', 'beach', 'airfield', 'park', 'shore']) g.progress.medals['seen_' + k] = 'bronze';
     if (g.graphics && 'adaptive' in g.graphics) {
       g.graphics.adaptive = false;
-      if (g.graphics.res) { g.graphics.res.shed = 0; g.graphics.res.scale = 1; }
+      if (g.graphics.res) { if (shed) Object.defineProperty(g.graphics.res, 'shed', { get: () => shed }); g.graphics.res.scale = 1; }
     }
     g.renderer.setPixelRatio(1);
     if (g.resize) g.resize();
     g.renderer.setPixelRatio(1);
     // Kept for the free-camera views.
     window.__pvChase = { update: g.chase.update, snap: g.chase.snap };
-  }, q);
+    // (A step down lets the extra people and parked cars go over a few seconds.)
+    if (shed) for (let i = 0; i < 480; i++) { g.step(1 / 60); if (i % 30 === 0) g.draw(1, 1 / 60); }
+  }, [q, shed]);
   return { ctx, page, errors };
 }
 
@@ -168,6 +175,7 @@ const measure = (page, view) => page.evaluate(([view, breakdown]) => {
       z = a.z + best.uz * best.length * 0.3 + best.ux * off;
       h = Math.atan2(best.uz, best.ux);
     }
+    if (view.spot) [x, z, h] = view.spot;
     place(v, x, z, h);
     v.health = v.spec.health; v.wrecked = false;
   }
@@ -247,7 +255,7 @@ const measure = (page, view) => page.evaluate(([view, breakdown]) => {
     });
     g.draw(1, 1 / 60);
     for (const [o] of wrapped) { delete o.onBeforeRender; delete o.onBeforeShadow; }
-    parts = Object.entries(cat).sort((a, b) => b[1][1] - a[1][1]).slice(0, 45).map(([k, v]) => `${k}: ${v[0]} calls, ${Math.round(v[1])} tris`);
+    parts = Object.entries(cat).sort((a, b) => b[1][1] - a[1][1]).slice(0, 90).map(([k, v]) => `${k}: ${v[0]} calls, ${Math.round(v[1])} tris`);
   }
   return {
     parts,
@@ -259,10 +267,10 @@ const measure = (page, view) => page.evaluate(([view, breakdown]) => {
 
 const results = [];
 try {
-  for (const [tier, q, q0] of tiers) {
+  for (const [tier, q, q0, shed] of tiers) {
     const maps = [...new Set(views.map((v) => v.map))];
     for (const map of maps) {
-      const { ctx, page, errors } = await openPage(map, q, q0);
+      const { ctx, page, errors } = await openPage(map, q, q0, shed);
       for (const view of views.filter((v) => v.map === map)) {
         const r = await measure(page, view);
         if (shotsDir) await page.screenshot({ path: `${shotsDir}/${tier.toLowerCase()}-${view.name}.png`, timeout: 120000 }).catch(() => {});

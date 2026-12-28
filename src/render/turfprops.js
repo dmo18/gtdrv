@@ -75,10 +75,14 @@ export function createTurfProps(scene, props) {
 
   return {
     mesh,
-    /** Draws the props for which stands(i) is true (called when turf changes, not per frame). */
-    rebuild(stands) {
+    /**
+     * Draws the props for which stands(i) is true, those within `reach` m of
+     * (x, z) when given (called when turf changes or the player has moved on,
+     * not per frame).
+     */
+    rebuild(stands, x = 0, z = 0, reach = Infinity) {
       n = 0;
-      for (let i = 0; i < props.length; i++) if (stands(i)) addProp(props[i]);
+      for (let i = 0; i < props.length; i++) if (stands(i) && Math.hypot(props[i].x - x, props[i].z - z) < reach) addProp(props[i]);
       mesh.count = n;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
