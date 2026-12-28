@@ -211,7 +211,8 @@ model is in; not measured on a phone.
 - Logic review (D 2026-12-28 "another review for things exactly like that"), same PR 436: any empty car at rest
   is in park (`v.atRest`; also no more reversing by itself when left in reverse); the tank breaks what a car can
   knock over and wakes drawn parked cars (`tank.js` wallCircle); explosions wake drawn parked cars and damage
-  them (`combat.js` wakeCars). `test/world-logic.test.js`. Not changed: gunfire does nothing to a drawn car.
+  them (`combat.js` wakeCars). `test/world-logic.test.js`. Gunfire wakes a drawn car too (`combat.js` wakeShot, D said yes 19:01 UTC). Parked cars show
+  no brake lights (`v.brake` 0 while in park; the visual compare had caught lit ones).
 - Earlier, live since 0.58.87 and 0.58.88 (PR 375): mid-air hits bounce and tumble; a drawn parked car that is
   rammed becomes a real one (`parked.js` shoveStatic, `collision.js` CAR_BRK).
 - Checked: lint, unit tests, smoke. The H1 step-time test in `test/spatial.test.js` fails on this container

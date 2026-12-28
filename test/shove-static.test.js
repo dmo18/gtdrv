@@ -10,7 +10,6 @@ import { createMiamiCity } from '../src/world/miami.js';
 import { createCollisionWorld, attachLotCollision, CAR_SHOVE_V } from '../src/world/collision.js';
 import { createParkedCars } from '../src/systems/parked.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles } from '../src/entities/vehicle.js';
-import { createCombat } from '../src/systems/combat.js';
 import { makeFightGame } from './fightgame.js';
 
 const DT = 1 / 60;
@@ -172,10 +171,27 @@ test('an explosion beside a drawn parked car makes it a real one and damages it'
   const { g, p, collision } = setup();
   const run = sideRun(p, collision);
   assert.ok(run);
-  const combat = createCombat(g);
+  const combat = g.combat;
   combat.explode(run.x, 0.5, run.z, 6);
   for (let i = 0; i < 30; i++) combat.fixedUpdate(DT);
   const made = g.vehicles.find((v) => v.shoved && Math.hypot(v.px - run.x, v.pz - run.z) < 12);
   assert.ok(made, 'a real car stands where the drawn one stood');
   assert.ok(g.vehicles.some((v) => v.shoved && v.health < v.spec.health), 'and the blast damaged it');
+});
+
+test('shooting a drawn parked car makes it a real one that takes the damage', () => {
+  const { g, p, collision } = setup();
+  const run = sideRun(p, collision);
+  assert.ok(run);
+  const combat = g.combat;
+  const actor = g.player.walker;
+  actor.x = run.x - run.dx * 8;
+  actor.z = run.z - run.dz * 8;
+  for (let i = 0; i < 180; i++) {
+    combat.fire(actor, run.dx, -0.05, run.dz, null, 'pistol');
+    combat.fixedUpdate(DT);
+  }
+  const hit = g.vehicles.find((v) => v.shoved && v.health < v.spec.health);
+  assert.ok(hit, 'a real car, damaged');
+  assert.ok(Math.hypot(hit.x - run.x, hit.z - run.z) < 3);
 });

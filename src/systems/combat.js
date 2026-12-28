@@ -906,6 +906,13 @@ export function createCombat(game, { seed = 23023 } = {}) {
     }
   }
 
+  function wakeShot(x, z) {
+    const col = game.collision;
+    if (!col || !col.resolveCircle || !col.breakShape) return false;
+    const b = col.resolveCircle(x, z, 0.2, 0).brk;
+    return !!(b && b.brk.car && col.breakShape(b, 0, 0, BLAST_BY));
+  }
+
   // `count` is the number of mines merged into this blast (0: not a mine).
   function detonate(x, y, z, r, source, depth, craft, scale = 1, count = 0) {
     const mb = count > 0 ? mineBlast(count, MB) : null;
@@ -1374,6 +1381,8 @@ export function createCombat(game, { seed = 23023 } = {}) {
         // Out to AIR_REACH for craft in the air (aim.js); anything else
         // past the gun's own range is a miss.
         trace(game, mx, my, mz, d.x, d.y, d.z, Math.max(w.range, AIR_REACH), actor, craft, TR);
+        // A shot into a drawn parked car: the real one takes its place and the hit.
+        if (TR.kind === 'wall' && TR.t <= w.range && wakeShot(TR.x, TR.z)) trace(game, mx, my, mz, d.x, d.y, d.z, Math.max(w.range, AIR_REACH), actor, craft, TR);
         if (TR.t > w.range && !(TR.kind === 'craft' && airborne(TR.craft))) missAt(TR, mx, my, mz, d, w.range);
         const kind = TR.kind;
         const hx = TR.x, hy = TR.y, hz = TR.z;

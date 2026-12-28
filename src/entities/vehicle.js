@@ -1203,7 +1203,7 @@ export function stepVehicle(v, controls, dt, world) {
     wantBoost = false;
   }
   v.throttle = throttle;
-  v.brake = brake;
+  v.brake = inPark ? 0 : brake; // (no brake lights on a car nobody is in)
   v.handbrake = handbrake;
   // Boost (docs: src/entities/boost.js): more engine force and a higher
   // redline while the meter lasts. Grip, steering and brakes are untouched.

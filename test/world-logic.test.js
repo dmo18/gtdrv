@@ -25,6 +25,7 @@ test('a car you got out of is in park once it has stopped: a hit shoves it and i
   }
   assert.ok(b.x > 2 && b.x < 10, `moved ${b.x.toFixed(1)} m`);
   assert.ok(Math.hypot(b.vx, b.vz) < 0.05, 'and stopped');
+  assert.equal(b.brake, 0, 'no brake lights on an empty car');
 });
 
 test('a car you jump out of at speed still rolls on', () => {
