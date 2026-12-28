@@ -140,8 +140,10 @@ test('props: flags and cabanas in every district, in it, off roads and buildings
     assert.ok(cabanas.length >= 1 && cabanas.length <= PROP_COUNT.cabana, d + ' cabanas ' + cabanas.length);
     assert.ok(flags.some((p) => p.tier === 0) && flags.some((p) => p.tier === 1), d + ' both tiers');
   }
+  const start = city.start || city.spawn;
   for (const p of props) {
     assert.equal(gridDistrict(grid, p.x, p.z), p.district);
+    assert.ok(Math.hypot(p.x - start.x, p.z - start.z) >= 120, 'in the opening view');
     assert.ok(!city.onRoad(p.x, p.z), 'on a road at ' + p.x + ', ' + p.z);
     assert.ok(!city.inBuilding(p.x, p.z, 1), 'in a building at ' + p.x + ', ' + p.z);
     assert.ok(Number.isFinite(p.heading));
