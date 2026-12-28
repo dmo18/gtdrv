@@ -85,6 +85,10 @@ async function openPage(map, q, q0 = q) {
   await page.goto(`http://127.0.0.1:${port}/?autostart${map ? '&map=' + map : ''}`, { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 300000 });
   await page.waitForFunction(() => !window.__rw.graphics || window.__rw.graphics.warmDone !== false, null, { timeout: 300000 });
+  // Every car on its own model, as in play a moment after the start: this slow
+  // renderer would otherwise measure the lighter stand-in bodies.
+  await page.evaluate(() => window.__rw.loop.stop());
+  await page.waitForFunction(() => !(window.__rw.debug && window.__rw.debug.modelsPending && window.__rw.debug.modelsPending()), null, { timeout: 120000 });
   await page.evaluate((q) => {
     const g = window.__rw;
     g.loop.stop();

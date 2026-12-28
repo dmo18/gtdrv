@@ -1,6 +1,7 @@
 import { loadCrafts } from './render/craftmodels.js';
 import { backStep } from './ui/backnav.js';
 import { createGameSteps } from './game.js';
+import { LOT_CAR_MIX } from './world/baycars.js';
 import { startFleetStreaming, preloadFleetModels, requestVehicleModel } from './render/vehiclemesh.js';
 import { VEHICLE_SPECS, setGripCornering } from './entities/vehicle.js';
 import { STARTER_SPEC } from './core/wallet.js';
@@ -29,6 +30,11 @@ import { registerCloudScreen } from './ui/cloudsync.js';
 const STARTER_MODEL_WAIT_MS = 4000;
 // How long it waits for the models of the cars standing on the map, the start car's wait included.
 const FLEET_MODELS_WAIT_MS = 5000;
+// Resolves after ms of time in which this thread was free: the warm-up's long shader tasks
+// (seconds on a slow phone) stop every load, so they do not use up a wait for loads.
+const freeTime = async (ms) => {
+  for (let left = ms; left > 0; left -= 50) await new Promise((r) => setTimeout(r, 50));
+};
 // The car a run starts in. Automated runs only (?autostart&startcar=<car id>: the job proofs keep
 // the car they were recorded in, scripts/seen/d5.mjs); a player always gets the start car.
 const START_CAR = (() => {
@@ -354,6 +360,9 @@ async function startUp() {
   // next launch: the built scene is never thrown away in front of the player.
   await update.beforeShow(() => title.setProgress('Getting the new version', 30));
   const mapId = (city && city.mapId) || 'island';
+  // The models of the cars parked round the start: asked for now, so they load
+  // in the gaps of the build below instead of after it.
+  if (city) for (const id of new Set(LOT_CAR_MIX[city.districtOf(city.spawn.x, city.spawn.z)] || [])) requestVehicleModel(VEHICLE_SPECS[id]);
   // A page that starts on Low paints its cars without the clear coat (one
   // shader program less, and a cheaper pixel) and makes the far crowd from
   // coarser spheres: decided before any car or person is made.
@@ -407,10 +416,14 @@ async function startUp() {
   const waitLeft = FLEET_MODELS_WAIT_MS - (performance.now() - waitFrom);
   const present = [];
   for (const v of game.vehicles) if (v.kind === 'car') { const p = requestVehicleModel(v.spec); if (p && !present.includes(p)) present.push(p); }
-  if (waitLeft > 0 && present.length) await Promise.race([Promise.allSettled(present), new Promise((r) => setTimeout(r, waitLeft))]);
+  // And of the drawn cars at the curb and in the lots round the start.
+  const parkedCars = game.parkedCars;
+  if (parkedCars) for (const spec of parkedCars.modelsAt(game.player.x, game.player.z)) { const p = requestVehicleModel(spec); if (p && !present.includes(p)) present.push(p); }
+  if (waitLeft > 0 && present.length) await Promise.race([Promise.allSettled(present), freeTime(waitLeft)]);
   // Nothing has been shown yet (the loading screen covers the warm-up pictures):
   // a car those drew on its stand-in is free to take its model for the first picture.
   for (const v of game.vehicles) if (v.mesh && v.mesh.userData.fallbackShown) { v.mesh.userData.fallbackShown = false; v.meshDirty = true; }
+  if (parkedCars) parkedCars.showOwnModels();
   // Then every other traffic model, behind the title: a car made later is drawn on
   // its own model from its first frame (owner 2026-12-27, 0.58.99: "cars still
   // switch skins on the go": the cars of the first minute were drawn on stand-ins

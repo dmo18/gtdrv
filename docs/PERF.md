@@ -99,9 +99,9 @@ What changed (all in `src/render`, plus the lamp streaks in `src/systems/daynigh
 
 - Trees (`treebatch.js`): every Miami tree and palm is an instance of one `BatchedMesh` (one
   draw, one shadow draw; needs `WEBGL_multi_draw`, else the tiles stamp them as before). Each
-  species has three shapes: near (the full template) within `TREE_NEAR_R` (30, 45, 75 m by
+  species has three shapes: near (the full template) within `TREE_NEAR_R` (28, 45, 75 m by
   tier), far (two leafy balls, or eight solid two-piece fronds; 64 to 80 triangles) within
-  `TREE_FAR_R` (90, 120, 180 m), distant (28 to 32 triangles) beyond. Culled by 50 m cells; the
+  `TREE_FAR_R` (60, 120, 180 m), distant (28 to 32 triangles) beyond. Culled by 50 m cells; the
   shadow pass culls tree by tree. Before, crowns past 110 m were not drawn at all (bare trunks);
   now every tree of a near tile has its crown.
 - Shadows: a near tile casts through position-only proxies, one per quarter, on its own layer
