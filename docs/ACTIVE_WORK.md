@@ -35,6 +35,22 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
     (`fallbackShown`). src/main.js asks for the start car's model first and holds the first picture
     for it (4 s at most). Glitch Lab `drivePage` waits for the player's car model.
 
+## Duplicate and illogical effects sweep (thread "Remove duplicated and illogical effects", 2026-12-28 15:50 UTC)
+- Branch `claude/project-thread-w9clg4`, base 0.58.103. D's report: glowing spots down a wet road by day.
+- Cause: three lamp layers stacked on a wet road (baked lamp light, a mirrored lamp-map "glint" in the
+  asphalt shader, the `lamp-reflections` smear mesh). Removed the glint (citypatch.js LAMP_LIGHT; one
+  texture read less per asphalt pixel). Smears (lamps, neon, car lamps) now only in the dark
+  (daynight.js `smoothstep(0.1, 0.6, night)`); headlight and tail throw on the ground follow the lamps'
+  day rule (graphics.js `0.4 + 0.6 * night`); the rain's ring quads are not drawn where the ground
+  shader already rings the road (Normal, High; `uRings`).
+- Checked, no duplicate: lamp pool decals and car pool decals (already off when the ground shaders
+  light themselves), cloud puffs (hidden), car paint skyline (mixed in, not added), contact blobs.
+- Lint, unit tests, smoke pass. Pictures: project files `duplicate-effects-sweep/`. D approved the new
+  night road 18:32 UTC; baselines for street-night, street-sunset, starter-night-rq, police-night-fq
+  (all tiers) replaced through PR 437. PR 432.
+- Rule for every agent: when a new system takes over a job (a reflection, light, shadow, ring), remove
+  or switch off the older effect in the same change, and check it by day, at night and in rain.
+
 ## Standing rules (from D, 2026-12-20)
 ## Standing rules (from D, 2026-12-20; approval rule 2026-12-27)
 - **Approvals (D 2026-12-27 05:22 UTC).** The Director brief

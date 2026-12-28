@@ -590,6 +590,7 @@ uniform vec3 uBox;
 uniform vec3 uVel;
 uniform float uLen;
 uniform float uMode;
+uniform float uRings;
 uniform float uPx;
 uniform vec3 uAmb;
 uniform vec4 uLamp[6];
@@ -667,6 +668,9 @@ void main() {
     vec3 base = vec3(cameraPosition.x + rel.x, 0.03, cameraPosition.z + rel.y);
     fade = smoothstep(1.5, 3.0, length(rel)) * (1.0 - smoothstep(0.6, 1.0, length(rel) / (box.x * 0.35)));
     if (kind < 1.5) {
+      // Where the ground's own shader rings the wet road (citypatch.js,
+      // Normal and High) this second set of rings is not drawn.
+      if (uRings < 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vA = 0.0; vC = vec3(0.0); return; }
       // A ring spreading on the ground: a flat quad, uv -1..1 both ways.
       float r = 0.06 + 0.34 * age;
       w = base + vec3(aDrop.x * r, 0.0, (aDrop.y * 2.0 - 1.0) * r);
@@ -1257,6 +1261,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       uVel: { value: new THREE.Vector3(2, -24, 1) },
       uLen: { value: 1.5 },
       uMode: { value: 0 },
+      uRings: { value: 1 },
       uPx: { value: 0.003 },
       uAmb: { value: new THREE.Color(0.7, 0.72, 0.76) },
       uLamp: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -500, 0, 0)) },
@@ -1628,8 +1633,10 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     }
     if (V.streaks) {
       const wet = V.wet ? V.wet.value : rn;
-      // A soaked road is a mirror: brighter and longer smears.
-      V.streakU.uIntensity.value = V.lit * wet * (0.5 + 0.5 * night) * (0.9 + 0.7 * wt);
+      // A soaked road is a mirror: brighter and longer smears. Only in the
+      // dark: under a daylight sky (lamps come on early in rain) a lamp's
+      // or a headlight's mirror image is lost in the sky's (D 2026-12-28).
+      V.streakU.uIntensity.value = V.lit * wet * smoothstep(0.1, 0.6, night) * (0.9 + 0.7 * wt);
       V.streakU.uStretch.value = 1 + 0.9 * wt;
       want(3, V.streakU.uIntensity.value > 0.01);
     }
@@ -1931,6 +1938,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     if (rainTime > 5000) rainTime = 0;
     const U = V.rainU;
     U.uTime.value = rainTime;
+    U.uRings.value = V.ud.lampLightBaked && CITY_U.uRwDetail.value > 0.5 ? 0 : 1;
     // Driven at a slant by the squall's wind, in gusts.
     const gust = 1 + 0.25 * Math.sin(rainTime * 0.7) + 0.12 * Math.sin(rainTime * 1.9 + 1);
     const wl = W.wind * (0.6 + 0.9 * rn) * gust;
