@@ -138,17 +138,21 @@ test('a hard crash costs two tiers and a share of the run, never the banked scor
   const banked = g.banked;
   g.feed('nearMiss', 150);
   g.crash();
-  g.wipe();
+  const left = g.run;
+  assert.equal(g.wipe(), Math.round(left * 0.5));
   assert.equal(g.banked, banked);
-  assert.equal(g.run, 0);
+  assert.equal(g.run, left - Math.round(left * 0.5));
 });
 
 test('a wreck or a bust wipes the run; an event bank pays the bonus', () => {
   const { f, log } = withLog();
   for (let i = 0; i < 5; i++) f.feed('nearMiss', 150);
-  assert.equal(f.wipe(), 900);
+  const run = f.run;
+  assert.equal(f.wipe(), run / 2); // D 2026-12-29: a wreck loses half, never all
+  assert.equal(f.run, run / 2);
   assert.equal(f.tier, 1);
-  assert.ok(log.some((e) => e[0] === 'wipe' && e[1] === 900));
+  assert.ok(log.some((e) => e[0] === 'wipe' && e[1] === run / 2));
+  assert.equal(f.bank('cool'), run / 2, 'what is left still banks');
   for (let i = 0; i < 5; i++) f.feed('nearMiss', 150);
   assert.equal(f.bank('event'), 900 + Math.round(900 * BANK_BONUS));
   assert.equal(f.bank('event'), 0, 'nothing to bank twice');

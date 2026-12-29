@@ -73,6 +73,7 @@ function phone(c, name, opt = {}) {
 test('a snapshot carries progress, explore and spots whole, and reads back the same', () => {
   const st = memory();
   const p = defaultProgress();
+  p.wallet.grant = 0; // these numbers are of earned points only: no welcome balance
   p.score.total = 50000;
   buy(p.wallet, p.score.total, 'car-compact');
   p.ads.claimed.push('job-1');
@@ -432,6 +433,7 @@ test('picture quality stays with the phone, the other settings travel', () => {
 
 test('a refund paid in one snapshot is never paid again after a restore', () => {
   const p = defaultProgress();
+  p.wallet.grant = 0; // these numbers are of earned points only: no welcome balance
   p.score.total = 20000;
   p.wallet.owned.push('car-baywood-grand');
   p.wallet.spent = 8800;

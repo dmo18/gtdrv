@@ -7,8 +7,8 @@
 // holds for a moment after every source, then drains; an empty meter costs
 // one tier. The run is BANKED into the score by stopping at a safe spot
 // (bonus per tier), by finishing a street event, or when the flow has gone
-// cold. A hard crash costs tiers and a share of the run, a wreck or a bust
-// the whole run. The banked score is never touched.
+// cold. A hard crash or a bust costs tiers and a fifth of the run, a wreck
+// or being downed half of it. The banked score is never touched.
 //
 // Heat Wave (docs/DESIGN_PLAY.md 3.1): reaching x5 starts WAVE_S seconds in
 // which every source pays WAVE_PAY times and the meter does not drain (the
@@ -35,6 +35,7 @@ export const BANK_SPEED = 1, BANK_STILL_S = 0.7; // m/s and seconds standing sti
 export const BANK_BONUS = 0.1; // share of the run added per tier above x1 for a deliberate bank
 export const CRASH_MPS = 8; // an impact harder than this is a hard crash
 export const CRASH_TIERS = 2, CRASH_LOSS = 0.2; // tiers and share of the run lost
+export const WRECK_LOSS = 0.5; // share of the run lost when wrecked or downed (D 2026-12-29: half, never all)
 export const CRASH_GAP_S = 1; // one crash penalty per this long
 export const MAX_RUN = 1000000, MAX_EVENT = 20000;
 export const WAVE_S = 10; // s of Heat Wave from reaching x5
@@ -160,11 +161,18 @@ export function createFlow(emit = null) {
     return lost;
   };
 
-  // Wrecked or downed: the whole run is gone.
+  // Wrecked or downed: half the run and every tier (D 2026-12-29: it was the
+  // whole run, which read as points vanishing). What is left banks when the
+  // flow goes cold, or is carried on.
   st.wipe = function wipe() {
-    const lost = st.run;
-    const had = lost > 0 || st.tier > 1;
-    reset();
+    const lost = Math.round(st.run * WRECK_LOSS);
+    const had = st.run > 0 || st.tier > 1;
+    endWave();
+    st.run -= lost;
+    st.tier = 1;
+    st.meter = 0;
+    st.hold = 0;
+    st.still = 0;
     if (had) say('wipe', lost);
     return lost;
   };

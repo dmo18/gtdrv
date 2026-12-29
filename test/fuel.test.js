@@ -102,7 +102,7 @@ test('rewarded: one grant per completed video; cancel and failure grant nothing;
 function fakeGame(opts = {}) {
   const game = {
     events: createEvents(),
-    progress: defaultProgress(),
+    progress: (() => { const p = defaultProgress(); p.wallet.grant = 0; return p; })(), // the rig tests earned points: no welcome balance
     hudState: { score: 0, pending: 0, combo: 1 },
     hud: { toasts: [], toast(t) { this.toasts.push(t); } },
     player: { x: 0, z: 0, y: 0, vehicle: null, mode: 'foot', wanted: 0, walker: null },
