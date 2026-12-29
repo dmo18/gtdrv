@@ -14,28 +14,28 @@
    "previous": "3dcda69b57508359a7c8225dd9173a58cfbd2a424b81604da742a04774084af0"
   },
   "low/hud-drive.png": {
-   "pixels": "2af4161151773bc45bbf2f301d3e0634ab7b6a2a145bb01189c493c7a58df24f",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "f71cf9140ac71ba5e8640d6147a30ff013ea06a1c9edf3b528b0c1bbbf34815a",
+   "review": "https://github.com/dmo18/gtdrv/pull/463",
+   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:48.897Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-29T15:01:53.444Z",
+   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
+   "version": "0.58.112",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "ecec8a4dce2f91bd830e8f84ac6f88e868cc70d942c3e89b582711f6fbb3f182"
+   "previous": "2af4161151773bc45bbf2f301d3e0634ab7b6a2a145bb01189c493c7a58df24f"
   },
   "low/menu-pause.png": {
-   "pixels": "1daa7b7e0b8a7afefef256a705b7b252245364251a77a1c832d8f2473242b1b9",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "0a6c037f96f4d731d4df2b25c9333a438953a3c207d9ee0339fe3da84462b53e",
+   "review": "https://github.com/dmo18/gtdrv/pull/463",
+   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:48.923Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-29T15:01:53.479Z",
+   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
+   "version": "0.58.112",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "809c1fc9299582416bd296c4edbe345a9a50b5fe1b6c79f638f32df1850d5671"
+   "previous": "1daa7b7e0b8a7afefef256a705b7b252245364251a77a1c832d8f2473242b1b9"
   },
   "low/on-foot.png": {
    "pixels": "f194a449497c212ab1bef719a8446dbc9e897bdaf8a70a308f1c342527e64404",
@@ -242,28 +242,28 @@
    "previous": "120d7cc3e9577b6a95b5790ef9f7b0aa18dcd47f713222a5e8dbc1df2c21eb53"
   },
   "normal/hud-drive.png": {
-   "pixels": "43f5a98efd87fea12caa516e5545d90d85bba1ef42124b7c9ec411004bd84484",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "3872a495450a1fde5a8de3b25ff34c7a636098c9d66cf54930d52ccf9ad2e385",
+   "review": "https://github.com/dmo18/gtdrv/pull/463",
+   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.447Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-29T15:01:53.511Z",
+   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
+   "version": "0.58.112",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "e1330ff503fb39b92e15505b93226f5f330f7cc84cbd931248457ad40b13eb4b"
+   "previous": "43f5a98efd87fea12caa516e5545d90d85bba1ef42124b7c9ec411004bd84484"
   },
   "normal/menu-pause.png": {
-   "pixels": "8680ef118600ca06de213864446a4a63efce0aeb8090e4a158be1911eaacdd10",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "74c0d4c7ce52e5da4f63a18f79ac2619ac150d379f682144d38ccc5c3aa42b13",
+   "review": "https://github.com/dmo18/gtdrv/pull/463",
+   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.473Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-29T15:01:53.539Z",
+   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
+   "version": "0.58.112",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "cad98b003abff30f4e16c5ae9177551dd66dd99beecbfba190134aa696ab690c"
+   "previous": "8680ef118600ca06de213864446a4a63efce0aeb8090e4a158be1911eaacdd10"
   },
   "normal/on-foot.png": {
    "pixels": "0555ab7699d0252e067ee1275d6134fe72cec4f4070f52d2df77b6dbbc205710",
@@ -470,28 +470,28 @@
    "previous": "36f6cdbc735eae207bb14feb79f1ac2270a04e6d632c89b409ee550401696081"
   },
   "high/hud-drive.png": {
-   "pixels": "163b9c55a350d92850e42235ce0eae62e7cefb4cacc12cdbd562c2246006af60",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "5c8234575f5ded2eb3ed6691651e74a1a26b009a850568a0bbccb97dc6c35f94",
+   "review": "https://github.com/dmo18/gtdrv/pull/463",
+   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:50.002Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-29T15:01:53.571Z",
+   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
+   "version": "0.58.112",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "fdffd3ab9f300be8b0b0d5de0c25f7a2165c7e9c3a78ed0e83007619562dbd3e"
+   "previous": "163b9c55a350d92850e42235ce0eae62e7cefb4cacc12cdbd562c2246006af60"
   },
   "high/menu-pause.png": {
-   "pixels": "1936b7f4b0d1b4d25ebdfbd1859af5a880079bfc4182f117e14cd228211673c3",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "f4873acc75281af218710e5bc9113d606fda73f69abd4b2b242654d2d8f84aad",
+   "review": "https://github.com/dmo18/gtdrv/pull/463",
+   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:50.029Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-29T15:01:53.599Z",
+   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
+   "version": "0.58.112",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "e2958ddb414cf9f8bed5479f6f873980132e09ddbc248a1b6c6f26e51c4b7127"
+   "previous": "1936b7f4b0d1b4d25ebdfbd1859af5a880079bfc4182f117e14cd228211673c3"
   },
   "high/on-foot.png": {
    "pixels": "d657736971dac104ffae0e539d38db6ab3f1b21a045e9993061b01c90a701a15",
@@ -686,5 +686,5 @@
    "previous": "4edaa698c17abc6afc97ff0f1c609250d4b137938d39ccd76f6b30bb8bb26142"
   }
  },
- "source": "v0.58.106 d1f9ff5"
+ "source": "v0.58.112 44b93a7"
 }
