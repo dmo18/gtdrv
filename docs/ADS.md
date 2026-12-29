@@ -9,14 +9,17 @@ shown. Rules and limits: `src/core/rewarded.js`, `docs/ECONOMY.md`.
 - The Android connection exists in a **test build only**, with Google's
   sample video. The website, the default app and the release bundle carry no ad
   library, ad permission or ad id, and never show a video button.
-- There is **no live mode**. Gradle refuses any value but `off` and `test`.
+- A **live mode** is built but has never run: `-PpalmjackedAds=live` refuses to
+  build without the owner's `PALMJACKED_ADMOB_APP_ID` and
+  `PALMJACKED_ADMOB_UNIT_ID`. No owner id is in the repository, and nothing
+  uses it until D says yes.
 
 ## How it works
 | Part | File |
 |---|---|
 | Rules, ledger, fake provider for tests | `src/core/rewarded.js` |
 | Provider over the app's plugin | `src/core/nativeads.js` |
-| Plugin (consent, load, show) | `android/native/app/src/adstest/` |
+| Plugin (consent, load, show) | `android/native/app/src/adson/` (test and live) |
 | Default build, no plugin | `android/native/app/src/adsoff/` |
 | Device check on GitHub | `.github/workflows/ads-lab.yml`, `scripts/ads-lab/` |
 
@@ -41,14 +44,14 @@ the ad-free release bundle with `./gradlew bundleRelease`. Never upload the
 test APK to a store.
 
 ## Before going live (all need D's explicit approval)
-1. D: an AdMob account, the app registered there, one rewarded ad unit per
-   placement, and a consent message under Privacy and messaging (without one,
+1. D: an AdMob account, the app registered there, one rewarded ad unit (all
+   placements share it), and a consent message under Privacy and messaging (without one,
    players in Europe and the UK are never shown a video).
 2. D decides: personalized ads or not, and the treatment of players aged 13 to 17.
    Recommended: keep personalized ads off for everyone.
-3. A reviewed change adds a `live` source folder with the real ids, passed in at
-   build time. Test phones are registered first: tapping live ads can close
-   the account.
+3. Build with the two ids in the environment and `-PpalmjackedAds=live`
+   (`./gradlew bundleRelease -PpalmjackedAds=live`). Register test phones in
+   AdMob first: tapping live ads can close the account.
 4. Publish `app-ads.txt` on the developer website named in the store listing.
 5. In the same release, change every place that says "no ads":
    `public/privacy.html`, `docs/STORE.md` (listing, Ads: Yes, Data safety, Advertising ID: Yes,

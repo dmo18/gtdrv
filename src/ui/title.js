@@ -44,10 +44,10 @@ export function fillAbout(doc, parent, opts = {}) {
   const ver = add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
   add('div', 'rw-about-h', 'Credits');
   add('p', 'rw-about-p', 'Palmjacked is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
-  // An app built with test ads (docs/ADS.md) says so; every other build has no ads at all.
+  // An app built with ads says so (a test build names itself one); every other build has no ads at all.
   const ads = opts.ads && opts.ads.present ? opts.ads : null;
   add('p', 'rw-about-p', ads
-    ? 'Palmjacked is free and plays offline. This test version can show an optional video for a reward, only when you ask for one, and sells nothing for real money: everything can be earned by playing.'
+    ? 'Palmjacked is free and plays offline. ' + (ads.id === 'admob-test' ? 'This test version' : 'This app') + ' can show an optional video for a reward, only when you ask for one, and sells nothing for real money: everything can be earned by playing.'
     : 'Palmjacked is free and plays offline. This version shows no ads and sells nothing for real money: cars, weapons and outfits cost points you earn by playing.', 'about-offline');
   add('div', 'rw-about-h', 'Map');
   add('p', 'rw-about-p', MAP_CREDIT, 'about-map');
