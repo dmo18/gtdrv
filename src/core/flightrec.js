@@ -361,6 +361,7 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
   }
   if (info.errors && info.errors.length) L.push('errors: ' + info.errors.slice(0, 5).join(' | '));
   if (info.ua) L.push('browser: ' + info.ua);
+  if (info.cpu) L.push('processor: ' + info.cpu);
   return L.join('\n');
 }
 // Keep the field list honest for tests (every Float32 field exists on a recorder).

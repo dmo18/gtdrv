@@ -326,3 +326,18 @@ test('flight probe: parts no system owns, and how much of a frame is in no part'
   assert.match(text, /largest parts \(ms a frame\): camera 1\.9, traffic 1\.0, street tiles 0\.5\n/);
   assert.match(text, /\nof a frame: steps 2\.9 ms, drawing 6\.2 ms, all named parts 3\.3 ms, in no part 5\.7 ms\n/);
 });
+
+// Owner reports 0.58.108: on the phone our own code took 13 to 16 ms of a
+// frame on Low, the same as a lab browser with its JavaScript compiler off
+// (five times the normal). The report now says how fast the browser runs code.
+test('the report carries the processor line, and the speed test marks a browser that only interprets', async () => {
+  const { speedTestMs, SLOW_CODE_MS } = await import('../src/ui/feedback.js');
+  let t = 0;
+  assert.equal(speedTestMs(() => (t += 3)), 3, 'best of five, on the clock it is given');
+  assert.ok(speedTestMs() < SLOW_CODE_MS, 'a compiling runtime is well under the mark');
+  const rec = createFlightRecorder();
+  drive(rec, 120, 1000 / 60, 13.4);
+  const text = formatReport(rec, { ua: 'test', cpu: 'speed test 14.8 ms, 8 cores, SLOW CODE' });
+  assert.match(text, /\nbrowser: test\nprocessor: speed test 14\.8 ms, 8 cores, SLOW CODE$/);
+  assert.doesNotMatch(formatReport(rec, { ua: 'test' }), /processor/);
+});
