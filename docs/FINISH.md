@@ -133,6 +133,10 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 03:25 UTC: **D approved one exception to the freeze** (03:23 UTC,
+  card in the real-look thread: "One clarity pass first"): one more
+  readability change behind the `?look=real` switch. Still passes G4 and G5.
+  Nothing else is unfrozen.
 - 2026-12-29 03:22 UTC: a second 0.58.108 report is a separate drive with the
   real look on (about 3 minutes, 21 flags). Not counted toward A1 to A9, which
   judge the normal look. It repeats two problems: Low (second step down) and
