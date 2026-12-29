@@ -110,12 +110,14 @@ export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale
     // 150 frames while the game drew). No time is invented.
     if (now < last) last = now;
     const pace = getPace ? getPace() : 0;
-    if (pace > 0) {
-      const iv = now - lastCall;
-      lastCall = now;
-      if (iv > 0.002 && iv < 0.05) vsync = vsync > 0 ? vsync + (iv - vsync) * 0.1 : iv;
-      if (vsync > 0 && now - last < pace - vsync * 0.6) return;
-    }
+    // (The refresh interval is measured on every callback, paced or not: the
+    // picture rate picker, core/pacepick.js, needs it on High too. A callback
+    // that came late because the last frame ran long is not a refresh: only
+    // the shortest intervals count.)
+    const iv = now - lastCall;
+    lastCall = now;
+    if (iv > 0.002 && iv < 0.05 && (!(vsync > 0) || iv < vsync * 1.4)) vsync = vsync > 0 ? vsync + (iv - vsync) * 0.1 : iv;
+    if (pace > 0 && vsync > 0 && now - last < pace - vsync * 0.6) return;
     let dt = now - last;
     last = now;
     if (dt > 0.25) dt = 0.25;
@@ -184,6 +186,10 @@ export function createLoop({ fixedUpdate, render, maxSteps = MAX_STEPS, getScale
     stop() {
       running = false;
       cancelAnimationFrame(raf);
+    },
+    /** The screen's refresh interval as measured (s; 0 until known). */
+    get vsync() {
+      return vsync;
     },
     get running() {
       return running;

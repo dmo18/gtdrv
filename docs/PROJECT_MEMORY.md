@@ -293,11 +293,15 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   programs (boot sits near 101 calls and 117k to 119k triangles, so any Low
   cost needs a matching saving); Normal 210 calls, 295k; High 270, 425k.
 - [decision] Never raise budgets or move baselines to pass a check.
-- [fact] 2026-12-29, unconfirmed until D drives in Chrome: D's reports come from Edge on Android and show
-  own work of 13 to 16 ms a frame on Low, the same as a lab browser with `--js-flags=--jitless`
-  (steps 2.1 ms, draw 10.8 ms; with the compiler 0.5 and 2.1). The report's `processor:` line
-  (`src/ui/feedback.js` `speedTestMs`, over 8 ms = SLOW CODE) settles it. Do not tune the graphics
-  controller to such a report.
+- [fact] 2026-12-29: D's phone runs JavaScript without the optimizer in Chrome and Edge (report
+  `processor:` line: speed test 12.5 ms; lab `--js-flags="--no-opt --no-maglev"` 11.4 ms; normal 1 to
+  2 ms). Lab in that mode, High: 2.6 ms a step, 13.5 ms of draw JavaScript a frame, mostly fixed per
+  frame, so Low barely helps. D 2026-12-29: never ask the player to change a browser or phone
+  setting; the game must run well as the device is.
+- [decision] Picture rate picker (`src/core/pacepick.js`, wired in `graphics.js`, `game.js` getPace):
+  frames late for the main thread pace the loop to the next even rate of the screen (40 at 120 Hz,
+  30 at 60 Hz, then 30) and `adaptres` takes that as its budget (`setBudget`); 60 returns when the
+  work would fit. Measured frames only; a fast phone stays at 60. A1 still says steady 60.
 - [decision] D 2026-12-29: Low's 48 shader programs counts programs compiled for a game that
   starts on Low; a High game stepped down to Low is counted by the programs a frame draws with
   (it keeps High's compiled, 63, and draws with 16 to 33; freeing them would hitch). The spots job

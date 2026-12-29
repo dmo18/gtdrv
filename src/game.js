@@ -1692,7 +1692,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // left free for the work done behind it (street tiles, car and people
   // bodies, the sound bank), which made uneven 60 a second frames. Not
   // while the first-run probe times frames (main.js runQualityBench).
-  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (titleCam.state === 'title' && !game.benchActive ? 1 / TITLE_FPS : game.quality > 1 && !(game.graphics && game.graphics.res && game.graphics.res.shed > 0) ? 0 : 1 / 60) });
+  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => {
+    if (titleCam.state === 'title' && !game.benchActive) return 1 / TITLE_FPS;
+    const gr = game.graphics;
+    const own = game.quality > 1 && !(gr && gr.res && gr.res.shed > 0) ? 0 : 1 / 60;
+    // (A device whose own code cannot hold that evenly: core/pacepick.js.)
+    const slow = gr && !game.benchActive ? gr.pace || 0 : 0;
+    return slow > own ? slow : own;
+  } });
   game.resize = resize;
   game.checkRotation = checkRotation; // start() re-runs it once the title is gone
   game.step = fixedUpdate; // for tests

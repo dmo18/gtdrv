@@ -341,3 +341,10 @@ test('the report carries the processor line, and the speed test marks a browser 
   assert.match(text, /\nbrowser: test\nprocessor: speed test 14\.8 ms, 8 cores, SLOW CODE$/);
   assert.doesNotMatch(formatReport(rec, { ua: 'test' }), /processor/);
 });
+
+test('the report says which picture rate the game chose', () => {
+  const rec = createFlightRecorder();
+  drive(rec, 120, 25, 16);
+  assert.match(formatReport(rec, { tier: 'High', ratio: 2.25, fps: 40, mode: 'car' }), /tier High drawn at 2\.25x, paced at 40 a second, in car/);
+  assert.doesNotMatch(formatReport(rec, { tier: 'High', ratio: 2.25, fps: 0 }), /paced/);
+});
