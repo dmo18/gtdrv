@@ -1335,7 +1335,7 @@ export function buildPerson(L, far = false, crowd = false) {
     const sl = gear && gear.sleeve && !tank ? gear.sleeve : tank ? skin : pat === 'band' ? shirt : pat ? (ca, sa, y) => top(Math.atan2(Math.abs(sa), ca) + 0.7, sa * side, y * 1.3) : shirt;
     const cuff = jacket ? mul(shirt, 0.85) : o === 'hoodie' ? mul(shirt, 0.82) : mul(shirt, 0.92);
     const d = longSleeve ? cloth + 0.006 : 0;
-    const vestTop = police ? vest : bareTop || sundress ? skin : shirt;
+    const vestTop = police ? vest : tank ? skin : shirt; // (bare arms: the shoulder's cap is skin, not a stub of sleeve)
     const r = (dy, f, b, w, col, cx = 0, extra = {}) => ({ y: sy + dy, f, b, w, cx, col, ...extra });
     const ring = [
       // The deltoid: a round cap that starts under the shoulder line (the
