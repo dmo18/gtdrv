@@ -44,7 +44,7 @@ becomes blocking the day it first passes.
 
 | Gate | Test | State |
 |---|---|---|
-| G1 Low limit everywhere | `scripts/perf-views.mjs --tiers low,shed` at D's flagged spots and along the South Beach audit route: at most 130 calls and 120,000 triangles | report-only; two spots sit at the edge (130 calls in the park, 119,000 at the pool) |
+| G1 Low limit everywhere | `scripts/perf-views.mjs --tiers low,shed` at D's flagged spots and along the South Beach audit route: at most 130 calls, 120,000 triangles and 48 shader programs | report-only `spots` job since release PR 449; two spots sit at the edge (130 calls in the park, 119,000 at the pool); a High game shed to Low holds 63 programs against 48 (calls and triangles inside) |
 | G2 Phone replay | every phone report D sends becomes a fixed test of the graphics-level picker (as in PR 439); the release fails if any replay falls to Low and stays | exists for the 0.58.105 report; make it a rule |
 | G3 Speed checks block | `publish` also needs `perf` and `views` once G1 passes | open (workflow change; release owner) |
 | G4 Cost of a change | a PR that touches `src/render/` or streaming states calls and triangles before and after at the G1 spots on Low and Normal; a rise needs a matching saving | open |
@@ -65,7 +65,7 @@ becomes blocking the day it first passes.
 | A6 | Opening | driving inside 30 seconds from a cold start on D's phone; touch opening proof green | lab green; phone time not measured |
 | A7 | Memory | two-hour growth at most 10 percent on the release candidate, original conditions | last 9.86 percent (2026-12-22); one rerun on the candidate |
 | A8 | Sound | Audio Lab green; D hears no choppy sound in the A1 drive | lab green; D's ear pending |
-| A9 | Default look is final | the normal game look is the launch look; real look stays behind its switch | needs D (decision 1) |
+| A9 | Default look is final | the normal game look is the launch look; real look stays behind its switch | settled by the freeze (D 2026-12-29) |
 
 ## B. South Beach content is complete (verify, do not add)
 
@@ -97,6 +97,11 @@ for something a player would hit.
 
 ## After launch (frozen until A, B and C are done, unless D says otherwise)
 
+**Freeze decided by D, 2026-12-29 01:56 UTC: "Finish what's started, then
+freeze."** Thicker fire and breaking street props (PR 445) ship, the real
+look finishes its steadiness fix behind its switch, and nothing new starts
+after them. Each of those still passes the release gate (G4, G5).
+
 Real look and anything behind `?look=real`, motion blur, new graphics or
 physics features, vehicle regeneration beyond approved cars, new regions,
 purchases (PR 1), multiplayer, leaderboards. Work already in a pull request
@@ -120,5 +125,18 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 01:45 UTC: phone thread measured it (PR 452 adds a "programs
+  drawn" column): after a step down from High 62 to 63 programs are compiled
+  but 16 to 33 drawn; true Low has 47 to 48 compiled, 14 to 29 drawn. G3 plan:
+  block on true Low (calls, triangles, programs) and on stepped-down calls and
+  triangles at the South Beach spots; the stepped-down program row stays
+  report-only and keeps showing OVER until D rules whether the 48 means
+  compiled or drawn (goes in the next report to D, not a separate ask).
+  Downtown at night is over (132 of 130 calls) but is outside the launch map.
+- 2026-12-29 01:35 UTC: PR 447 merged. Release PR 449 (0.58.108) adds the
+  report-only `spots` job (G1). Shed mode is over on programs, 63 of 48. G3
+  stays report-only until that is settled: first find out whether the 63 are
+  programs still drawn after the shed or only left compiled from High. The
+  budget of 48 is not raised and shed is not exempted without D.
 - 2026-12-29 01:30 UTC: list created from the records. Nothing verified by
   the project manager yet beyond the live version (0.58.107) and open PRs.
