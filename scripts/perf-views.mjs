@@ -10,6 +10,7 @@
 //   node scripts/perf-views.mjs --views sea,aerial   some views (names below)
 //   node scripts/perf-views.mjs --spots "4915,409,-2.4;5161,-1241,2.8"   the car at those places instead
 //   node scripts/perf-views.mjs --route 40 [--part 1/4]   40 places spread evenly over South Beach's streets (one part of them)
+//   ... --route 40 --hour 22                        those places (or --spots) at night (default 13, by day)
 //   node scripts/perf-views.mjs --check              fail when a view is over its tier budget
 //   node scripts/perf-views.mjs --out file.json      also write the numbers (default shots/perf-views.json)
 //   node scripts/perf-views.mjs --no-build           use the dist/ already built
@@ -87,7 +88,7 @@ async function routeSpots(n) {
   const [k, of] = arg('--part', '1/1').split('/').map(Number);
   return out.filter((_, i) => i % of === k - 1).join(';');
 }
-const spots = (argv.includes('--route') ? await routeSpots(+arg('--route', 40)) : arg('--spots', '')).split(';').filter(Boolean).map((s) => s.split(',').map(Number)).map((spot) => ({ name: spot.map((n) => +n.toFixed(1)).join(','), what: 'spot', map: '', hour: 13, spot }));
+const spots = (argv.includes('--route') ? await routeSpots(+arg('--route', 40)) : arg('--spots', '')).split(';').filter(Boolean).map((s) => s.split(',').map(Number)).map((spot) => ({ name: spot.map((n) => +n.toFixed(1)).join(','), what: 'spot', map: '', hour: +arg('--hour', 13), spot }));
 const views = spots.length ? spots : pick ? VIEWS.filter((v) => pick.split(',').includes(v.name)) : VIEWS;
 
 if (!argv.includes('--no-build')) await buildGame();

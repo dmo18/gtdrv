@@ -25,7 +25,7 @@
 // simulation does not depend on when a frame happened.
 import * as THREE from 'three';
 import { boxCull, sortCells, CellMesh } from './boxcull.js';
-import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic, TIER_PARTS, TIER_ORDER, tierRanges, setTierRange } from './meshbuilder.js';
+import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic, TIER_PARTS, LOW_ONLY, TIER_ORDER, tierRanges, setTierRange } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
 import { CAST_REACH } from './castshade.js';
@@ -236,7 +236,7 @@ function partsOf(cb, subs) {
 }
 // A mesh this wide (m) with this many indices has its triangles sorted by
 // quarter, so a camera draws only the quarters it sees (boxcull.js CellMesh).
-const CELL_WIDE = 100, CELL_MIN = 900;
+const CELL_WIDE = 100, CELL_MIN = 60;
 // One mesh from tier lists of builders. posOnly: positions and indices
 // only, and the builders are kept (a shadow proxy, made from builders
 // that a drawn mesh takes next); else every builder used is released.
@@ -346,6 +346,9 @@ const QUARTERED = new Set(['plain', 'treeDetail', 'props', 'ao', 'aoCast', 'lotS
 // a quarter past PROPS_R is left out: they were 50k of the 290k
 // triangles of the Downtown street view, most of them far off.
 const ONE_MESH = new Set(['ao', 'aoCast', 'lotSolid', 'trim', ...FACADES]);
+// Drawn as one mesh per tile for what Low shows and by quarter for the rest:
+// Low is short of draws, Normal of triangles.
+const SPLIT = new Set(['plain']);
 
 // The shadow casters of a tile (the solid, opaque ones) cast through
 // one position-only proxy mesh per quarter on SHADOW_LAYER (the sun's
@@ -1231,9 +1234,10 @@ export function buildRealCity(city, collision, opts = {}) {
       if (proxies && MERGED.has(key)) continue;
       const one = ONE_MESH.has(key);
       const extra = proxies ? MERGE_INTO[key] || [] : [];
-      for (let sub = 0; sub < (one ? 1 : B[key].subs || 1); sub++) {
+      const split = SPLIT.has(key) && B[key].subs ? 1 : 0; // (sub -1: every quarter's share on Low, in one mesh)
+      for (let sub = -split; sub < (one ? 1 : B[key].subs || 1); sub++) {
         const holder = [];
-        const subs = one ? [0, 1, 2, 3] : [sub];
+        const subs = one || sub < 0 ? [0, 1, 2, 3] : [sub];
         const parts = partsOf(B[key], subs);
         for (const e of extra) {
           const pe = partsOf(B[e], B[e].subs ? subs : [0]);
@@ -1242,6 +1246,7 @@ export function buildRealCity(city, collision, opts = {}) {
           const up = e === 'trim' ? 1 : 0;
           for (let k = 0; k < TIER_PARTS; k++) parts[k === 3 ? k : Math.max(k, up)].push(...pe[k]);
         }
+        if (split) for (let k = 0; k < TIER_PARTS; k++) if ((k === 0 || k === LOW_ONLY) !== sub < 0) parts[k] = [];
         for (const step of packParts(parts, B[key].withUv, over, holder, false)) { yield step; ts = workNow(); }
         if (holder[0]) emit({ pack: holder[0], plan: ix, key, small: !!isSmall });
       }

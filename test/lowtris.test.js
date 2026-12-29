@@ -120,6 +120,11 @@ test('South Beach tile: roof plant and belt courses are Normal detail (Low draws
     // Each tier's share is one range inside the index.
     for (let k = 0; k < 3; k++) assert.ok(r[2 * k] >= 0 && r[2 * k] + r[2 * k + 1] <= m.geometry.index.count);
   }
+  // Low (short of draws) has the walls of a tile in one mesh, the rest is by quarter.
+  const walls = t.meshes.filter((m) => m.userData.key === 'plain');
+  const onLow = walls.filter((m) => (m.userData.tierRanges ? m.userData.tierRanges[1] : 1) > 0);
+  assert.equal(onLow.length, 1, `${onLow.length} wall draws a tile on Low`);
+  assert.ok(walls.length > 1, 'what only Normal and High show is by quarter');
   // Normal and High draw every plain triangle but Low's bare roofs (meshbuilder.js LOW_ONLY);
   // Low leaves the roof plant, the sunk roofs and their parapets out.
   assert.equal(normal, high);

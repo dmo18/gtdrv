@@ -29,6 +29,8 @@ test('a city block is culled by its own box, not only its wide round bound', () 
   assert.ok(!view.intersectsObject(boxCull(behind)));
   assert.ok(view.intersectsObject(boxCull(ahead)));
   assert.ok(view.intersectsObject(boxCull(block(160), 20)), 'a reach past the box counts');
+  ahead.geometry.setDrawRange(0, 0);
+  assert.ok(!view.intersectsObject(ahead), 'nothing to draw at this quality: no draw');
 });
 
 test('small buildings past the range are hidden, a tall landmark is not', () => {

@@ -11,6 +11,7 @@ THREE.Frustum.prototype.intersectsObject = function (o) {
   const box = o.userData.cullBox;
   if (box && !this.intersectsBox(box)) return false;
   if (o.isCellMesh) return o.seen(this);
+  if (box && !(o.geometry.drawRange.count > 0)) return false; // nothing at this quality
   const spots = o.userData.cullSpots;
   return spots ? anySpot(this, spots) : true;
 };
