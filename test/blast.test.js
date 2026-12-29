@@ -164,3 +164,16 @@ test('a car blast lays every layer, sized by craft scale', async () => {
   assert.equal(fx.lastBlast.vs, 1.5);
   fx.dispose();
 });
+
+test('fire has a body and lights its smoke on Normal and High only; Low is unchanged', async () => {
+  const { FIRE_BODY, fireBodyRate, smokeGlow } = await import('../src/render/blastplan.js');
+  assert.equal(fireBodyRate(0.75, 1), 0, 'Low draws no extra flame puffs');
+  assert.equal(smokeGlow(0.75, 1), 0, 'Low smoke keeps its plain soot');
+  assert.equal(fireBodyRate(1, 0), 0, 'a cold hull has no flames');
+  assert.equal(fireBodyRate(1, 1), FIRE_BODY.rate);
+  assert.ok(fireBodyRate(1, 0.2) < fireBodyRate(1, 0.9), 'a cooling fire thins');
+  assert.equal(fireBodyRate(2, 5), FIRE_BODY.rate, 'never past the full rate');
+  // Four burning cars and four hot hulls at once stay a small share of the smoke pool (420).
+  assert.ok(8 * FIRE_BODY.rate * FIRE_BODY.life * 1.3 < 90);
+  assert.equal(smokeGlow(1, 0.5), 0.5);
+});

@@ -14,6 +14,17 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 **Last updated:** 2026-12-25 04:35 UTC, promo codes entry by thread "Add promo codes for free rewards",
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
+## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
+- Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are
+  hard-surface modeling, procedural architecture, traffic simulation, wet-surface shading, dynamic lights (six
+  nearest lamps in the road shader). Partial: inverse kinematics (driver's arms only, `seatdriver.js armReach`),
+  fracture, fire (sprites). Motion blur only behind `?look=real`.
+- D 00:46 UTC: motion blur stays in the real-look switch until that look is smooth on a phone; fire with body on
+  Normal and High, Low unchanged; no on-foot inverse kinematics.
+- Done: 'chunk' props fracture into 2 to 5 pieces (`carparts.js fracturePlan`); fire body, fire-lit smoke and road
+  glow at quality 1 and up (`blastplan.js FIRE_BODY`). No new draw call or program. Lint, test:ci, smoke pass.
+  Picture: project files `fire-body/`. Not seen on a phone.
+
 ## Starter car is the Keyrunner (thread "Replace the ugly blue starting car", 2026-12-27 00:40 UTC)
 - Branch `claude/project-thread-iqwchl`. D picked "Keyrunner, coral red" on a card 00:11 UTC.
 - `STARTER_SPEC = 'keyrunner'` (src/core/wallet.js); Baywood paint rule now keyed on `OLD_STARTER_SPEC`.
