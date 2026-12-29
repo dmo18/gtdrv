@@ -35,6 +35,8 @@ export const PACE_DEFAULTS = {
   upMax: 320,
   failWindow: 30,
   smooth: 0.03,
+  holdAt: 1.15, // frames averaging under the pace * holdAt: the pace is held ...
+  holdLost: 1.35, // ... until they average over pace * holdLost
 };
 
 export function frameFor(level, vsync, o = PACE_DEFAULTS) {
@@ -46,21 +48,37 @@ export function frameFor(level, vsync, o = PACE_DEFAULTS) {
 
 export function createPacePick(opts = {}) {
   const o = { ...PACE_DEFAULTS, ...opts };
-  const st = { level: 0, js: 0, late: 0, over: 0, under: 0, wait: o.upAfter, sinceUp: 1e9, vsync: 0, downs: 0 };
+  const st = { level: 0, js: 0, late: 0, over: 0, under: 0, wait: o.upAfter, sinceUp: 1e9, vsync: 0, downs: 0, dt: 0, holding: false };
   const budgetAt = (level) => (level > 0 ? frameFor(level, st.vsync, o) : o.base);
-  const settle = () => { st.late = 0; st.over = 0; st.under = 0; };
+  const settle = () => { st.late = 0; st.over = 0; st.under = 0; st.holding = false; };
   return {
     get level() { return st.level; },
     get pace() { return frameFor(st.level, st.vsync, o); },
     /** Pictures a second at the level now (0 at level 0: the loop's own rate). */
     get fps() { const f = frameFor(st.level, st.vsync, o); return f > 0 ? Math.round(1 / f) : 0; },
     get downs() { return st.downs; },
-    reset() { st.level = 0; st.js = 0; st.wait = o.upAfter; st.sinceUp = 1e9; settle(); },
+    /**
+     * True while pictures really arrive at the chosen slower pace. Only then
+     * is that pace the frame time to judge pixels and detail by (adaptres
+     * setBudget). A device far slower than any pace (an emulator at 4 a
+     * second), or a harness that feeds a frame time of its own, is not
+     * holding it: there everything is judged against 60 as before, so
+     * detail is still shed (0.58.113, Android Play Lab: with the budget
+     * raised regardless, a slow emulator kept its detail, each street tile
+     * cost more to build and the first minute's drive met unbuilt tiles).
+     */
+    get holding() { return st.level > 0 && st.holding; },
+    reset() { st.level = 0; st.js = 0; st.dt = 0; st.wait = o.upAfter; st.sinceUp = 1e9; settle(); },
     update(dt, work, vsync) {
       if (!(dt > 0) || !(work >= 0)) return this.pace;
       if (vsync > 0) st.vsync = vsync;
       if (dt > 0.25) dt = 0.25;
       const budget = budgetAt(st.level);
+      st.dt += (dt - st.dt) * o.smooth;
+      if (st.level > 0) {
+        if (st.dt < budget * o.holdAt) st.holding = true;
+        else if (st.dt > budget * o.holdLost) st.holding = false;
+      }
       st.js += (Math.min(work, 0.1) - st.js) * o.smooth;
       const late = dt > budget * o.lateAt && work >= dt * o.mine ? 1 : 0;
       st.late += (late - st.late) * o.smooth;

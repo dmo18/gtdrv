@@ -88,7 +88,7 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
   // that read as stucco, not flat paint). The clone keeps the plain
   // one's other switches (lamps, wet) each frame, and the same program.
   const plain = M && M.plainMat;
-  const bodyMat = plain ? cityPatch(plain.clone(), { facade: true }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
+  const bodyMat = plain ? cityPatch(plain.clone(), { facade: true, sharp: 2 }) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0 });
   if (plain) bodyMat.name = 'front-walls';
   const winMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
   const neonMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });

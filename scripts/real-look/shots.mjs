@@ -14,6 +14,7 @@ try {
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
 const out = args[0] && !args[0].startsWith('--') ? args[0] : 'shots/real-look';
+const LOOK = process.env.LOOK || 'real'; // or sharp
 const scale = Number(flag('--scale', 2)), only = flag('--only', '');
 // name, hour, query, speed (m/s, for the motion blur), hud
 export const SHOTS = [
@@ -34,7 +35,7 @@ for (const s of SHOTS) {
     const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: scale });
     page.on('pageerror', (e) => console.log('pageerror', String(e)));
     page.on('console', (m) => { if (m.type() === 'error' || /^look|THREE|WebGL|shader/i.test(m.text())) console.log('console', m.text().slice(0, 600)); });
-    await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${real ? '&look=real' + s.wet + (process.env.RLQ || '') : ''}`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${real ? '&look=' + LOOK + s.wet + (process.env.RLQ || '') : ''}`);
     await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 60000 });
     // Headless starts on Low, where the look is off: picture it on High, held.
     await page.evaluate((on) => {
@@ -42,7 +43,7 @@ for (const s of SHOTS) {
       g.graphics.adaptive = false;
       g.quality = 1.25;
       g.resize();
-      if (on) g.realLook.set(true);
+      if (on) g.realLook?.set?.(true);
     }, real);
     await page.evaluate(([h, wet]) => {
       const g = window.__rw;

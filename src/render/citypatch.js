@@ -49,6 +49,73 @@ export const SHORE_SPAN = 512, SHORE_NEG = 16, SHORE_RANGE = 64;
 // Ground kinds (uRwGround, per material).
 export const GROUND = { asphalt: 1, paving: 2, sand: 3, paint: 4, grass: 5 };
 
+// The sharp look (test switch ?look=sharp, D 2026-12-29): photographed road
+// and plaster detail (CC0, public/real/) drawn by the city's own program at
+// the game's own sharpness, with no extra pass. The page decides once: a
+// normal player's shader has none of this code. It adds no program and no
+// draw call.
+export function sharpWanted(search) {
+  return /[?&]look=sharp(&|$)/.test(String(search || ''));
+}
+const SHARP = typeof location !== 'undefined' && sharpWanted(location.search);
+export const SHARP_U = { tRwRoad: { value: null }, tRwPlaster: { value: null }, uRwSharpOn: { value: 0 } };
+function loadSharp() {
+  if (!SHARP || SHARP_U.tRwRoad.value || typeof document === 'undefined') return;
+  let n = 0;
+  const load = (url) => {
+    const t = new THREE.TextureLoader().load(url, () => { if (++n === 2) SHARP_U.uRwSharpOn.value = 1; });
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.NoColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  SHARP_U.tRwRoad.value = load('real/ground.jpg');
+  SHARP_U.tRwPlaster.value = load('real/wall.jpg');
+}
+
+const SHARP_HEAD = `
+uniform sampler2D tRwRoad;
+uniform sampler2D tRwPlaster;
+uniform float uRwSharpOn;
+uniform float uRwSharp; // 1 road, 2 wall, 3 paving`;
+
+// R is brightness detail (0.5 the mean), G and B the surface's slope.
+const SHARP_COLOR = `
+	vec3 rwPh = vec3( 0.5 );
+	float rwPhK = 0.0;
+	float rwDamp = 0.0;
+	if ( uRwSharpOn > 0.5 && uRwSharp > 0.5 ) {
+		if ( uRwSharp > 1.5 && uRwSharp < 2.5 ) {
+			if ( abs( vRwN.y ) < 0.3 && vRwWp.y > 0.3 ) {
+				float rwU = abs( vRwN.x ) > abs( vRwN.z ) ? vRwWp.z : vRwWp.x;
+				rwPh = texture2D( tRwPlaster, vec2( rwU, vRwWp.y ) / 2.2 ).rgb;
+				rwPhK = 1.0;
+				diffuseColor.rgb *= mix( 1.0, rwPh.r * 2.0, 1.0 );
+			}
+		} else if ( abs( vRwN.y ) > 0.7 ) {
+			float rwRoad = uRwSharp < 1.5 ? 1.0 : 0.0;
+			if ( rwRoad > 0.5 ) rwPh = texture2D( tRwRoad, vRwWp.xz / 1.9 ).rgb;
+			else rwPh = texture2D( tRwPlaster, vRwWp.xz / 1.4 ).rgb;
+			rwPhK = 1.0;
+			float rwBroad = texture2D( tRwRoad, vRwWp.xz / 13.0 ).r * 2.0;
+			diffuseColor.rgb *= mix( 1.0, rwPh.r * 2.0, 1.0 ) * mix( 1.0, rwBroad, 0.5 );
+			// A road just after a shower: broad damp patches that shine.
+			if ( rwRoad > 0.5 ) rwDamp = smoothstep( 0.42, 0.62, rwgNoise( vRwWp.xz * 0.09 + 13.0 ) * 0.7 + rwgNoise( vRwWp.xz * 0.37 + 5.0 ) * 0.3 );
+		}
+	}`;
+
+const SHARP_ROUGH = `
+	roughnessFactor = mix( roughnessFactor, 0.16, rwDamp * 0.85 );
+	diffuseColor.rgb *= 1.0 - 0.42 * rwDamp;`;
+
+// The photographed slope tips the surface, so light catches the grain.
+const SHARP_NORMAL = `
+	if ( rwPhK > 0.0 ) {
+		vec2 rwSl = ( rwPh.gb - 0.5 ) * ( 1.0 - 0.9 * rwDamp ) * ( 1.0 - smoothstep( 25.0, 70.0, length( vViewPosition ) ) );
+		vec3 rwT = abs( vRwN.y ) > 0.7 ? vec3( rwSl.x, 0.0, - rwSl.y ) : vec3( abs( vRwN.z ) * rwSl.x, rwSl.y, abs( vRwN.x ) * rwSl.x );
+		normal = normalize( normal + ( viewMatrix * vec4( rwT, 0.0 ) ).xyz * 0.9 );
+	}`;
+
 // Switches: x far blocks' windows, y grass patches, z facade wear, w lamp
 // light; uRwWetOn: puddles from the roughness map (asphalt).
 const FX = { far: 'x', grass: 'y', facade: 'z', lamp: 'w' };
@@ -529,15 +596,19 @@ function compileCity(mat, shader) {
   shader.uniforms.uRwWetOn = ud.rwWetOn;
   shader.uniforms.uRwGround = ud.rwGround;
   shader.uniforms.uRwFadeFar = ud.rwFadeFar;
+  if (SHARP) {
+    Object.assign(shader.uniforms, SHARP_U);
+    shader.uniforms.uRwSharp = ud.rwSharp;
+  }
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>' + VERT_HEAD)
     .replace('#include <project_vertex>', '#include <project_vertex>' + VERT_BODY);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>' + FRAG_HEAD)
-    .replace('#include <color_fragment>', '#include <color_fragment>' + FAR_COLOR + GRASS_COLOR + FACADE_COLOR + GROUND_COLOR)
+    .replace('#include <common>', '#include <common>' + FRAG_HEAD + (SHARP ? SHARP_HEAD : ''))
+    .replace('#include <color_fragment>', '#include <color_fragment>' + FAR_COLOR + GRASS_COLOR + FACADE_COLOR + GROUND_COLOR + (SHARP ? SHARP_COLOR : ''))
     .replace('#include <alphatest_fragment>', DETAIL_FADE + '#include <alphatest_fragment>')
-    .replace('#include <roughnessmap_fragment>', WET_ROUGHNESS)
-    .replace('#include <normal_fragment_maps>', WET_NORMAL)
+    .replace('#include <roughnessmap_fragment>', WET_ROUGHNESS + (SHARP ? SHARP_ROUGH : ''))
+    .replace('#include <normal_fragment_maps>', WET_NORMAL + (SHARP ? SHARP_NORMAL : ''))
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( uRwFx.x > 0.5 ) totalEmissiveRadiance *= rwFarLit;')
     .replace('#include <lights_fragment_end>', LAMP_LIGHT + GLASS_LIGHT);
   if (ud.rwCityExtra) ud.rwCityExtra(shader);
@@ -558,6 +629,7 @@ export function cityPatch(mat, features = {}) {
     ud.rwGround = { value: ud.rwGround ? ud.rwGround.value : 0 };
     ud.rwFadeFar = { value: ud.rwFadeFar ? ud.rwFadeFar.value : 0 };
     ud.rwCityKey = ud.rwCityKey || 'rw-city';
+    ud.rwSharp = { value: ud.rwSharp ? ud.rwSharp.value : 0 };
     mat.onBeforeCompile = (shader) => compileCity(mat, shader);
     mat.customProgramCacheKey = () => ud.rwCityKey;
   }
@@ -571,6 +643,7 @@ export function cityFeature(mat, name, on = true) {
   if (!patched.has(mat)) cityPatch(mat);
   if (name === 'wet') ud.rwWetOn.value = on ? 1 : 0;
   else if (name === 'ground') ud.rwGround.value = on ? +on : 0;
+  else if (name === 'sharp') ud.rwSharp.value = +on || 0;
   else if (FX[name]) ud.rwFx.value[FX[name]] = on ? 1 : 0;
 }
 
@@ -646,6 +719,10 @@ export function patchCityMaterials(M) {
   // So are the painted facades' window panes (textures.js paneCanvas):
   // their roughness map marks the panes, the walls stay matte.
   for (const k of ['glass', 'brick', 'stucco', 'havana']) if (M[k]) cityFeature(M[k], 'ground', -1);
+  // The sharp look: which photograph each surface takes.
+  loadSharp();
+  const sharp = { asphaltMat: 1, brick: 2, stucco: 2, havana: 2, siding: 2, sidewalkMat: 3, groundMat: 3 };
+  for (const k in sharp) if (M[k]) cityFeature(M[k], 'sharp', sharp[k]);
   // Normal-mapped ground: the asphalt's maps.
   for (const k of ['sidewalkMat', 'woodMat', 'groundMat', 'coverMat', 'sandMat', 'lotSandMat']) {
     const m = M[k];

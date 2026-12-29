@@ -91,3 +91,23 @@ test('work that does not fit 40 either goes to 30', () => {
   assert.equal(p.level, 2);
   assert.equal(p.fps, 30);
 });
+
+// 0.58.113, Android Play Lab (30 compact, slow instances): tile gaps in the
+// first minute. An emulator at 4 pictures a second, and a harness that feeds
+// a frame time of its own, do not hold any pace; with the slower pace taken
+// as the budget all the same, detail was no longer shed there.
+test('a pace is only "held" while pictures really arrive at it', () => {
+  const p = createPacePick();
+  play(p, 10, 1 / 120, () => 0.016);
+  assert.equal(p.fps, 40);
+  assert.equal(p.holding, true, 'the phone at an even 40 holds it');
+  // The same level on a device (or harness) whose frames are 67 ms whatever the pace.
+  const q = createPacePick();
+  for (let t = 0; t < 30; t += 1 / 15) q.update(1 / 15, 0.05, 1 / 60);
+  assert.ok(q.level > 0);
+  assert.equal(q.holding, false, 'not held: judge against 60 as before');
+  // And held again once the frames come at the pace.
+  for (let t = 0; t < 10; t += 1 / 30) q.update(1 / 30, 0.02, 1 / 60);
+  assert.equal(q.holding, true);
+  assert.equal(createPacePick().holding, false, 'never at level 0');
+});
