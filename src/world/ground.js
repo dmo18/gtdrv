@@ -1,7 +1,7 @@
 // The one ground height function (docs/PLAN_V3.md 2.2 item 5): meshes and
 // physics both stand on groundAt(x, z). Road 0, sidewalk and raised median
 // +CURB_H, lots and open land 0, the sea floor slopes down from the water
-// line (a beach is waded into, not floated over). Bridges are flat in
+// line (a beach is waded into, not floated over), a pier's deck PIER_TOP. Bridges are flat in
 // 0.9.0; raised decks come through this same function in 0.11.0.
 //
 // Pure and deterministic. The edges and junctions that can reach a 32 m
@@ -17,6 +17,8 @@ export const SIDEWALK_W = 2.0; // m, sidewalk on an edge without `sidewalk`
 export const SEA_LEVEL = -0.6; // m, the water surface (game.js SEA_Y)
 export const SEA_SLOPE = 0.4; // m of drop per m out from the water line
 export const SEA_FLOOR = -2.2; // m, deepest the shallows go
+export const PIER_TOP = 0.1; // m, a pier's deck (drawn there by render/citymesh.js addSurfaces)
+const PIER_ROOT = 12; // m from the water line a pier starts within on land
 const CELL = 32;
 export const FILL_STEP = 2; // m between sliver fill samples
 export const FILL_MAX = 1.5; // m, gaps narrower than this are filled
@@ -173,6 +175,7 @@ export function createGround(city) {
     return cellE[c];
   }
   const shore = typeof city.shoreDist === 'function' ? city.shoreDist : null;
+  const piers = city.piers || [];
   // (Inner decks by edge id, worked out once; 1 m past each end, so the
   // decks of a bend inside the cluster close over its outer corner.)
   const innerDeck = geo ? new Uint8Array(NE) : null;
@@ -1247,6 +1250,13 @@ export function createGround(city) {
     if (s === 1) return 0;
     if (shore) {
       const d = shore(x, z);
+      // A pier's deck: without it a car or a person on one stood on the sea floor under it.
+      if (d < PIER_ROOT) {
+        for (let i = 0; i < piers.length; i++) {
+          const p = piers[i];
+          if (x >= p.x0 && x <= p.x1 && z >= p.z0 && z <= p.z1) return PIER_TOP;
+        }
+      }
       if (d < 0) {
         const g = d * SEA_SLOPE;
         return g < SEA_FLOOR ? SEA_FLOOR : g;

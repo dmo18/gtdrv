@@ -6,10 +6,12 @@
 // Also a pooled foam trail for boat wakes.
 import * as THREE from 'three';
 import { WAVES, waveHeight } from '../entities/boat.js';
+import { CellMesh, sortCells } from './boxcull.js';
 import { CITY_U, SHORE_SPAN, SHORE_NEG, SHORE_RANGE } from './citypatch.js';
 
 const NEAR_SIZE = 400;
 const NEAR_CELLS = 64;
+const WAVE_UP = 2; // m: room for the waves over and under the patch's flat cells
 const CELL = NEAR_SIZE / NEAR_CELLS;
 // The shore map (SHORE_SPAN m a side, citypatch.js) holds distances from
 // -SHORE_NEG m (land) to SHORE_RANGE - SHORE_NEG m (sea).
@@ -360,7 +362,19 @@ export function createWater({ size = 9000, color = 0x1f8aa0, shoreDist = null } 
   if (nearGeo.attributes.uv) nearGeo.deleteAttribute('uv');
   // Generous bounds: the patch moves with the camera and is displaced.
   nearGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), NEAR_SIZE * 0.75);
-  const near = new THREE.Mesh(nearGeo, makeNearMaterial(col, uniforms));
+  // Drawn from the first to the last of its 4 by 4 cells in the picture.
+  const cellsOf = (index) => {
+    const n = index.count, h = NEAR_SIZE / 2, out = new Uint16Array(n);
+    const job = sortCells(nearGeo.attributes.position.array, index.array, out, [n], [-h, 0, -h, h, 0, h], () => false);
+    const runs = job.next().value;
+    index.array.set(out);
+    return runs;
+  };
+  const fineRuns = cellsOf(nearGeo.index);
+  let coarseRuns = null;
+  const near = new CellMesh(nearGeo, makeNearMaterial(col, uniforms), fineRuns);
+  near.moves = true;
+  near.grow(1, WAVE_UP);
   near.name = 'sea-near';
   near.renderOrder = -1;
   group.add(near);
@@ -381,9 +395,16 @@ export function createWater({ size = 9000, color = 0x1f8aa0, shoreDist = null } 
         }
       }
       coarseIndex = new THREE.BufferAttribute(idx, 1);
+      coarseRuns = cellsOf(coarseIndex);
+      near.runs = coarseRuns;
+      near.grow(1, WAVE_UP);
     }
     const want = on ? coarseIndex : fineIndex;
-    if (nearGeo.index !== want) nearGeo.setIndex(want);
+    if (nearGeo.index !== want) {
+      nearGeo.setIndex(want);
+      near.runs = on ? coarseRuns : fineRuns;
+      near.share(0, want.count);
+    }
     snap = on ? CELL * 2 : CELL;
   };
 
