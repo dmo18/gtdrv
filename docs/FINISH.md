@@ -26,8 +26,8 @@ has a Play Console account and a signing key and says yes to the upload.
 Store work for today: store pictures and text refreshed, privacy and store
 papers agree on the age rating, tester privileges locked out of the store build
 (C7), signed bundle build proven. Smoothness stays unproven: D's phone runs
-JavaScript with a slow speed test (12.5 ms against 1 to 2), cause not yet
-confirmed.
+JavaScript with a slow speed test (12.5 ms against 1 to 2), and D ruled the
+game must cope with that (13:13 UTC).
 
 ## Why fixes kept creating new problems (evidence, 2026-12-20 to 12-28)
 
@@ -148,6 +148,11 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 13:14 UTC: **D decided (13:13 UTC): the game must work as the
+  phone is set. "You need to fix the code not my device."** A1 now includes a
+  phone that runs JavaScript without the optimizer (speed test about 12 ms,
+  normal 1 to 2). Nobody asks D or players to change settings. Cost and reach
+  are not yet measured; phone thread owns it.
 - 2026-12-29 13:13 UTC: **D decided the points review** (cards in the points
   thread): new games start with 2,500 welcome points; a wreck loses half of an
   unbanked run, not all. Being built on `claude/project-thread-ywoamf`
