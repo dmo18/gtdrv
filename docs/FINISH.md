@@ -76,7 +76,7 @@ becomes blocking the day it first passes.
 |---|---|---|---|
 | A1 | Smooth on D's phone | a 20 minute South Beach drive report from D's phone on the release: no fall to Low, no freeze over 250 ms, steady 60 frames a second | **failed on 0.58.108** (13 minutes played): at Low (second step down) by the first flag at 3.5 minutes and to the end; 54 frames a second on average; worst freezes 250 ms twice at the start and once near the dock (5181, 17). PR 439 did not hold. Phone thread |
 | A2 | Every graphics level inside its own limit across South Beach | the `spots` job shows Low at most 130 calls, 120,000 triangles, 48 programs and Normal at most 330,000 triangles at every South Beach spot (a stepped-down game counts programs drawn, D 2026-12-29) | **done in the lab on 0.58.111**: every row ok, run 52508291446 (release head f0452c1c). Tight: Normal start 328,000 of 330,000, worst Low 124 of 130 calls. Recheck on each release; D's phone is judged under A1 |
-| A3 | Cars never change body or pop in | Glitch Lab green and D sees none in the A1 drive | **failed on 0.58.108**: parked cars 10 to 40 feet away drawn as crude angular blocks (flags 6, 18, 45, 46). Graphics thread |
+| A3 | Cars never change body or pop in | Glitch Lab green and D sees none in the A1 drive | failed on 0.58.108; parked-car fix live since 0.58.112, waits for D's drive |
 | A4 | What you see is what you hit | collision audit and the 179 mph streaming audit green on the release | green on 0.58.107: Drive audit run 52422095528 (6 of 6), Stream audit run 52422098400 (7 of 7); rerun on the launch candidate |
 | A5 | Steering and handling | D says yes after one drive; then handling files are frozen | D's verdict pending since 2026-12-28 |
 | A6 | Opening | driving inside 30 seconds from a cold start on D's phone; touch opening proof green | lab green; phone time not measured |
@@ -104,12 +104,12 @@ for something a player would hit.
 | # | Item | Done when | Needs D |
 |---|---|---|---|
 | C1 | Real phones, low and mid range | issue 121 closed with reports from at least one low and one mid Android phone | phones or testers |
-| C2 | Signed Android bundle | signed build installs, upgrades and resumes offline | signing key, yes |
+| C2 | Signed Android bundle | signed build installs, upgrades and resumes offline | signed-build proof run 52531875367 green on a test key (release owner); real key still needed, yes |
 | C3 | Privacy, Data Safety, rating, rights | store forms match what the build really does; map and asset credits verified | review |
-| C4 | Store listing | screenshots and video are from the real game | approval |
+| C4 | Store listing | screenshots and video are from the real game | D approved the eight retaken screenshots (19:15 UTC); listing text on ads and points still to update |
 | C5 | Rewarded ads | launch with test-proven ads, or launch without and add later | decision, AdMob account |
 | C6 | Cloud saves | on with D's Play Games id, or off at launch | decision, id |
-| C7 | Test profile | developer privileges restricted in the store build | no |
+| C7 | Test profile | developer privileges restricted in the store build | done in 0.58.112 (store build switch); verify on the signed store build |
 | C8 | Internal testing | build uploaded to the Play internal track | explicit yes |
 
 ## After launch (frozen until A, B and C are done, unless D says otherwise)
@@ -148,6 +148,14 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 19:25 UTC: live 0.58.113 (code 279, commit 237c170b): even frame
+  rate on a slow phone (PR 461); its `spots` job was still running. 0.58.112
+  carried the parked-car fix (A3), the store build switch (C7) and the points
+  decisions (2,500 welcome points, half of an unbanked run lost). A1 still reads
+  60 frames a second; only D can change that.
+- 2026-12-29 19:13 UTC: D chose, in the real-look thread, to build a sharp,
+  lighter new look as a separate test link. A second exception to the freeze;
+  it stays off the normal game and passes G4 and G5.
 - 2026-12-29 13:14 UTC: **D decided (13:13 UTC): the game must work as the
   phone is set. "You need to fix the code not my device."** A1 now includes a
   phone that runs JavaScript without the optimizer (speed test about 12 ms,
