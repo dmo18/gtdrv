@@ -133,6 +133,10 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 03:22 UTC: a second 0.58.108 report is a separate drive with the
+  real look on (about 3 minutes, 21 flags). Not counted toward A1 to A9, which
+  judge the normal look. It repeats two problems: Low (second step down) and
+  audio dropouts (651, 33 seconds of 197).
 - 2026-12-29 03:20 UTC: D's report from 0.58.108 (51 flags, no notes typed;
   project files `reports/0.58.108/`). A1, A3 and A8 failed. The defects above
   marked from screenshots are the manager's reading; D has not said why each
