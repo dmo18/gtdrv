@@ -154,6 +154,17 @@ if (process.argv.includes('--fast')) {
     };
   });
   await hold('idle', [], 1500);
+  // Through the gears on an empty street: the real car and gearbox, the gas
+  // held 2.65 s (first to fourth, the gas down half a second past the last
+  // change). The other cars near are set aside first: in the plain drive the
+  // car ahead is reached before fourth gear, so only this run hears 3 to 4.
+  await page.evaluate(() => {
+    const g = window.__rw, own = g.player.vehicle;
+    for (const v of g.vehicles) if (v && v !== own && Math.hypot(v.x - own.x, v.z - own.z) < 400) { v.x += 5000; if ('px' in v) v.px = v.x; }
+  });
+  await hold('gears', ['ArrowUp'], 2650);
+  await hold('brake', ['ArrowDown'], 3000);
+  await hold('rest', [], 800);
   await page.evaluate(() => { window.__flat = true; });
   await hold('settle', [], 1500);
   await hold('flatout', [], 8000);
@@ -308,7 +319,8 @@ else console.log('note: no hard hit in this drive');
 
 if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest ${f1(shiftDip)} dB under the note before it, ${ups.length} upshifts, ${upsHit} more left out for a crash in the same moment)`);
 else if (!flat) console.log('note: no upshift under power in this drive');
-check(ups.length >= 2 || !!flat, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
+if (flat) check(ups.some((u) => u.gear >= 4), `the change into fourth gear was measured on the empty street (gears ${ups.map((u) => u.gear).join(' ')})`);
+check(ups.length >= 2, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
 
 if (flat) {
   const lim = rec.log.filter((l) => l.t >= flat.t0 && l.t < flat.t1 && l.lim).length;
