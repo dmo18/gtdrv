@@ -166,11 +166,8 @@ if (process.argv.includes('--fast')) {
     const g = window.__rw, own = g.player.vehicle;
     for (const v of g.vehicles) if (v && v !== own && Math.hypot(v.x - own.x, v.z - own.z) < 400) { v.x += 5000; if ('px' in v) v.px = v.x; }
   });
-  // Five launches from the same spot. One reading of a gear change swings
-  // by up to 6 dB on identical code: the two rpm loops that blend at that
-  // moment play the same note and add up by their chance phase (0.58.108:
-  // 0 to -10 dB for the change into second, every control value the same).
-  // So each gear is judged by its middle reading of the five.
+  // Five launches from the same spot, so each gear is heard five times
+  // and the deepest of all fifteen changes is judged.
   const pose = await page.evaluate(() => { const v = window.__rw.player.vehicle; return { x: v.x, z: v.z, heading: v.heading }; });
   for (let k = 0; k < 5; k++) {
     // The gas stays down until the game is in fourth gear and 0.6 s of
@@ -324,19 +321,13 @@ for (let i = 1; i < rec.log.length; i++) {
   if (rec.log.some((l) => l.t >= a.t && l.t <= b.t + 0.35 && !(l.th > 0.5))) { upsLift++; continue; }
   ups.push({ t: b.t, gear: b.gear, dip: 10 * Math.log10((Math.min(...post) + 1e-12) / (pre[pre.length >> 1] + 1e-12)) });
 }
-// Gear by gear, the middle reading of its changes (see the five launches
-// above): a hole made by the game is there at every change, the chance
-// phase of two loops is not.
+// Gear by gear, the middle reading too, for the report.
 const gearDips = new Map();
 for (const u of ups) gearDips.set(u.gear, [...(gearDips.get(u.gear) || []), u.dip]);
 const middle = (a) => { const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
 const gearMid = [...gearDips].sort((x, y) => x[0] - y[0]).map(([gear, dips]) => ({ gear, n: dips.length, dip: middle(dips) }));
-// A gear with fewer than three readings is reported, not judged: two
-// readings cannot tell a hole from chance (the plain drive read -9.3 and
-// -7.7 dB for one change on unchanged code). The fast drive is the judge.
-const judged = gearMid.filter((g) => g.n >= 3);
-const shiftDip = judged.length ? Math.min(...judged.map((g) => g.dip)) : NaN;
-const shiftWorst = ups.length ? Math.min(...ups.map((u) => u.dip)) : NaN;
+// The deepest single reading is the judge: a player hears each change once.
+const shiftDip = ups.length ? Math.min(...ups.map((u) => u.dip)) : NaN;
 const md = [];
 md.push('## Drive recording (real game, South Beach start)', '');
 md.push(`Start: ${info.mode}, ${info.car || 'no car'}. ${(pcm.length / sr).toFixed(1)} s at ${sr} Hz.`, '');
@@ -364,8 +355,7 @@ if (row('idle') && row('launch')) {
 if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (median ${f1(hardOver)} dB against it, ${hard.length} hits to the player's car)`);
 else console.log('note: no hard hit in this drive');
 
-if (judged.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (middle reading by gear: ${gearMid.map((g) => `into ${g.gear} ${f1(g.dip)} dB of ${g.n}`).join(', ')}; deepest single one ${f1(shiftWorst)} dB; left out: ${upsHit} for a crash in the same moment, ${upsLift} for a lift of the gas)`);
-else if (ups.length) console.log(`note: gear changes heard, too few of each to judge (${gearMid.map((g) => `into ${g.gear} ${f1(g.dip)} dB of ${g.n}`).join(', ')}); the fast drive judges them`);
+if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest of ${ups.length} changes ${f1(shiftDip)} dB under the note before it; middle reading by gear: ${gearMid.map((g) => `into ${g.gear} ${f1(g.dip)} dB of ${g.n}`).join(', ')}; left out: ${upsHit} for a crash in the same moment, ${upsLift} for a lift of the gas)`);
 else if (!flat) console.log('note: no upshift under power in this drive');
 if (flat) check([2, 3, 4].every((g) => (gearDips.get(g) || []).length >= 3), `the changes into second, third and fourth gear were each measured at least three times on the empty street (gears ${ups.map((u) => u.gear).join(' ')})`);
 check(ups.length >= 2, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
