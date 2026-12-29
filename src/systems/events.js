@@ -4,6 +4,8 @@
 // when game.scene exists). Driving through a gate starts its event at once;
 // the status is one line in the prompt strip (hud.setEvent), the start and
 // the result are one line each in the top stack. No menu, no card.
+import { spotCull } from '../render/boxcull.js';
+import { drawnQuality } from '../core/tiers.js';
 import { inView } from '../core/viewcheck.js';
 import * as THREE from 'three';
 import { placeEvents, eventRamps, regionSlug } from '../world/eventspots.js';
@@ -45,7 +47,7 @@ export function eventStartLine(ev, intro = false) {
   }
 }
 export const GATE_H = 5; // m, the posts
-const GATE_FAR = 450; // m: past this a gate is a few pixels in the haze
+const GATE_FAR = 450, GATE_FAR_LOW = 300; // m: past this a gate is a few pixels in the haze
 export const HELD_LINE = 'Not now: follow the GPS first.'; // a gate driven through while the intro leads elsewhere
 export const TRACK_NEAR = 32; // m: this close to a tracked gate the GPS lets go (it would call the gate "arrived")
 export const LINE_UP_M = 130; // m: on the gate's street, facing its way, within this of it the GPS lets go as well
@@ -428,10 +430,13 @@ export function createStreetEvents(game, opts = {}) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), t = new THREE.Vector3(), c = new THREE.Color();
     const up = new THREE.Vector3(0, 1, 0);
     const ground = city && city.groundAt ? city.groundAt : null;
-    const at = new Float32Array(n * 2).fill(Infinity);
+    const at = new Float32Array(n * 2).fill(Infinity), spots = new Float32Array(n * 4), size = new Float32Array(n);
     const place = (i, x, z, heading, w, color, show = true) => {
       at[i * 2] = show ? x : Infinity;
       at[i * 2 + 1] = show ? z : Infinity;
+      spots[i * 4] = x;
+      spots[i * 4 + 2] = z;
+      size[i] = show ? w + 6 : 0;
       const y = ground ? ground(x, z) || 0 : 0;
       const k = show ? 1 : 0;
       const half = w + 0.5;
@@ -459,20 +464,18 @@ export function createStreetEvents(game, opts = {}) {
     list.forEach((ev, i) => place(i, ev.x, ev.z, ev.heading, ev.w, TEMPLATE_INFO[ev.tpl].color));
     place(list.length, 0, 0, 0, 1, '#ffffff', false);
     for (const mesh of [posts, beams, veils]) {
-      mesh.frustumCulled = false;
+      spotCull(mesh, spots);
       mesh.matrixAutoUpdate = false;
       mesh.name = 'event-gates';
       game.scene.add(mesh);
     }
     veils.renderOrder = 2;
-    // Not drawn while no gate is within GATE_FAR m (three draws for nothing otherwise).
-    const near = (c) => {
-      let on = false;
-      for (let i = 0; i < n && !on; i++) {
+    // Not drawn while no gate within `far` m is in the picture (three draws for nothing otherwise).
+    const near = (c, far) => {
+      for (let i = 0; i < n; i++) {
         const dx = at[i * 2] - c.x, dz = at[i * 2 + 1] - c.z;
-        on = dx * dx + dz * dz < GATE_FAR * GATE_FAR;
+        spots[i * 4 + 3] = dx * dx + dz * dz < far * far ? size[i] : 0;
       }
-      posts.visible = beams.visible = veils.visible = on;
     };
     return { place, near, veil, n: list.length };
   }
@@ -683,7 +686,7 @@ export function createStreetEvents(game, opts = {}) {
       pz = p.z;
     },
     render() {
-      if (gates && game.camera) gates.near(game.camera.position);
+      if (gates && game.camera) gates.near(game.camera.position, drawnQuality(game) < 1 ? GATE_FAR_LOW : GATE_FAR);
       if (gates) gates.veil.opacity = CURTAIN_OPACITY + 0.08 * Math.sin((game.time || 0) * 3);
       const hud = game.hud;
       if (!hud || !hud.setEvent) return;

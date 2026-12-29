@@ -24,7 +24,7 @@
 // whatever is drawn: only meshes stream, never collision shapes, so the
 // simulation does not depend on when a frame happened.
 import * as THREE from 'three';
-import { boxCull } from './boxcull.js';
+import { boxCull, sortCells, CellMesh } from './boxcull.js';
 import { ChunkedBuilder, MeshBuilder, takeFloats, takeIndices, giveBack, freezeStatic, TIER_PARTS, TIER_ORDER, tierRanges, setTierRange } from './meshbuilder.js';
 import { createTextures } from './textures.js';
 import { addBuilding, groundPool, shade, towerPlan, towerOutline, TP } from './buildings.js';
@@ -234,6 +234,9 @@ function partsOf(cb, subs) {
   for (let t = 0; t < TIER_PARTS; t++) for (const sub of subs) { const p = cb.map.get(sub * TIER_PARTS + t); if (p && p.count) out[t].push(p); }
   return out;
 }
+// A mesh this wide (m) with this many indices has its triangles sorted by
+// quarter, so a camera draws only the quarters it sees (boxcull.js CellMesh).
+const CELL_WIDE = 100, CELL_MIN = 900;
 // One mesh from tier lists of builders. posOnly: positions and indices
 // only, and the builders are kept (a shadow proxy, made from builders
 // that a drawn mesh takes next); else every builder used is released.
@@ -278,7 +281,15 @@ function* packParts(tiers, withUv, over, out, posOnly) {
   if (over()) yield 'mesh';
   const bb = new Float64Array(7);
   yield* boundsOf(pos, nv * 3, bb, over);
-  out[0] = { pos, col, nor, uvs, idx, nv, ni, counts: tiered ? counts : null, bb };
+  let cells = null, drawn = idx;
+  if (!posOnly && ni >= CELL_MIN && bb[3] - bb[0] > CELL_WIDE && bb[5] - bb[2] > CELL_WIDE) {
+    if (over()) yield 'mesh';
+    drawn = takeIndices(ni, nv > 65535);
+    if (over()) yield 'mesh';
+    cells = yield* sortCells(pos, idx, drawn, TIER_ORDER.map((q) => counts[q]), bb, over);
+    giveBack(idx);
+  }
+  out[0] = { pos, col, nor, uvs, idx: drawn, nv, ni, counts: tiered ? counts : null, bb, cells };
 }
 // The mesh of a pack (packParts): the arrays go on the GPU as they are.
 function meshOfPack(pk, material, o) {
@@ -294,7 +305,7 @@ function meshOfPack(pk, material, o) {
   geo.addEventListener('dispose', onTileGeoDispose);
   geo.boundingBox = new THREE.Box3(new THREE.Vector3(bb[0], bb[1], bb[2]), new THREE.Vector3(bb[3], bb[4], bb[5]));
   geo.boundingSphere = new THREE.Sphere(geo.boundingBox.getCenter(new THREE.Vector3()), bb[6]);
-  const m = new THREE.Mesh(geo, material);
+  const m = pk.cells ? new CellMesh(geo, material, pk.cells) : new THREE.Mesh(geo, material);
   m.matrixAutoUpdate = false;
   if (pk.counts) {
     m.userData.tierRanges = tierRanges(pk.counts);
@@ -469,9 +480,8 @@ class FarChunks {
       col.set(p.col, v * 3);
       win.fill(p.win, v, v + p.n);
       for (let i = 0; i < p.idx.length; i++) idx[k + i] = p.idx[i] + v;
-      const last = ranges.length ? ranges[ranges.length - 1] : null;
-      if (last && last.tile === p.tile && last.lvl === p.lvl && last.start + last.count === k) last.count += p.idx.length;
-      else ranges.push({ tile: p.tile, lvl: p.lvl, start: k, count: p.idx.length });
+      const last = ranges.length ? ranges[ranges.length - 1] : null, box = new THREE.Box3().setFromArray(p.pos);
+      if (last && last.tile === p.tile && last.lvl === p.lvl && last.start + last.count === k) { last.count += p.idx.length; last.box.union(box); } else ranges.push({ tile: p.tile, lvl: p.lvl, start: k, count: p.idx.length, box });
       v += p.n;
       k += p.idx.length;
     }
@@ -487,7 +497,7 @@ class FarChunks {
     g.computeBoundingSphere();
     g.computeBoundingBox();
     for (const k2 of ['position', 'normal', 'color', 'aWin']) g.attributes[k2].onUpload(dropArray);
-    const m = new THREE.Mesh(g, material);
+    const m = new CellMesh(g, material, []);
     m.matrixAutoUpdate = false;
     m.name = 'far';
     boxCull(m);
@@ -509,16 +519,20 @@ export function compactFar(mesh, near, detail, low = false) {
   const on = (R) => (near[R.tile] || detail[R.tile] === 2 || (R.lvl && !detail[R.tile]) || (low && R.lvl === 2) ? 0 : 1);
   for (let r = 0; r < F.ranges.length; r++) if (F.state[r] !== on(F.ranges[r])) { dirty = true; break; }
   if (!dirty) return false;
-  const out = mesh.geometry.index.array, full = F.full;
+  const out = mesh.geometry.index.array, full = F.full, runs = mesh.isCellMesh ? mesh.runs : null;
   let n = 0;
+  if (runs) runs.length = 0;
   for (let r = 0; r < F.ranges.length; r++) {
     const R = F.ranges[r];
     F.state[r] = on(R);
     if (!F.state[r]) continue;
     out.set(full.subarray(R.start, R.start + R.count), n);
+    // (Drawn from the first to the last tile in the picture: boxcull.js.)
+    if (runs) runs.push(n, R.count, R.box.min.x, R.box.min.y, R.box.min.z, R.box.max.x, R.box.max.y, R.box.max.z);
     n += R.count;
   }
   mesh.geometry.setDrawRange(0, n);
+  if (runs) mesh.share(0, n);
   mesh.geometry.index.needsUpdate = true;
   mesh.visible = n > 0;
   return true;
@@ -1250,6 +1264,7 @@ export function buildRealCity(city, collision, opts = {}) {
     m.userData.key = key; // (scripts/perf-views.mjs --breakdown)
     // Low tier building shadows reach past the tile's own buildings (castshade.js).
     if (key === 'aoCast' && m.geometry.boundingSphere) m.geometry.boundingSphere.radius += CAST_REACH;
+    if (key === 'aoCast' && m.isCellMesh) m.grow(CAST_REACH);
     return boxCull(m, key === 'aoCast' ? CAST_REACH : 0);
   }
   // One tile, built a slice at a time (see above). A tile a worker has

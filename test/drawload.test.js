@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { drawnQuality } from '../src/core/tiers.js';
-import { boxCull, hideFar } from '../src/render/boxcull.js';
+import { boxCull, hideFar, sortCells, CellMesh, spotCull } from '../src/render/boxcull.js';
 import { createMarkers } from '../src/render/markers.js';
 
 test('people and traffic follow the level drawn, never above the setting', () => {
@@ -54,6 +54,50 @@ test('an activity marker is one draw for its icon', () => {
     marks.showStart(0, { type, start: { x: 0, z: 0 } });
     let n = 0;
     scene.traverseVisible((o) => { if (o.isMesh) n++; });
-    assert.equal(n, 4, type);
+    assert.equal(n, 3, type);
   }
+});
+
+test('a wide mesh draws from its first to its last quarter in the picture, all of it when it turns', () => {
+  const pos = [], idx = [];
+  for (const [x, z] of [[-50, -50], [50, 50], [50, -50], [-50, 50], [-60, -40]]) {
+    const v = pos.length / 3;
+    pos.push(x, 0, z, x + 5, 0, z, x, 0, z + 5);
+    idx.push(v, v + 1, v + 2);
+  }
+  const out = new Uint16Array(idx.length), bb = [-60, 0, -50, 55, 0, 55];
+  const job = sortCells(pos, idx, out, [0, 0, idx.length, 0], bb, () => false);
+  let step = job.next();
+  while (!step.done) step = job.next();
+  const runs = step.value;
+  assert.deepEqual([...out].sort((a, b) => a - b), idx, 'every triangle once');
+  assert.equal(runs.length, 4 * 8);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(new THREE.BufferAttribute(out, 1));
+  const m = new CellMesh(geo, new THREE.MeshBasicMaterial(), runs);
+  const look = (x, z) => {
+    const cam = new THREE.PerspectiveCamera(60, 2, 0.1, 500);
+    cam.position.set(0, 2, 0);
+    cam.lookAt(x, 2, z);
+    cam.updateMatrixWorld();
+    m.onBeforeRender(null, null, cam);
+    return geo.drawRange;
+  };
+  const north = look(0, -100);
+  assert.deepEqual([north.start, north.count], [0, 9], 'the two quarters to the north, one run');
+  const south = look(0, 100);
+  assert.deepEqual([south.start, south.count], [9, 6]);
+});
+
+test('gates all over the map are drawn only while one of them is in view', () => {
+  const m = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
+  const spots = new Float32Array([0, 0, 50, 5, 0, 0, -50, 0]);
+  spotCull(m, spots);
+  const cam = new THREE.PerspectiveCamera(60, 2, 0.1, 500);
+  cam.updateMatrixWorld(); // looking to -z
+  const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  assert.ok(!view.intersectsObject(m), 'one behind, one switched off');
+  spots[7] = 5;
+  assert.ok(view.intersectsObject(m));
 });

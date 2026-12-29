@@ -9,6 +9,7 @@
 //   node scripts/perf-views.mjs --tiers low          one tier
 //   node scripts/perf-views.mjs --views sea,aerial   some views (names below)
 //   node scripts/perf-views.mjs --spots "4915,409,-2.4;5161,-1241,2.8"   the car at those places instead
+//   node scripts/perf-views.mjs --route 40 [--part 1/4]   40 places spread evenly over South Beach's streets (one part of them)
 //   node scripts/perf-views.mjs --check              fail when a view is over its tier budget
 //   node scripts/perf-views.mjs --out file.json      also write the numbers (default shots/perf-views.json)
 //   node scripts/perf-views.mjs --no-build           use the dist/ already built
@@ -69,7 +70,24 @@ export const VIEWS = [
 ];
 const pick = arg('--views', '');
 // (--spots "x,z,heading;..."; the player's car there by day in South Beach, in place of the named views.)
-const spots = arg('--spots', '').split(';').filter(Boolean).map((s) => s.split(',').map(Number)).map((spot) => ({ name: spot.map((n) => +n.toFixed(1)).join(','), what: 'spot', map: '', hour: 13, spot }));
+// (--route n: every n-th part of the whole street length, both ways in turn, the same places every run.)
+async function routeSpots(n) {
+  const { regionCity } = await import('../test/regionfixture.js');
+  const c = regionCity('south-beach');
+  const streets = c.edges.filter((e) => e.name && e.length > 25);
+  const total = streets.reduce((a, e) => a + e.length, 0), out = [];
+  let run = 0;
+  for (const e of streets) {
+    for (; out.length < n && (out.length + 0.5) * total / n < run + e.length; ) {
+      const t = (out.length + 0.5) * total / n - run, a = c.nodes[e.a], back = out.length & 1 ? -1 : 1, off = e.width * 0.25 * back;
+      out.push([a.x + e.ux * t - e.uz * off, a.z + e.uz * t + e.ux * off, Math.atan2(e.uz * back, e.ux * back)].map((v) => +v.toFixed(2)).join(','));
+    }
+    run += e.length;
+  }
+  const [k, of] = arg('--part', '1/1').split('/').map(Number);
+  return out.filter((_, i) => i % of === k - 1).join(';');
+}
+const spots = (argv.includes('--route') ? await routeSpots(+arg('--route', 40)) : arg('--spots', '')).split(';').filter(Boolean).map((s) => s.split(',').map(Number)).map((spot) => ({ name: spot.map((n) => +n.toFixed(1)).join(','), what: 'spot', map: '', hour: 13, spot }));
 const views = spots.length ? spots : pick ? VIEWS.filter((v) => pick.split(',').includes(v.name)) : VIEWS;
 
 if (!argv.includes('--no-build')) await buildGame();

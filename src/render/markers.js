@@ -54,8 +54,8 @@ function flat(color, opacity) {
   });
 }
 /** White RGBA vertex colors on a shape drawn with a glow material. */
-export function whiteColors(g) {
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).fill(1), 4));
+export function whiteColors(g, alpha = 1) {
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 4).map((_, i) => ((i & 3) === 3 ? alpha : 1)), 4));
   return g;
 }
 
@@ -79,7 +79,9 @@ function geo() {
   GEO.flag.setAttribute('position', new THREE.Float32BufferAttribute([0, 4.55, 0, 0, 3.75, 0, 1.25, 4.15, 0, 0, 4.55, 0, 1.25, 4.15, 0, 0, 3.75, 0], 3));
   GEO.flag.computeVertexNormals();
   GEO.arrow = new THREE.ConeGeometry(1, 1.4, 4).rotateX(Math.PI);
-  for (const k of ['disc', 'fill', 'torus', 'torusGlow', 'box', 'arrow']) whiteColors(GEO[k]);
+  // A start's ring and the faint disc inside it: one shape, how clear each is in its vertices.
+  GEO.base = mergeGeometries([whiteColors(GEO.disc.clone(), 0.75), whiteColors(GEO.fill, 0.16)]);
+  for (const k of ['disc', 'torus', 'torusGlow', 'box', 'arrow']) whiteColors(GEO[k]);
   return GEO;
 }
 
@@ -211,18 +213,16 @@ export function createMarkers(scene, opts = {}) {
     const grp = new THREE.Group();
     grp.visible = false;
     const tubeMat = glow(0xffffff, 0.55);
-    const discMat = flat(0xffffff, 0.75);
-    const fillMat = flat(0xffffff, 0.16);
+    const discMat = flat(0xffffff, 1);
     const iconMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
     const strapMat = new THREE.MeshBasicMaterial({ color: 0x2b2018, fog: true });
     const tube = new THREE.Mesh(g.tube, tubeMat);
-    const disc = new THREE.Mesh(g.disc, discMat);
-    const fill = new THREE.Mesh(g.fill, fillMat);
-    disc.position.y = fill.position.y = 0.08;
-    tube.renderOrder = disc.renderOrder = fill.renderOrder = 2;
-    grp.add(fill, disc, tube);
+    const disc = new THREE.Mesh(g.base, discMat);
+    disc.position.y = 0.08;
+    tube.renderOrder = disc.renderOrder = 2;
+    grp.add(disc, tube);
     root.add(grp);
-    starts.push({ grp, tube, disc, fill, tubeMat, discMat, fillMat, iconMat, strapMat, icon: null, type: null, phase: i * 1.7, baseY: 0 });
+    starts.push({ grp, tube, disc, tubeMat, discMat, iconMat, strapMat, icon: null, type: null, phase: i * 1.7, baseY: 0 });
   }
 
   function showStart(i, course, radius = 9) {
@@ -239,14 +239,12 @@ export function createMarkers(scene, opts = {}) {
     const color = MARKER_COLORS[type] ?? MARKER_COLORS.street;
     s.tubeMat.color.setHex(color);
     s.discMat.color.setHex(color);
-    s.fillMat.color.setHex(color);
     s.iconMat.color.setHex(color);
     const water = type === 'boat';
     s.baseY = (course.start.y || 0) + (water ? seaY + 0.1 : 0);
     s.grp.position.set(course.start.x, s.baseY, course.start.z);
     s.tube.scale.set(radius, 7, radius);
     s.disc.scale.set(radius, 1, radius);
-    s.fill.scale.set(radius, 1, radius);
     s.icon.position.y = 9;
     s.icon.scale.setScalar(2);
     s.grp.visible = true;
@@ -396,7 +394,7 @@ export function createMarkers(scene, opts = {}) {
       if (cameraPos) {
         const dx = s.grp.position.x - cameraPos.x, dz = s.grp.position.z - cameraPos.z;
         const near = dx * dx + dz * dz < START_SHOW_DIST * START_SHOW_DIST;
-        s.tube.visible = s.disc.visible = s.fill.visible = s.icon.visible = near;
+        s.tube.visible = s.disc.visible = s.icon.visible = near;
       }
       if (!s.grp.visible) continue;
       const t = time + s.phase;

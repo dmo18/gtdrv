@@ -480,6 +480,7 @@ export function tierRanges(n) {
 export function setTierRange(m, tier) {
   const r = m.userData.tierRanges;
   if (r) m.geometry.setDrawRange(r[2 * tier], r[2 * tier + 1]);
+  if (r && m.isCellMesh) m.share(r[2 * tier], r[2 * tier + 1]);
 }
 
 // A set of builders split over a grid of map tiles, so tiles outside
