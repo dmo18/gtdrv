@@ -189,14 +189,14 @@ export function* sortCells(pos, idx, out, parts, bb, over) {
   return runs;
 }
 
-const view = new THREE.Frustum(), viewM = new THREE.Matrix4(), BOX = new THREE.Box3();
+const view = new THREE.Frustum(), viewM = new THREE.Matrix4(), BOX = new THREE.Box3(), AT = new THREE.Vector3();
 /** A mesh drawn from the first to the last of its runs (sortCells) in the picture: one draw as before. */
 export class CellMesh extends THREE.Mesh {
   constructor(geometry, material, runs) {
     super(geometry, material);
     this.isCellMesh = true;
     this.runs = runs;
-    this.near = null; // near(box): whether a cell there is close enough to be drawn; null: any is
+    this.moves = false; // its vertices are in world space; true: at its own place
     this.share(0, geometry.index.count);
   }
 
@@ -206,10 +206,10 @@ export class CellMesh extends THREE.Mesh {
     this.to = start + count;
   }
 
-  /** The runs' boxes `d` m wider on the ground (a shader moves the vertices out). */
-  grow(d) {
+  /** The runs' boxes `d` m wider on the ground, `up` m higher and lower (a shader moves the vertices out). */
+  grow(d, up = 0) {
     const r = this.runs;
-    for (let i = 0; i < r.length; i += 8) { r[i + 2] -= d; r[i + 4] -= d; r[i + 5] += d; r[i + 7] += d; }
+    for (let i = 0; i < r.length; i += 8) { r[i + 2] -= d; r[i + 3] -= up; r[i + 4] -= d; r[i + 5] += d; r[i + 6] += up; r[i + 7] += d; }
   }
 
   /** Whether any drawn run is in `frustum`; the index range of those that are goes in this.a, this.b. */
@@ -220,8 +220,8 @@ export class CellMesh extends THREE.Mesh {
       if (r[i] < this.from || r[i] >= this.to) continue;
       BOX.min.set(r[i + 2], r[i + 3], r[i + 4]);
       BOX.max.set(r[i + 5], r[i + 6], r[i + 7]);
+      if (this.moves) BOX.translate(AT.setFromMatrixPosition(this.matrixWorld));
       if (!frustum.intersectsBox(BOX)) continue;
-      if (this.near && !this.near(BOX)) continue;
       if (this.a < 0) this.a = r[i];
       this.b = r[i] + r[i + 1];
     }

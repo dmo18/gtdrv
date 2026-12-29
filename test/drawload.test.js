@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { drawnQuality } from '../src/core/tiers.js';
 import { boxCull, hideFar, sortCells, CellMesh, spotCull, pickInstances, castFrom, castFor } from '../src/render/boxcull.js';
+import { createWater } from '../src/render/water.js';
 import { createMarkers } from '../src/render/markers.js';
 
 test('people and traffic follow the level drawn, never above the setting', () => {
@@ -105,9 +106,6 @@ test('a wide mesh draws from its first to its last cell in the picture, never le
   down.updateMatrixWorld();
   m.onBeforeShadow(null, null, null, down);
   assert.equal(geo.drawRange.count, idx.length);
-  m.near = (box) => box.max.z < 0; // (a caller's own limit)
-  m.onBeforeShadow(null, null, null, down);
-  assert.ok(geo.drawRange.count < idx.length);
 });
 
 test('parked cars out of the picture are not drawn, and come back when the camera turns', () => {
@@ -165,4 +163,21 @@ test('gates all over the map are drawn only while one of them is in view', () =>
   assert.ok(!view.intersectsObject(m), 'one behind, one switched off');
   spots[7] = 5;
   assert.ok(view.intersectsObject(m));
+});
+
+test('the near sea is drawn only where the camera looks, wherever the patch stands', () => {
+  const w = createWater({}), all = w.near.geometry.index.count;
+  assert.equal(new Set(w.near.geometry.index.array).size, w.near.geometry.attributes.position.count, 'every point of the patch is used');
+  for (const coarse of [false, true]) {
+    w.near.userData.setCoarse(coarse);
+    w.near.position.set(5000, 0, -300);
+    w.mesh.updateMatrixWorld(true);
+    const full = coarse ? all / 4 : all;
+    const out = lookFrom(5000, -300, 5100, -300);
+    assert.ok(viewOf(out).intersectsObject(w.near));
+    w.near.onBeforeRender(null, null, out);
+    const n = w.near.geometry.drawRange.count;
+    assert.ok(n > full / 8 && n <= full * 0.8, `${n} of ${full}`);
+    assert.ok(!viewOf(lookFrom(5300, -300, 5400, -300)).intersectsObject(w.near), 'none of it ahead: no draw');
+  }
 });

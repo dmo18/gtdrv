@@ -615,14 +615,13 @@ Lab, one sample a place (`--tiers normal`, limit 330k triangles):
 
 | | 0.58.107 | Now |
 |---|---|---|
-| Ocean Drive start, day (`--views ocean-day`) | 407k | 318k |
-| Ocean Drive start, night (`ocean-night`) | 381k | 293k |
+| Ocean Drive start, day (`--views ocean-day`) | 407k | 324k |
+| Ocean Drive start, night (`ocean-night`) | 381k | 299k |
 | 48 places in South Beach, most, day / night | not measured / not measured | 256k / 226k |
 
 What was drawn for nothing: parked cars of the lots and curbs behind the camera (all of them, up to
 eight full bodies; now one by one, `boxcull.js` `pickInstances`), trees whose shadow falls outside
 the picture (`castFor`), whole building shadow quarters, and wide meshes by quarter where 4 by 4
-cells along a Hilbert curve give shorter runs. The one visible cut: on Normal and High the small
-street items end at `PROPS_R` (110 m, 150 m) cell by cell; before, a quarter just inside it drew
-200 m further. Low is unchanged there. Downtown (outside the launch map) at night was 336k before
+cells along a Hilbert curve give shorter runs, and the near sea behind the camera. Nothing in view was
+removed. Downtown (outside the launch map) at night was 336k before
 this and was not worked on.
