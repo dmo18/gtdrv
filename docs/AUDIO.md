@@ -638,6 +638,25 @@ the same run. The turbo valve, which went off on that load cut, now fires
 on the upshift itself. Check: `scripts/audio-drive.mjs` measures the
 engine bus after each upshift under power (-13.9 dB before, -5.3 after;
 fails under -9). Not heard on a phone by anyone yet.
+A hole by luck, and an unsteady measure (0.58.109, release held on it):
+the fast drive read -10.2 and -14.9 dB on unchanged game code. Two causes.
+1. In the sound: the two rpm loops that blend at a change play the same
+   note, so their sum depends on where each is in its engine cycle. They
+   began at chance points, and their rates (1 / rpm point, limits 0.2 and
+   3.2) let them slip, so the change into second read 0 to -10 dB with
+   every control value identical. Now the loops of one engine stay in
+   step (`engineRig`): started together at their first sample (each loop
+   begins on a firing of cylinder one), each at the rate its real length
+   and whole cycles give (`loopCycles`), limits 0.05 and 12, passed nowhere
+   between idle and the redline. After: 60 changes in four runs, deepest
+   -3.4 dB; each gear within about 1 dB run to run.
+2. In the measure: a slow test machine (52 frames a second) put the lift
+   of the gas inside the measured stretch (-14.9 dB). `--fast` now holds
+   the gas until the game is in fourth gear and 0.6 s more, does five
+   launches from one spot, needs three readings of each gear, and a change
+   with a lift in it is left out and counted. The judge is unchanged: the
+   deepest single reading, -9 dB, blocking, in both drives. `--cpu 3` runs
+   it on a slowed processor. With `SHIFT_LOAD` 0 it fails at -14 to -15 dB.
 Not looked at here: lifting the gas still drops to the overrun layer (a
 real fuel cut), which on a phone is a large step; if tapping the gas in
 town still sounds chopped, `IDLE_LOAD` and `IDLE_BAND` are the knobs.

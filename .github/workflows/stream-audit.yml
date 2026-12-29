@@ -52,7 +52,8 @@ jobs:
     # limit), rail40 (carried at 1.8x the limits, about 40 mph, under the
     # 67 mph fast cap), turn (rail40 turning round every 6 s), camera
     # (rail40 with the camera dragged round), max (2.5x, past 67 mph).
-    # On a pull request the base is driven too, with the same script.
+    # On a pull request the base is driven too, with the same script, in the
+    # base job below.
     if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -78,19 +79,73 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: This commit
         run: DRIVE_BUILD=build/head node scripts/stream-drive.mjs --seconds 60 --cpu 4 ${{ matrix.args }} --json drive-${{ matrix.name }}.json > drive.log
+      # Without a base (a manual run) the summary is written here; on a
+      # pull request the compare job writes it with the base beside it.
+      - if: always() && github.event_name != 'pull_request'
+        run: node scripts/stream-compare.mjs "${{ matrix.name }}" drive-${{ matrix.name }}.json base-${{ matrix.name }}.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stream-audit-drive-${{ matrix.name }}
+          path: 'drive-${{ matrix.name }}.json'
+          retention-days: 14
+  # The base's drive, in a job of its own (2026-12-29): the same script, the
+  # same arguments and the same 50 minute limit per drive as before. It used
+  # to follow this commit's drive inside one job, and two 60 s drives at
+  # Normal did not fit one limit on a slow runner (PR 441, 456, 451).
+  base:
+    if: github.event_name == 'pull_request' && (github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ordinary-low, args: '--fast 1.0 --tier 0' }
+          - { name: rail40-low, args: '--fast 1.8 --rail --tier 0' }
+          - { name: turn-low, args: '--fast 1.8 --rail --reverse-every 6 --tier 0' }
+          - { name: camera-low, args: '--fast 1.8 --rail --look-spin 40 --tier 0' }
+          - { name: max-low, args: '--fast 2.5 --rail --tier 0' }
+          - { name: max-normal, args: '--fast 2.5 --rail --tier 1' }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - name: The base
-        if: github.event_name == 'pull_request'
         run: |
           HEAD_DIR="$PWD"
           git worktree add ../base ${{ github.event.pull_request.base.sha }}
           ln -s "$HEAD_DIR/node_modules" ../base/node_modules
           (cd ../base && node -e "import('./scripts/build.mjs').then((m) => m.buildGame({ minify: false, outDir: process.argv[1] }))" "$HEAD_DIR/build/base")
           DRIVE_BUILD=build/base node scripts/stream-drive.mjs --no-build --seconds 60 --cpu 4 ${{ matrix.args }} --json base-${{ matrix.name }}.json > base.log
-      - if: always()
-        run: node scripts/stream-compare.mjs "${{ matrix.name }}" drive-${{ matrix.name }}.json base-${{ matrix.name }}.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stream-audit-drive-${{ matrix.name }}
-          path: '*-${{ matrix.name }}.json'
+          name: stream-audit-base-${{ matrix.name }}
+          path: 'base-${{ matrix.name }}.json'
           retention-days: 14
+  # This commit beside the base, one table per scenario.
+  compare:
+    if: always() && github.event_name == 'pull_request' && needs.drive.result != 'skipped'
+    needs: [drive, base]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: stream-audit-*-*
+          merge-multiple: true
+      - run: |
+          for n in ordinary-low rail40-low turn-low camera-low max-low max-normal; do
+            node scripts/stream-compare.mjs "$n" drive-$n.json base-$n.json >> "$GITHUB_STEP_SUMMARY"
+          done

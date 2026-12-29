@@ -73,3 +73,22 @@ export function dustTone(type) {
   if (type === 'works' || type === 'park' || type === 'grass' || type === 'yard' || type === 'verge') return DIRT;
   return GRAY;
 }
+
+// Fire with body (Normal and High graphics only; Low keeps its additive
+// flames alone). Additive flames wash out against a day sky, so a burning
+// car or hull also gets a core of opaque flame puffs in the smoke pool:
+// bright orange at the base, cooling to dark red soot as they rise.
+// FIRE_BODY.rate is puffs a second at full heat; fireBodyRate is 0 when the
+// tier does not draw them. `quality` is game.quality (Low 0.75, Normal 1).
+export const FIRE_BODY = { minQuality: 1, rate: 12, life: 0.7, rise: 3.4, s0: 0.8, s1: 2.2 };
+export function fireBodyRate(quality, hot) {
+  if (!(quality >= FIRE_BODY.minQuality)) return 0;
+  const k = hot > 1 ? 1 : hot > 0 ? hot : 0;
+  return k > 0 ? FIRE_BODY.rate * (0.35 + 0.65 * k) : 0;
+}
+// How warm the fire lights the smoke right above it (0: plain soot), by the
+// same tier rule: the puff starts fire-lit and cools to its gray.
+export function smokeGlow(quality, hot) {
+  if (!(quality >= FIRE_BODY.minQuality)) return 0;
+  return hot > 1 ? 1 : hot > 0 ? hot : 0;
+}

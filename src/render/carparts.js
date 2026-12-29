@@ -113,6 +113,44 @@ export function propPieceSize(fall, h, out) {
   return out;
 }
 
+// Fracture: a struck 'chunk' prop (bench, bin, mailbox, fence, pallet)
+// breaks into FRAG_MIN..FRAG_MAX box fragments instead of flying off as one
+// box. `whole` is its propPieceSize box, `k` the hit strength 0..1 and
+// `quality` the graphics quality 0.25..1 (Low throws the fewest). Fills
+// out.n and, per fragment i, out.sx[i], out.sy[i], out.sz[i] (box sizes),
+// out.oy[i] (height of its center as a share of the prop's height, 0..1)
+// and out.kv[i] (its share of the car's push: small bits fly further).
+// The fragments' volumes add up to the whole's. Pure; allocates nothing.
+export const FRAG_MIN = 2, FRAG_MAX = 5;
+export function createFragPlan() {
+  return { n: 0, sx: new Float32Array(FRAG_MAX), sy: new Float32Array(FRAG_MAX), sz: new Float32Array(FRAG_MAX), oy: new Float32Array(FRAG_MAX), kv: new Float32Array(FRAG_MAX) };
+}
+export function fracturePlan(whole, k, quality, rng, out) {
+  const kk = k > 1 ? 1 : k > 0 ? k : 0;
+  const qq = quality > 1 ? 1 : quality > 0.25 ? quality : 0.25;
+  let n = Math.round((FRAG_MIN + (FRAG_MAX - FRAG_MIN) * (0.4 + 0.6 * kk)) * (0.5 + 0.5 * qq));
+  n = n < FRAG_MIN ? FRAG_MIN : n > FRAG_MAX ? FRAG_MAX : n;
+  out.n = n;
+  // Uneven shares of the volume: one big piece, the rest smaller.
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    out.kv[i] = (i === 0 ? 1.6 : 0.5) + rng.next();
+    sum += out.kv[i];
+  }
+  for (let i = 0; i < n; i++) {
+    const share = out.kv[i] / sum;
+    // A slab cut across the prop's length: full depth, part of the length
+    // and of the height, so the pieces read as boards and panels.
+    const fy = 0.45 + 0.45 * rng.next();
+    out.sx[i] = whole.sx * Math.min(1, share / fy);
+    out.sy[i] = whole.sy * fy;
+    out.sz[i] = whole.sz;
+    out.oy[i] = 0.25 + 0.6 * rng.next();
+    out.kv[i] = 0.45 + 0.5 * (1 - share) + 0.2 * rng.next();
+  }
+  return out;
+}
+
 // Darken a hex color by k (scorched paint).
 export function burnt(hex, k) {
   const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;

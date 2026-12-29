@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   createParts, launchCarParts, stepParts, liveParts, partScale, PART, PARTS_MAX,
-  PART_LIE_T, PART_FADE_T, PART_KEEP, PART_V0, PART_V1, PROP_PART, launchPropPart, addPart, propPieceSize,
+  PART_LIE_T, PART_FADE_T, PART_KEEP, PART_V0, PART_V1, PROP_PART, launchPropPart, addPart, propPieceSize, fracturePlan, createFragPlan, FRAG_MIN, FRAG_MAX,
 } from '../src/render/carparts.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -128,4 +128,30 @@ test('a knocked-over lamp lies down where it lands, it does not stand back up', 
   }
   const c = propPieceSize('chunk', 0.75, {});
   assert.ok(c.sy <= 0.75 && c.sx <= 1.6);
+});
+
+test('a struck bench fractures into a few pieces that add up to the whole', () => {
+  const whole = propPieceSize('chunk', 0.9, {});
+  const vol = whole.sx * whole.sy * whole.sz;
+  const F = createFragPlan();
+  for (const [k, q] of [[0, 0.25], [0.5, 0.6], [1, 1], [3, 2]]) {
+    fracturePlan(whole, k, q, createRng(7), F);
+    assert.ok(F.n >= FRAG_MIN && F.n <= FRAG_MAX, `count ${F.n}`);
+    let v = 0;
+    for (let i = 0; i < F.n; i++) {
+      assert.ok(F.sx[i] > 0 && F.sx[i] <= whole.sx + 1e-6 && F.sy[i] <= whole.sy + 1e-6, 'no piece larger than the prop');
+      assert.ok(F.oy[i] > 0 && F.oy[i] < 1, 'starts inside the prop');
+      assert.ok(F.kv[i] > 0.3 && F.kv[i] < 1.3, `push share ${F.kv[i]}`);
+      v += F.sx[i] * F.sy[i] * F.sz[i];
+    }
+    assert.ok(v <= vol * 1.001 && v > vol * 0.6, `volume ${v} of ${vol}`);
+  }
+  // A hard hit at full quality throws more pieces than a soft one on Low.
+  const a = fracturePlan(whole, 0, 0.25, createRng(1), createFragPlan()).n;
+  const b = fracturePlan(whole, 1, 1, createRng(1), createFragPlan()).n;
+  assert.ok(b > a, `${b} > ${a}`);
+  // Same seed, same break.
+  const p1 = fracturePlan(whole, 0.7, 1, createRng(3), createFragPlan());
+  const p2 = fracturePlan(whole, 0.7, 1, createRng(3), createFragPlan());
+  assert.deepEqual([...p1.sx], [...p2.sx]);
 });

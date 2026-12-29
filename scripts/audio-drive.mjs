@@ -137,6 +137,10 @@ const hold = async (name, keys, ms) => {
 const info = await page.evaluate(() => ({ mode: window.__rw.player.mode, car: window.__rw.player.vehicle && window.__rw.player.vehicle.spec.id, x: window.__rw.player.x, z: window.__rw.player.z }));
 console.log('start', JSON.stringify(info));
 
+// --cpu N slows the page's processor N times (a slow test machine)
+const cpuAt = process.argv.indexOf('--cpu');
+if (cpuAt > 0) await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: +process.argv[cpuAt + 1] || 2 });
+
 if (process.argv.includes('--fast')) {
   // Flat out, heard without the street ending: the sound system is given
   // the car's state at top speed in top gear with the gas down for 8 s (the
@@ -154,6 +158,41 @@ if (process.argv.includes('--fast')) {
     };
   });
   await hold('idle', [], 1500);
+  // Through the gears on an empty street: the real car and gearbox, the gas
+  // held 2.65 s (first to fourth, the gas down half a second past the last
+  // change). The other cars near are set aside first: in the plain drive the
+  // car ahead is reached before fourth gear, so only this run hears 3 to 4.
+  await page.evaluate(() => {
+    const g = window.__rw, own = g.player.vehicle;
+    for (const v of g.vehicles) if (v && v !== own && Math.hypot(v.x - own.x, v.z - own.z) < 400) { v.x += 5000; if ('px' in v) v.px = v.x; }
+  });
+  // Five launches from the same spot, so each gear is heard five times
+  // and the deepest of all fifteen changes is judged.
+  const pose = await page.evaluate(() => { const v = window.__rw.player.vehicle; return { x: v.x, z: v.z, heading: v.heading }; });
+  for (let k = 0; k < 5; k++) {
+    // The gas stays down until the game is in fourth gear and 0.6 s of
+    // sound more, not for a fixed time on the clock: on a test machine
+    // that ran the game at 52 frames a second the car was slower, fourth
+    // came later and the lift fell inside the measured 0.35 s (release
+    // 0.58.109 held: -14.9 dB read on unchanged game code).
+    await mark(k ? 'gears' + (k + 1) : 'gears');
+    await page.keyboard.down('ArrowUp');
+    await page.waitForFunction(() => window.__rw.audio.debug.gear >= 4, null, { timeout: 9000 }).catch(() => {});
+    const t4 = await page.evaluate(() => window.__rw.audio.output.context.currentTime);
+    await page.waitForFunction((t) => window.__rw.audio.output.context.currentTime >= t + 0.6, t4, { timeout: 9000 }).catch(() => {});
+    await page.keyboard.up('ArrowUp');
+    await mark('brake');
+    await page.keyboard.down('ArrowDown');
+    await page.waitForFunction(() => Math.abs(window.__rw.player.vehicle.speed) < 0.5, null, { timeout: 9000 }).catch(() => {});
+    await page.keyboard.up('ArrowDown');
+    await page.evaluate((q) => {
+      const v = window.__rw.player.vehicle;
+      v.x = q.x; v.z = q.z; v.heading = q.heading;
+      if ('px' in v) { v.px = q.x; v.pz = q.z; }
+      if ('pHeading' in v) v.pHeading = q.heading;
+    }, pose);
+    await hold('rest', [], 800);
+  }
   await page.evaluate(() => { window.__flat = true; });
   await hold('settle', [], 1500);
   await hold('flatout', [], 8000);
@@ -161,10 +200,15 @@ if (process.argv.includes('--fast')) {
   await hold('coast', [], 1500);
 } else {
   await hold('idle', [], 2500);
-  await hold('launch', ['ArrowUp'], 6000);
-  await hold('coast', [], 1500);
-  await hold('brake', ['ArrowDown'], 1800);
-  await hold('launch2', ['ArrowUp'], 3500);
+  // Short launches that stop behind the traffic ahead (0.58.107: the
+  // Keyrunner start reaches the car in front 3.3 s into a held launch, at
+  // 85 mph, and every gear change after that fell in a crash). Two launches
+  // of two gear changes each; the gas stays down 0.45 s past the second, so
+  // the lift is not read as a hole. A third launch from here meets traffic.
+  await hold('launch', ['ArrowUp'], 1950);
+  await hold('coast', [], 300);
+  await hold('brake', ['ArrowDown'], 2400);
+  await hold('launch2', ['ArrowUp'], 1950);
   await hold('slide', ['ArrowUp', 'ArrowLeft', 'Space'], 2200);
   await hold('recover', ['ArrowUp'], 1500);
   await hold('ram', ['ArrowUp', 'ArrowRight'], 7000);
@@ -258,6 +302,7 @@ if (flat) {
 // quietest block in the 0.35 s after each upshift with the gas down
 // against its median in the half second before.
 const ups = [];
+let upsLift = 0; // upshifts left out: the gas was lifted inside the measured stretch
 let upsHit = 0; // upshifts left out: a hit to the player's car in the same moment
 for (let i = 1; i < rec.log.length; i++) {
   const a = rec.log[i - 1], b = rec.log[i];
@@ -270,9 +315,18 @@ for (let i = 1; i < rec.log.length; i++) {
   // the hit is heard (HIT_DIP, up to 60 % for 0.2 s), and that is no gear
   // change. (0.58.107: the Keyrunner start launches harder and met a wall at
   // two of its upshifts, 5.80 and 8.50 s; this read -15 dB with no hole.)
-  if (rec.events.some((e) => e.own && e.name !== 'enter' && e.name !== 'exit' && e.t > a.t - 0.6 && e.t < b.t + 0.35)) { upsHit++; continue; }
+  if (rec.events.some((e) => e.own && (e.name === 'vehicleImpact' || e.name === 'vehicleCrash') && e.t > a.t - 0.6 && e.t < b.t + 0.35)) { upsHit++; continue; }
+  // the gas must stay down through the whole measured stretch: a lift is
+  // no gear change either
+  if (rec.log.some((l) => l.t >= a.t && l.t <= b.t + 0.35 && !(l.th > 0.5))) { upsLift++; continue; }
   ups.push({ t: b.t, gear: b.gear, dip: 10 * Math.log10((Math.min(...post) + 1e-12) / (pre[pre.length >> 1] + 1e-12)) });
 }
+// Gear by gear, the middle reading too, for the report.
+const gearDips = new Map();
+for (const u of ups) gearDips.set(u.gear, [...(gearDips.get(u.gear) || []), u.dip]);
+const middle = (a) => { const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
+const gearMid = [...gearDips].sort((x, y) => x[0] - y[0]).map(([gear, dips]) => ({ gear, n: dips.length, dip: middle(dips) }));
+// The deepest single reading is the judge: a player hears each change once.
 const shiftDip = ups.length ? Math.min(...ups.map((u) => u.dip)) : NaN;
 const md = [];
 md.push('## Drive recording (real game, South Beach start)', '');
@@ -301,9 +355,10 @@ if (row('idle') && row('launch')) {
 if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (median ${f1(hardOver)} dB against it, ${hard.length} hits to the player's car)`);
 else console.log('note: no hard hit in this drive');
 
-if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest ${f1(shiftDip)} dB under the note before it, ${ups.length} upshifts, ${upsHit} more left out for a crash in the same moment)`);
+if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest of ${ups.length} changes ${f1(shiftDip)} dB under the note before it; middle reading by gear: ${gearMid.map((g) => `into ${g.gear} ${f1(g.dip)} dB of ${g.n}`).join(', ')}; left out: ${upsHit} for a crash in the same moment, ${upsLift} for a lift of the gas)`);
 else if (!flat) console.log('note: no upshift under power in this drive');
-check(ups.length >= 2 || !!flat, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
+if (flat) check([2, 3, 4].every((g) => (gearDips.get(g) || []).length >= 3), `the changes into second, third and fourth gear were each measured at least three times on the empty street (gears ${ups.map((u) => u.gear).join(' ')})`);
+check(ups.length >= 2, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
 
 if (flat) {
   const lim = rec.log.filter((l) => l.t >= flat.t0 && l.t < flat.t1 && l.lim).length;
@@ -313,6 +368,6 @@ if (flat) {
 
 md.push('', '```', ...lines, '```');
 await writeFile(path.join(out, 'drive.wav'), wav(pcm, sr));
-await writeFile(path.join(out, 'drive.json'), JSON.stringify({ info, sr, rows, busRows, hits, ups, events: rec.events, marks: rec.marks, log: rec.log, health: rec.health }, null, 1));
+await writeFile(path.join(out, 'drive.json'), JSON.stringify({ info, sr, rows, busRows, hits, ups, gearMid, events: rec.events, marks: rec.marks, log: rec.log, health: rec.health, enginePhone: rec.busLog.map((r) => [+r[0].toFixed(4), +(10 * Math.log10(r[2 + bi('engine') * 2] + 1e-12)).toFixed(1)]) }, null, 1));
 await writeFile(path.join(out, 'drive.md'), md.join('\n') + '\n');
 process.exit(failed ? 1 : 0);

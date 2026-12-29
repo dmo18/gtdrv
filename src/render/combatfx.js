@@ -16,8 +16,8 @@ import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { createEvents } from '../core/events.js';
 import { makeAtlas, createPool, emitP, tintP, stepPool, writePool, nightAt, setSmokeLight, fxSeed, GROUND_VERT, GROUND_FRAG } from './effects.js';
-import { PARTS_MAX, PART, PROP_PART, createParts, addPart, launchCarParts, launchPropPart, stepParts, partScale, liveParts, propPieceSize } from './carparts.js';
-import { BLAST, ROLL_V, ROLL_S0, ROLL_S1, blastScale, fireRadius, shakeAt, dustTone } from './blastplan.js';
+import { PARTS_MAX, PART, PROP_PART, createParts, addPart, launchCarParts, launchPropPart, stepParts, partScale, liveParts, propPieceSize, createFragPlan, fracturePlan } from './carparts.js';
+import { BLAST, ROLL_V, ROLL_S0, ROLL_S1, blastScale, fireRadius, shakeAt, dustTone, FIRE_BODY, fireBodyRate, smokeGlow } from './blastplan.js';
 import { createEdgeLineView } from './props.js';
 import { beachSmashColor } from './beachmesh.js';
 import { mineBlast, mineFx } from '../core/mines.js';
@@ -1016,7 +1016,7 @@ export function createCombatFx(game, opts = null) {
   // ---- burning craft: flames, embers and smoke ----
   const MAX_BURN = 4;
   const burn = [];
-  for (let i = 0; i < MAX_BURN; i++) burn.push({ c: null, a: 0, b: 0, s: 0 });
+  for (let i = 0; i < MAX_BURN; i++) burn.push({ c: null, a: 0, b: 0, s: 0, f: 0 });
   function onBurning(e) {
     const c = e.craft;
     if (!c) return;
@@ -1030,12 +1030,21 @@ export function createCombatFx(game, opts = null) {
     for (let i = 0; i < MAX_BURN; i++) {
       if (!burn[i].c) {
         burn[i].c = c;
-        burn[i].a = burn[i].b = burn[i].s = 0;
+        burn[i].a = burn[i].b = burn[i].s = burn[i].f = 0;
         return;
       }
     }
   }
+  // One opaque flame puff of the fire's body (blastplan.js FIRE_BODY).
+  function fireBody(px, py, pz, vx, vz, k) {
+    const F = FIRE_BODY;
+    const j = alpha(px, py, pz, rs() * 0.35 + vx, F.rise * (0.7 + 0.6 * rnd()) * (0.6 + 0.4 * k), rs() * 0.35 + vz,
+      F.life * (0.8 + 0.5 * rnd()), F.s0 * (0.6 + 0.4 * k), F.s1 * (0.6 + 0.4 * k), 0.95, 1.35, 0.5 + 0.22 * rnd(), 0.1, PUFF, -0.5, 1.1, 0.04);
+    tintP(S, j, 0.16, 0.05, 0.03);
+    if (j >= 0) S.rotV[j] = rs() * 1.2;
+  }
   function stepBurn(dt, qq) {
+    const gq = game.quality == null ? 1 : +game.quality || 1;
     for (let i = 0; i < MAX_BURN; i++) {
       const bn = burn[i];
       const c = bn.c;
@@ -1064,11 +1073,25 @@ export function createCombatFx(game, opts = null) {
         add(px, y0 + h * 0.5, pz, 0, 0.6, 0, 0.22, 2.2, 3.4, 0.6, 1, 0.8, 0.45, GLOW);
         add(px, y0 + h * 0.7, pz, rs() * 2, 3 + rnd() * 3, rs() * 2, 0.5 + rnd() * 0.5, 0.12, 0.04, 2.2, 1, 0.7, 0.25, STREAK + 8, 4, 0.5);
       }
+      const lit = smokeGlow(gq, 1);
       bn.s += dt * 9 * qq;
       while (bn.s >= 1) {
         bn.s -= 1;
         const g = 0.07 + rnd() * 0.08;
-        alpha(c.x + rs() * len * 0.5, y0 + h * 0.9, c.z + rs() * wid, rs() * 0.5, 2.5 + rnd() * 1.5, rs() * 0.5, 2 + rnd() * 1.2, 1, 3.4, 0.55, g, g, g, PUFF, -0.1, 0.5, 0.1);
+        const j = alpha(c.x + rs() * len * 0.5, y0 + h * 0.9, c.z + rs() * wid, rs() * 0.5, 2.5 + rnd() * 1.5, rs() * 0.5, 2 + rnd() * 1.2, 1, 3.4, 0.55,
+          g + 0.5 * lit, g + 0.2 * lit, g + 0.05 * lit, PUFF, -0.1, 0.5, 0.1);
+        if (lit > 0) tintP(S, j, g, g, g);
+      }
+      const fr = fireBodyRate(gq, 1);
+      if (fr > 0) {
+        bn.f += dt * fr;
+        while (bn.f >= 1) {
+          bn.f -= 1;
+          const lx = rs() * len * 0.7, lz = rs() * wid * 0.6;
+          fireBody(c.x + ch * lx - sh * lz, y0 + h * 0.55, c.z + sh * lx + ch * lz, (c.vx || 0) * 0.3, (c.vz || 0) * 0.3, 1);
+        }
+        // Firelight on the road under the car.
+        if ((tick & 7) === 2) add(c.x, y0 + 0.12, c.z, 0, 0, 0, 0.3, 8, 9, 0.4, 1, 0.5, 0.18, GLOW + 4);
       }
     }
   }
@@ -1077,6 +1100,7 @@ export function createCombatFx(game, opts = null) {
   // whole 60 s, thinning as the hull cools and sinks away ----
   const HULL_FLAME_T = 12, STEAM_T = 4;
   function stepHulls(dt, qq) {
+    const gq = game.quality == null ? 1 : +game.quality || 1;
     const list = game.combat && game.combat.hulls;
     if (!list) return;
     for (let i = 0; i < list.length; i++) {
@@ -1103,6 +1127,15 @@ export function createCombatFx(game, opts = null) {
           tintP(G, j, 0.6, 0.12, 0.03);
           if (rnd() < 0.12) add(px, top, pz, rs() * 1.5, 2.5 + rnd() * 3, rs() * 1.5, 0.6 + rnd() * 0.6, 0.1, 0.04, 2.2, 1, 0.7, 0.25, STREAK + 8, 4, 0.5);
         }
+        const fr = fireBodyRate(gq, hot);
+        if (fr > 0) {
+          c.fxBody = (c.fxBody || 0) + dt * fr;
+          while (c.fxBody >= 1) {
+            c.fxBody -= 1;
+            const lx = rs() * len * 0.7, lz = rs() * wid * 0.55;
+            fireBody(c.x + ch * lx - sh * lz, top - h * 0.25, c.z + sh * lx + ch * lz, 0, 0, hot);
+          }
+        }
         if ((tick & 7) === 0) add(c.x, top, c.z, 0, 0, 0, 0.3, 3 + 3 * hot, 4 + 3 * hot, 0.35 * hot + 0.1, 1, 0.55, 0.2, GLOW);
         // Firelight on the road round the hull.
         if ((tick & 7) === 4) add(c.x, 0.12, c.z, 0, 0, 0, 0.3, 8 + 6 * hot, 9 + 6 * hot, 0.45 * hot + 0.12, 1, 0.5, 0.18, GLOW + 4);
@@ -1115,7 +1148,10 @@ export function createCombatFx(game, opts = null) {
         c.fxSmoke -= 1;
         const g = steam > 0 ? 0.85 + rnd() * 0.12 : hot > 0 ? 0.06 + rnd() * 0.06 : 0.16 + rnd() * 0.12;
         const life = hot > 0 ? 4.5 + rnd() * 2.5 : 5 + rnd() * 2.5;
-        const j = alpha(c.x + rs() * len * 0.5, top, c.z + rs() * wid * 0.6, rs() * 0.4 + 0.3, 1.5 + rnd() * 1.2 + hot * 1.6, rs() * 0.4, life, 1.4 + hot, 5.5 + hot * 3, 0.55 + 0.25 * hot, g, g, g * 1.05, PUFF, -0.06, 0.4, 0.1);
+        const lit = steam > 0 ? 0 : smokeGlow(gq, hot);
+        const j = alpha(c.x + rs() * len * 0.5, top, c.z + rs() * wid * 0.6, rs() * 0.4 + 0.3, 1.5 + rnd() * 1.2 + hot * 1.6, rs() * 0.4, life, 1.4 + hot, 5.5 + hot * 3, 0.55 + 0.25 * hot,
+          g + 0.5 * lit, g + 0.2 * lit, g * 1.05 + 0.05 * lit, PUFF, -0.06, 0.4, 0.1);
+        if (lit > 0) tintP(S, j, g, g, g * 1.05);
         if (j >= 0) S.rotV[j] = rs() * 0.3;
       }
     }
@@ -1257,6 +1293,7 @@ export function createCombatFx(game, opts = null) {
     }
   }
   const PIECE = { sx: 0, sy: 0, sz: 0 };
+  const FRAG = createFragPlan();
   function onPropBreak(e) {
     if (!e) return;
     let slot = -1;
@@ -1277,7 +1314,20 @@ export function createCombatFx(game, opts = null) {
       const pole = e.fall === 'pole';
       const h = Math.max(0.5, Math.min(7, e.h || 1));
       propPieceSize(e.fall, h, PIECE); // a pole lies down when it lands
-      chunk(e.x, h * 0.5, e.z, (e.vx || 0) * (0.5 + 0.3 * k), pole ? 1 + 2 * k : 2 + 3 * k, (e.vz || 0) * (0.5 + 0.3 * k), PIECE.sx, PIECE.sy, PIECE.sz, hex);
+      if (pole) chunk(e.x, h * 0.5, e.z, (e.vx || 0) * (0.5 + 0.3 * k), 1 + 2 * k, (e.vz || 0) * (0.5 + 0.3 * k), PIECE.sx, PIECE.sy, PIECE.sz, hex);
+      else {
+        // Fracture: the prop comes apart into a few boards and panels.
+        fracturePlan(PIECE, k, q(), PRNG, FRAG);
+        const vx = e.vx || 0, vz = e.vz || 0;
+        for (let i = 0; i < FRAG.n; i++) {
+          const kv = FRAG.kv[i] * (0.6 + 0.4 * k);
+          // Sideways scatter across the car's path.
+          const side = rs() * (1.2 + 2.2 * k);
+          const sp = Math.sqrt(vx * vx + vz * vz) || 1;
+          chunk(e.x + rs() * 0.3, h * FRAG.oy[i], e.z + rs() * 0.3, vx * kv - (vz / sp) * side, 1.5 + (2 + 3 * k) * rnd(), vz * kv + (vx / sp) * side,
+            FRAG.sx[i], FRAG.sy[i], FRAG.sz[i], hex);
+        }
+      }
       dust(e.x, 0.3, e.z, rs() * 0.5, 0.6, rs() * 0.5, 0.9, 0.4, 1.4, 0.35, 0.6);
     }
     if (e.spray > 0) {
