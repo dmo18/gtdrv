@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-29 17:35 UTC, release record 0.58.113 by the integration owner,
+**Last updated:** 2026-12-29 20:15 UTC, release record 0.58.114 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -124,7 +124,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2026-12-29 16:08 UTC) | **0.58.112**, Android code 278, `2e1ee6e3`, release PR 463: curb car fix on Low (finish list A3, D approved by card 12:23 UTC; baseline PR 465, six Low pictures), store build without developer tools (C7, `PALMJACKED_STORE=1`), android-release proof mode (C2, proof run 52531875367 green), PLAY.md age wording, 462 at e09d5a7 only (2,500 welcome points, a wreck costs half the run, Points help; baseline PR 464, hud-drive and menu-pause on three levels, D approved by card 14:14 UTC; the switched-off live ads commits were NOT taken). 72 checks, zero non-success, six phones. Spots: Low at 4850,399 reads 123 and 126 stepped down (limit 130); Normal start 327k of 330k triangles. In checks: **0.58.113**, code 279: 461 at e464564 (even picture rate on a slow device; the pace picker is fed only in play and tiles get the paced frame as room. 12ccdfc7 with 461 at 6b36b3b was held: three Android game tests red, cause not proven either way). Stale branch `visual-baselines-proposal/52536081642` and `.../52544941928` are superseded proposals: never merge them. |
+| Live (verified 2026-12-29 19:27 UTC) | **0.58.113**, Android code 279, `237c170b`, release PR 466: 461 at e464564 (even picture rate on a slow device: 40 or 30 a second; the picker is fed only in play, tiles get the paced frame as room) and the eight store pictures retaken on 0.58.112 (D approved them for the listing 2026-12-29 19:15 UTC; tuning scene moved 20 m to a clear spot). 42 checks green, six phones; one re-run (phone 35 compact: emulator launcher ANR at the calibration tap, harness force-stop path). The first head 12ccdfc7 with 461 at 6b36b3b was held, never published. Before it: 0.58.112 `2e1ee6e3` PR 463 (curb cars on Low, store build C7, bundle proof C2, points review 462 at e09d5a7; baseline PRs 464 and 465). Spots: Low at 4850,399 reads 123 and 126 stepped down (limit 130); Normal start 328k of 330k triangles. In checks: **0.58.114**, code 280: 468 at fadfdaa (sharp look test switch `?look=sharp`, D chose the test link 19:13 UTC; off in the normal game). Stale `visual-baselines-proposal/52536081642` and `.../52544941928` are superseded: never merge them. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
