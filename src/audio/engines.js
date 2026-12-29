@@ -135,11 +135,20 @@ function pulseShape(t, tau) {
 // Describe one loop as a filter spec (see dsp.js runSpecJS): the pulse
 // excitation is built here; the filtering runs in JS or offline.
 // rpmNorm: fraction of redline; load: 1 = on throttle, 0 = overrun.
+// How many whole engine cycles (two turns) one loop holds. Every loop
+// starts on a firing of cylinder one, so two loops that began together and
+// run at rates that give the same cycle time stay in step (systems/audio.js
+// engineRig: the blend of two rpm loops must not depend on a chance phase).
+export function loopCycles(ch, rpmNorm, target = LOOP_S) {
+  const rpm = Math.max(200, rpmNorm * ENGINES[ch].red);
+  return Math.max(2, Math.round(target / (120 / rpm)));
+}
+
 export function engineSpec(ch, rpmNorm, load, rng, sr = R.sr, target = LOOP_S) {
   const e = ENGINES[ch];
   const rpm = Math.max(200, rpmNorm * e.red);
   const cycleS = 120 / rpm;
-  const nCyc = Math.max(2, Math.round(target / cycleS));
+  const nCyc = loopCycles(ch, rpmNorm, target);
   const N = Math.round(nCyc * cycleS * sr);
   const cs = N / nCyc; // samples per cycle
   const exc = new Float32Array(N);

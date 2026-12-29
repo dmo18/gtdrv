@@ -36,3 +36,28 @@ test('a gear change eases the engine load, it does not cut it', () => {
   // phone speaker: D, 0.58.86, "choppy sound")
   assert.ok(SHIFT_LOAD >= 0.4 && SHIFT_LOAD < 0.8, 'at least 0.4 of the load stays, and the shift is still heard');
 });
+
+// The loops of one engine stay in step (0.58.109: a gear change read 0 to
+// -10 dB by the chance phase of two rpm loops). The rate the sound system
+// gives each loop comes from its real length and its whole cycles.
+test('engine loops: at one rpm every loop of an engine has the same cycle time', async () => {
+  const { ENGINES, engineSpec, loopCycles, pointsFor } = await import('../src/audio/engines.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const sr = 12000;
+  for (const ch of Object.keys(ENGINES)) {
+    const pts = pointsFor(ch);
+    const cyc = [];
+    for (let i = 0; i < pts.length; i++) {
+      const sp = engineSpec(ch, pts[i], 1, createRng(3), sr);
+      const n = loopCycles(ch, pts[i]);
+      assert.ok(Number.isInteger(n) && n >= 2, `${ch} loop ${i} holds whole cycles`);
+      // rate per unit of rpm, as systems/audio.js engineRig computes it
+      const per = (ENGINES[ch].red * (sp.n / sr)) / n / 120;
+      // cycle time at half the redline
+      cyc.push(sp.n / sr / n / (0.5 * per));
+      // and the rounding it corrects is small: close to 1 / pts[i]
+      assert.ok(Math.abs(per * pts[i] - 1) < 0.01, `${ch} loop ${i} rate ${per * pts[i]}`);
+    }
+    for (const c of cyc) assert.ok(Math.abs(c / cyc[0] - 1) < 1e-9, `${ch} cycle times ${cyc.join(' ')}`);
+  }
+});
