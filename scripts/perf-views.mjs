@@ -257,9 +257,22 @@ const measure = (page, view) => page.evaluate(([view, breakdown]) => {
     for (const [o] of wrapped) { delete o.onBeforeRender; delete o.onBeforeShadow; }
     parts = Object.entries(cat).sort((a, b) => b[1][1] - a[1][1]).slice(0, 90).map(([k, v]) => `${k}: ${v[0]} calls, ${Math.round(v[1])} tris`);
   }
+  // Programs a frame really draws with, beside the ones the renderer holds compiled
+  // (a game stepped down from High keeps High's programs compiled but unused).
+  let programsDrawn = 0;
+  {
+    const gl = g.renderer.getContext(), used = new Set(), names = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
+    let cur = null;
+    gl.useProgram = function (pr) { cur = pr; return Object.getPrototypeOf(gl).useProgram.call(gl, pr); };
+    for (const n of names) gl[n] = function (...a) { used.add(cur); return Object.getPrototypeOf(gl)[n].apply(gl, a); };
+    for (let i = 0; i < 3; i++) g.draw(1, 1 / 60);
+    delete gl.useProgram;
+    for (const n of names) delete gl[n];
+    for (const pr of info.programs || []) if (used.has(pr.program)) programsDrawn++;
+  }
   return {
     parts,
-    calls, tris, programs: info.programs ? info.programs.length : 0,
+    calls, tris, programs: info.programs ? info.programs.length : 0, programsDrawn,
     stepMs: +(step / N).toFixed(2), drawMs: +(draw / N).toFixed(1), tier: tn.name || '', shed: tn.shed || 0, ratio: g.renderer.getPixelRatio(),
     mode: p.mode, craft: p.vehicle ? p.vehicle.spec.id || p.vehicle.kind : null, alt: p.vehicle ? Math.round(p.vehicle.y || 0) : 0,
   };
@@ -279,7 +292,7 @@ try {
         row.ok = r.calls <= B.calls && r.tris <= B.triangles && r.programs <= B.programs && r.tier === tier;
         results.push(row);
         if (r.parts) console.log(r.parts.map((x) => '    ' + x).join('\n'));
-        console.log(`${tier.padEnd(6)} ${view.name.padEnd(15)} ${String(r.calls).padStart(4)} calls  ${(r.tris / 1000).toFixed(0).padStart(4)}k tris (${Math.round(row.trisShare * 100)}%)  ${r.programs} programs  step ${r.stepMs} ms  draw ${r.drawMs} ms  ${r.tier}${r.shed ? ' shed' : ''}  ${row.ok ? 'ok' : 'OVER'}`);
+        console.log(`${tier.padEnd(6)} ${view.name.padEnd(15)} ${String(r.calls).padStart(4)} calls  ${(r.tris / 1000).toFixed(0).padStart(4)}k tris (${Math.round(row.trisShare * 100)}%)  ${r.programs} programs (${r.programsDrawn} drawn)  step ${r.stepMs} ms  draw ${r.drawMs} ms  ${r.tier}${r.shed ? ' shed' : ''}  ${row.ok ? 'ok' : 'OVER'}`);
       }
       if (errors.length) console.log('page errors:', errors.slice(0, 5).join(' | '));
       await ctx.close();
@@ -290,9 +303,9 @@ try {
   server.close();
 }
 
-console.log('\n| tier | view | calls | triangles | share of tri budget | programs | step ms | draw ms |');
-console.log('|---|---|---|---|---|---|---|---|');
-for (const r of results) console.log(`| ${r.tier} | ${r.what} | ${r.calls} / ${r.budgetCalls} | ${(r.tris / 1000).toFixed(0)}k / ${r.budgetTris / 1000}k | ${Math.round(r.trisShare * 100)}% | ${r.programs} / ${r.budgetPrograms} | ${r.stepMs} | ${r.drawMs} |`);
+console.log('\n| tier | view | calls | triangles | share of tri budget | programs compiled | programs drawn | step ms | draw ms |');
+console.log('|---|---|---|---|---|---|---|---|---|');
+for (const r of results) console.log(`| ${r.tier} | ${r.what} | ${r.calls} / ${r.budgetCalls} | ${(r.tris / 1000).toFixed(0)}k / ${r.budgetTris / 1000}k | ${Math.round(r.trisShare * 100)}% | ${r.programs} / ${r.budgetPrograms} | ${r.programsDrawn} | ${r.stepMs} | ${r.drawMs} |`);
 if (outFile) {
   await mkdir(dirname(outFile), { recursive: true });
   await writeFile(outFile, JSON.stringify(results, null, 1));
