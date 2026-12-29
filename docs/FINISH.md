@@ -14,6 +14,21 @@ Launch means, in order: (1) a build D accepts on the phone, (2) Google Play
 internal testing, (3) public release. Each needs D's explicit yes for the
 store steps (CLAUDE.md, Approvals).
 
+## Today's goal (D, 2026-12-29 13:08 UTC)
+
+"Get the game ready to go on the Play store today", functional and perfect,
+with the points and money system reviewed first (start points, how points buy
+things, rewarded videos, expiry). That review runs in the thread "Fix points
+and rewards system". Honest scope: a public listing cannot be live today
+(Google review takes days; a new personal account also needs 12 testers for 14
+days). Reachable today: a signed bundle on the internal testing track, once D
+has a Play Console account and a signing key and says yes to the upload.
+Store work for today: store pictures and text refreshed, privacy and store
+papers agree on the age rating, tester privileges locked out of the store build
+(C7), signed bundle build proven. Smoothness stays unproven: D's phone runs
+JavaScript with a slow speed test (12.5 ms against 1 to 2), cause not yet
+confirmed.
+
 ## Why fixes kept creating new problems (evidence, 2026-12-20 to 12-28)
 
 1. **New features start before the last ones are proven on a phone.** Many
@@ -133,6 +148,10 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 13:15 UTC: live 0.58.111. 0.58.109 to 0.58.111 published; no
+  item closes until D's phone shows it. Android release bundle workflow has
+  never run. D asked: account type, computer for the signing key, launch
+  without ads and cloud saves.
 - 2026-12-29 03:30 UTC: phone thread on A1: the game's own code took 13.1 ms
   of each 16.7 ms frame (16.2 with real look). Unconfirmed explanation: the
   browser was Edge with its security mode turning the JavaScript compiler off.
