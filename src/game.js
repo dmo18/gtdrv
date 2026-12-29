@@ -9,6 +9,7 @@ import { buildCityMesh } from './render/citymesh.js';
 import { buildRealCity } from './render/realcity.js';
 import { tileFetch } from './render/tilefetch.js';
 import { createTextures } from './render/textures.js';
+import { drawnQuality } from './core/tiers.js';
 import { createInput, attachKeyboard } from './core/input.js';
 import { defaultProgress } from './core/save.js';
 import { STARTER_SPEC, carKey } from './core/wallet.js';
@@ -787,7 +788,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.helipilot = game.addSystem(createHeliPilots(game));
   game.missions = game.addSystem(createMissions(game, uiRoot));
   game.score = game.addSystem(createScore(game));
-  game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality, game.daynight && game.daynight.sky); } }); // SB:B3
+  game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality, game.daynight && game.daynight.sky, drawnQuality(game)); } }); // SB:B3
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
   if (!game.testMode) game.ads = nativeAds(); // optional videos: only an app built with them ever offers one (docs/ADS.md)
   game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills

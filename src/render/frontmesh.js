@@ -192,11 +192,14 @@ export function createFrontMesh(city, cityMesh, quality = 1) {
     stats.buildMs = (typeof performance !== 'undefined' ? performance.now() : 0) - t0;
   }
 
-  /** Each frame: which chunks show at which detail, and how bright the windows and neon are. */
-  function update(camera, night, q, sky) {
+  /**
+   * Each frame: which chunks show at which detail, and how bright the windows and neon are.
+   * drawn: the quality drawn now; after a step down the ranges follow it, nothing is built again.
+   */
+  function update(camera, night, q, sky, drawn = q) {
     if (!fronts.length && !shopFaces.length) return;
     if (tierName(q) !== built) build(q);
-    const ti = q < 1 ? 0 : q > 1 ? 2 : 1;
+    const ti = drawn < 1 ? 0 : drawn > 1 ? 2 : 1;
     const nr = NEAR_R[ti] + CHUNK / 2, fr = FAR_R[ti] + CHUNK / 2;
     const n = Math.max(0, Math.min(1, night));
     const glowOn = n > 0.05;
