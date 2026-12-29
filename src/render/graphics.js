@@ -1424,7 +1424,18 @@ export function createGraphics(game) {
       const judged = playT >= START_GRACE_S || !tc;
       // The picture rate this device can hold evenly (core/pacepick.js): own
       // work of the whole frame, steps, updates and the last draw's calls.
-      if (sys.adaptive && judged && !(heldRatio > 0)) {
+      // Only in play (0.58.113 candidate, Android Play Lab: the title camera
+      // is 'off' while the game loads, so loading frames were judged too.
+      // Their work fills a frame on purpose, shader warm-up and tile building
+      // in slices per frame; paced to 30 a second those took 40 to 70 %
+      // longer on the emulators and the tiles fell behind).
+      const inPlay = game.playTapMs >= 0 && playT >= START_GRACE_S && sys.warmDone && !!tc && tc.state === 'off';
+      if (!inPlay && paceApplied !== 0) {
+        pick.reset();
+        paceApplied = 0;
+        res.setBudget(BUDGET);
+      }
+      if (sys.adaptive && inPlay && !(heldRatio > 0)) {
         const own = lastWork >= 0 ? lastWork + (game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) : -1;
         const pc = pick.update(dt, own, game.loop ? game.loop.vsync : 0);
         if (pc !== paceApplied) {

@@ -158,3 +158,36 @@ test('loop: a first frame stamped before start() does not starve the steps', () 
   }
   globalThis.performance.now = realNow;
 });
+
+// The refresh interval is read from the callbacks' own times, the shortest
+// ones (a callback that came late is not a refresh). Callbacks that come
+// close together (a late one, then the next on time) must not pull it under
+// the real refresh: a title paced at 30 would skip refreshes that came a
+// millisecond early and draw 20 a second, and loading, done in slices between
+// pictures, would slow with it.
+test('loop: a paced title on a jittery 60 Hz device still draws every other refresh', () => {
+  let cb = null;
+  globalThis.requestAnimationFrame = (f) => { cb = f; return 1; };
+  globalThis.cancelAnimationFrame = () => { cb = null; };
+  const realNow = globalThis.performance.now;
+  let now = 1000, renders = 0, s = 12345;
+  const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  globalThis.performance.now = () => now;
+  const loop = createLoop({ fixedUpdate: () => {}, render: () => renders++, getPace: () => 1 / 30 });
+  loop.start();
+  const N = 1200;
+  let t = now, debt = 0;
+  for (let i = 0; i < N; i++) {
+    // Refreshes 16.7 ms apart, delivered up to 3 ms early or late; one in 25
+    // arrives 13 ms late, so the next follows it by under 4 ms.
+    const late = debt > 0 ? 0 : rnd() < 0.04 ? 13 : (rnd() - 0.5) * 6;
+    debt = late === 13 ? 1 : 0;
+    t += 1000 / 60;
+    now = t + late;
+    cb(now);
+  }
+  loop.stop();
+  globalThis.performance.now = realNow;
+  assert.ok(renders >= N / 2 * 0.93, `${renders} pictures in ${N} refreshes`);
+  assert.ok(Math.abs(loop.vsync - 1 / 60) < 0.0015, `refresh read as ${(loop.vsync * 1000).toFixed(1)} ms`);
+});

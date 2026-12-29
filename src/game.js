@@ -1610,7 +1610,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   }
   function streamBudget() {
     if (fixedWork || !(game.frameStartMs >= 0)) return STREAM_MS;
-    const room = FRAME_MS - (performance.now() - game.frameStartMs) - drawEstMs - 1;
+    // (A loop paced slower than 60 a second, core/pacepick.js, has that
+    // longer frame to fill: the tiles get their full slice, not the minimum.)
+    const paced = game.graphics && game.graphics.pace > 0 ? game.graphics.pace * 1000 : 0;
+    const room = (paced > FRAME_MS ? paced : FRAME_MS) - (performance.now() - game.frameStartMs) - drawEstMs - 1;
     return room < STREAM_MIN_MS ? STREAM_MIN_MS : room > STREAM_MS ? STREAM_MS : room;
   }
 
