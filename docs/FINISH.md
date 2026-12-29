@@ -51,6 +51,7 @@ becomes blocking the day it first passes.
 | G5 Nothing reaches D unsteady | a look behind a switch must pass a frame-to-frame flicker measure and the Low limit before D is asked to try it | open |
 | G6 One effect per job | a change that adds a reflection, light, shadow or ring removes or switches off the older one, checked by day, night and rain | rule since PR 432 |
 | G7 D's defects never return | each defect D reports gets one permanent test or picture scene, named in the fix | open; ledger below |
+| G9 City loading speed check | D's card choice of 2026-12-27 20:29 UTC, as recorded in `docs/ACTIVE_WORK.md` (Real ground): the city build speed test compares against release 0.58.94 (15 percent) and replaces the fixed limit of 22; the old limit is retired once the comparison has held steady beside it. No one changes this measure again without D | decided by D; whether the old limit is already retired is not verified |
 | G8 Honest labels | release notes say "lab only" unless D's phone report confirms it; "fixed" is never written for an unreproduced defect | rule |
 
 ## A. A build D accepts on the phone (blocks everything else)
@@ -58,9 +59,9 @@ becomes blocking the day it first passes.
 | # | Item | Done when | State, owner |
 |---|---|---|---|
 | A1 | Smooth on D's phone | a 20 minute South Beach drive report from D's phone on the release: no fall to Low, no freeze over 250 ms, steady 60 frames a second | open. Fall to Low fixed (PR 439, live 0.58.106), D's retest pending. Freeze at the level change: cause unconfirmed. Uneven frames at 124 to 140 mph: open. Phone thread |
-| A2 | Low inside its limit across South Beach | G1 passes with headroom at every spot | open, edge at two spots. Streets thread |
+| A2 | Every graphics level inside its own limit across South Beach | the `spots` job shows Low at most 130 calls, 120,000 triangles, 48 programs and Normal at most 330,000 triangles at every South Beach spot | open. Low: 10 of 11 spots inside, the park spot is 140 of 130 calls (fix PR 451). Normal at the Ocean Drive start: 407,000 live, 386,000 with PR 451, against 330,000. Buildings thread |
 | A3 | Cars never change body or pop in | Glitch Lab green and D sees none in the A1 drive | lab green; D's eye pending |
-| A4 | What you see is what you hit | collision audit and the 179 mph streaming audit green on the release | verify on 0.58.107 |
+| A4 | What you see is what you hit | collision audit and the 179 mph streaming audit green on the release | green on 0.58.107: Drive audit run 52422095528 (6 of 6), Stream audit run 52422098400 (7 of 7); rerun on the launch candidate |
 | A5 | Steering and handling | D says yes after one drive; then handling files are frozen | D's verdict pending since 2026-12-28 |
 | A6 | Opening | driving inside 30 seconds from a cold start on D's phone; touch opening proof green | lab green; phone time not measured |
 | A7 | Memory | two-hour growth at most 10 percent on the release candidate, original conditions | last 9.86 percent (2026-12-22); one rerun on the candidate |
@@ -125,6 +126,10 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 02:40 UTC: A4 green on the live version. First G1 report (PR
+  449): one South Beach spot over on Low. A2 widened to every level's own
+  limit (Normal over at the start; buildings thread). G9 records D's
+  2026-12-27 answer on the city loading speed check; D is not asked again.
 - 2026-12-29 01:45 UTC: phone thread measured it (PR 452 adds a "programs
   drawn" column): after a step down from High 62 to 63 programs are compiled
   but 16 to 33 drawn; true Low has 47 to 48 compiled, 14 to 29 drawn. G3 plan:
