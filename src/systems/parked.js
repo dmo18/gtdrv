@@ -217,8 +217,6 @@ export const spotFits = (city, s, collision = null, lot = null) => spotKinds(cit
 // the lot layer's). All made only when the game has a scene.
 export const LOT_NEAR_M = 24; // the real body inside this camera distance
 export const OWN_FAR_M = 60;
-export const LOW_WHEEL_CARS = 2; // Low: this many of the nearest curb cars get real wheels
-export const NEAR_KEEP_M = 4; // a car with a near body keeps it against one this much nearer
 export const LOT_NEAR_MAX = 8; // at most this many real bodies at once
 // Real bodies at once by quality tier (Low, Normal, High): the Low tier
 // (120k triangles) keeps the shell on all but the nearest few.
@@ -331,27 +329,6 @@ function createLotCarView(game, field) {
     real[si] = r;
     return r;
   };
-  // Low's near body of an own model (real[2 * nSpec + s0]): the Low level in
-  // the car's own paint, one draw a paint, as a real parked car beside it is
-  // drawn at that distance (its wheels and panes are part of that level).
-  // (Until 0.58.109 Low drew its nearest curb cars with the shell material:
-  // black panes, flat paint; owner, 0.58.108 phone report: "crude blocks" at
-  // 10 to 40 ft.) No more triangles than the shell it replaces.
-  const lowRealOf = (s0) => {
-    let r = real[s0 + 2 * nSpec];
-    if (r) return r;
-    const spec = specs[s0], lab = labLevels(spec), e = specEntry(spec), a = e.anchors;
-    // (wm, not tmp: tmp holds the car's place when sync makes this.)
-    const wheelLocal = new Float32Array(64);
-    for (let w = 0; w < 4; w++) {
-      const right = w % 2 === 0;
-      wm.makeRotationY(right ? 0 : Math.PI).setPosition(w < 2 ? a.ax : -a.ax, a.wr, right ? a.az : -a.az).toArray(wheelLocal, w * 16);
-    }
-    // The LOW_WHEEL_CARS nearest also get the light wheel a real car has at
-    // its middle level, over the lumps the Low level has for wheels.
-    return (real[s0 + 2 * nSpec] = { spec, shell: true, bodyGeo: still(lab.low), byColor: new Map(), n: 0, nw: 0, wheelLocal, glass: null,
-      wheels: pool(e.wheelMid, wheelMaterial(), LOW_WHEEL_CARS * 4), lamps: null });
-  };
   const bodyOf = (r, color) => {
     let b = r.byColor.get(color);
     if (!b) {
@@ -373,16 +350,9 @@ function createLotCarView(game, field) {
   const hullN = new Int32Array(nSpec * 3);
   // The cars in the picture on their stand-in body (keyAt).
   let held = new Set(), nextHeld = new Set();
-  // The near bodies go to the nearest cars (LOT_NEAR_TIER_MAX: "all but the
-  // nearest few"). A car that has one keeps it until another car without one
-  // is NEAR_KEEP_M nearer, so two cars at the same distance do not trade it
-  // back and forth. (Until 0.58.109 a car kept the choice made when it came
-  // inside nearM: with three bodies on Low, the fourth car of a curb row
-  // stayed on its far shell while the player drove right beside it. Owner,
-  // 0.58.108 phone report: "parked cars drawn as crude blocks".)
+  // The field is reordered by distance four times a second. Hold each
+  // close bay's body choice until it reaches the shell fade band again.
   let locked = new Map(), nextLocked = new Map();
-  const pickI = new Int32Array(LOT_NEAR_MAX), pickD = new Float32Array(LOT_NEAR_MAX);
-  const picked = new Uint8Array(MAXC);
   const keyAt = i => field.x[i] + ',' + field.z[i];
   let shellFar = SHELL_FAR_M;
   const view = {
@@ -424,38 +394,17 @@ function createLotCarView(game, field) {
       for (const r of real) {
         if (!r) continue;
         r.n = 0;
-        r.nw = 0;
         for (const b of r.byColor.values()) b.userData.n = 0;
       }
-      let nReal = 0, flag = 0;
+      let nReal = 0, flag = 0, reserved = 0;
       nextLocked.clear();
       nextHeld.clear();
       const low = view.nearMax <= LOT_NEAR_TIER_MAX[0];
-      // Who gets a near body this time: the nearMax nearest of the cars that
-      // can have one, a car that had one counted NEAR_KEEP_M nearer.
-      const nMax = Math.min(LOT_NEAR_MAX, view.nearMax);
-      let nPick = 0;
       for (let i = 0; i < field.n; i++) {
-        picked[i] = 0;
-        if (field.dist[i] >= view.nearM || nMax <= 0) continue;
-        const s0 = field.spec[i], key = keyAt(i);
-        const lab = labLevels(specs[s0]);
-        const own = !!lab && !(isFleetModel(specs[s0]) && field.dist[i] < OWN_FAR_M && held.has(key));
-        if (!(own && low)) {
-          const r0 = real[own ? s0 + nSpec : s0];
-          // (Its body is added below when its levels are in; a car without one waits for view.warm.)
-          if (!(own && !low) && !(r0 && r0.byColor.get(field.color[i]))) continue;
-        }
-        const d = field.dist[i] - (locked.get(key) === true ? NEAR_KEEP_M : 0);
-        let at = nPick < nMax ? nPick++ : -1;
-        if (at < 0) {
-          if (d >= pickD[nMax - 1]) continue;
-          at = nMax - 1;
-        }
-        while (at > 0 && pickD[at - 1] > d) { pickI[at] = pickI[at - 1]; pickD[at] = pickD[at - 1]; at--; }
-        pickI[at] = i; pickD[at] = d;
+        if (field.dist[i] >= view.nearM) continue;
+        const key = keyAt(i);
+        if (locked.get(key) === true) reserved++;
       }
-      for (let k = 0; k < nPick; k++) picked[pickI[k]] = k + 1; // its rank, the nearest 1
       for (let i = 0; i < field.n; i++) {
         const s0 = field.spec[i];
         // Its own model, unless it stands in the picture on the stand-in.
@@ -489,7 +438,9 @@ function createLotCarView(game, field) {
           view.wantColor = field.color[i];
         }
         const key = field.dist[i] < view.nearM ? keyAt(i) : null;
-        const keep = !!(key !== null && picked[i] && (b0 || lowOwn));
+        const prev = key === null ? undefined : locked.get(key);
+        if (prev) reserved--;
+        const keep = !!(key !== null && (b0 || lowOwn) && (prev ? nReal < view.nearMax : prev !== false && nReal + reserved < view.nearMax));
         if (key !== null) nextLocked.set(key, keep);
         if (keep) nReal++;
         if (keep && !lowOwn) {
@@ -511,21 +462,7 @@ function createLotCarView(game, field) {
           if (!hulls[si].userData.rwShell) continue;
           flag = SHELL_NEAR_FLAG;
         }
-        if (keep && lowOwn) {
-          const r = lowRealOf(s0);
-          const b = bodyOf(r, field.color[i]);
-          b.setMatrixAt(b.userData.n++, tmp);
-          if (picked[i] <= LOW_WHEEL_CARS) {
-            for (let w = 0; w < 4; w++) {
-              wm.fromArray(r.wheelLocal, w * 16).premultiply(tmp);
-              r.wheels.setMatrixAt(r.nw * 4 + w, wm);
-            }
-            r.nw++;
-          }
-          r.n++;
-          continue;
-        }
-        const hi = si;
+        const hi = keep && lowOwn ? si + nSpec : si;
         const h = hulls[hi];
         const k = hullN[hi]++;
         h.setMatrixAt(k, tmp);
@@ -555,12 +492,7 @@ function createLotCarView(game, field) {
         }
         const r = real[si];
         if (!r) continue;
-        if (!r.glass && r.wheels) {
-          // Low's near body: the wheels of its nearest cars.
-          r.wheels.count = r.nw * 4;
-          r.wheels.visible = r.nw > 0;
-          if (r.nw) { r.wheels.instanceMatrix.needsUpdate = true; pickInstances(r.wheels); draws++; }
-        } else if (r.glass) {
+        if (r.glass) {
           const parts = r.n;
           r.glass.count = parts;
           r.wheels.count = parts * 4;
