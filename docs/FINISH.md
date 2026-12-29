@@ -65,7 +65,7 @@ becomes blocking the day it first passes.
 | A6 | Opening | driving inside 30 seconds from a cold start on D's phone; touch opening proof green | lab green; phone time not measured |
 | A7 | Memory | two-hour growth at most 10 percent on the release candidate, original conditions | last 9.86 percent (2026-12-22); one rerun on the candidate |
 | A8 | Sound | Audio Lab green; D hears no choppy sound in the A1 drive | lab green; D's ear pending |
-| A9 | Default look is final | the normal game look is the launch look; real look stays behind its switch | needs D (decision 1) |
+| A9 | Default look is final | the normal game look is the launch look; real look stays behind its switch | settled by the freeze (D 2026-12-29) |
 
 ## B. South Beach content is complete (verify, do not add)
 
@@ -96,6 +96,11 @@ for something a player would hit.
 | C8 | Internal testing | build uploaded to the Play internal track | explicit yes |
 
 ## After launch (frozen until A, B and C are done, unless D says otherwise)
+
+**Freeze decided by D, 2026-12-29 01:56 UTC: "Finish what's started, then
+freeze."** Thicker fire and breaking street props (PR 445) ship, the real
+look finishes its steadiness fix behind its switch, and nothing new starts
+after them. Each of those still passes the release gate (G4, G5).
 
 Real look and anything behind `?look=real`, motion blur, new graphics or
 physics features, vehicle regeneration beyond approved cars, new regions,
