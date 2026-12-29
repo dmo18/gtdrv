@@ -1610,7 +1610,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   }
   function streamBudget() {
     if (fixedWork || !(game.frameStartMs >= 0)) return STREAM_MS;
-    const room = FRAME_MS - (performance.now() - game.frameStartMs) - drawEstMs - 1;
+    // (A loop paced slower than 60 a second, core/pacepick.js, has that
+    // longer frame to fill: the tiles get their full slice, not the minimum.)
+    const paced = game.graphics && game.graphics.pace > 0 ? game.graphics.pace * 1000 : 0;
+    const room = (paced > FRAME_MS ? paced : FRAME_MS) - (performance.now() - game.frameStartMs) - drawEstMs - 1;
     return room < STREAM_MIN_MS ? STREAM_MIN_MS : room > STREAM_MS ? STREAM_MS : room;
   }
 
@@ -1692,7 +1695,14 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // left free for the work done behind it (street tiles, car and people
   // bodies, the sound bank), which made uneven 60 a second frames. Not
   // while the first-run probe times frames (main.js runQualityBench).
-  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => (titleCam.state === 'title' && !game.benchActive ? 1 / TITLE_FPS : game.quality > 1 && !(game.graphics && game.graphics.res && game.graphics.res.shed > 0) ? 0 : 1 / 60) });
+  game.loop = createLoop({ fixedUpdate: loopStep, render: loopRender, getScale: () => game.timeScale || 1, errors: game.errors, getPace: () => {
+    if (titleCam.state === 'title' && !game.benchActive) return 1 / TITLE_FPS;
+    const gr = game.graphics;
+    const own = game.quality > 1 && !(gr && gr.res && gr.res.shed > 0) ? 0 : 1 / 60;
+    // (A device whose own code cannot hold that evenly: core/pacepick.js.)
+    const slow = gr && !game.benchActive ? gr.pace || 0 : 0;
+    return slow > own ? slow : own;
+  } });
   game.resize = resize;
   game.checkRotation = checkRotation; // start() re-runs it once the title is gone
   game.step = fixedUpdate; // for tests

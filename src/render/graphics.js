@@ -8,7 +8,8 @@
 // system exist.
 import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
-import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
+import { createPacePick } from '../core/pacepick.js';
+import { createAdaptiveRes, BUDGET, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { setCarGloss, setVehicleEnvMap, tickVehicleFades, carEnvIntensity, paintIsPhysical } from './vehiclemats.js';
 import { castFrom } from './boxcull.js';
 import { prebuildInWorker, noteVehicleHit, standInRelease, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
@@ -1380,6 +1381,8 @@ export function createGraphics(game) {
   const HEAD_K = 0.5, TAIL_K = 0.75;
   const HOLD_UP_MPS = 12; // about 27 mph: faster than this, no probe up (res.holdUp)
   let frame = 0, skyVersion = -1;
+  const pick = createPacePick();
+  let paceApplied = 0;
   const streamStats = ud.stream ? ud.stream.stats : null;
   const sys = {
     name: 'graphics',
@@ -1419,6 +1422,27 @@ export function createGraphics(game) {
         if (graceSlow >= 3) playT = START_GRACE_S;
       }
       const judged = playT >= START_GRACE_S || !tc;
+      // The picture rate this device can hold evenly (core/pacepick.js): own
+      // work of the whole frame, steps, updates and the last draw's calls.
+      // Only in play (0.58.113 candidate, Android Play Lab: the title camera
+      // is 'off' while the game loads, so loading frames were judged too.
+      // Their work fills a frame on purpose, shader warm-up and tile building
+      // in slices per frame; paced to 30 a second those took 40 to 70 %
+      // longer on the emulators and the tiles fell behind).
+      const inPlay = game.playTapMs >= 0 && playT >= START_GRACE_S && sys.warmDone && !!tc && tc.state === 'off';
+      if (!inPlay && paceApplied !== 0) {
+        pick.reset();
+        paceApplied = 0;
+        res.setBudget(BUDGET);
+      }
+      if (sys.adaptive && inPlay && !(heldRatio > 0)) {
+        const own = lastWork >= 0 ? lastWork + (game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) : -1;
+        const pc = pick.update(dt, own, game.loop ? game.loop.vsync : 0);
+        if (pc !== paceApplied) {
+          paceApplied = pc;
+          res.setBudget(pc > BUDGET ? pc : BUDGET);
+        }
+      }
       if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
         game.resize();
@@ -1541,8 +1565,10 @@ export function createGraphics(game) {
     // drop it to Low), the pixel ratio and whether detail is being shed.
     tierNow() {
       const names = ['Low', 'Normal', 'High'];
-      return { name: names[ud.tier == null ? 1 : ud.tier], ratio: renderer.getPixelRatio(), max: res.max, shed: shedApplied, shadowMap: sun.castShadow === true };
+      return { name: names[ud.tier == null ? 1 : ud.tier], ratio: renderer.getPixelRatio(), max: res.max, shed: shedApplied, fps: pick.fps, shadowMap: sun.castShadow === true };
     },
+    /** Seconds between pictures the rate picker asks of the loop (0: the loop's own). */
+    get pace() { return sys.adaptive ? paceApplied : 0; },
     warmMs: 0,
     warmPrograms: 0,
     warmDone: false,

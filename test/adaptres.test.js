@@ -648,3 +648,16 @@ test('held steps up (fast driving) still get a probe after a long calm spell', (
   assert.equal(run(c, 1 / 60, 40), 1.45, 'not in the first 40 s');
   assert.ok(run(c, 1 / 60, 10) > 1.45, 'one after 45 s');
 });
+
+// The loop paced to an even 40 a second on purpose (core/pacepick.js): a
+// picture every 25 ms is on budget then, not a phone that cannot hold its pixels.
+test('a slower pace set as the budget is not judged as slow frames', () => {
+  const held = createAdaptiveRes({ max: 2.25, min: 1.05, start: 1.75, firstWait: 10 });
+  held.setBudget(1 / 40);
+  assert.ok(run(held, 1 / 40, 60) >= 1.75, 'no step down at 40 a second');
+  assert.equal(held.shed, 0);
+  const not = createAdaptiveRes({ max: 2.25, min: 1.05, start: 1.75, firstWait: 10 });
+  assert.ok(run(not, 1 / 40, 60) < 1.75, 'the same frames against 60 are slow');
+  held.setBudget(1 / 60);
+  assert.equal(held.budget, 1 / 60);
+});

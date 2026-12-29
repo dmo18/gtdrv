@@ -231,6 +231,17 @@ export function createAdaptiveRes(opts = {}) {
     get ceiling() { return st.ceilT < st.ceilFor ? st.ceil : Infinity; },
     // Detail to shed (0 none, 1, 2): set while the floor cannot hold.
     get shed() { return st.shed; },
+    // The frame time to hold (s). The picture rate picker (core/pacepick.js)
+    // sets it when the loop is paced slower than 60 a second: a picture every
+    // 25 ms on purpose is on budget, not a phone that cannot hold its pixels.
+    get budget() { return o.budget; },
+    setBudget(b) {
+      if (!(b > 0) || Math.abs(b - o.budget) < 1e-6) return;
+      const k = b / o.budget;
+      o.budget = b;
+      st.avg *= k;
+      st.real *= k;
+    },
     /** Resize hitches seen, and whether the device turned resize-shy (hitchAt). */
     get hitches() { return st.hitches; },
     get shy() { return st.shy; },

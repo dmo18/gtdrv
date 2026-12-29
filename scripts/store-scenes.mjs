@@ -236,7 +236,7 @@ async function coralMotors() {
 async function tuning() {
   const g = window.__rw, S = window.__store;
   S.sky(15);
-  S.put(g.player.vehicle, 4963, -143, g.city.spawn.heading, 0);
+  S.put(g.player.vehicle, 4963, -123, g.city.spawn.heading, 0);
   await S.models();
   S.tick(30);
   g.tuning.open('garage');
