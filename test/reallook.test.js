@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { realLookWanted, wetWanted, groundLod, nextLevel, levelWanted, cappedRatio, REAL_RATIO, LEVELS } from '../src/render/reallook.js';
+import { sharpWanted } from '../src/render/citypatch.js';
 
 test('the real look is off unless the address asks for it', () => {
   assert.equal(realLookWanted(''), false);
@@ -58,4 +59,11 @@ test('a level that was too slow is tried again only after a long fast run', () =
   assert.equal(st.level, 2);
   nextLevel(st, 60);
   assert.equal(st.level, 1);
+});
+
+test('the sharp look is only on when the page asks for it', () => {
+  assert.equal(sharpWanted('?look=sharp'), true);
+  assert.equal(sharpWanted('?autostart&look=sharp&wet=1'), true);
+  assert.equal(sharpWanted('?look=real'), false);
+  assert.equal(sharpWanted(''), false);
 });

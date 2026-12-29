@@ -279,5 +279,8 @@ do not regenerate unchanged).
   wet reflections, bloom, sharpen, grade. A chip shows fps and toggles it.
 - 2026-12-29: D chose one clarity pass despite the freeze (no motion blur or vignette, sharpen,
   lift shade; off when the game steps down to Low). Nothing further is approved for the look.
+- 2026-12-29: D approved a second switch, `?look=sharp` (card "Build the sharp version"): photo road
+  and plaster detail and a damp-road shine inside the city shader (`citypatch.js`), no extra pass,
+  program or draw call. Test switch only; phone frame rate unmeasured.
 - D approved publishing it as a hidden test switch. Not approved as the default look. Frame rate not
   yet measured on a phone.

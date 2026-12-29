@@ -10,6 +10,7 @@ on:
       - 'public/real/**'
       - 'src/render/reallook.js'
       - 'src/render/graphics.js'
+      - 'src/render/citypatch.js'
 permissions:
   contents: read
 concurrency:

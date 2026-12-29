@@ -12,7 +12,7 @@ const server = await serve(0);
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const MAX_SHARE = 0.001, LOW = { calls: 130, triangles: 120000, programs: 48 };
 let failed = false;
-for (const q of ['', '&look=real&level=1', '&look=real&level=1&wet=1']) {
+for (const q of ['', '&look=real&level=1', '&look=real&level=1&wet=1', '&look=sharp']) {
   const p = await b.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
   p.on('pageerror', (e) => console.log('pageerror', String(e)));
   await p.goto(`http://127.0.0.1:${server.address().port}/?autostart${q}`);
@@ -46,7 +46,7 @@ for (const q of ['', '&look=real&level=1', '&look=real&level=1&wet=1']) {
   });
   console.log(q || 'normal game', (share * 100).toFixed(2) + '% of pixels change between two still frames');
   // A look that is off would pass the still test for the wrong reason.
-  if (share > MAX_SHARE || (q && !look.startsWith('on,'))) failed = true;
+  if (share > MAX_SHARE || (q.includes('look=real') && !look.startsWith('on,'))) failed = true;
   await p.close();
 }
 // Low: the look must add nothing.
@@ -78,6 +78,33 @@ for (const q of ['', '&look=real&level=1', '&look=real&level=1&wet=1']) {
   console.log('stepped down to Low:', stepped);
   if (stepped !== 'off on Low graphics') failed = true;
   await p.close();
+}
+// The sharp look on Low: the same program, draw and triangle counts as
+// without it (its detail is inside the city's own shader).
+{
+  const read = async (q) => {
+    const p = await b.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true });
+    const errors = [];
+    p.on('console', (m) => { if (/Shader Error|not compiled/.test(m.text())) errors.push(m.text().slice(0, 200)); });
+    await p.addInitScript(() => localStorage.clear());
+    await p.goto(`http://127.0.0.1:${server.address().port}/?autostart${q}`);
+    await p.waitForFunction(() => window.__rw?.loop.running, null, { timeout: 60000 });
+    await p.waitForTimeout(3000);
+    const r = await p.evaluate(async () => {
+      const g = window.__rw;
+      g.quality = 0.75;
+      g.graphics.adaptive = false;
+      g.resize();
+      await new Promise((ok) => setTimeout(ok, 6000));
+      return { calls: g.renderer.info.render.calls, triangles: g.renderer.info.render.triangles, programs: g.renderer.info.programs.length };
+    });
+    await p.close();
+    return { ...r, errors: errors.length };
+  };
+  const sharp = await read('&look=sharp');
+  const over = Object.keys(LOW).filter((k) => sharp[k] > LOW[k]);
+  console.log('Low with ?look=sharp', JSON.stringify(sharp), over.length ? 'OVER ' + over.join(', ') : 'within the Low limit');
+  if (over.length || sharp.errors) failed = true;
 }
 await b.close(); server.close();
 if (failed) { console.error('real look check failed'); process.exit(1); }
