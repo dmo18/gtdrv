@@ -425,6 +425,7 @@ export function createRealLook(game, opts = {}) {
   }
   // For the feedback report.
   function describe() {
+    if (api.on && game.quality < 1) return 'off on Low graphics';
     return api.on ? `on, level ${adapt.level + 1} of ${LEVELS.length}, ${w}x${h}, ${api.fps.toFixed(0)} fps` : 'off';
   }
 
@@ -488,7 +489,7 @@ export function createRealLook(game, opts = {}) {
     label();
   }
   function label() {
-    if (chip) chip.textContent = `Real look ${api.on ? 'ON' : 'OFF'} · ${api.fps ? api.fps.toFixed(0) : '--'} fps · tap to compare`;
+    if (chip) chip.textContent = `Real look ${api.on ? (game.quality < 1 ? 'off on Low graphics' : 'ON') : 'OFF'} · ${api.fps ? api.fps.toFixed(0) : '--'} fps · tap to compare`;
   }
   // Frames a second for the chip (the display only: never read by game logic).
   function tick() {
@@ -536,7 +537,8 @@ export function createRealLook(game, opts = {}) {
   // Before the scene is drawn: aim the draw at the high-range picture.
   function begin() {
     tick();
-    if (!api.on) return false;
+    // The Low setting keeps its budget: the look does nothing there.
+    if (!api.on || game.quality < 1) return false;
     if (game.resize && renderer.getPixelRatio() > REAL_RATIO + 0.01) game.resize();
     resize();
     renderer.setRenderTarget(rtScene);
