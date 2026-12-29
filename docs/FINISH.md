@@ -120,6 +120,14 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 01:45 UTC: phone thread measured it (PR 452 adds a "programs
+  drawn" column): after a step down from High 62 to 63 programs are compiled
+  but 16 to 33 drawn; true Low has 47 to 48 compiled, 14 to 29 drawn. G3 plan:
+  block on true Low (calls, triangles, programs) and on stepped-down calls and
+  triangles at the South Beach spots; the stepped-down program row stays
+  report-only and keeps showing OVER until D rules whether the 48 means
+  compiled or drawn (goes in the next report to D, not a separate ask).
+  Downtown at night is over (132 of 130 calls) but is outside the launch map.
 - 2026-12-29 01:35 UTC: PR 447 merged. Release PR 449 (0.58.108) adds the
   report-only `spots` job (G1). Shed mode is over on programs, 63 of 48. G3
   stays report-only until that is settled: first find out whether the 63 are
