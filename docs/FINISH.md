@@ -59,14 +59,14 @@ becomes blocking the day it first passes.
 
 | # | Item | Done when | State, owner |
 |---|---|---|---|
-| A1 | Smooth on D's phone | a 20 minute South Beach drive report from D's phone on the release: no fall to Low, no freeze over 250 ms, steady 60 frames a second | open. Fall to Low fixed (PR 439, live 0.58.106), D's retest pending. Freeze at the level change: cause unconfirmed. Uneven frames at 124 to 140 mph: open. Phone thread |
+| A1 | Smooth on D's phone | a 20 minute South Beach drive report from D's phone on the release: no fall to Low, no freeze over 250 ms, steady 60 frames a second | **failed on 0.58.108** (13 minutes played): at Low (second step down) by the first flag at 3.5 minutes and to the end; 54 frames a second on average; worst freezes 250 ms twice at the start and once near the dock (5181, 17). PR 439 did not hold. Phone thread |
 | A2 | Every graphics level inside its own limit across South Beach | the `spots` job shows Low at most 130 calls, 120,000 triangles, 48 programs and Normal at most 330,000 triangles at every South Beach spot | open. Low: 10 of 11 spots inside, the park spot is 140 of 130 calls (fix PR 451). Normal at the Ocean Drive start: 407,000 live, 386,000 with PR 451, against 330,000. Buildings thread |
-| A3 | Cars never change body or pop in | Glitch Lab green and D sees none in the A1 drive | lab green; D's eye pending |
+| A3 | Cars never change body or pop in | Glitch Lab green and D sees none in the A1 drive | **failed on 0.58.108**: parked cars 10 to 40 feet away drawn as crude angular blocks (flags 6, 18, 45, 46). Graphics thread |
 | A4 | What you see is what you hit | collision audit and the 179 mph streaming audit green on the release | green on 0.58.107: Drive audit run 52422095528 (6 of 6), Stream audit run 52422098400 (7 of 7); rerun on the launch candidate |
 | A5 | Steering and handling | D says yes after one drive; then handling files are frozen | D's verdict pending since 2026-12-28 |
 | A6 | Opening | driving inside 30 seconds from a cold start on D's phone; touch opening proof green | lab green; phone time not measured |
 | A7 | Memory | two-hour growth at most 10 percent on the release candidate, original conditions | last 9.86 percent (2026-12-22); one rerun on the candidate |
-| A8 | Sound | Audio Lab green; D hears no choppy sound in the A1 drive | lab green; D's ear pending |
+| A8 | Sound | Audio Lab green; D hears no choppy sound in the A1 drive | **failed on 0.58.108**: the phone counted 1,514 audio dropouts, 77 seconds of 808 (the browser's own counter); D's ear not yet stated. Sound thread |
 | A9 | Default look is final | the normal game look is the launch look; real look stays behind its switch | settled by the freeze (D 2026-12-29) |
 
 ## B. South Beach content is complete (verify, do not add)
@@ -124,9 +124,20 @@ integration owner trims it to current work.
 | 2026-12-28 | 20 frames a second in the park west of the start | PR 440 | G1 at the park spot (edge) |
 | 2026-12-28 | glowing spots down a wet road by day | PR 432 | street scenes, all tiers |
 | 2026-12-29 | real look is glitchy and flickers | in progress | flicker measure (G5), to become a check |
+| 2026-12-29 | 0.58.108: falls to Low and stays | open | replay of this report (G2) |
+| 2026-12-29 | 0.58.108: parked cars close by drawn as crude blocks | open | picture scene with a parked car at 10 feet on a stepped-down game |
+| 2026-12-29 | 0.58.108: 1,514 audio dropouts | open | to be chosen with the cause |
+| 2026-12-29 | 0.58.108: car sinks through the dock deck (flags 31 to 34) | open | drive along the dock in the collision audit |
+| 2026-12-29 | 0.58.108: night ground glare blows out to white (flags 41, 42) | open | night scene at the Coral Motors front |
+| 2026-12-29 | 0.58.108: detached pieces in the sky near palms and street lamps (flags 1, 13) | open, cause unconfirmed | picture scene once the cause is known |
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 03:20 UTC: D's report from 0.58.108 (51 flags, no notes typed;
+  project files `reports/0.58.108/`). A1, A3 and A8 failed. The defects above
+  marked from screenshots are the manager's reading; D has not said why each
+  flag was pressed. Report shows handling set to Arcade, so any steering
+  verdict is about Arcade.
 - 2026-12-29 02:41 UTC: **D decided the program budget ("2a").** A game that
   starts on Low keeps the limit of 48 programs loaded (unchanged). A game
   that stepped down from a higher level is counted by the programs drawn,
