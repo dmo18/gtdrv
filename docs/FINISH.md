@@ -148,6 +148,12 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 13:13 UTC: **D decided the points review** (cards in the points
+  thread): new games start with 2,500 welcome points; a wreck loses half of an
+  unbanked run, not all. Being built on `claude/project-thread-ywoamf`
+  (spendable only, not lifetime score, once per new save, never on test
+  profiles, simulation rerun). No ads, billing or price changes. Required
+  before the first store upload.
 - 2026-12-29 13:15 UTC: live 0.58.111. 0.58.109 to 0.58.111 published; no
   item closes until D's phone shows it. Android release bundle workflow has
   never run. D asked: account type, computer for the signing key, launch
