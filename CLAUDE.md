@@ -80,6 +80,12 @@ Campaign directive: `docs/directives/2026-12-20-master-engineering-directive.md`
 (shared generation engine before mass regeneration, one vehicle identity at
 every distance, Low budgets never raised, GitHub Actions does the heavy work).
 
+Finish list (D 2026-12-29, project manager): `docs/FINISH.md` is the closed
+list of what stands between the live build and launch, with the release gate
+(G1 to G8) and the frozen "After launch" list. Check it before starting new
+work; a new feature not on it waits unless D says otherwise. The role is
+`.claude/agents/project-manager.md`.
+
 Release versions: development branches never change the version (package.json,
 package-lock, android, version.properties). Only the integration owner sets
 the next free version, just before publishing, on top of the live release
