@@ -23,6 +23,11 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   welcome-only wallet, Points help entry (ui/menu.js). Lint, unit tests, smoke, economy sim pass. Details:
   `docs/ECONOMY.md` last section. No ads, billing, prices or version touched. Project manager thread told.
 
+## Live ads mode, switched off (same thread, D 13:57 UTC: start implementing video ads)
+- Second commit on PR 462. Integration owner: points alone are PR 462 at e09d5a7; the ads commit is meant to stay
+  out of 0.58.112. `-PpalmjackedAds=live` refuses to build without D's AdMob ids (none in the repo). Going live,
+  privacy, listing and Data Safety changes still need D's yes (`docs/ADS.md`).
+
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
 - Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are
   hard-surface modeling, procedural architecture, traffic simulation, wet-surface shading, dynamic lights (six
