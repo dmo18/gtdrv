@@ -183,8 +183,20 @@ press the button.
    workflow**, and enter the version code (1 for the first upload, higher each
    time) and a version name (for example 1.0.0).
 4. When it finishes, open the run and download the artifact
-   `rustwater-release-aab`. It contains `app-release.aab`. It is kept for 14
+   `palmjacked-release-aab`. It contains `app-release.aab`. It is kept for 14
    days.
+
+**Proof run (no secrets needed).** Tick **proof** when you run the workflow:
+it builds the same bundle with the same Gradle task, signed with a throwaway
+key made inside the job, checks the signature and that the game inside is the
+store build, and keeps nothing (no key, no bundle, nothing for Play). Use it
+to see that the build works before the real key exists.
+
+**Store build.** The workflow bundles the game with `PALMJACKED_STORE=1`: the
+developer code, the developer tools and the testing profile do not exist in
+it (`src/core/storebuild.js`, `test/storebuild.test.js`). The web test site
+keeps them. A bundle built by hand for Play must set the same variable:
+`PALMJACKED_STORE=1 npm run aab` in `android/`.
 
 The workflow's action versions are pinned to exact version tags (checkout
 4.2.2, setup-node 4.4.0, setup-java 4.7.1, upload-artifact 4.6.2) because full
@@ -202,7 +214,7 @@ safety, replace each tag with its full commit hash.
    - App access: all functionality available without restrictions.
    - Ads: No.
    - Content rating: fill the IARC questionnaire honestly (STORE.md has the answers).
-   - Target audience: 18 and over.
+   - Target audience: 13 to 15, 16 to 17, and 18 and over (rated Teen; no group under 13; STORE.md, Target audience and content).
    - Data safety: collects no data (STORE.md).
    - The other declarations (government, financial, health): No.
 3. **Main store listing.** Paste the texts from STORE.md and upload the icon,

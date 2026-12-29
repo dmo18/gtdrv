@@ -181,7 +181,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 ## 8. Gameplay and progression
 - [decision] One shared fuel reserve for owned and stolen cars; emergency fuel
   recovery; offline refills always available. Free starter cars.
-- [decision] Points stay useful; lifetime score is separate from spendable
+- [decision] Points (D 2026-12-29 review): the only currency, no real money.
+  A new game starts with 2,500 welcome points (`START_POINTS`, spendable only,
+  new saves only). Banked points never expire; an unbanked Flow run loses a
+  fifth on a crash or bust and half on a wreck (`core/flow.js WRECK_LOSS`).
+  Lifetime score is separate from spendable
   points (`src/core/wallet.js`). Refunds and migration grants are idempotent.
   Economy sims cover casual, frequent, returning, no-ads, reward-using and
   high-progression players (`docs/ECONOMY.md`).

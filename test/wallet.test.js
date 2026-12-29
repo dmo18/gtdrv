@@ -19,18 +19,21 @@ const memory = (init) => {
   return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), raw: () => m.get(SAVE_KEY) };
 };
 
-test('wallet: a new wallet holds no spendable points and the starter cars (launch plan 2, Baywood Grand since v0.58, Keyrunner since 2026-12-27)', () => {
+test('wallet: a new wallet holds the welcome points and the starter cars (launch plan 2, Baywood Grand since v0.58, Keyrunner since 2026-12-27)', () => {
   const w = defaultWallet();
   // Launch re-pin (deliberate, docs/SOUTH_BEACH_LAUNCH.md 2): no billion-point allowance.
-  assert.equal(START_POINTS, 0);
-  assert.equal(balance(w, 0), 0);
-  assert.equal(balance(w, 2500), 2500);
+  // Welcome balance (D 2026-12-29): 2,500 spendable points, outside the lifetime score.
+  assert.equal(START_POINTS, 2500);
+  assert.equal(balance(w, 0), 2500);
+  assert.equal(balance(w, 2500), 5000);
+  // A save that already has a wallet keeps its own grant: the welcome is for new games only.
+  assert.equal(sanitizeWallet({ grant: 0, spent: 0, owned: [] }).grant, 0);
   assert.deepEqual(STARTER_CARS, ['car-keyrunner', 'car-baywood-grand', 'car-sedan', 'car-suv', 'car-pickup']);
   for (const k of STARTER_CARS) {
     assert.equal(owns(w, k), true, k);
     assert.equal(buy(w, 0, k), BUY_OWNED, k + ' costs nothing');
   }
-  assert.equal(balance(w, 0), 0);
+  assert.equal(balance(w, 0), START_POINTS);
   assert.equal(owns(w, carKey('sports')), false);
 });
 
@@ -312,7 +315,7 @@ test('no refund for a Baywood Grand that was free or never owned', async () => {
   const { applyRefunds, sanitizeWallet: sw, defaultWallet: dw, LEGACY_GRANT: LG } = await import('../src/core/wallet.js');
   const fresh = dw();
   assert.deepEqual(applyRefunds(fresh), []);
-  assert.equal(fresh.grant, 0);
+  assert.equal(fresh.grant, dw().grant);
   // Settled while not owned: a later owned entry (which buying a free car cannot add) pays nothing.
   fresh.owned.push('car-baywood-grand');
   assert.deepEqual(applyRefunds(fresh), []);

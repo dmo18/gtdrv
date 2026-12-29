@@ -179,3 +179,20 @@ Fixed:
 
 The sim has two new types: a daily player (15 minutes a day, the Daily Three first) and the trap-farm probe. One-off
 content (first medals at 30 street events, up to 180,000 points) still pays in full.
+
+## Points review before the store (D, 2026-12-29)
+
+D asked how points start, relate to money, work with videos and expire. The answers, and the two rules D chose on cards:
+
+- Start: a new game has 2,500 welcome points (`START_POINTS`; it was 0), five free cars and a full tank. The welcome
+  balance is spendable only (the wallet's `grant`, never the lifetime score), goes to new saves only and never to the
+  testing profile. Cloud saves still treat a welcome-only wallet as a phone that has not played (`isFresh`).
+- Money: none. Points are the only currency; billing (PR #1) stays parked.
+- Videos: optional, limited per day, a points price always works; the shipped build has no provider and shows none.
+- Expiry: banked points never expire and are never taken. An unbanked Flow run loses a fifth on a hard crash or bust
+  and half on a wreck or when downed (`WRECK_LOSS`; it was the whole run). What is left banks as usual.
+- Help has a Points entry; two lines that said "Everything is open from the start" are gone.
+
+Simulation after the change (12 seeds, 60 hours, no violations): first purchase for the lane cruiser 54 to 29
+minutes, mission player 3.5 to 2.5, never watches a video 4.7 to 1. Whole-wishlist times moved by under 10%.
+No price, fuel, video limit or earned-only car rule changed.

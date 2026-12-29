@@ -42,8 +42,8 @@ Rules (all in `src/core/flow.js`, fixed 1/60 s steps):
   No bank while wanted, during an event, or in the air.
 - Hard crash (an impact over 18 mph that takes away more than 45 percent of the speed, the car
   moving at over 9 mph before it; a car into one standing still is no crash): two
-  tiers and 20 percent of the unbanked run, once per second at most. Wrecked, pulled over or
-  downed: the whole unbanked run. The banked score is never touched.
+  tiers and 20 percent of the unbanked run, once per second at most. Pulled over: the same as a crash. Wrecked or
+  downed: half the unbanked run and every tier (D 2026-12-29; it was the whole run). The banked score is never touched.
 - Caps: 20,000 per source before the multiplier, 1,000,000 per run.
 
 Juice (`src/systems/flow.js`; off under Reduce motion except the text and the sound):
@@ -59,7 +59,7 @@ Juice (`src/systems/flow.js`; off under Reduce motion except the text and the so
 | Escape | "Escaped  +1,000" | chime | 3 frame hold |
 | Tier up | "FLOW x3" | its own bigger chime (`chimeTier`: a low thump and a four-note rise, a whole tone higher per tier; 0.13.0) | kick 8, 2 frame hold, edge flash in the tier color |
 | Bank | "Banked  4,620  (x3 bonus)" or "Best flow run!  4,620" | chime | 3 frame hold, green edge flash |
-| Crash, wipe | "Crash  -840", "Run lost  -4,200" | fail tone | red edge flash |
+| Crash, wipe | "Crash  -840", "Wrecked: half the run lost  -2,100" | fail tone | red edge flash |
 
 Kicks are `chase.kick` strengths (a closing speed in m/s); holds are `loop.hold` frames (4 at
 most). The meter pops (scale 1.16, 0.22 s) on every source and harder (1.45, 0.4 s) on a tier

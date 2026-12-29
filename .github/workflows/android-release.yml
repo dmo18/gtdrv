@@ -20,6 +20,11 @@ on:
         description: "versionName shown to players, for example 1.0.0"
         required: true
         type: string
+      proof:
+        description: "Proof run: sign with a throwaway key made in this job (no secrets used, the bundle is not kept, nothing for Play)"
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -42,6 +47,7 @@ jobs:
           distribution: temurin
           java-version: 21
       - name: Check the secrets exist
+        if: ${{ !inputs.proof }}
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -60,10 +66,53 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
-      - name: Bundle the web game and sync it into the Android project
+      # PALMJACKED_STORE=1: the store build has no developer code, developer
+      # tools or testing profile (src/core/storebuild.js, finish list C7).
+      - name: Bundle the web game (store build) and sync it into the Android project
         run: npm run sync
         working-directory: android
+        env:
+          PALMJACKED_STORE: '1'
+      - name: The bundled game is the store build
+        run: |
+          test -s build/web/game.js
+          ! grep -q "__STORE__" build/web/game.js
+          node scripts/build.mjs --clean --out "$RUNNER_TEMP/testweb" > /dev/null
+          ! cmp -s build/web/game.js "$RUNNER_TEMP/testweb/game.js"
+          node --test test/storebuild.test.js
+      # Proof run (finish list C2): the same Gradle task and the same signing
+      # path as the real one, with a key that exists only inside this job.
+      # The key is never stored and the bundle is never uploaded anywhere.
+      - name: Build the bundle signed with a throwaway key (proof run)
+        if: ${{ inputs.proof }}
+        working-directory: android/native
+        env:
+          PALMJACKED_VERSION_CODE: ${{ inputs.version_code }}
+          PALMJACKED_VERSION_NAME: ${{ inputs.version_name }}
+        run: |
+          PW=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore "$RUNNER_TEMP/proof.jks" -storepass "$PW" -keypass "$PW" -alias proof \
+            -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Palmjacked proof run, O=throwaway"
+          export PALMJACKED_KEYSTORE_FILE="$RUNNER_TEMP/proof.jks" PALMJACKED_KEYSTORE_PASSWORD="$PW" PALMJACKED_KEY_ALIAS=proof PALMJACKED_KEY_PASSWORD="$PW"
+          ./gradlew bundleRelease --no-daemon
+          rm -f "$RUNNER_TEMP/proof.jks"
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          jarsigner -verify "$AAB" | tee "$RUNNER_TEMP/verify.txt"
+          grep -q "jar verified" "$RUNNER_TEMP/verify.txt"
+          unzip -p "$AAB" base/assets/public/game.js | cmp - ../../build/web/game.js
+          ! unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -q "android.permission.INTERNET"
+          {
+            echo "### Android release bundle: proof run"
+            echo "Signed with a throwaway key made in this job; the key and the bundle are deleted with the runner. Nothing was uploaded."
+            echo "- versionCode ${PALMJACKED_VERSION_CODE}, versionName ${PALMJACKED_VERSION_NAME}"
+            echo "- bundle size: $(stat -c %s "$AAB") bytes"
+            echo "- signature: $(grep 'jar verified' "$RUNNER_TEMP/verify.txt")"
+            echo "- the game inside the bundle is the store build (no developer code, tools or testing profile)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          rm -f "$AAB"
       - name: Build the signed bundle
+        if: ${{ !inputs.proof }}
         working-directory: android/native
         env:
           PALMJACKED_VERSION_CODE: ${{ inputs.version_code }}
@@ -78,6 +127,7 @@ jobs:
           ./gradlew bundleRelease --no-daemon
           rm -f "$RUNNER_TEMP/upload.jks"
       - uses: actions/upload-artifact@v4.6.2
+        if: ${{ !inputs.proof }}
         with:
           name: palmjacked-release-aab
           path: android/native/app/build/outputs/bundle/release/app-release.aab
