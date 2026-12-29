@@ -67,7 +67,39 @@ export function pageEnv(version) {
     height: w ? w.innerHeight : 0,
     dpr: w ? Math.round((w.devicePixelRatio || 1) * 100) / 100 : 1,
     ua: typeof navigator !== 'undefined' ? String(navigator.userAgent || '').slice(0, 160) : '',
+    cpu: cpuNote(),
   };
+}
+
+/**
+ * How fast this browser runs plain JavaScript, for the report: a fixed piece
+ * of arithmetic, best of five. About 1 to 2 ms where the browser compiles
+ * the game's code; ten times that where it only interprets it (a browser
+ * security mode that switches the compiler off: owner reports 0.58.108, own
+ * work of a frame matched a lab browser run with the compiler off). Not used
+ * by any game logic.
+ */
+export function speedTestMs(now = () => performance.now()) {
+  const a = new Float64Array(4096);
+  let best = Infinity, s = 0;
+  for (let r = 0; r < 5; r++) {
+    const t = now();
+    for (let k = 0; k < 60; k++) for (let i = 0; i < 4096; i++) { a[i] = a[i] * 0.5 + Math.sqrt(i + k) + s * 1e-9; s += a[i]; }
+    best = Math.min(best, now() - t);
+  }
+  return best;
+}
+export const SLOW_CODE_MS = 8;
+
+function cpuNote() {
+  if (typeof navigator === 'undefined' || typeof performance === 'undefined') return '';
+  const ms = speedTestMs();
+  const parts = [`speed test ${ms.toFixed(1)} ms`];
+  if (navigator.hardwareConcurrency) parts.push(`${navigator.hardwareConcurrency} cores`);
+  if (navigator.deviceMemory) parts.push(`${navigator.deviceMemory} GB`);
+  parts.push(typeof WebAssembly === 'undefined' ? 'no WebAssembly' : 'WebAssembly');
+  if (ms > SLOW_CODE_MS) parts.push('SLOW CODE: the browser is not compiling JavaScript (a security mode, or a very slow device)');
+  return parts.join(', ');
 }
 
 /** Puts text on the clipboard. Resolves true when it worked (the fallback selects a text box and copies it). */
