@@ -44,7 +44,7 @@ becomes blocking the day it first passes.
 
 | Gate | Test | State |
 |---|---|---|
-| G1 Low limit everywhere | `scripts/perf-views.mjs --tiers low,shed` at D's flagged spots and along the South Beach audit route: at most 130 calls and 120,000 triangles | report-only; two spots sit at the edge (130 calls in the park, 119,000 at the pool) |
+| G1 Low limit everywhere | `scripts/perf-views.mjs --tiers low,shed` at D's flagged spots and along the South Beach audit route: at most 130 calls, 120,000 triangles and 48 shader programs | report-only `spots` job since release PR 449; two spots sit at the edge (130 calls in the park, 119,000 at the pool); a High game shed to Low holds 63 programs against 48 (calls and triangles inside) |
 | G2 Phone replay | every phone report D sends becomes a fixed test of the graphics-level picker (as in PR 439); the release fails if any replay falls to Low and stays | exists for the 0.58.105 report; make it a rule |
 | G3 Speed checks block | `publish` also needs `perf` and `views` once G1 passes | open (workflow change; release owner) |
 | G4 Cost of a change | a PR that touches `src/render/` or streaming states calls and triangles before and after at the G1 spots on Low and Normal; a rise needs a matching saving | open |
@@ -120,5 +120,10 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 01:35 UTC: PR 447 merged. Release PR 449 (0.58.108) adds the
+  report-only `spots` job (G1). Shed mode is over on programs, 63 of 48. G3
+  stays report-only until that is settled: first find out whether the 63 are
+  programs still drawn after the shed or only left compiled from High. The
+  budget of 48 is not raised and shed is not exempted without D.
 - 2026-12-29 01:30 UTC: list created from the records. Nothing verified by
   the project manager yet beyond the live version (0.58.107) and open PRs.
