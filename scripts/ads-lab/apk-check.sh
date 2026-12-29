@@ -5,7 +5,9 @@ set -euo pipefail
 aapt2="${ANDROID_HOME:?}/build-tools/36.0.0/aapt2"
 fail=0
 bad() { echo "FAIL $1"; fail=1; }
-ids() { for d in $(unzip -Z1 "$1" | grep -E '^classes[0-9]*\.dex$'); do unzip -p "$1" "$d" | grep -aoE 'ca-app-pub-[0-9]{16}' || true; done | sort -u; }
+# The game's ids are app resources (app/build.gradle resValue); the SDK's own are in the code.
+ids() { { "$aapt2" dump resources "$1" | grep -aoE 'ca-app-pub-[0-9]{16}' || true
+  for d in $(unzip -Z1 "$1" | grep -E '^classes[0-9]*\.dex$'); do unzip -p "$1" "$d" | grep -aoE 'ca-app-pub-[0-9]{16}' || true; done; } | sort -u; }
 lib() { for d in $(unzip -Z1 "$1" | grep -E '^classes[0-9]*\.dex$'); do unzip -p "$1" "$d" | grep -ac 'com/google/android/libraries/ads/mobile' || true; done | awk '{n+=$1} END {print n+0}'; }
 
 if "$aapt2" dump permissions "$1" | grep -E 'AD_ID|ACCESS_ADSERVICES'; then bad 'the default app asks for an ad permission'; fi
