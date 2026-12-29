@@ -11,10 +11,53 @@ THREE.Frustum.prototype.intersectsObject = function (o) {
   const box = o.userData.cullBox;
   if (box && !this.intersectsBox(box)) return false;
   if (o.isCellMesh) return o.seen(this);
+  if (o.userData.picked) return pick(this, o);
   if (box && !(o.geometry.drawRange.count > 0)) return false; // nothing at this quality
   const spots = o.userData.cullSpots;
   return spots ? anySpot(this, spots) : true;
 };
+
+// What stands outside the picture casts into it only when its shadow reaches
+// it: while a shadow pass is `cast` for a camera, a sphere counts only if it, or
+// its shadow on the ground, comes within MARGIN m of that camera's view.
+const TOP = 16, MARGIN = 5; // m: the tallest tree; room for a map drawn every other frame
+const light = new THREE.Vector3(), planes = new Float64Array(24);
+const lens = new THREE.Frustum(), lensM = new THREE.Matrix4();
+let casting = false, sunView = null;
+const byBall = THREE.Frustum.prototype.intersectsSphere;
+THREE.Frustum.prototype.intersectsSphere = function (s) {
+  if (!byBall.call(this, s)) return false;
+  return casting ? inRelaxed(s) : true;
+};
+function inRelaxed(s) {
+  const c = s.center;
+  for (let i = 0; i < 24; i += 4) if (planes[i] * c.x + planes[i + 1] * c.y + planes[i + 2] * c.z + planes[i + 3] < -s.radius) return false;
+  return true;
+}
+// The planes of `frustum` moved out so that a caster outside it whose shadow falls inside passes.
+function relax(frustum) {
+  for (let i = 0; i < 6; i++) {
+    const { normal: n, constant } = frustum.planes[i];
+    // How far the way down to the ground can bring a point toward this plane's inside.
+    const reach = light.y ? Math.max(0, -(n.x * light.x + n.y * light.y + n.z * light.z)) * TOP / light.y : 0;
+    planes[i * 4] = n.x; planes[i * 4 + 1] = n.y; planes[i * 4 + 2] = n.z; planes[i * 4 + 3] = constant + reach + MARGIN;
+  }
+}
+/** The light the shadow map is drawn from (toward it; null: every caster is drawn) and the map's own frustum. */
+export function castFrom(dir, frustum = null) {
+  sunView = frustum;
+  if (dir && dir.y > 0.05) light.copy(dir);
+  else light.set(0, 0, 0);
+}
+/** Runs draw() with the casters limited to those whose shadow `camera` can see. */
+export function castFor(camera, draw) {
+  if (!light.y || !camera) return draw();
+  lensM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  lens.setFromProjectionMatrix(lensM, camera.coordinateSystem, camera.reversedDepth);
+  relax(lens);
+  casting = true;
+  try { draw(); } finally { casting = false; }
+}
 
 const spot = new THREE.Sphere();
 function anySpot(frustum, s) {
@@ -33,6 +76,60 @@ export function spotCull(m, spots) {
   m.userData.cullSpots = spots;
 }
 
+/**
+ * The instances of `m` (just written, all of them) are drawn one by one: a
+ * camera gets only those it sees or, for a mesh that casts, whose shadow it
+ * sees. The shadow pass takes the view's choice (castFrom names its frustum).
+ */
+export function pickInstances(m) {
+  let p = m.userData.picked;
+  const cap = m.instanceMatrix.count, tint = m.castShadow && m.instanceColor;
+  if (!p) {
+    const g = m.geometry;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    p = m.userData.picked = {
+      all: new Float32Array(cap * 16), tint: tint ? new Float32Array(cap * 3) : null, on: new Uint8Array(cap),
+      n: 0, k: 0, r: g.boundingSphere.center.length() + g.boundingSphere.radius,
+    };
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
+    m.frustumCulled = true;
+  }
+  p.n = p.k = m.count;
+  const from = m.instanceMatrix.array;
+  for (let i = 0; i < p.n * 16; i++) p.all[i] = from[i];
+  if (p.tint) for (let i = 0; i < p.n * 3; i++) p.tint[i] = m.instanceColor.array[i];
+  p.on.fill(1, 0, p.n);
+}
+function pick(frustum, m) {
+  const p = m.userData.picked, all = p.all;
+  if (frustum === sunView) return p.k > 0;
+  const tint = p.tint;
+  if (tint) relax(frustum);
+  let k = 0, changed = false;
+  for (let i = 0; i < p.n; i++) {
+    spot.center.set(all[i * 16 + 12], all[i * 16 + 13], all[i * 16 + 14]);
+    spot.radius = p.r;
+    const on = (tint ? inRelaxed(spot) : frustum.intersectsSphere(spot)) ? 1 : 0;
+    if (on !== p.on[i]) { p.on[i] = on; changed = true; }
+    k += on;
+  }
+  p.k = k;
+  if (!k) return false; // (the list is written again when something is seen)
+  if (changed) {
+    const out = m.instanceMatrix.array, paint = tint && m.instanceColor.array;
+    for (let i = 0, at = 0; i < p.n; i++) {
+      if (!p.on[i]) continue;
+      for (let j = 0; j < 16; j++) out[at * 16 + j] = all[i * 16 + j];
+      if (tint) for (let j = 0; j < 3; j++) paint[at * 3 + j] = tint[i * 3 + j];
+      at++;
+    }
+    m.instanceMatrix.needsUpdate = true;
+    if (tint) m.instanceColor.needsUpdate = true;
+  }
+  m.count = k;
+  return true;
+}
+
 /** Culls mesh `m` by its geometry's box too, `grow` m wider on the ground. */
 export function boxCull(m, grow = 0) {
   const g = m.geometry;
@@ -43,29 +140,32 @@ export function boxCull(m, grow = 0) {
 }
 
 const SORT_STEP = 2048; // triangles between two looks at the clock
-// The quarters of a wide mesh in a ring, so two beside each other are one run.
-const RING = [0, 1, 3, 2]; // quarter (east + 2 * south) -> place in the ring
+// The cells of a wide mesh, 4 by 4, along a Hilbert curve: cells beside each
+// other are mostly near each other in the index, so what a camera sees is a short run.
+const SIDE = 4, CELLS = SIDE * SIDE;
+const ORDER = [0, 3, 4, 5, 1, 2, 7, 6, 14, 13, 8, 9, 15, 12, 11, 10]; // cell (east + 4 * south) -> place on the curve
 /**
- * The triangles of `idx` (pos: x, y, z a vertex) written to `out` by quarter of
+ * The triangles of `idx` (pos: x, y, z a vertex) written to `out` by cell of
  * the box `bb` (x0, y0, z0, x1, y1, z1), each part of the index (`parts`: index
  * counts) on its own. Returns the runs: eight numbers each, start, count, box.
  */
 export function* sortCells(pos, idx, out, parts, bb, over) {
-  const cx = (bb[0] + bb[3]) / 2, cz = (bb[2] + bb[5]) / 2, runs = [], of = new Uint8Array(idx.length / 3);
-  const quarter = (i) => {
+  const x0 = bb[0], z0 = bb[2], kx = SIDE / (3 * (bb[3] - x0 || 1)), kz = SIDE / (3 * (bb[5] - z0 || 1)), runs = [], of = new Uint8Array(idx.length / 3);
+  const cellAt = (i) => {
     const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
-    return RING[(pos[a] + pos[b] + pos[c] > 3 * cx ? 1 : 0) + (pos[a + 2] + pos[b + 2] + pos[c + 2] > 3 * cz ? 2 : 0)];
+    const u = ((pos[a] + pos[b] + pos[c] - 3 * x0) * kx) | 0, v = ((pos[a + 2] + pos[b + 2] + pos[c + 2] - 3 * z0) * kz) | 0;
+    return ORDER[(u < SIDE ? u : SIDE - 1) + SIDE * (v < SIDE ? v : SIDE - 1)];
   };
   let from = 0, done = 0;
   for (const n of parts) {
     if (!n) continue;
-    const count = [0, 0, 0, 0], to = from + n;
+    const count = new Array(CELLS).fill(0), to = from + n;
     for (let i = from; i < to; i += 3) {
-      count[(of[i / 3] = quarter(i))] += 3;
+      count[(of[i / 3] = cellAt(i))] += 3;
       if (++done % SORT_STEP === 0 && over()) yield 'mesh';
     }
-    const at = [0, 0, 0, 0], box = [];
-    for (let q = 0, k = from; q < 4; q++) {
+    const at = new Array(CELLS).fill(0), box = [];
+    for (let q = 0, k = from; q < CELLS; q++) {
       at[q] = k;
       box.push([k, count[q], Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]);
       k += count[q];
@@ -96,6 +196,7 @@ export class CellMesh extends THREE.Mesh {
     super(geometry, material);
     this.isCellMesh = true;
     this.runs = runs;
+    this.near = null; // near(box): whether a cell there is close enough to be drawn; null: any is
     this.share(0, geometry.index.count);
   }
 
@@ -120,13 +221,22 @@ export class CellMesh extends THREE.Mesh {
       BOX.min.set(r[i + 2], r[i + 3], r[i + 4]);
       BOX.max.set(r[i + 5], r[i + 6], r[i + 7]);
       if (!frustum.intersectsBox(BOX)) continue;
+      if (this.near && !this.near(BOX)) continue;
       if (this.a < 0) this.a = r[i];
       this.b = r[i] + r[i + 1];
     }
     return this.a >= 0;
   }
 
+  onBeforeShadow(renderer, object, camera, shadowCamera) {
+    this.range(shadowCamera);
+  }
+
   onBeforeRender(renderer, scene, camera) {
+    this.range(camera);
+  }
+
+  range(camera) {
     viewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     view.setFromProjectionMatrix(viewM, camera.coordinateSystem, camera.reversedDepth);
     if (this.seen(view)) this.geometry.setDrawRange(this.a, this.b - this.a);

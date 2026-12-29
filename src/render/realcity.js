@@ -63,6 +63,8 @@ export const NEAR_BY_TIER = [200, 300, 340];
 // quarter's bounds, and never past LOD.mid; hysteresis PROPS_HYST.
 // (Low 80 to 60 in round 7: perf-views, Collins Avenue 103k to 98k.)
 export const PROPS_R = [60, 110, 150];
+// On Normal and High a quarter's cells (boxcull.js CellMesh) end at the same
+// distance: a quarter just inside it reaches on for 200 m more.
 // The middle level (a near tile's paint, decals, contact shadows, props
 // and glow hidden) from this distance (m to the tile's edge, by tier):
 // Low sooner (120k triangles; 120 to 100 m in round 7), Normal and High at LOD.mid.
@@ -235,7 +237,7 @@ function partsOf(cb, subs) {
   return out;
 }
 // A mesh this wide (m) with this many indices has its triangles sorted by
-// quarter, so a camera draws only the quarters it sees (boxcull.js CellMesh).
+// cell, so a camera draws little more than the cells it sees (boxcull.js CellMesh).
 const CELL_WIDE = 100, CELL_MIN = 60;
 // One mesh from tier lists of builders. posOnly: positions and indices
 // only, and the builders are kept (a shadow proxy, made from builders
@@ -282,7 +284,7 @@ function* packParts(tiers, withUv, over, out, posOnly) {
   const bb = new Float64Array(7);
   yield* boundsOf(pos, nv * 3, bb, over);
   let cells = null, drawn = idx;
-  if (!posOnly && ni >= CELL_MIN && bb[3] - bb[0] > CELL_WIDE && bb[5] - bb[2] > CELL_WIDE) {
+  if (ni >= CELL_MIN && bb[3] - bb[0] > CELL_WIDE && bb[5] - bb[2] > CELL_WIDE) {
     if (over()) yield 'mesh';
     drawn = takeIndices(ni, nv > 65535);
     if (over()) yield 'mesh';
@@ -1607,11 +1609,15 @@ export function buildRealCity(city, collision, opts = {}) {
   // at the middle level. propsOn: 1 on, 0 off, 2 not set yet. hy: the
   // camera's height (m; props stand on the ground, so from a helicopter
   // 60 m up the Low tier's 60 m range holds none of them).
+  const cellAt = { x: 0, z: 0, r: 0, fx: 0, fz: 0, hy: 0 };
+  const cellNear = (bb) => inDetailRange(bb, cellAt.x, cellAt.z, cellAt.r, cellAt.hy) || inDetailRange(bb, cellAt.fx, cellAt.fz, cellAt.r, cellAt.hy);
   function propsDetail(t, x, z, r, fx, fz, hy) {
+    cellAt.x = x; cellAt.z = z; cellAt.r = r; cellAt.fx = fx; cellAt.fz = fz; cellAt.hy = hy;
     const list = t.props;
     if (!list || !list.length) return;
     if (!t.propsOn) t.propsOn = new Uint8Array(list.length).fill(2);
     for (let i = 0; i < list.length; i++) {
+      if (list[i].isCellMesh) list[i].near = r < PROPS_R[1] ? null : cellNear;
       let on = 0;
       if (!t.mid) {
         const bb = list[i].geometry.boundingBox;
