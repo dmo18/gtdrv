@@ -603,11 +603,25 @@ place:
 | Stepped down by itself, night | 117 | 103k |
 | Downtown start, night: Low / stepped down | 126 / 122 | 99k / 89k |
 
-Wide meshes (roads, sidewalks, props, far blocks) have their triangles sorted by quarter, and each
-camera draws from the first to the last quarter it sees, still in one call (`boxcull.js`
+Wide meshes (roads, sidewalks, props, far blocks) have their triangles sorted by cell, and each
+camera draws from the first to the last cell it sees, still in one call (`boxcull.js`
 `CellMesh`). A tile's walls are one mesh for what Low shows and four quarters for what only Normal
 and High add (`realcity.js` `SPLIT`). Gates are drawn only when one is in view, a marker's ring and
 disc are one mesh, and the street fronts' ranges follow a step down.
 
-Still open: Normal is over its 330k triangles at the Ocean Drive start (386k by day, 407k on
-0.58.107) and just over it Downtown at night (336k, 364k on 0.58.107).
+### Normal inside its limit at the start (2026-12-29, A2)
+
+Lab, one sample a place (`--tiers normal`, limit 330k triangles):
+
+| | 0.58.107 | Now |
+|---|---|---|
+| Ocean Drive start, day (`--views ocean-day`) | 407k | 324k |
+| Ocean Drive start, night (`ocean-night`) | 381k | 299k |
+| 48 places in South Beach, most, day / night | not measured / not measured | 256k / 226k |
+
+What was drawn for nothing: parked cars of the lots and curbs behind the camera (all of them, up to
+eight full bodies; now one by one, `boxcull.js` `pickInstances`), trees whose shadow falls outside
+the picture (`castFor`), whole building shadow quarters, and wide meshes by quarter where 4 by 4
+cells along a Hilbert curve give shorter runs, and the near sea behind the camera. Nothing in view was
+removed. Downtown (outside the launch map) at night was 336k before
+this and was not worked on.

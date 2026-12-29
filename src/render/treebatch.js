@@ -23,6 +23,7 @@
 // draw it one tree at a time: graphics.js then has the tiles stamp their
 // trees again (realcity.js setTreeBatch).
 import * as THREE from 'three';
+import { castFor } from './boxcull.js';
 
 export const TREE_STRIDE = 9; // species, x, y, z, rot, sx, sy, sz, shade
 export const CELL = 50; // m
@@ -35,7 +36,7 @@ export const NO_POP_R = 64;
 
 class TreeBatch extends THREE.BatchedMesh {
   onBeforeShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, group) {
-    super.onBeforeShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, group);
+    castFor(camera, () => super.onBeforeShadow(renderer, object, camera, shadowCamera, geometry, depthMaterial, group));
     // Private to three (r187, pinned): the view pass rebuilds its list.
     this._visibilityChanged = true;
   }

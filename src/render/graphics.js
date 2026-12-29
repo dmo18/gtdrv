@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { signalState } from '../world/citygen.js';
 import { createAdaptiveRes, maxRatioFor, floorFor, sizeCapFor, pixelBudgetFor, contextLimits, watchContext, RATIO_CAPS, linesCapFor } from './adaptres.js';
 import { setCarGloss, setVehicleEnvMap, tickVehicleFades, carEnvIntensity, paintIsPhysical } from './vehiclemats.js';
+import { castFrom } from './boxcull.js';
 import { prebuildInWorker, noteVehicleHit, standInRelease, setVehicleLod, setVehicleNearLevel, stepVehicleFade, setContactGround, FLEET_L2_M, FLEET_HIDE_M, FLEET_L0_MAX, EDGE_BAND_M, FLEET_L0_TIER_M, FLEET_L0_TIER_MAX, FLEET_L1_TIER_MAX, FLEET_L1_MIN_M, setHeroDetail } from './vehiclemesh.js';
 // The nearest traffic cars that draw their Blender model, per tier (Low,
 // Normal, High) and the distance they do it within (owner 2026-12-11: the
@@ -320,6 +321,7 @@ export function createGraphics(game) {
     focus.set(SF.tx, 0, SF.tz);
     sun.target.position.copy(focus);
     sun.position.copy(focus).addScaledVector(dir, D);
+    castFrom(dir, sun.shadow.getFrustum());
     const far = D + extent * (slope + 1) + 30;
     if (sc.right !== extent || Math.abs(sc.far - far) > 1) {
       sc.left = -extent; sc.right = extent; sc.top = extent; sc.bottom = -extent;
@@ -1013,6 +1015,7 @@ export function createGraphics(game) {
       skyVersion = -1; // the sky reflection strength again
     }
     ud.tier = tier; // for tiles a streamed map builds later
+    game.steppedLow = tier === 0 && q0 >= 1; // reallook.js: the test look goes off
     // Smaller lot caches on Low by choice (or after a lost context), not
     // when shedding for frame rate: a passing shed would empty them.
     if (ud.stream && ud.stream.setCacheLimits) {
@@ -1514,7 +1517,7 @@ export function createGraphics(game) {
     // bounded by the device, the quality setting and the size of the
     // drawing buffer for a w x h CSS px canvas (sizeCapFor).
     resolution(dpr, w, h) {
-      const real = game.realLook && game.realLook.on;
+      const real = !!game.realLook?.active?.();
       const max = capFor(dpr, w > 0 ? w : window.innerWidth, h > 0 ? h : window.innerHeight);
       res.setMax(max);
       resApplied = res.scale;

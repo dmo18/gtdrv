@@ -289,6 +289,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   programs (boot sits near 101 calls and 117k to 119k triangles, so any Low
   cost needs a matching saving); Normal 210 calls, 295k; High 270, 425k.
 - [decision] Never raise budgets or move baselines to pass a check.
+- [fact] 2026-12-29, unconfirmed until D drives in Chrome: D's reports come from Edge on Android and show
+  own work of 13 to 16 ms a frame on Low, the same as a lab browser with `--js-flags=--jitless`
+  (steps 2.1 ms, draw 10.8 ms; with the compiler 0.5 and 2.1). The report's `processor:` line
+  (`src/ui/feedback.js` `speedTestMs`, over 8 ms = SLOW CODE) settles it. Do not tune the graphics
+  controller to such a report.
 - [decision] D 2026-12-29: Low's 48 shader programs counts programs compiled for a game that
   starts on Low; a High game stepped down to Low is counted by the programs a frame draws with
   (it keeps High's compiled, 63, and draws with 16 to 33; freeing them would hitch). The spots job

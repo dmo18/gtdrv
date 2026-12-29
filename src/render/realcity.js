@@ -235,7 +235,7 @@ function partsOf(cb, subs) {
   return out;
 }
 // A mesh this wide (m) with this many indices has its triangles sorted by
-// quarter, so a camera draws only the quarters it sees (boxcull.js CellMesh).
+// cell, so a camera draws little more than the cells it sees (boxcull.js CellMesh).
 const CELL_WIDE = 100, CELL_MIN = 60;
 // One mesh from tier lists of builders. posOnly: positions and indices
 // only, and the builders are kept (a shadow proxy, made from builders
@@ -282,7 +282,7 @@ function* packParts(tiers, withUv, over, out, posOnly) {
   const bb = new Float64Array(7);
   yield* boundsOf(pos, nv * 3, bb, over);
   let cells = null, drawn = idx;
-  if (!posOnly && ni >= CELL_MIN && bb[3] - bb[0] > CELL_WIDE && bb[5] - bb[2] > CELL_WIDE) {
+  if (ni >= CELL_MIN && bb[3] - bb[0] > CELL_WIDE && bb[5] - bb[2] > CELL_WIDE) {
     if (over()) yield 'mesh';
     drawn = takeIndices(ni, nv > 65535);
     if (over()) yield 'mesh';

@@ -38,6 +38,15 @@ export async function graphicsRun(page, check, { fixedWork = false } = {}) {
     const familyMs = Math.round(performance.now() - t0), fallback = !!u.fallbackShown;
     let missing = 0, mismatched = 0;
     const levels = new Set();
+    // A second car 6 m beside the camera. Low draws one car in full, the
+    // nearest: the sedan at 15 m takes the middle level only while another
+    // car is nearer. Until 0.58.109 that was whatever traffic stood there
+    // when the page got here, so on a slow runner with an empty street the
+    // sedan rightly stayed in full and the middle level was never seen
+    // (smoke, levels [2,0]).
+    const nearer = g.debug.spawnCar('sedan', x, z);
+    nearer.x = cam.position.x;
+    nearer.z = cam.position.z - 6;
     for (const d of [120, 80, 61, 59, 55, 35, 15, 4, 15, 45, 70, 120]) {
       v.x = cam.position.x + d;
       v.z = cam.position.z;
@@ -47,6 +56,7 @@ export async function graphicsRun(page, check, { fixedWork = false } = {}) {
       if (!family || u.far.geometry !== family.far ||
           (u.bodyMid.geometry !== family.low && u.bodyMid.geometry !== family.mid)) mismatched++;
     }
+    nearer.z = cam.position.z + 400;
     g.player.vehicle = v;
     v.driver = 'player';
     v.speed = v.vx = 80;

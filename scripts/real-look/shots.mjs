@@ -19,6 +19,7 @@ const scale = Number(flag('--scale', 2)), only = flag('--only', '');
 export const SHOTS = [
   { name: 'day', hour: 14, wet: '' },
   { name: 'day-wet', hour: 16.5, wet: '&wet=0.8' },
+  { name: 'dusk', hour: 19.3, wet: '' },
   { name: 'dusk-wet', hour: 19.3, wet: '&wet=1' },
   { name: 'night-wet', hour: 22, wet: '&wet=1' },
   { name: 'day-speed', hour: 14, wet: '', speed: 38 },
@@ -32,9 +33,17 @@ for (const s of SHOTS) {
   for (const real of [false, true]) {
     const page = await browser.newPage({ viewport: { width: 915, height: 412 }, hasTouch: true, isMobile: true, deviceScaleFactor: scale });
     page.on('pageerror', (e) => console.log('pageerror', String(e)));
-    page.on('console', (m) => { if (m.type() === 'error' || /THREE|WebGL|shader/i.test(m.text())) console.log('console', m.text().slice(0, 600)); });
+    page.on('console', (m) => { if (m.type() === 'error' || /^look|THREE|WebGL|shader/i.test(m.text())) console.log('console', m.text().slice(0, 600)); });
     await page.goto(`http://127.0.0.1:${server.address().port}/?autostart${real ? '&look=real' + s.wet + (process.env.RLQ || '') : ''}`);
     await page.waitForFunction(() => window.__rw && window.__rw.loop.running, null, { timeout: 60000 });
+    // Headless starts on Low, where the look is off: picture it on High, held.
+    await page.evaluate((on) => {
+      const g = window.__rw;
+      g.graphics.adaptive = false;
+      g.quality = 1.25;
+      g.resize();
+      if (on) g.realLook.set(true);
+    }, real);
     await page.evaluate(([h, wet]) => {
       const g = window.__rw;
       g.daynight?.setHour(h);
@@ -51,6 +60,7 @@ for (const s of SHOTS) {
       await page.waitForTimeout(350);
     }
     await page.evaluate(() => {
+      if (window.__rw.realLook?.on) console.log('look ' + window.__rw.realLook.describe());
       window.__rw.loop.stop();
       const c = document.getElementById('rw-real-chip');
       if (c) c.style.display = 'none';

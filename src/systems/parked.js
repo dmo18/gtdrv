@@ -29,6 +29,7 @@ import { createVehicleMesh, fleetShell, labLevels, GLASS_ORDER } from '../render
 import { specEntry } from '../render/carentry.js';
 import { paintColor, paintMaterial, paintIsPhysical, carGlassMaterial, lampMaterial, wheelMaterial, lotShellMaterial, setShellFar, SHELL_NEAR_FLAG, SHELL_FAR_M } from '../render/vehiclemats.js';
 import { isFleetModel } from '../render/carbody.js';
+import { pickInstances } from '../render/boxcull.js';
 
 const SPAWN_R = 120;
 const DESPAWN_R = 170;
@@ -485,6 +486,7 @@ function createLotCarView(game, field) {
         if (h.count) {
           h.instanceMatrix.needsUpdate = true;
           if (h.instanceColor) h.instanceColor.needsUpdate = true;
+          pickInstances(h);
           draws++;
           nh += h.count;
         }
@@ -495,13 +497,13 @@ function createLotCarView(game, field) {
           r.glass.count = parts;
           r.wheels.count = parts * 4;
           r.glass.visible = r.wheels.visible = parts > 0;
-          if (r.lamps) { r.lamps.count = parts; r.lamps.visible = parts > 0; r.lamps.instanceMatrix.needsUpdate = parts > 0; }
-          if (parts) { r.glass.instanceMatrix.needsUpdate = true; r.wheels.instanceMatrix.needsUpdate = true; draws += r.lamps ? 3 : 2; }
+          if (r.lamps) { r.lamps.count = parts; r.lamps.visible = parts > 0; r.lamps.instanceMatrix.needsUpdate = parts > 0; if (parts) pickInstances(r.lamps); }
+          if (parts) { pickInstances(r.glass); pickInstances(r.wheels); r.glass.instanceMatrix.needsUpdate = true; r.wheels.instanceMatrix.needsUpdate = true; draws += r.lamps ? 3 : 2; }
         }
         for (const b of r.byColor.values()) {
           b.count = b.userData.n;
           b.visible = b.count > 0;
-          if (b.count) { b.instanceMatrix.needsUpdate = true; draws++; }
+          if (b.count) { b.instanceMatrix.needsUpdate = true; pickInstances(b); draws++; }
         }
       }
       view.stats.hull = nh;

@@ -272,13 +272,13 @@ export function createFlightProbe(game, opts = {}) {
     summary(seconds) {
       return summarize(rec, seconds || rec.seconds);
     },
-    /** The report text. env: { version, width, height, dpr, ua } (what only the page knows). */
+    /** The report text. env: { version, width, height, dpr, ua, cpu } (what only the page knows). */
     report(env = {}) {
       const gr = game.graphics;
       const tier = gr && gr.tierNow ? gr.tierNow() : null;
       const errs = game.errors && game.errors.list ? game.errors.list.map((e) => `${e.where}: ${e.message} (x${e.n})`) : [];
       const text = formatReport(rec, {
-        version: env.version, width: env.width, height: env.height, dpr: env.dpr, ua: env.ua,
+        version: env.version, width: env.width, height: env.height, dpr: env.dpr, ua: env.ua, cpu: env.cpu,
         map: game.city ? game.city.mapId || game.city.map || '' : '',
         tier: tier ? tier.name : game.quality <= 0.75 ? 'Low' : game.quality > 1 ? 'High' : 'Normal',
         ratio: tier ? Math.round(tier.ratio * 100) / 100 : 0,

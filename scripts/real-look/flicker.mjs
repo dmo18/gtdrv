@@ -17,9 +17,18 @@ for (const q of ['', '&look=real&level=1', '&look=real&level=1&wet=1']) {
   p.on('pageerror', (e) => console.log('pageerror', String(e)));
   await p.goto(`http://127.0.0.1:${server.address().port}/?autostart${q}`);
   await p.waitForFunction(() => window.__rw?.loop.running, null, { timeout: 60000 });
+  // Headless starts on Low, where the look is off: measure it on High, held.
+  await p.evaluate(() => {
+    const g = window.__rw;
+    g.graphics.adaptive = false;
+    g.quality = 1.25;
+    g.resize();
+    g.realLook?.set?.(true);
+  });
   await p.waitForTimeout(7000);
-  const share = await p.evaluate(() => {
+  const { share, look } = await p.evaluate(() => {
     const g = window.__rw; g.loop.stop();
+    const look = g.realLook?.describe?.() || '';
     const gl = g.renderer.getContext();
     const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
     const grab = () => {
@@ -33,10 +42,11 @@ for (const q of ['', '&look=real&level=1', '&look=real&level=1&wet=1']) {
     const a = grab(), c = grab();
     let n = 0;
     for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2]) > 6) n++;
-    return n / (w * h);
+    return { share: n / (w * h), look };
   });
   console.log(q || 'normal game', (share * 100).toFixed(2) + '% of pixels change between two still frames');
-  if (share > MAX_SHARE) failed = true;
+  // A look that is off would pass the still test for the wrong reason.
+  if (share > MAX_SHARE || (q && !look.startsWith('on,'))) failed = true;
   await p.close();
 }
 // Low: the look must add nothing.
@@ -57,6 +67,16 @@ for (const q of ['', '&look=real&level=1', '&look=real&level=1&wet=1']) {
   const over = Object.keys(LOW).filter((k) => low[k] > LOW[k]);
   console.log('Low with ?look=real', JSON.stringify(low), over.length ? 'OVER ' + over.join(', ') : 'within the Low limit');
   if (low.look !== 'off on Low graphics') failed = true;
+  // The game stepping down by itself counts as Low too.
+  const stepped = await p.evaluate(() => {
+    const g = window.__rw;
+    g.quality = 1.25;
+    g.realLook.set(true);
+    g.steppedLow = true;
+    return g.realLook.describe();
+  });
+  console.log('stepped down to Low:', stepped);
+  if (stepped !== 'off on Low graphics') failed = true;
   await p.close();
 }
 await b.close(); server.close();
