@@ -289,7 +289,12 @@ try {
         if (shotsDir) await page.screenshot({ path: `${shotsDir}/${tier.toLowerCase()}-${view.name}.png`, timeout: 120000 }).catch(() => {});
         const B = TIERS[tier];
         const row = { tier, view: view.name, what: view.what, ...r, budgetCalls: B.calls, budgetTris: B.triangles, budgetPrograms: B.programs, trisShare: +(r.tris / B.triangles).toFixed(3) };
-        row.ok = r.calls <= B.calls && r.tris <= B.triangles && r.programs <= B.programs && r.tier === tier;
+        // A game that starts on the tier may hold at most its budget of programs
+        // compiled. One stepped down from High keeps High's compiled (freeing them
+        // would recompile, a hitch, when detail returns), so it is counted by the
+        // programs a frame draws with, against the same budget (D 2026-12-29).
+        row.programsCounted = shed ? r.programsDrawn : r.programs;
+        row.ok = r.calls <= B.calls && r.tris <= B.triangles && row.programsCounted <= B.programs && r.tier === tier;
         results.push(row);
         if (r.parts) console.log(r.parts.map((x) => '    ' + x).join('\n'));
         console.log(`${tier.padEnd(6)} ${view.name.padEnd(15)} ${String(r.calls).padStart(4)} calls  ${(r.tris / 1000).toFixed(0).padStart(4)}k tris (${Math.round(row.trisShare * 100)}%)  ${r.programs} programs (${r.programsDrawn} drawn)  step ${r.stepMs} ms  draw ${r.drawMs} ms  ${r.tier}${r.shed ? ' shed' : ''}  ${row.ok ? 'ok' : 'OVER'}`);
@@ -305,7 +310,7 @@ try {
 
 console.log('\n| tier | view | calls | triangles | share of tri budget | programs compiled | programs drawn | step ms | draw ms |');
 console.log('|---|---|---|---|---|---|---|---|---|');
-for (const r of results) console.log(`| ${r.tier} | ${r.what} | ${r.calls} / ${r.budgetCalls} | ${(r.tris / 1000).toFixed(0)}k / ${r.budgetTris / 1000}k | ${Math.round(r.trisShare * 100)}% | ${r.programs} / ${r.budgetPrograms} | ${r.programsDrawn} | ${r.stepMs} | ${r.drawMs} |`);
+for (const r of results) console.log(`| ${r.tier} | ${r.what} | ${r.calls} / ${r.budgetCalls} | ${(r.tris / 1000).toFixed(0)}k / ${r.budgetTris / 1000}k | ${Math.round(r.trisShare * 100)}% | ${r.programs}${r.shed ? '' : ' / ' + r.budgetPrograms} | ${r.programsDrawn}${r.shed ? ' / ' + r.budgetPrograms : ''} | ${r.stepMs} | ${r.drawMs} |`);
 if (outFile) {
   await mkdir(dirname(outFile), { recursive: true });
   await writeFile(outFile, JSON.stringify(results, null, 1));
