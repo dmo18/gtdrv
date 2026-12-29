@@ -15,7 +15,6 @@
 // effects down while frames are slow and back up when there is room.
 // The pure helpers (realLookWanted, wetWanted, groundLod) run in node tests.
 import * as THREE from 'three';
-import { setVehicleEnvMap, carEnvIntensity } from './vehiclemats.js';
 
 export const REAL_PARAM = 'look', REAL_VALUE = 'real', WET_PARAM = 'wet';
 export const GROUND_TEX = 'real/ground.jpg', GROUND_TILE_M = 3.2, GROUND_PX = 512;
@@ -49,13 +48,12 @@ export function groundLod(dist, sinDown, pixAngle, tile = GROUND_TILE_M, px = GR
 }
 
 // Dearest first. scale: the passes' picture against the screen's; samples:
-// edge smoothing; ssr: steps of a wet reflection; env: street reflections on
-// the cars.
+// edge smoothing; ssr: steps of a wet reflection.
 export const LEVELS = Object.freeze([
-  { scale: 1, samples: 2, ao: true, ssr: 18, env: true },
-  { scale: 0.85, samples: 2, ao: true, ssr: 14, env: true },
-  { scale: 0.72, samples: 0, ao: false, ssr: 12, env: true },
-  { scale: 0.62, samples: 0, ao: false, ssr: 10, env: false },
+  { scale: 1, samples: 2, ao: true, ssr: 18 },
+  { scale: 0.85, samples: 2, ao: true, ssr: 14 },
+  { scale: 0.72, samples: 0, ao: false, ssr: 12 },
+  { scale: 0.62, samples: 0, ao: false, ssr: 10 },
 ]);
 export const SLOW_FPS = 48, FAST_FPS = 57, RETRY_S = 30;
 // A frame this long is a load or a resume, not the look: its second is not judged.
@@ -79,7 +77,8 @@ export function nextLevel(state, fps) {
     state.level++;
     state.floor = state.level;
     state.slow = state.fast = 0;
-  } else if (state.fast >= RETRY_S && state.floor > 0 && state.level === state.floor) {
+  } else if (state.fast >= RETRY_S && !state.retried && state.floor > 0 && state.level === state.floor) {
+    state.retried = true; // once: going up and down again and again would show
     state.floor--;
     state.level--;
     state.slow = state.fast = 0;
@@ -183,8 +182,6 @@ uniform float uFrame;
 uniform float uSteps;
 uniform float uGrow;
 uniform sampler2D tWall;
-uniform samplerCube tCube;
-uniform float uHasCube;
 uniform float uWall;
 uniform float uDebug;
 float rlNoise( vec2 p ) {
@@ -237,8 +234,8 @@ void main() {
 		float k = max( fres * gloss * ( 1.0 + 1.3 * film ), 0.2 * film );
 		if ( k > 0.004 && uWet > 0.02 ) {
 			vec3 Rd = reflect( V, n );
-			float j = rlHash( gl_FragCoord.xy + uFrame * 7.0 );
-			Rd = normalize( Rd + ( vec3( rlHash( gl_FragCoord.yx + 3.0 ), 0.0, j ) - 0.5 ) * rough * 0.12 );
+			float j = rlHash( gl_FragCoord.xy ); // the same every frame: no shimmer
+			Rd = normalize( Rd + ( vec3( rlHash( gl_FragCoord.yx + 3.0 ), 0.0, j ) - 0.5 ) * rough * 0.04 );
 			float t = 0.12 * ( 1.0 + j ), tPrev = 0.0;
 			vec3 hit = uSky;
 			vec2 huv = vec2( -1.0 );
@@ -286,13 +283,9 @@ void main() {
 		vec2 tg = normalize( vec2( - N.z, N.x ) + 1e-5 );
 		float u = dot( P.xz, tg );
 		if ( col.b > col.r * 1.75 && col.b > col.g * 1.08 && l < 0.45 ) {
-			if ( uHasCube > 0.5 ) {
-				vec2 pane = floor( vec2( u * 0.7, P.y * 0.6 ) );
-				vec3 wob = vec3( rlHash( pane * 13.0 ), rlHash( pane * 29.0 + 5.0 ), rlHash( pane * 7.0 + 11.0 ) ) - 0.5;
-				vec3 R = normalize( reflect( V, normalize( N + wob * 0.025 ) ) );
-				float fres = 0.16 + 0.84 * pow( 1.0 - clamp( dot( - V, N ), 0.0, 1.0 ), 4.0 );
-				col = mix( col, min( textureCube( tCube, R ).rgb, vec3( 4.0 ) ), fres * ( 1.0 - smoothstep( 90.0, 180.0, dist ) ) );
-			}
+			float fres = 0.08 + 0.6 * pow( 1.0 - clamp( dot( - V, N ), 0.0, 1.0 ), 4.0 );
+			float up = clamp( reflect( V, N ).y * 2.0 + 0.4, 0.0, 1.0 );
+			col = mix( col, uSky * mix( 0.55, 1.05, up ), fres * ( 1.0 - smoothstep( 90.0, 180.0, dist ) ) );
 		} else {
 			float across = dist * uPixAngle;
 			float lod = max( 0.0, log2( across * ${GROUND_PX}.0 / ${WALL_TILE_M.toFixed(2)} ) );
@@ -352,12 +345,11 @@ void main() {
 	vec2 dc = ( vUv - uCar.xy ) * vec2( uCar.w, 1.0 );
 	vel *= smoothstep( uCar.z * 0.75, uCar.z * 1.6, length( dc ) );
 	float vl = length( vel );
-	if ( vl > 0.03 ) vel *= 0.03 / vl;
+	if ( vl > 0.012 ) vel *= 0.012 / vl;
 	vec3 col;
 	if ( vl > 0.0012 ) {
-		float j = rlHash( gl_FragCoord.xy + uFrame * 3.0 ) - 0.5;
 		col = vec3( 0.0 );
-		for ( int i = 0; i < 5; i ++ ) col += texture2D( tComp, vUv - vel * ( ( float( i ) + j ) / 4.0 - 0.5 ) ).rgb;
+		for ( int i = 0; i < 5; i ++ ) col += texture2D( tComp, vUv - vel * ( float( i ) / 4.0 - 0.5 ) ).rgb;
 		col /= 5.0;
 	} else {
 		col = texture2D( tComp, vUv ).rgb;
@@ -373,8 +365,6 @@ void main() {
 	vec2 q = vUv - 0.5;
 	col *= 1.0 - 0.38 * dot( q, q );
 	col = mix( col * 12.92, 1.055 * pow( max( col, vec3( 0.0 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, col ) );
-	// White noise: the gradient noise above shows as stripes on dark paint.
-	col += ( fract( sin( dot( gl_FragCoord.xy + mod( uFrame, 61.0 ) * 1.37, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) * 0.018 * ( 1.0 - 0.6 * l );
 	gl_FragColor = vec4( col, 1.0 );
 }`;
 
@@ -408,7 +398,7 @@ export function createRealLook(game, opts = {}) {
     tScene: { value: null }, tAO: { value: null }, tGround: { value: null }, uCamPos: { value: new THREE.Vector3() },
     uSky: { value: new THREE.Color(0.6, 0.7, 0.8) }, uWet: { value: 0 }, uPixAngle: { value: 0.001 }, uAO: { value: 0.9 },
     uGrain: { value: 0 }, uFrame: { value: 0 }, uSteps: { value: 18 }, uGrow: { value: 1.51 }, uDebug: { value: /rldebug/.test(search) ? 1 : 0 },
-    tWall: { value: null }, tCube: { value: null }, uHasCube: { value: 0 }, uWall: { value: 0 },
+    tWall: { value: null }, uWall: { value: 0 },
   }, { extensions: { shaderTextureLOD: true } });
   const brightMat = mat(BRIGHT_FS, { tMap: { value: null }, uThreshold: { value: 1.0 } });
   const blurMat = mat(BLUR_FS, { tMap: { value: null }, uStep: { value: new THREE.Vector2() } });
@@ -431,11 +421,11 @@ export function createRealLook(game, opts = {}) {
     compMat.uniforms.uSteps.value = L.ssr;
     compMat.uniforms.uGrow.value = Math.exp(7.4 / L.ssr); // 0.12 m out to about 200 m
     compMat.uniforms.uAO.value = L.ao ? 0.9 : 0;
-    if (!L.env) dropEnv();
     w = h = 0; // the pictures are made again at the new size
   }
   // For the feedback report.
   function describe() {
+    if (api.on && game.quality < 1) return 'off on Low graphics';
     return api.on ? `on, level ${adapt.level + 1} of ${LEVELS.length}, ${w}x${h}, ${api.fps.toFixed(0)} fps` : 'off';
   }
 
@@ -471,54 +461,6 @@ export function createRealLook(game, opts = {}) {
     renderer.setRenderTarget(t);
     renderer.render(quad, quadCam);
   }
-  // The cars' reflections: the street round the player, drawn into a small
-  // cube one face a frame, so paint and glass mirror the real buildings and
-  // palms instead of a painted sky.
-  let cube = null, cubeRT = null, pmrem = null, envRT = null, face = -1, envAge = 0;
-  const envAt = new THREE.Vector3(1e9, 0, 1e9);
-  function streetEnv() {
-    const v = game.player && game.player.vehicle;
-    const at = v || game.player;
-    if (!at) return;
-    envAge++;
-    if (face < 0) {
-      const moved = Math.hypot(at.x - envAt.x, at.z - envAt.z);
-      if (!(envAge > 180 && (moved > 30 || envAge > 900)) && envRT) {
-        // The day and night system sets its own map now and then: take it back.
-        if (envAge % 20 === 0) setVehicleEnvMap(envRT.texture, carEnvIntensity(scene) * 1.5);
-        return;
-      }
-      envAt.set(at.x, 1.3, at.z);
-      face = 0;
-    }
-    if (!cube) {
-      cubeRT = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
-      // near 2.6 m: the player's own car is clipped away from its own mirror.
-      cube = new THREE.CubeCamera(2.6, 220, cubeRT);
-      cube.coordinateSystem = renderer.coordinateSystem;
-      cube.updateCoordinateSystem();
-      pmrem = new THREE.PMREMGenerator(renderer);
-    }
-    // The first capture does all six faces at once, later ones one face
-    // every third frame.
-    if (envRT && envAge % 3 !== 0) return;
-    const n = envRT ? 1 : 6;
-    const sm = renderer.shadowMap.autoUpdate;
-    renderer.shadowMap.autoUpdate = false;
-    cube.position.copy(envAt);
-    cube.updateMatrixWorld(true);
-    for (let i = 0; i < n; i++, face++) {
-      renderer.setRenderTarget(cubeRT, face);
-      renderer.render(scene, cube.children[face]);
-    }
-    if (face >= 6) {
-      envRT = pmrem.fromCubemap(cubeRT.texture, envRT);
-      setVehicleEnvMap(envRT.texture, carEnvIntensity(scene) * 1.5);
-      face = -1;
-      envAge = 0;
-    }
-    renderer.shadowMap.autoUpdate = sm;
-  }
   function loadGround() {
     if (ground || typeof document === 'undefined') return;
     ground = new THREE.TextureLoader().load(GROUND_TEX, () => { compMat.uniforms.uGrain.value = 1; });
@@ -547,7 +489,7 @@ export function createRealLook(game, opts = {}) {
     label();
   }
   function label() {
-    if (chip) chip.textContent = `Real look ${api.on ? 'ON' : 'OFF'} · ${api.fps ? api.fps.toFixed(0) : '--'} fps · tap to compare`;
+    if (chip) chip.textContent = `Real look ${api.on ? (game.quality < 1 ? 'off on Low graphics' : 'ON') : 'OFF'} · ${api.fps ? api.fps.toFixed(0) : '--'} fps · tap to compare`;
   }
   // Frames a second for the chip (the display only: never read by game logic).
   function tick() {
@@ -581,7 +523,6 @@ export function createRealLook(game, opts = {}) {
     } else {
       release();
       w = h = 0;
-      dropEnv();
     }
     fpsT = 0;
     fpsN = 0;
@@ -596,10 +537,10 @@ export function createRealLook(game, opts = {}) {
   // Before the scene is drawn: aim the draw at the high-range picture.
   function begin() {
     tick();
-    if (!api.on) return false;
+    // The Low setting keeps its budget: the look does nothing there.
+    if (!api.on || game.quality < 1) return false;
     if (game.resize && renderer.getPixelRatio() > REAL_RATIO + 0.01) game.resize();
     resize();
-    if (opts.streetEnv !== false && cur().env) streetEnv();
     renderer.setRenderTarget(rtScene);
     return true;
   }
@@ -627,8 +568,6 @@ export function createRealLook(game, opts = {}) {
     const cu = compMat.uniforms;
     cu.tScene.value = rtScene.texture;
     cu.tAO.value = rtAOb.texture;
-    cu.tCube.value = envRT ? cubeRT.texture : null;
-    cu.uHasCube.value = envRT ? 1 : 0;
     cu.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
     if (scene.fog) cu.uSky.value.copy(scene.fog.color);
     const rain = sky ? Math.max(sky.rain || 0, sky.wet || 0) : 0;
@@ -654,7 +593,7 @@ export function createRealLook(game, opts = {}) {
     fu.uBloom.value = 0.3 + 0.35 * (sky ? sky.lit || 0 : 0);
     fu.uFrame.value = frame;
     // A short shutter whatever the frame rate: a slow phone must not smear more.
-    fu.uBlur.value = 0.55 * Math.min(1, (1000 / 60) / Math.max(1000 / 120, frameMs));
+    fu.uBlur.value = 0.25 * Math.min(1, (1000 / 60) / Math.max(1000 / 120, frameMs));
     const v = game.player && game.player.vehicle;
     if (v && !opts.noCarMask) {
       tmp.set(v.x, 0.7, v.z, 1).applyMatrix4(U.uViewProj.value);
@@ -670,22 +609,8 @@ export function createRealLook(game, opts = {}) {
     prevValid = true;
     renderer.shadowMap.autoUpdate = sm;
   }
-  // Back to the normal sky map on the cars.
-  function dropEnv() {
-    if (envRT && game.envMap) setVehicleEnvMap(game.envMap, carEnvIntensity(scene));
-    releaseEnv();
-  }
-  function releaseEnv() {
-    if (cubeRT) cubeRT.dispose();
-    if (envRT) envRT.dispose();
-    if (pmrem) pmrem.dispose();
-    cube = cubeRT = envRT = pmrem = null;
-    face = -1;
-    envAt.set(1e9, 0, 1e9);
-  }
   function dispose() {
     release();
-    releaseEnv();
     for (const m of mats) m.dispose();
     quad.geometry.dispose();
     if (ground) ground.dispose();

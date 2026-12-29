@@ -1,0 +1,178 @@
+# Finish list: what "done" means for launch
+
+Owner: the project manager role (`.claude/agents/project-manager.md`).
+Started 2026-12-29 on D's request: "make sure this game comes to completion
+as expected and outlined". Baseline: live release 0.58.107.
+
+This is the one list of what stands between today's build and launch. It is
+closed: an item is added only when D reports a defect or a store rule
+requires it. A new idea goes to "After launch" unless D says otherwise.
+States here come from the project records on 2026-12-29; the project manager
+verifies each against GitHub and the live site before marking it done.
+
+Launch means, in order: (1) a build D accepts on the phone, (2) Google Play
+internal testing, (3) public release. Each needs D's explicit yes for the
+store steps (CLAUDE.md, Approvals).
+
+## Why fixes kept creating new problems (evidence, 2026-12-20 to 12-28)
+
+1. **New features start before the last ones are proven on a phone.** Many
+   entries in `docs/OWNER_REQUESTS.md` end "not yet tried by the owner".
+   Three feature threads were still adding graphics on 2026-12-29 while the
+   phone was choppy.
+2. **Checks measure the wrong place.** Low's limit (130 calls, 120,000
+   triangles) was only checked standing at the start. D's phone drew up to
+   154 calls and 197,000 triangles elsewhere (0.58.105 report).
+3. **Publishing does not wait for the speed checks.** In `pages.yml` the
+   `publish` job needs only `check` and `smoke`; `perf` and `views` report
+   but do not block.
+4. **No check plays the game the way the phone did.** The part that picks
+   the graphics level was tested with made-up frame patterns, so the fall to
+   Low and staying there was missed (fixed in PR 439 with D's own report as
+   a test).
+5. **Experiments reach D before they are steady.** The real-look switch was
+   shown while it still flickered 15 to 22 percent frame to frame.
+6. **Shared drawing files change in several threads at once**, and a new
+   effect was added without removing the old one (doubled lamp reflections,
+   PR 432).
+
+## Release gate (adds checks; no limit, budget or tolerance changes)
+
+Every release owner applies these on top of `docs/RELEASE.md`. A gate that
+is red today starts as report-only, with a named owner and item below, and
+becomes blocking the day it first passes.
+
+| Gate | Test | State |
+|---|---|---|
+| G1 Low limit everywhere | `scripts/perf-views.mjs --tiers low,shed` at D's flagged spots and along the South Beach audit route: at most 130 calls, 120,000 triangles and 48 shader programs | report-only `spots` job since release PR 449; two spots sit at the edge (130 calls in the park, 119,000 at the pool); a High game shed to Low holds 63 programs against 48 (calls and triangles inside) |
+| G2 Phone replay | every phone report D sends becomes a fixed test of the graphics-level picker (as in PR 439); the release fails if any replay falls to Low and stays | exists for the 0.58.105 report; make it a rule |
+| G3 Speed checks block | `publish` also needs `perf` and `views` once G1 passes | open (workflow change; release owner) |
+| G4 Cost of a change | a PR that touches `src/render/` or streaming states calls and triangles before and after at the G1 spots on Low and Normal; a rise needs a matching saving | open |
+| G5 Nothing reaches D unsteady | a look behind a switch must pass a frame-to-frame flicker measure and the Low limit before D is asked to try it | open |
+| G6 One effect per job | a change that adds a reflection, light, shadow or ring removes or switches off the older one, checked by day, night and rain | rule since PR 432 |
+| G7 D's defects never return | each defect D reports gets one permanent test or picture scene, named in the fix | open; ledger below |
+| G9 City loading speed check | D's card choice of 2026-12-27 20:29 UTC, as recorded in `docs/ACTIVE_WORK.md` (Real ground): the city build speed test compares against release 0.58.94 (15 percent) and replaces the fixed limit of 22; the old limit is retired once the comparison has held steady beside it. No one changes this measure again without D | decided by D and in place: `test/build-budget.test.js` checks the whole city against release 0.58.94 (limit 1.15); the old limit of 22 was retired in commit f0d4435e (2026-12-28) |
+| G10 Changed checks are named | a change to what a check counts, even with its limit unchanged, is listed in the release notes as a changed measurement, never as a fix, states what is left out and how many, and keeps a floor so the check cannot pass by measuring nothing. The project manager reviews each one | rule. First case: PR 448 (Audio lab leaves out gear changes with a crash in the same moment; limit of -9 dB unchanged, at least two clean gear changes required; 3 of 8 left out). Accepted, with two follow-ups: leave out only real hits, not every own event, and fix the recorded drive so it no longer meets a wall |
+| G8 Honest labels | release notes say "lab only" unless D's phone report confirms it; "fixed" is never written for an unreproduced defect | rule |
+
+## A. A build D accepts on the phone (blocks everything else)
+
+| # | Item | Done when | State, owner |
+|---|---|---|---|
+| A1 | Smooth on D's phone | a 20 minute South Beach drive report from D's phone on the release: no fall to Low, no freeze over 250 ms, steady 60 frames a second | **failed on 0.58.108** (13 minutes played): at Low (second step down) by the first flag at 3.5 minutes and to the end; 54 frames a second on average; worst freezes 250 ms twice at the start and once near the dock (5181, 17). PR 439 did not hold. Phone thread |
+| A2 | Every graphics level inside its own limit across South Beach | the `spots` job shows Low at most 130 calls, 120,000 triangles, 48 programs and Normal at most 330,000 triangles at every South Beach spot | open. Low: 10 of 11 spots inside, the park spot is 140 of 130 calls (fix PR 451). Normal at the Ocean Drive start: 407,000 live, 386,000 with PR 451, against 330,000. Buildings thread |
+| A3 | Cars never change body or pop in | Glitch Lab green and D sees none in the A1 drive | **failed on 0.58.108**: parked cars 10 to 40 feet away drawn as crude angular blocks (flags 6, 18, 45, 46). Graphics thread |
+| A4 | What you see is what you hit | collision audit and the 179 mph streaming audit green on the release | green on 0.58.107: Drive audit run 52422095528 (6 of 6), Stream audit run 52422098400 (7 of 7); rerun on the launch candidate |
+| A5 | Steering and handling | D says yes after one drive; then handling files are frozen | D's verdict pending since 2026-12-28 |
+| A6 | Opening | driving inside 30 seconds from a cold start on D's phone; touch opening proof green | lab green; phone time not measured |
+| A7 | Memory | two-hour growth at most 10 percent on the release candidate, original conditions | last 9.86 percent (2026-12-22); one rerun on the candidate |
+| A8 | Sound | Audio Lab green; D hears no choppy sound in the A1 drive | **failed on 0.58.108**: the phone counted 1,514 audio dropouts, 77 seconds of 808 (the browser's own counter); D's ear not yet stated. Sound thread |
+| A9 | Default look is final | the normal game look is the launch look; real look stays behind its switch | settled by the freeze (D 2026-12-29) |
+
+## B. South Beach content is complete (verify, do not add)
+
+One pass each with the existing labs and the QA driver; file a defect only
+for something a player would hit.
+
+| # | Item | Done when |
+|---|---|---|
+| B1 | Missions, Daily Three, medals, records | every mission can be started, finished and replayed by the QA driver; none unreachable |
+| B2 | Garages, Coral Motors, tuning | a bought car matches its preview; body kits fit; one car everywhere |
+| B3 | Economy and fuel | economy simulation green for all six player types; no deadlock; shared fuel cannot be refilled by swapping cars |
+| B4 | Earned-only cars | Sunchaser, Tidewinder and Night Heron cannot be had by points, ads or codes |
+| B5 | Saves | a damaged save and an older save both load in a browser run without loss |
+| B6 | Controls and HUD | HUD sweep and touch lab green on both phone sizes; no overlap |
+| B7 | Offline | full session with the network off, after one online load |
+
+## C. Store readiness
+
+| # | Item | Done when | Needs D |
+|---|---|---|---|
+| C1 | Real phones, low and mid range | issue 121 closed with reports from at least one low and one mid Android phone | phones or testers |
+| C2 | Signed Android bundle | signed build installs, upgrades and resumes offline | signing key, yes |
+| C3 | Privacy, Data Safety, rating, rights | store forms match what the build really does; map and asset credits verified | review |
+| C4 | Store listing | screenshots and video are from the real game | approval |
+| C5 | Rewarded ads | launch with test-proven ads, or launch without and add later | decision, AdMob account |
+| C6 | Cloud saves | on with D's Play Games id, or off at launch | decision, id |
+| C7 | Test profile | developer privileges restricted in the store build | no |
+| C8 | Internal testing | build uploaded to the Play internal track | explicit yes |
+
+## After launch (frozen until A, B and C are done, unless D says otherwise)
+
+**Freeze decided by D, 2026-12-29 01:56 UTC: "Finish what's started, then
+freeze."** Thicker fire and breaking street props (PR 445) ship, the real
+look finishes its steadiness fix behind its switch, and nothing new starts
+after them. Each of those still passes the release gate (G4, G5).
+
+Real look and anything behind `?look=real`, motion blur, new graphics or
+physics features, vehicle regeneration beyond approved cars, new regions,
+purchases (PR 1), multiplayer, leaderboards. Work already in a pull request
+is finished or closed, not extended.
+
+## Housekeeping
+
+Open pull requests with no owner or older than a week: 360, 285, 231, 215,
+127. Each is merged, closed or assigned by the release owner. PR 1 stays
+parked. `docs/ACTIVE_WORK.md` is 67 KB of mostly finished history; the
+integration owner trims it to current work.
+
+## D's defect ledger (G7)
+
+| Reported | Defect | Fix | Permanent test |
+|---|---|---|---|
+| 2026-12-28 | game fell to Low and stayed there | PR 439 | replay of the 0.58.105 phone report |
+| 2026-12-28 | 20 frames a second in the park west of the start | PR 440 | G1 at the park spot (edge) |
+| 2026-12-28 | glowing spots down a wet road by day | PR 432 | street scenes, all tiers |
+| 2026-12-29 | real look is glitchy and flickers | in progress | flicker measure (G5), to become a check |
+| 2026-12-29 | 0.58.108: falls to Low and stays | open | replay of this report (G2) |
+| 2026-12-29 | 0.58.108: parked cars close by drawn as crude blocks | open | picture scene with a parked car at 10 feet on a stepped-down game |
+| 2026-12-29 | 0.58.108: 1,514 audio dropouts | open | to be chosen with the cause |
+| 2026-12-29 | 0.58.108: car sinks through the dock deck (flags 31 to 34) | open | drive along the dock in the collision audit |
+| 2026-12-29 | 0.58.108: night ground glare blows out to white (flags 41, 42) | open | night scene at the Coral Motors front |
+| 2026-12-29 | 0.58.108: detached pieces in the sky near palms and street lamps (flags 1, 13) | open, cause unconfirmed | picture scene once the cause is known |
+
+## Status log (newest first, one line each)
+
+- 2026-12-29 03:30 UTC: phone thread on A1: the game's own code took 13.1 ms
+  of each 16.7 ms frame (16.2 with real look). Unconfirmed explanation: the
+  browser was Edge with its security mode turning the JavaScript compiler off.
+  D is asked (phone thread) for a 2 minute Chrome drive. A1 and A8 stay failed
+  until a drive shows otherwise. The 250 ms freeze at 579 s is unexplained.
+- 2026-12-29 03:25 UTC: **D approved one exception to the freeze** (03:23 UTC,
+  card in the real-look thread: "One clarity pass first"): one more
+  readability change behind the `?look=real` switch. Still passes G4 and G5.
+  Nothing else is unfrozen.
+- 2026-12-29 03:22 UTC: a second 0.58.108 report is a separate drive with the
+  real look on (about 3 minutes, 21 flags). Not counted toward A1 to A9, which
+  judge the normal look. It repeats two problems: Low (second step down) and
+  audio dropouts (651, 33 seconds of 197).
+- 2026-12-29 03:20 UTC: D's report from 0.58.108 (51 flags, no notes typed;
+  project files `reports/0.58.108/`). A1, A3 and A8 failed. The defects above
+  marked from screenshots are the manager's reading; D has not said why each
+  flag was pressed. Report shows handling set to Arcade, so any steering
+  verdict is about Arcade.
+- 2026-12-29 02:41 UTC: **D decided the program budget ("2a").** A game that
+  starts on Low keeps the limit of 48 programs loaded (unchanged). A game
+  that stepped down from a higher level is counted by the programs drawn,
+  against the same 48; the loaded count is still printed. Programs are not
+  unloaded at a step down. With this the stepped-down program row can join
+  the blocking part of G3.
+- 2026-12-29 02:40 UTC: A4 green on the live version. First G1 report (PR
+  449): one South Beach spot over on Low. A2 widened to every level's own
+  limit (Normal over at the start; buildings thread). G9 records D's
+  2026-12-27 answer on the city loading speed check; D is not asked again.
+- 2026-12-29 01:45 UTC: phone thread measured it (PR 452 adds a "programs
+  drawn" column): after a step down from High 62 to 63 programs are compiled
+  but 16 to 33 drawn; true Low has 47 to 48 compiled, 14 to 29 drawn. G3 plan:
+  block on true Low (calls, triangles, programs) and on stepped-down calls and
+  triangles at the South Beach spots; the stepped-down program row stays
+  report-only and keeps showing OVER until D rules whether the 48 means
+  compiled or drawn (goes in the next report to D, not a separate ask).
+  Downtown at night is over (132 of 130 calls) but is outside the launch map.
+- 2026-12-29 01:35 UTC: PR 447 merged. Release PR 449 (0.58.108) adds the
+  report-only `spots` job (G1). Shed mode is over on programs, 63 of 48. G3
+  stays report-only until that is settled: first find out whether the 63 are
+  programs still drawn after the shed or only left compiled from High. The
+  budget of 48 is not raised and shed is not exempted without D.
+- 2026-12-29 01:30 UTC: list created from the records. Nothing verified by
+  the project manager yet beyond the live version (0.58.107) and open PRs.

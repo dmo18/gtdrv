@@ -258,6 +258,7 @@ if (flat) {
 // quietest block in the 0.35 s after each upshift with the gas down
 // against its median in the half second before.
 const ups = [];
+let upsHit = 0; // upshifts left out: a hit to the player's car in the same moment
 for (let i = 1; i < rec.log.length; i++) {
   const a = rec.log[i - 1], b = rec.log[i];
   if (!(b.gear > a.gear && a.gear >= 1 && b.th > 0.5 && a.th > 0.5)) continue;
@@ -265,6 +266,11 @@ for (let i = 1; i < rec.log.length; i++) {
   const pre = rec.busLog.filter((r) => r[0] >= a.t - 0.6 && r[0] < a.t - 0.1).map((r) => r[col]).sort((x, y) => x - y);
   const post = rec.busLog.filter((r) => r[0] >= a.t - 0.05 && r[0] < b.t + 0.35).map((r) => r[col]);
   if (pre.length < 5 || post.length < 5) continue;
+  // A crash in the same moment is left out: the engine ducks on purpose so
+  // the hit is heard (HIT_DIP, up to 60 % for 0.2 s), and that is no gear
+  // change. (0.58.107: the Keyrunner start launches harder and met a wall at
+  // two of its upshifts, 5.80 and 8.50 s; this read -15 dB with no hole.)
+  if (rec.events.some((e) => e.own && e.name !== 'enter' && e.name !== 'exit' && e.t > a.t - 0.6 && e.t < b.t + 0.35)) { upsHit++; continue; }
   ups.push({ t: b.t, gear: b.gear, dip: 10 * Math.log10((Math.min(...post) + 1e-12) / (pre[pre.length >> 1] + 1e-12)) });
 }
 const shiftDip = ups.length ? Math.min(...ups.map((u) => u.dip)) : NaN;
@@ -295,8 +301,9 @@ if (row('idle') && row('launch')) {
 if (hard.length >= 2) check(hardOver > 3, `a hard hit (strength 4 or more) is heard over the engine on a phone (median ${f1(hardOver)} dB against it, ${hard.length} hits to the player's car)`);
 else console.log('note: no hard hit in this drive');
 
-if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest ${f1(shiftDip)} dB under the note before it, ${ups.length} upshifts)`);
+if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest ${f1(shiftDip)} dB under the note before it, ${ups.length} upshifts, ${upsHit} more left out for a crash in the same moment)`);
 else if (!flat) console.log('note: no upshift under power in this drive');
+check(ups.length >= 2 || !!flat, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
 
 if (flat) {
   const lim = rec.log.filter((l) => l.t >= flat.t0 && l.t < flat.t1 && l.lim).length;
