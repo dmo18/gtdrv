@@ -133,6 +133,11 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 03:30 UTC: phone thread on A1: the game's own code took 13.1 ms
+  of each 16.7 ms frame (16.2 with real look). Unconfirmed explanation: the
+  browser was Edge with its security mode turning the JavaScript compiler off.
+  D is asked (phone thread) for a 2 minute Chrome drive. A1 and A8 stay failed
+  until a drive shows otherwise. The 250 ms freeze at 579 s is unexplained.
 - 2026-12-29 03:25 UTC: **D approved one exception to the freeze** (03:23 UTC,
   card in the real-look thread: "One clarity pass first"): one more
   readability change behind the `?look=real` switch. Still passes G4 and G5.
