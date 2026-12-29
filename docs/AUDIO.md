@@ -638,6 +638,17 @@ the same run. The turbo valve, which went off on that load cut, now fires
 on the upshift itself. Check: `scripts/audio-drive.mjs` measures the
 engine bus after each upshift under power (-13.9 dB before, -5.3 after;
 fails under -9). Not heard on a phone by anyone yet.
+Changed measurement (0.58.109, release held on it): the limit is still
+-9 dB, but a gear is judged by the middle reading of at least three
+changes, in `--fast` (five launches from one spot, the gas held until the
+game is in fourth gear and 0.6 s more). Two things made one reading
+unsteady on unchanged game code: a slow test machine (52 frames a second)
+put the lift of the gas inside the measured stretch (-14.9 dB; such a
+change is now left out and counted), and the two rpm loops that blend at a
+change add up by their chance phase (0 to -10 dB for the change into
+second with every control value identical). The plain drive hears too few
+changes and only reports them. With `SHIFT_LOAD` 0 the check fails at -14
+to -15 dB in every gear. `--cpu 3` runs it on a slowed processor.
 Not looked at here: lifting the gas still drops to the overrun layer (a
 real fuel cut), which on a phone is a large step; if tapping the gas in
 town still sounds chopped, `IDLE_LOAD` and `IDLE_BAND` are the knobs.

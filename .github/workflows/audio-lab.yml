@@ -125,6 +125,7 @@ jobs:
           path: |
             ${{ env.LAB }}/report.md
             ${{ env.LAB }}/*.json
+            ${{ env.LAB }}/fast/*.json
             ${{ env.LAB }}/*.log
             ${{ env.LAB }}/samples/*.wav
             ${{ env.LAB }}/drive.wav
