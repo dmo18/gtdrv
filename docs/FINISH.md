@@ -14,6 +14,21 @@ Launch means, in order: (1) a build D accepts on the phone, (2) Google Play
 internal testing, (3) public release. Each needs D's explicit yes for the
 store steps (CLAUDE.md, Approvals).
 
+## Today's goal (D, 2026-12-29 13:08 UTC)
+
+"Get the game ready to go on the Play store today", functional and perfect,
+with the points and money system reviewed first (start points, how points buy
+things, rewarded videos, expiry). That review runs in the thread "Fix points
+and rewards system". Honest scope: a public listing cannot be live today
+(Google review takes days; a new personal account also needs 12 testers for 14
+days). Reachable today: a signed bundle on the internal testing track, once D
+has a Play Console account and a signing key and says yes to the upload.
+Store work for today: store pictures and text refreshed, privacy and store
+papers agree on the age rating, tester privileges locked out of the store build
+(C7), signed bundle build proven. Smoothness stays unproven: D's phone runs
+JavaScript with a slow speed test (12.5 ms against 1 to 2), and D ruled the
+game must cope with that (13:13 UTC).
+
 ## Why fixes kept creating new problems (evidence, 2026-12-20 to 12-28)
 
 1. **New features start before the last ones are proven on a phone.** Many
@@ -60,7 +75,7 @@ becomes blocking the day it first passes.
 | # | Item | Done when | State, owner |
 |---|---|---|---|
 | A1 | Smooth on D's phone | a 20 minute South Beach drive report from D's phone on the release: no fall to Low, no freeze over 250 ms, steady 60 frames a second | **failed on 0.58.108** (13 minutes played): at Low (second step down) by the first flag at 3.5 minutes and to the end; 54 frames a second on average; worst freezes 250 ms twice at the start and once near the dock (5181, 17). PR 439 did not hold. Phone thread |
-| A2 | Every graphics level inside its own limit across South Beach | the `spots` job shows Low at most 130 calls, 120,000 triangles, 48 programs and Normal at most 330,000 triangles at every South Beach spot | open. Low: 10 of 11 spots inside, the park spot is 140 of 130 calls (fix PR 451). Normal at the Ocean Drive start: 407,000 live, 386,000 with PR 451, against 330,000. Buildings thread |
+| A2 | Every graphics level inside its own limit across South Beach | the `spots` job shows Low at most 130 calls, 120,000 triangles, 48 programs and Normal at most 330,000 triangles at every South Beach spot (a stepped-down game counts programs drawn, D 2026-12-29) | **done in the lab on 0.58.111**: every row ok, run 52508291446 (release head f0452c1c). Tight: Normal start 328,000 of 330,000, worst Low 124 of 130 calls. Recheck on each release; D's phone is judged under A1 |
 | A3 | Cars never change body or pop in | Glitch Lab green and D sees none in the A1 drive | **failed on 0.58.108**: parked cars 10 to 40 feet away drawn as crude angular blocks (flags 6, 18, 45, 46). Graphics thread |
 | A4 | What you see is what you hit | collision audit and the 179 mph streaming audit green on the release | green on 0.58.107: Drive audit run 52422095528 (6 of 6), Stream audit run 52422098400 (7 of 7); rerun on the launch candidate |
 | A5 | Steering and handling | D says yes after one drive; then handling files are frozen | D's verdict pending since 2026-12-28 |
@@ -133,6 +148,21 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 13:14 UTC: **D decided (13:13 UTC): the game must work as the
+  phone is set. "You need to fix the code not my device."** A1 now includes a
+  phone that runs JavaScript without the optimizer (speed test about 12 ms,
+  normal 1 to 2). Nobody asks D or players to change settings. Cost and reach
+  are not yet measured; phone thread owns it.
+- 2026-12-29 13:13 UTC: **D decided the points review** (cards in the points
+  thread): new games start with 2,500 welcome points; a wreck loses half of an
+  unbanked run, not all. Being built on `claude/project-thread-ywoamf`
+  (spendable only, not lifetime score, once per new save, never on test
+  profiles, simulation rerun). No ads, billing or price changes. Required
+  before the first store upload.
+- 2026-12-29 13:15 UTC: live 0.58.111. 0.58.109 to 0.58.111 published; no
+  item closes until D's phone shows it. Android release bundle workflow has
+  never run. D asked: account type, computer for the signing key, launch
+  without ads and cloud saves.
 - 2026-12-29 03:30 UTC: phone thread on A1: the game's own code took 13.1 ms
   of each 16.7 ms frame (16.2 with real look). Unconfirmed explanation: the
   browser was Edge with its security mode turning the JavaScript compiler off.
