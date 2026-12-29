@@ -15,7 +15,7 @@ import { makeCoverMaterial } from './covermat.js';
 import { CURB_H, MEDIAN_PLANT, divideOf } from '../world/roadprofile.js';
 import { CW_UV } from './citypatch.js';
 import { buildRoadGeo, edgeStations, edgePaint, edgePoint, STOP_BAR, walkOf, walkLeftOf, medianBand, medianAt, pairGap, MEDIAN_GAP, medianFrom, curbsAt, supAt, onJunction, inJunctionArea, inIsland, junctionsAt, fanMouthHull, pointInRing } from '../world/junctions.js';
-import { groundFn, groundOf, FILL_STEP, isInnerDeck } from '../world/ground.js';
+import { groundFn, groundOf, FILL_STEP, isInnerDeck, PIER_TOP } from '../world/ground.js';
 // (Q1) An inner deck's strip: under the junctions' asphalt (-0.004), their
 // fan hulls (-0.007) and the narrow-gap net (-0.008).
 const INNER_DECK_Y = -0.01;
@@ -316,10 +316,10 @@ export function addSurfaces(city, B, DR, own = null) {
     if (own && !own(cx, cz)) continue;
     const w = B.wood.at(cx, cz);
     const alongX = r.x1 - r.x0 > r.z1 - r.z0;
-    w.walls(r.x0, r.z0, r.x1, r.z1, -0.25, 0.1, 0x8a6b48, 2, 2, 0.6, 0.9);
+    w.walls(r.x0, r.z0, r.x1, r.z1, -0.25, PIER_TOP, 0x8a6b48, 2, 2, 0.6, 0.9);
     // Planks run across the pier.
-    if (alongX) w.flat(r.x0, r.z0, r.x1, r.z1, 0.1, 0xb89a72);
-    else w.quadUv(r.x0, 0.1, r.z1, r.x1, 0.1, r.z1, r.x1, 0.1, r.z0, r.x0, 0.1, r.z0, 0xb89a72, 0, 1, 0, r.z1 / 2, r.x0 / 2, r.z1 / 2, r.x1 / 2, r.z0 / 2, r.x1 / 2, r.z0 / 2, r.x0 / 2);
+    if (alongX) w.flat(r.x0, r.z0, r.x1, r.z1, PIER_TOP, 0xb89a72);
+    else w.quadUv(r.x0, PIER_TOP, r.z1, r.x1, PIER_TOP, r.z1, r.x1, PIER_TOP, r.z0, r.x0, PIER_TOP, r.z0, 0xb89a72, 0, 1, 0, r.z1 / 2, r.x0 / 2, r.z1 / 2, r.x1 / 2, r.z0 / 2, r.x1 / 2, r.z0 / 2, r.x0 / 2);
     const p = B.plain.at(cx, cz);
     const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
     for (let d = 2; d < len; d += 8) {
