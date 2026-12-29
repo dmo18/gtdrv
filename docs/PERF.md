@@ -587,3 +587,27 @@ first part against this change, calls / thousand triangles:
 
 Low's limit is 130 / 120: the pool and the shed park are close to it. Shader programs stay at 63
 in a shed game (a step down must not compile), so only calls and triangles compare there.
+
+### Room to spare on Low, across South Beach (2026-12-29, docs/FINISH.md A2)
+
+`node scripts/perf-views.mjs --tiers low,shed --route 48` measures 48 places spread evenly over
+South Beach's streets, the same every run (`--part 1/4` runs a quarter of them). On 0.58.107 one
+of them was over Low's limit (131k triangles, Drexel Avenue). Now, by day in the lab, one sample a
+place:
+
+| | Most calls (limit 130) | Most triangles (limit 120k) |
+|---|---|---|
+| Low, 48 places, day | 110 | 111k |
+| Low, 48 places, night (`--hour 22`) | 112 | 102k |
+| Stepped down by itself, day | 111 | 112k |
+| Stepped down by itself, night | 117 | 103k |
+| Downtown start, night: Low / stepped down | 126 / 122 | 99k / 89k |
+
+Wide meshes (roads, sidewalks, props, far blocks) have their triangles sorted by quarter, and each
+camera draws from the first to the last quarter it sees, still in one call (`boxcull.js`
+`CellMesh`). A tile's walls are one mesh for what Low shows and four quarters for what only Normal
+and High add (`realcity.js` `SPLIT`). Gates are drawn only when one is in view, a marker's ring and
+disc are one mesh, and the street fronts' ranges follow a step down.
+
+Still open: Normal is over its 330k triangles at the Ocean Drive start (386k by day, 407k on
+0.58.107) and just over it Downtown at night (336k, 364k on 0.58.107).

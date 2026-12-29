@@ -171,8 +171,10 @@ if (!want.length || want.includes('explosion')) {
 }
 
 if (!want.length || want.includes('burning')) {
-  const info = await page.evaluate(() => {
+  // --quality=1 holds a graphics level (0.75 Low, 1 Normal): the headless run picks its own.
+  const info = await page.evaluate((q) => {
     const g = window.__rw;
+    if (q > 0) g.quality = q;
     const w = g.player.walker;
     // nearest car that is not far, moved in front of the player
     let c = null, bd = 1e9;
@@ -188,8 +190,8 @@ if (!want.length || want.includes('burning')) {
     window.__shot.cam = [w.x - 1, 2.4, w.z - 3, c.x, 1.0, c.z];
     while (!c.burning && n++ < 5) g.combat.damage(c, c.health * 0.4, null, 'fire');
     window.__shot.run(120);
-    return { burning: c.burning, health: Math.round(c.health), hits: n };
-  });
+    return { burning: c.burning, health: Math.round(c.health), hits: n, quality: g.quality };
+  }, +(process.argv.find((a) => a.startsWith('--quality=')) || '').slice(10) || 0);
   await shot('burning', JSON.stringify(info));
   await page.evaluate(() => window.__shot.run(120));
   await shot('burning', 'later');

@@ -9,6 +9,8 @@
 //   node scripts/perf-views.mjs --tiers low          one tier
 //   node scripts/perf-views.mjs --views sea,aerial   some views (names below)
 //   node scripts/perf-views.mjs --spots "4915,409,-2.4;5161,-1241,2.8"   the car at those places instead
+//   node scripts/perf-views.mjs --route 40 [--part 1/4]   40 places spread evenly over South Beach's streets (one part of them)
+//   ... --route 40 --hour 22                        those places (or --spots) at night (default 13, by day)
 //   node scripts/perf-views.mjs --check              fail when a view is over its tier budget
 //   node scripts/perf-views.mjs --out file.json      also write the numbers (default shots/perf-views.json)
 //   node scripts/perf-views.mjs --no-build           use the dist/ already built
@@ -69,7 +71,24 @@ export const VIEWS = [
 ];
 const pick = arg('--views', '');
 // (--spots "x,z,heading;..."; the player's car there by day in South Beach, in place of the named views.)
-const spots = arg('--spots', '').split(';').filter(Boolean).map((s) => s.split(',').map(Number)).map((spot) => ({ name: spot.map((n) => +n.toFixed(1)).join(','), what: 'spot', map: '', hour: 13, spot }));
+// (--route n: every n-th part of the whole street length, both ways in turn, the same places every run.)
+async function routeSpots(n) {
+  const { regionCity } = await import('../test/regionfixture.js');
+  const c = regionCity('south-beach');
+  const streets = c.edges.filter((e) => e.name && e.length > 25);
+  const total = streets.reduce((a, e) => a + e.length, 0), out = [];
+  let run = 0;
+  for (const e of streets) {
+    for (; out.length < n && (out.length + 0.5) * total / n < run + e.length; ) {
+      const t = (out.length + 0.5) * total / n - run, a = c.nodes[e.a], back = out.length & 1 ? -1 : 1, off = e.width * 0.25 * back;
+      out.push([a.x + e.ux * t - e.uz * off, a.z + e.uz * t + e.ux * off, Math.atan2(e.uz * back, e.ux * back)].map((v) => +v.toFixed(2)).join(','));
+    }
+    run += e.length;
+  }
+  const [k, of] = arg('--part', '1/1').split('/').map(Number);
+  return out.filter((_, i) => i % of === k - 1).join(';');
+}
+const spots = (argv.includes('--route') ? await routeSpots(+arg('--route', 40)) : arg('--spots', '')).split(';').filter(Boolean).map((s) => s.split(',').map(Number)).map((spot) => ({ name: spot.map((n) => +n.toFixed(1)).join(','), what: 'spot', map: '', hour: +arg('--hour', 13), spot }));
 const views = spots.length ? spots : pick ? VIEWS.filter((v) => pick.split(',').includes(v.name)) : VIEWS;
 
 if (!argv.includes('--no-build')) await buildGame();
@@ -257,9 +276,22 @@ const measure = (page, view) => page.evaluate(([view, breakdown]) => {
     for (const [o] of wrapped) { delete o.onBeforeRender; delete o.onBeforeShadow; }
     parts = Object.entries(cat).sort((a, b) => b[1][1] - a[1][1]).slice(0, 90).map(([k, v]) => `${k}: ${v[0]} calls, ${Math.round(v[1])} tris`);
   }
+  // Programs a frame really draws with, beside the ones the renderer holds compiled
+  // (a game stepped down from High keeps High's programs compiled but unused).
+  let programsDrawn = 0;
+  {
+    const gl = g.renderer.getContext(), used = new Set(), names = ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'];
+    let cur = null;
+    gl.useProgram = function (pr) { cur = pr; return Object.getPrototypeOf(gl).useProgram.call(gl, pr); };
+    for (const n of names) gl[n] = function (...a) { used.add(cur); return Object.getPrototypeOf(gl)[n].apply(gl, a); };
+    for (let i = 0; i < 3; i++) g.draw(1, 1 / 60);
+    delete gl.useProgram;
+    for (const n of names) delete gl[n];
+    for (const pr of info.programs || []) if (used.has(pr.program)) programsDrawn++;
+  }
   return {
     parts,
-    calls, tris, programs: info.programs ? info.programs.length : 0,
+    calls, tris, programs: info.programs ? info.programs.length : 0, programsDrawn,
     stepMs: +(step / N).toFixed(2), drawMs: +(draw / N).toFixed(1), tier: tn.name || '', shed: tn.shed || 0, ratio: g.renderer.getPixelRatio(),
     mode: p.mode, craft: p.vehicle ? p.vehicle.spec.id || p.vehicle.kind : null, alt: p.vehicle ? Math.round(p.vehicle.y || 0) : 0,
   };
@@ -276,10 +308,15 @@ try {
         if (shotsDir) await page.screenshot({ path: `${shotsDir}/${tier.toLowerCase()}-${view.name}.png`, timeout: 120000 }).catch(() => {});
         const B = TIERS[tier];
         const row = { tier, view: view.name, what: view.what, ...r, budgetCalls: B.calls, budgetTris: B.triangles, budgetPrograms: B.programs, trisShare: +(r.tris / B.triangles).toFixed(3) };
-        row.ok = r.calls <= B.calls && r.tris <= B.triangles && r.programs <= B.programs && r.tier === tier;
+        // A game that starts on the tier may hold at most its budget of programs
+        // compiled. One stepped down from High keeps High's compiled (freeing them
+        // would recompile, a hitch, when detail returns), so it is counted by the
+        // programs a frame draws with, against the same budget (D 2026-12-29).
+        row.programsCounted = shed ? r.programsDrawn : r.programs;
+        row.ok = r.calls <= B.calls && r.tris <= B.triangles && row.programsCounted <= B.programs && r.tier === tier;
         results.push(row);
         if (r.parts) console.log(r.parts.map((x) => '    ' + x).join('\n'));
-        console.log(`${tier.padEnd(6)} ${view.name.padEnd(15)} ${String(r.calls).padStart(4)} calls  ${(r.tris / 1000).toFixed(0).padStart(4)}k tris (${Math.round(row.trisShare * 100)}%)  ${r.programs} programs  step ${r.stepMs} ms  draw ${r.drawMs} ms  ${r.tier}${r.shed ? ' shed' : ''}  ${row.ok ? 'ok' : 'OVER'}`);
+        console.log(`${tier.padEnd(6)} ${view.name.padEnd(15)} ${String(r.calls).padStart(4)} calls  ${(r.tris / 1000).toFixed(0).padStart(4)}k tris (${Math.round(row.trisShare * 100)}%)  ${r.programs} programs (${r.programsDrawn} drawn)  step ${r.stepMs} ms  draw ${r.drawMs} ms  ${r.tier}${r.shed ? ' shed' : ''}  ${row.ok ? 'ok' : 'OVER'}`);
       }
       if (errors.length) console.log('page errors:', errors.slice(0, 5).join(' | '));
       await ctx.close();
@@ -290,9 +327,9 @@ try {
   server.close();
 }
 
-console.log('\n| tier | view | calls | triangles | share of tri budget | programs | step ms | draw ms |');
-console.log('|---|---|---|---|---|---|---|---|');
-for (const r of results) console.log(`| ${r.tier} | ${r.what} | ${r.calls} / ${r.budgetCalls} | ${(r.tris / 1000).toFixed(0)}k / ${r.budgetTris / 1000}k | ${Math.round(r.trisShare * 100)}% | ${r.programs} / ${r.budgetPrograms} | ${r.stepMs} | ${r.drawMs} |`);
+console.log('\n| tier | view | calls | triangles | share of tri budget | programs compiled | programs drawn | step ms | draw ms |');
+console.log('|---|---|---|---|---|---|---|---|---|');
+for (const r of results) console.log(`| ${r.tier} | ${r.what} | ${r.calls} / ${r.budgetCalls} | ${(r.tris / 1000).toFixed(0)}k / ${r.budgetTris / 1000}k | ${Math.round(r.trisShare * 100)}% | ${r.programs}${r.shed ? '' : ' / ' + r.budgetPrograms} | ${r.programsDrawn}${r.shed ? ' / ' + r.budgetPrograms : ''} | ${r.stepMs} | ${r.drawMs} |`);
 if (outFile) {
   await mkdir(dirname(outFile), { recursive: true });
   await writeFile(outFile, JSON.stringify(results, null, 1));

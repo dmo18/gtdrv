@@ -18,7 +18,7 @@ import { inContact } from '../core/contact.js';
 import { windGain } from '../core/speedsense.js';
 import { createBank, impulse } from '../audio/banks.js';
 import { WEAPONS } from '../core/weapons.js';
-import { ENGINES, engineFor, isJet, pitchFor, pointsFor } from '../audio/engines.js';
+import { ENGINES, engineFor, isJet, loopCycles, pitchFor, pointsFor } from '../audio/engines.js';
 import { categoryLevels, BUS_CATEGORY, radioMix } from '../audio/levels.js';
 import { createVoices, MAX_VOICES, MAX_RAW, MAX_SPOTS } from '../audio/voices.js';
 import { createComposer } from '../audio/music.js';
@@ -42,6 +42,10 @@ const UPDATE_EVERY = 1 / 30; // seconds between parameter pushes
 export const RPM_FOLLOW = 40, LOAD_FOLLOW = 24, ENGINE_TC = 0.022;
 // The share of its load an engine keeps while the gearbox changes gear.
 export const SHIFT_LOAD = 0.5;
+// Playback rate limits of an engine loop, wide enough to be passed nowhere
+// between idle and the redline (see engineRig).
+const ENGINE_RATE_MIN = 0.05;
+const ENGINE_RATE_MAX = 12;
 // An idling engine fires lightly; with no load at all it played only the
 // overrun (fuel cut) layer, 11 dB under the firing one and with nothing
 // over 300 Hz: on a phone speaker the car at the start line was silent
@@ -303,20 +307,44 @@ export function createAudio(game) {
 
   // ---- engine rigs ----
   // An engine loop set: 4 rpm points x (on, off) layers, crossfaded.
+  // The loops of one engine are kept in step (0.58.109): two rpm loops
+  // play the same note, so their sum depends on where each one is in its
+  // engine cycle. Started at chance points, the same gear change read 0 to
+  // -10 dB with every control value identical, a hole by luck. Every loop
+  // begins on a firing of cylinder one (audio/engines.js), so all start
+  // together at their first sample, and `per[i]` is the rate per unit of
+  // rpm that gives each loop's real cycle time (its length is rounded to
+  // whole samples, which 1 / pts[i] ignores and which let them slip).
   function engineRig(ch, dest, withOff = true) {
     const pts = pointsFor(ch);
     const out = gainNode(0, dest);
     const on = [];
     const off = [];
+    const per = [];
+    const t0 = ctx.currentTime + 0.03;
+    const src = (name, g, rate) => {
+      const b = buf(name);
+      if (!b) return null;
+      const s = ctx.createBufferSource();
+      s.buffer = b;
+      s.loop = true;
+      s.playbackRate.value = rate;
+      s.connect(g);
+      s.start(t0, 0);
+      return s;
+    };
     for (let i = 0; i < pts.length; i++) {
+      const b = buf(`eng:${ch}:${i}:on`);
+      per.push(b ? (ENGINES[ch].red * b.duration) / loopCycles(ch, pts[i]) / 120 : 1 / pts[i]);
+      const rate = clamp(pts[0] * per[i], ENGINE_RATE_MIN, ENGINE_RATE_MAX);
       const g1 = gainNode(0, out);
-      on.push({ g: g1, s: loopSrc(`eng:${ch}:${i}:on`, g1) });
+      on.push({ g: g1, s: src(`eng:${ch}:${i}:on`, g1, rate) });
       if (withOff) {
         const g2 = gainNode(0, out);
-        off.push({ g: g2, s: loopSrc(`eng:${ch}:${i}:off`, g2) });
+        off.push({ g: g2, s: src(`eng:${ch}:${i}:off`, g2, rate) });
       }
     }
-    return { ch, pts, out, on, off };
+    return { ch, pts, per, out, on, off };
   }
   function setEngine(r, rpm, load, level, mul, now, tc = ENGINE_TC, soften = 0, drift = 0) {
     const pts = r.pts;
@@ -336,7 +364,10 @@ export function createAudio(game) {
     const lOff = r.off.length ? Math.sqrt(1 - clamp(load, 0, 1)) : 0;
     for (let j = 0; j < n; j++) {
       const w = j === i ? wA : j === i + 1 ? wB : 0;
-      const rate = clamp((Math.max(0.02, rpm) / pts[j]) * mul, 0.2, 3.2);
+      // never held at a limit inside the rev range: a held loop falls out
+      // of step with the others (the limits were 0.2 and 3.2, which the
+      // idle loop passed at 45 % of the revs and the top loop at idle)
+      const rate = clamp(Math.max(0.02, rpm) * r.per[j] * mul, ENGINE_RATE_MIN, ENGINE_RATE_MAX);
       const a = r.on[j];
       if (a.s) set(a.s.playbackRate, rate, now, tc);
       set(a.g.gain, w * lOn, now, tc);
