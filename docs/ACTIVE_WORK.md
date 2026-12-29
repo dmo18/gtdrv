@@ -651,6 +651,8 @@ do not regenerate unchanged).
 - Branch `claude/project-thread-il59pc`. Owns `src/render/reallook.js`, `scripts/real-look/`, `public/real/`.
   Touches `src/render/graphics.js` (a few lines in `renderFrame`). No version change.
 - Only with `?look=real` (`&wet=1` for a wet street): contact shade, CC0 asphalt grain, screen-space
-  wet reflections, street reflections on cars, bloom, motion blur, grade. A chip shows fps and toggles it.
+  wet reflections, bloom, sharpen, grade. A chip shows fps and toggles it.
+- 2026-12-29: D chose one clarity pass despite the freeze (no motion blur or vignette, sharpen,
+  lift shade; off when the game steps down to Low). Nothing further is approved for the look.
 - D approved publishing it as a hidden test switch. Not approved as the default look. Frame rate not
   yet measured on a phone.
