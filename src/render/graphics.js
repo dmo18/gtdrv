@@ -1437,11 +1437,9 @@ export function createGraphics(game) {
       }
       if (sys.adaptive && inPlay && !(heldRatio > 0)) {
         const own = lastWork >= 0 ? lastWork + (game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) : -1;
-        const pc = pick.update(dt, own, game.loop ? game.loop.vsync : 0);
-        if (pc !== paceApplied) {
-          paceApplied = pc;
-          res.setBudget(pc > BUDGET ? pc : BUDGET);
-        }
+        paceApplied = pick.update(dt, own, game.loop ? game.loop.vsync : 0);
+        // (The slower pace is the budget only while pictures arrive at it.)
+        res.setBudget(paceApplied > BUDGET && pick.holding ? paceApplied : BUDGET);
       }
       if (sys.adaptive && judged && !(heldRatio > 0) && (res.update(dt, lastWork, game.lastDrawMs > 0 ? game.lastDrawMs / 1000 : 0) !== resApplied || pressureChanged) && game.resize) {
         resApplied = res.scale;
