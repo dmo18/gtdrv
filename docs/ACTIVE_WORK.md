@@ -16,6 +16,13 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
+- Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome
+  points for new games; a wreck loses half an unbanked run, not all.
+- Done: `START_POINTS = 2500` (core/wallet.js), `WRECK_LOSS = 0.5` (core/flow.js), cloud `isFresh` accepts a
+  welcome-only wallet, Points help entry (ui/menu.js). Lint, unit tests, smoke, economy sim pass. Details:
+  `docs/ECONOMY.md` last section. No ads, billing, prices or version touched. Project manager thread told.
+
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
 - Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are
   hard-surface modeling, procedural architecture, traffic simulation, wet-surface shading, dynamic lights (six

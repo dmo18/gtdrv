@@ -35,7 +35,7 @@ const memory = () => {
 function fakeGame(opts = {}) {
   const game = {
     events: createEvents(),
-    progress: defaultProgress(),
+    progress: (() => { const p = defaultProgress(); p.wallet.grant = 0; return p; })(), // the rig tests earned points: no welcome balance
     hudState: { score: 0, pending: 0, combo: 1 },
     hud: { toasts: [], toast(t) { this.toasts.push(t); } },
     player: { x: 0, z: 0, y: 0, vehicle: null, mode: 'foot', wanted: 0, walker: { arms: createArms('pistol') } },
@@ -70,7 +70,7 @@ test('economy: prices follow the measured rates; casual play affords fuel withou
 });
 
 test('offers: owned, free, affordable, short and locked', () => {
-  const w = defaultWallet();
+  const w = { ...defaultWallet(), grant: 0 }; // these numbers are of earned points only: no welcome balance
   const o = offerFor(w, 0, 'car-sedan');
   assert.equal(o.state, FREE_ITEM);
   assert.equal(offerFor(w, 0, 'car-sports').state, SHORT);

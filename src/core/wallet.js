@@ -11,11 +11,16 @@ import { defaultBody, sanitizeBody } from './charlook.js';
 // optional shortcuts that a points price always matches.
 // Pure: runs in node tests.
 
-// A new game starts with no spendable points (docs/SOUTH_BEACH_LAUNCH.md 2):
-// points are earned by play. The three starter cars are owned from the start
-// (STARTER_CARS, in FREE). LEGACY_GRANT is the pre-release allowance every
+// A new game starts with a small welcome balance (D 2026-12-29: 2,500 points,
+// about 10 minutes of typical play, enough for a first weapon or outfit so the
+// shops work in the first session). It is spendable only: it sits in `grant`,
+// never in the lifetime score, so records, medals and the three achievement
+// cars are untouched. A save that already has a wallet keeps its own grant
+// (sanitizeWallet), so it is given once, to new games only; the testing
+// profile sets its own grant (core/testmode.js). Everything else is earned by
+// play. The starter cars are owned from the start (STARTER_CARS, in FREE). LEGACY_GRANT is the pre-release allowance every
 // wallet used to start with; sanitizeWallet takes it back once (see there).
-export const START_POINTS = 0;
+export const START_POINTS = 2500;
 export const LEGACY_GRANT = 1000000000;
 export const MAX_GRANT = 2000000000;
 export const MAX_OWNED = 200;

@@ -20,7 +20,7 @@ import { SAVE_KEY, SAVE_VERSION, sanitizeProgress, saveProgress } from './save.j
 import { EXPLORE_KEY, EXPLORE_MAX_TEXT, readExplore, saveExplore } from './explore.js';
 import { SPOTS_KEY, SPOTS_MAX_TEXT, sanitizeSpots, saveSpots } from '../world/hiddenspots.js';
 import { TEST_FLAG } from './testmode.js';
-import { balance, FREE } from './wallet.js';
+import { balance, FREE, START_POINTS } from './wallet.js';
 
 export const CLOUD_FORMAT = 1;
 // Under a game prefix, so a full reset (core/reset.js) takes them all away.
@@ -123,7 +123,7 @@ function contentHash(save, explore, spots) {
 
 /** Nothing earned, bought or finished yet (looking around for a minute does not count). */
 export function isFresh(p, explore, spots) {
-  return p.score.total < 500 && p.wallet.spent === 0 && p.wallet.grant === 0
+  return p.score.total < 500 && p.wallet.spent === 0 && (p.wallet.grant === 0 || p.wallet.grant === START_POINTS)
     && !p.wallet.owned.some((k) => !FREE.includes(k))
     && Object.keys(p.score.missions).length === 0 && Object.keys(p.bestTimes).length === 0
     && !Object.keys(p.medals).some((k) => !/^(seen|hint)_/.test(k))

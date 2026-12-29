@@ -26,6 +26,7 @@ import { storeRows, TOKENS } from '../core/uikit.js';
 import { renderFeedback, createMarkButton } from './feedback.js';
 import { ownedGuns, bonusOffered } from './offers.js';
 import { hubColumns } from '../core/menuhub.js';
+import { videosOn } from '../systems/adctx.js';
 
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -1467,10 +1468,15 @@ export function createMenu(root, game, economy) {
         'Heavy helicopters are slower to turn, so plan ahead.']],
       ['Getting in and out', ['Walk up to any craft and tap ENTER. Tap ENTER again to get out once you are slow enough.']],
       ['Map and races', ['Open the map to place a waypoint and see race starts.',
-        'Finish races and challenges for medals and points. Everything is open from the start.']],
-      ['Flow and events', ['Near misses, clean passes, drifts, air time, smashes, wrecks and escapes fill the Flow bar under the score; a full bar raises the multiplier, up to x5. Stop anywhere with no stars to bank the run. A hard crash costs two steps and a fifth of the run.',
+        'Finish races and challenges for medals and points.']],
+      ['Flow and events', ['Near misses, clean passes, drifts, air time, smashes, wrecks and escapes fill the Flow bar under the score; a full bar raises the multiplier, up to x5. Stop anywhere with no stars to bank the run. A hard crash costs two steps and a fifth of the run; a wreck costs half of it.',
         'Drive through a glowing gate to start its event: bronze, silver and gold. RETRY puts you back at the gate. Pause shows Records, the Daily Three and Customize.']],
-      ['Scores', ['Race and stunt medals and street event medals pay points straight into the score. Everything is open from the start.',
+      ['Points', ['Points are the only currency: there is no real money in Palmjacked. The number at the top is what you can spend.',
+        'Earn them by driving with style, events, jobs, medals and discoveries. Points in your total never expire and are never taken away; only part of a run that is not banked yet can be lost in a crash or a wreck. A new game starts with 2,500 welcome points.',
+        'Spend them at Coral Motors, the shops, garages and the fuel and ammo screens. Your lifetime score, records and medals never go down when you spend.',
+        videosOn(game) ? 'An optional video can refill fuel or ammo, double a job reward or count toward some cars and looks. Videos are never required and points always work too.'
+          : 'This version shows no videos or ads.']],
+      ['Scores', ['Race and stunt medals and street event medals pay points straight into the score.',
         (game.city && game.city.texts && game.city.texts.fleet) || 'The jet, stunt plane, heavy helicopter and yacht wait at Gullwing Airfield and Saltyard Marina.']],
     ];
     const aboutRow = goRow('About Palmjacked', 'Open', 'about', 'about');
