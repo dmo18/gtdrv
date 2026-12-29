@@ -103,6 +103,39 @@ jobs:
         if: always()
         run: |
           { echo '## Low view budgets'; grep -E '^\|' build/perf-views.txt || true; grep -E 'OVER' build/perf-views.txt | sed 's/^/    /' || true; } >> "$GITHUB_STEP_SUMMARY"
+  # Finish list gate G1 (docs/FINISH.md): the Low limit at the 11 spots D
+  # flagged on the phone (0.58.105 report), on Low and on a High game shed to
+  # Low. Report-only for now: it never fails and publish does not need it. It
+  # becomes a publish requirement the day every spot passes (gate G3).
+  spots:
+    if: github.event_name == 'pull_request' || !contains(github.event.head_commit.message, '[wip]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Install Chromium for the pinned playwright
+        run: npx playwright install --with-deps chromium
+      - name: Low limit at the flagged spots
+        run: mkdir -p build && node scripts/perf-views.mjs --tiers low,shed --spots "4954,480,2.8;4915,409,-2.4;4882,396,2.8;4850,399,-1.8;4862,363,-1.4;4945,-100,-0.8;5076,-175,-0.8;5161,-274,-0.9;5247,-506,-1.4;5306,-1124,-1.9;5160,-1241,2.8" --out build/perf-spots.json | tee build/perf-spots.txt
+      - name: Summary
+        if: always()
+        run: |
+          { echo '## Low limit at the flagged spots (gate G1, report-only)'; echo '```'; grep -E ' calls ' build/perf-spots.txt || true; echo '```'; echo "Rows marked OVER (calls, triangles or shader programs over the Low budget): $(grep -c 'OVER' build/perf-spots.txt || true). Gate G1 counts calls (130) and triangles (120,000)."; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-spots
+          path: build/perf-spots.*
+          retention-days: 14
   # Headless browser check (build, phone size Chromium, fails on any page error).
   # playwright is a pinned devDependency, so it comes from the lockfile. The job
   # blocks publishing (publish needs it). CI cannot be
