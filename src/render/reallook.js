@@ -19,6 +19,7 @@ import { setVehicleEnvMap, carEnvIntensity } from './vehiclemats.js';
 
 export const REAL_PARAM = 'look', REAL_VALUE = 'real', WET_PARAM = 'wet';
 export const GROUND_TEX = 'real/ground.jpg', GROUND_TILE_M = 3.2, GROUND_PX = 512;
+export const WALL_TEX = 'real/wall.jpg', WALL_TILE_M = 2.6;
 
 // "?look=real" in the page address.
 export function realLookWanted(search) {
@@ -56,7 +57,9 @@ export const LEVELS = Object.freeze([
   { scale: 0.72, samples: 0, ao: false, ssr: 12, env: true },
   { scale: 0.62, samples: 0, ao: false, ssr: 10, env: false },
 ]);
-export const SLOW_FPS = 48, FAST_FPS = 57;
+export const SLOW_FPS = 48, FAST_FPS = 57, RETRY_S = 30;
+// A frame this long is a load or a resume, not the look: its second is not judged.
+export const STALL_MS = 100;
 // Most screen pixels a CSS pixel while the look is on. The adaptive
 // resolution had raised it to 2.45 on D's phone (four times the pixels of
 // this), with every pass paid at that size.
@@ -67,13 +70,18 @@ export function cappedRatio(ratio, on) {
 
 // One reading of frames a second (once a second) into the level to use.
 // state: { level, slow, fast, floor }, changed in place. Two slow seconds step
-// down; six fast ones step up, but never back to a level that was too slow.
+// down; six fast ones step up, but back into a level that was too slow only
+// after half a minute of fast ones (a loading spell must not decide for good).
 export function nextLevel(state, fps) {
   state.slow = fps < SLOW_FPS ? state.slow + 1 : 0;
   state.fast = fps > FAST_FPS ? state.fast + 1 : 0;
   if (state.slow >= 2 && state.level < LEVELS.length - 1) {
     state.level++;
     state.floor = state.level;
+    state.slow = state.fast = 0;
+  } else if (state.fast >= RETRY_S && state.floor > 0 && state.level === state.floor) {
+    state.floor--;
+    state.level--;
     state.slow = state.fast = 0;
   } else if (state.fast >= 6 && state.level > state.floor) {
     state.level--;
@@ -174,6 +182,10 @@ uniform float uGrain;
 uniform float uFrame;
 uniform float uSteps;
 uniform float uGrow;
+uniform sampler2D tWall;
+uniform samplerCube tCube;
+uniform float uHasCube;
+uniform float uWall;
 uniform float uDebug;
 float rlNoise( vec2 p ) {
 	vec2 i = floor( p ), f = fract( p );
@@ -267,6 +279,31 @@ void main() {
 			col = mix( col, min( hit, vec3( 6.0 ) ), clamp( k, 0.0, 0.92 ) * ( 1.0 - smoothstep( 150.0, 220.0, dist ) ) );
 		}
 	}
+	// Walls above head height: photographed plaster, rain streaks and stains,
+	// and dark blue panes that mirror the street.
+	if ( abs( N.y ) < 0.25 && P.y > 2.2 && dist < 220.0 ) {
+		float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+		vec2 tg = normalize( vec2( - N.z, N.x ) + 1e-5 );
+		float u = dot( P.xz, tg );
+		if ( col.b > col.r * 1.75 && col.b > col.g * 1.08 && l < 0.45 ) {
+			if ( uHasCube > 0.5 ) {
+				vec2 pane = floor( vec2( u * 0.7, P.y * 0.6 ) );
+				vec3 wob = vec3( rlHash( pane * 13.0 ), rlHash( pane * 29.0 + 5.0 ), rlHash( pane * 7.0 + 11.0 ) ) - 0.5;
+				vec3 R = normalize( reflect( V, normalize( N + wob * 0.025 ) ) );
+				float fres = 0.16 + 0.84 * pow( 1.0 - clamp( dot( - V, N ), 0.0, 1.0 ), 4.0 );
+				col = mix( col, min( textureCube( tCube, R ).rgb, vec3( 4.0 ) ), fres * ( 1.0 - smoothstep( 90.0, 180.0, dist ) ) );
+			}
+		} else {
+			float across = dist * uPixAngle;
+			float lod = max( 0.0, log2( across * ${GROUND_PX}.0 / ${WALL_TILE_M.toFixed(2)} ) );
+			vec3 w1 = texture2DLodEXT( tWall, vec2( u, P.y ) / ${WALL_TILE_M.toFixed(2)}, lod ).rgb;
+			float grain = mix( 1.0, w1.r * 2.0, 0.8 ) * ( 1.0 + ( w1.g - 0.5 ) * 0.25 + ( w1.b - 0.5 ) * 0.35 );
+			float streak = rlNoise( vec2( u * 2.3, P.y * 0.22 ) );
+			float stain = rlNoise( vec2( u * 0.23, P.y * 0.31 ) + 3.0 );
+			float dirt = 1.0 - 0.11 * smoothstep( 0.55, 0.95, streak ) - 0.08 * smoothstep( 0.5, 0.9, stain );
+			col *= mix( 1.0, grain * dirt, uWall * ( 1.0 - smoothstep( 120.0, 220.0, dist ) ) );
+		}
+	}
 	col *= mix( 1.0, ao, uAO );
 	if ( uDebug > 0.5 ) col = vec3( ao * 0.5 );
 	gl_FragColor = vec4( col, 1.0 );
@@ -336,7 +373,8 @@ void main() {
 	vec2 q = vUv - 0.5;
 	col *= 1.0 - 0.38 * dot( q, q );
 	col = mix( col * 12.92, 1.055 * pow( max( col, vec3( 0.0 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, col ) );
-	col += ( rlHash( gl_FragCoord.xy * 1.7 + uFrame * 11.0 ) - 0.5 ) * 0.028 * ( 1.0 - 0.6 * l );
+	// White noise: the gradient noise above shows as stripes on dark paint.
+	col += ( fract( sin( dot( gl_FragCoord.xy + mod( uFrame, 61.0 ) * 1.37, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ) - 0.5 ) * 0.018 * ( 1.0 - 0.6 * l );
 	gl_FragColor = vec4( col, 1.0 );
 }`;
 
@@ -354,7 +392,7 @@ export function createRealLook(game, opts = {}) {
     return api;
   }
   let rtScene = null, rtAO = null, rtAOb = null, rtComp = null, rtA = null, rtB = null, rtC = null;
-  let w = 0, h = 0, frame = 0, ground = null, chip = null;
+  let w = 0, h = 0, frame = 0, ground = null, wall = null, chip = null;
   const size = new THREE.Vector2();
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
@@ -370,6 +408,7 @@ export function createRealLook(game, opts = {}) {
     tScene: { value: null }, tAO: { value: null }, tGround: { value: null }, uCamPos: { value: new THREE.Vector3() },
     uSky: { value: new THREE.Color(0.6, 0.7, 0.8) }, uWet: { value: 0 }, uPixAngle: { value: 0.001 }, uAO: { value: 0.9 },
     uGrain: { value: 0 }, uFrame: { value: 0 }, uSteps: { value: 18 }, uGrow: { value: 1.51 }, uDebug: { value: /rldebug/.test(search) ? 1 : 0 },
+    tWall: { value: null }, tCube: { value: null }, uHasCube: { value: 0 }, uWall: { value: 0 },
   }, { extensions: { shaderTextureLOD: true } });
   const brightMat = mat(BRIGHT_FS, { tMap: { value: null }, uThreshold: { value: 1.0 } });
   const blurMat = mat(BLUR_FS, { tMap: { value: null }, uStep: { value: new THREE.Vector2() } });
@@ -487,9 +526,14 @@ export function createRealLook(game, opts = {}) {
     ground.colorSpace = THREE.NoColorSpace;
     ground.minFilter = THREE.LinearMipmapLinearFilter;
     compMat.uniforms.tGround.value = ground;
+    wall = new THREE.TextureLoader().load(WALL_TEX, () => { compMat.uniforms.uWall.value = 1; });
+    wall.wrapS = wall.wrapT = THREE.RepeatWrapping;
+    wall.colorSpace = THREE.NoColorSpace;
+    wall.minFilter = THREE.LinearMipmapLinearFilter;
+    compMat.uniforms.tWall.value = wall;
   }
   // A small chip (test only): frames a second and a tap to compare.
-  let fpsT = 0, fpsN = 0, lastT = 0, frameMs = 1000 / 60;
+  let fpsT = 0, fpsN = 0, lastT = 0, frameMs = 1000 / 60, stalled = false;
   function mountChip() {
     if (chip || typeof document === 'undefined' || opts.chip === false) return;
     chip = document.createElement('button');
@@ -509,6 +553,7 @@ export function createRealLook(game, opts = {}) {
   function tick() {
     const now = performance.now();
     if (lastT) frameMs = Math.min(100, now - lastT);
+    if (lastT && now - lastT > STALL_MS) stalled = true;
     lastT = now;
     fpsN++;
     if (!fpsT) fpsT = now;
@@ -517,7 +562,9 @@ export function createRealLook(game, opts = {}) {
       fpsN = 0;
       fpsT = now;
       // The first seconds load the map and compile: not a fair reading.
-      if (api.on && pinned < 0 && ++seconds > 3) {
+      const judge = !stalled;
+      stalled = false;
+      if (api.on && pinned < 0 && ++seconds > 3 && judge) {
         const before = adapt.level;
         if (nextLevel(adapt, api.fps) !== before) applyLevel();
       }
@@ -580,6 +627,8 @@ export function createRealLook(game, opts = {}) {
     const cu = compMat.uniforms;
     cu.tScene.value = rtScene.texture;
     cu.tAO.value = rtAOb.texture;
+    cu.tCube.value = envRT ? cubeRT.texture : null;
+    cu.uHasCube.value = envRT ? 1 : 0;
     cu.uCamPos.value.setFromMatrixPosition(camera.matrixWorld);
     if (scene.fog) cu.uSky.value.copy(scene.fog.color);
     const rain = sky ? Math.max(sky.rain || 0, sky.wet || 0) : 0;
@@ -640,6 +689,7 @@ export function createRealLook(game, opts = {}) {
     for (const m of mats) m.dispose();
     quad.geometry.dispose();
     if (ground) ground.dispose();
+    if (wall) wall.dispose();
     if (chip && chip.parentNode) chip.parentNode.removeChild(chip);
     chip = null;
   }

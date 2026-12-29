@@ -51,3 +51,11 @@ test('the screen is drawn no sharper than the cap while the look is on', () => {
   assert.equal(cappedRatio(1, true), 1);
   assert.equal(cappedRatio(2.45, false), 2.45);
 });
+
+test('a level that was too slow is tried again only after a long fast run', () => {
+  const st = { level: 2, slow: 0, fast: 0, floor: 2 };
+  for (let i = 0; i < 29; i++) nextLevel(st, 60);
+  assert.equal(st.level, 2);
+  nextLevel(st, 60);
+  assert.equal(st.level, 1);
+});
