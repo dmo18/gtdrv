@@ -127,6 +127,12 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-29 02:41 UTC: **D decided the program budget ("2a").** A game that
+  starts on Low keeps the limit of 48 programs loaded (unchanged). A game
+  that stepped down from a higher level is counted by the programs drawn,
+  against the same 48; the loaded count is still printed. Programs are not
+  unloaded at a step down. With this the stepped-down program row can join
+  the blocking part of G3.
 - 2026-12-29 02:40 UTC: A4 green on the live version. First G1 report (PR
   449): one South Beach spot over on Low. A2 widened to every level's own
   limit (Normal over at the start; buildings thread). G9 records D's
