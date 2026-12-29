@@ -617,7 +617,7 @@ Lab, one sample a place (`--tiers normal`, limit 330k triangles):
 |---|---|---|
 | Ocean Drive start, day (`--views ocean-day`) | 407k | 324k |
 | Ocean Drive start, night (`ocean-night`) | 381k | 299k |
-| 48 places in South Beach, most, day / night | not measured / not measured | 256k / 226k |
+| 48 places in South Beach, most, day / night | not measured / not measured | 260k / 224k |
 
 What was drawn for nothing: parked cars of the lots and curbs behind the camera (all of them, up to
 eight full bodies; now one by one, `boxcull.js` `pickInstances`), trees whose shadow falls outside
@@ -625,3 +625,11 @@ the picture (`castFor`), whole building shadow quarters, and wide meshes by quar
 cells along a Hilbert curve give shorter runs, and the near sea behind the camera. Nothing in view was
 removed. Downtown (outside the launch map) at night was 336k before
 this and was not worked on.
+
+### Start markers in two draws (2026-12-29, A2)
+
+At 4850,399 three jobs' rings, tubes and icons were 11 draws for 650 triangles, and the spots job
+read 130 calls on Low and 131 after a step down (limit 130). A set's start markers are now one mesh
+for the glows and one for the icons (`markers.js` `shapeBatch`), written for each camera with only
+the markers it sees, by the glows' own shader. Lab, same place: 124 to 120 on Low, 128 to 124
+stepped down (traffic moves these by a few). The spots job now measures Normal too, and the start.

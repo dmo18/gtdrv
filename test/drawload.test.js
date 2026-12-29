@@ -51,14 +51,40 @@ test('small buildings past the range are hidden, a tall landmark is not', () => 
   assert.ok(far.visible, 'back when the camera comes near');
 });
 
-test('an activity marker is one draw for its icon', () => {
+test('the start markers of a set are two draws, however many show', () => {
   const scene = new THREE.Scene(), marks = createMarkers(scene);
-  for (const type of ['street', 'boat', 'sky', 'stunt', 'story']) {
-    marks.showStart(0, { type, start: { x: 0, z: 0 } });
-    let n = 0;
-    scene.traverseVisible((o) => { if (o.isMesh) n++; });
-    assert.equal(n, 3, type);
-  }
+  // From above, wide enough for all of them (or half as wide).
+  const cam = new THREE.OrthographicCamera(-600, 600, 600, -600, 1, 500);
+  cam.position.set(0, 200, 50);
+  cam.lookAt(0, 0, 50);
+  cam.updateMatrixWorld();
+  const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  const drawn = (f = view) => { const l = []; scene.traverseVisible((o) => { if (o.isMesh && f.intersectsObject(o)) l.push(o); }); return l; };
+  const at = (mesh, x, z, r) => { // corners written within r of a place
+    const g = mesh.geometry, p = g.attributes.position, seen = new Set();
+    for (let i = 0; i < g.drawRange.count; i++) { const k = g.index.array[i]; if (Math.hypot(p.getX(k) - x, p.getZ(k) - z) <= r) seen.add(k); }
+    return seen.size;
+  };
+  const types = ['street', 'boat', 'sky', 'stunt', 'story', 'delivery'];
+  types.forEach((type, i) => marks.showStart(i, { type, start: { x: i * 100, z: 50 } }, 9));
+  marks.update(1, { x: 250, z: 50 });
+  assert.equal(drawn().length, 2);
+  for (const mesh of drawn()) types.forEach((type, i) => assert.ok(at(mesh, i * 100, 50, 9.01) > 8, mesh.name + ' ' + type));
+  // The same shader as the other glows: see-through, both sides, RGBA colors.
+  for (const mesh of drawn()) assert.deepEqual([mesh.material.transparent, mesh.material.side, mesh.geometry.attributes.color.itemSize], [true, THREE.DoubleSide, 4]);
+  // A parcel's strap keeps its dark color.
+  const icons = drawn().find((m) => m.name === 'start-icons'), c = icons.geometry.attributes.color, red = new Set();
+  for (let k = 0; k < c.count; k++) if (Math.abs(icons.geometry.attributes.position.getX(k) - 500) < 5) red.add(c.getX(k).toFixed(3));
+  assert.equal(red.size, 2);
+  // One hidden and the far ones out of reach: not written. None left: no draw.
+  marks.hideStart(0);
+  marks.update(1, { x: 0, z: 50 });
+  for (const mesh of drawn()) assert.deepEqual([at(mesh, 0, 50, 12) > 0, at(mesh, 100, 50, 12) > 0, at(mesh, 500, 50, 12) > 0], [false, true, false]);
+  // Nor those outside the picture; a picture without any has no draw.
+  assert.equal(drawn(viewOf(lookFrom(50, 50, -100, 50))).length, 0);
+  for (const mesh of drawn(viewOf(lookFrom(50, 50, 200, 50)))) assert.ok(at(mesh, 100, 50, 12) > 0);
+  marks.hideStarts();
+  assert.equal(drawn().length, 0);
 });
 
 const viewOf = (cam) => new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
