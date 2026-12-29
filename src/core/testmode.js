@@ -16,11 +16,13 @@
 import { AMMO_MAX } from './ammo.js';
 import { PRICES, MAX_GRANT, GRANT_ONLY, ownable, REFUNDS } from './wallet.js';
 import { FUEL_MAX } from './fuel.js';
+import { storeBuild } from './storebuild.js';
 
 export const TEST_FLAG = 'rustwater.testProfile';
 export const TEST_PREFIX = 'rustwater.test:';
 
 export function testModeOn(storage) {
+  if (storeBuild()) return false; // never in the store build (C7)
   try {
     return !!storage && storage.getItem(TEST_FLAG) === '1';
   } catch {
@@ -32,6 +34,7 @@ export function testModeOn(storage) {
 export function setTestMode(storage, on) {
   try {
     if (!storage) return;
+    if (on && storeBuild()) return;
     if (on) storage.setItem(TEST_FLAG, '1');
     else storage.removeItem(TEST_FLAG);
   } catch {

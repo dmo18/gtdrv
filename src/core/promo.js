@@ -20,6 +20,7 @@
 import { PRICES, MAX_OWNED, GRANT_ONLY, earn, grantOwned, owns, weaponKey } from './wallet.js';
 import { fillUp, FUEL_MAX } from './fuel.js';
 import { AMMO_IDS, AMMO_MAX } from './ammo.js';
+import { storeBuild } from './storebuild.js';
 
 export const CODE_MAX_TEXT = 60; // a longer paste is not a promo code
 export const CODE_MIN = 4;
@@ -111,6 +112,7 @@ export function findPromo(text, table = PROMO_CODES) {
 }
 
 export function isDevCode(text, list = DEV_CODES) {
+  if (storeBuild()) return false; // the store build has no developer code (C7)
   const id = codeId(text);
   return !!id && list.includes(id);
 }

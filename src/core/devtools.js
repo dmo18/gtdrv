@@ -4,9 +4,12 @@
 // stays on across reloads: a flag in localStorage under a game prefix, so a
 // full reset (core/reset.js) takes it away again. Pure storage logic, no DOM.
 
+import { storeBuild } from './storebuild.js';
+
 export const DEV_KEY = 'rustwater.devTools';
 
 export function devUnlocked(storage) {
+  if (storeBuild()) return false; // never in the store build (C7)
   try {
     return !!storage && storage.getItem(DEV_KEY) === '1';
   } catch {
@@ -18,6 +21,7 @@ export function devUnlocked(storage) {
 export function setDevUnlocked(storage, on) {
   try {
     if (!storage) return;
+    if (on && storeBuild()) return;
     if (on) storage.setItem(DEV_KEY, '1');
     else storage.removeItem(DEV_KEY);
   } catch {
