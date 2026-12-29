@@ -154,6 +154,17 @@ if (process.argv.includes('--fast')) {
     };
   });
   await hold('idle', [], 1500);
+  // Through the gears on an empty street: the real car and gearbox, the gas
+  // held 2.65 s (first to fourth, the gas down half a second past the last
+  // change). The other cars near are set aside first: in the plain drive the
+  // car ahead is reached before fourth gear, so only this run hears 3 to 4.
+  await page.evaluate(() => {
+    const g = window.__rw, own = g.player.vehicle;
+    for (const v of g.vehicles) if (v && v !== own && Math.hypot(v.x - own.x, v.z - own.z) < 400) { v.x += 5000; if ('px' in v) v.px = v.x; }
+  });
+  await hold('gears', ['ArrowUp'], 2650);
+  await hold('brake', ['ArrowDown'], 3000);
+  await hold('rest', [], 800);
   await page.evaluate(() => { window.__flat = true; });
   await hold('settle', [], 1500);
   await hold('flatout', [], 8000);
@@ -161,10 +172,15 @@ if (process.argv.includes('--fast')) {
   await hold('coast', [], 1500);
 } else {
   await hold('idle', [], 2500);
-  await hold('launch', ['ArrowUp'], 6000);
-  await hold('coast', [], 1500);
-  await hold('brake', ['ArrowDown'], 1800);
-  await hold('launch2', ['ArrowUp'], 3500);
+  // Short launches that stop behind the traffic ahead (0.58.107: the
+  // Keyrunner start reaches the car in front 3.3 s into a held launch, at
+  // 85 mph, and every gear change after that fell in a crash). Two launches
+  // of two gear changes each; the gas stays down 0.45 s past the second, so
+  // the lift is not read as a hole. A third launch from here meets traffic.
+  await hold('launch', ['ArrowUp'], 1950);
+  await hold('coast', [], 300);
+  await hold('brake', ['ArrowDown'], 2400);
+  await hold('launch2', ['ArrowUp'], 1950);
   await hold('slide', ['ArrowUp', 'ArrowLeft', 'Space'], 2200);
   await hold('recover', ['ArrowUp'], 1500);
   await hold('ram', ['ArrowUp', 'ArrowRight'], 7000);
@@ -270,7 +286,7 @@ for (let i = 1; i < rec.log.length; i++) {
   // the hit is heard (HIT_DIP, up to 60 % for 0.2 s), and that is no gear
   // change. (0.58.107: the Keyrunner start launches harder and met a wall at
   // two of its upshifts, 5.80 and 8.50 s; this read -15 dB with no hole.)
-  if (rec.events.some((e) => e.own && e.name !== 'enter' && e.name !== 'exit' && e.t > a.t - 0.6 && e.t < b.t + 0.35)) { upsHit++; continue; }
+  if (rec.events.some((e) => e.own && (e.name === 'vehicleImpact' || e.name === 'vehicleCrash') && e.t > a.t - 0.6 && e.t < b.t + 0.35)) { upsHit++; continue; }
   ups.push({ t: b.t, gear: b.gear, dip: 10 * Math.log10((Math.min(...post) + 1e-12) / (pre[pre.length >> 1] + 1e-12)) });
 }
 const shiftDip = ups.length ? Math.min(...ups.map((u) => u.dip)) : NaN;
@@ -303,7 +319,8 @@ else console.log('note: no hard hit in this drive');
 
 if (ups.length) check(shiftDip > -9, `a gear change under power is no hole in the engine on a phone (deepest ${f1(shiftDip)} dB under the note before it, ${ups.length} upshifts, ${upsHit} more left out for a crash in the same moment)`);
 else if (!flat) console.log('note: no upshift under power in this drive');
-check(ups.length >= 2 || !!flat, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
+if (flat) check(ups.some((u) => u.gear >= 4), `the change into fourth gear was measured on the empty street (gears ${ups.map((u) => u.gear).join(' ')})`);
+check(ups.length >= 2, `at least two gear changes under power with no crash in them were measured (${ups.length})`);
 
 if (flat) {
   const lim = rec.log.filter((l) => l.t >= flat.t0 && l.t < flat.t1 && l.lim).length;

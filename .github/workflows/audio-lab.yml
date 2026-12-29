@@ -77,7 +77,10 @@ jobs:
           name=latency; run node scripts/audio-latency.mjs --out "$LAB/latency.json" || status=1
           # the real game on the South Beach start: what a phone speaker plays at each moment of a drive
           name=drive; run node scripts/audio-drive.mjs --out "$LAB" || status=1
-          grep -E '^FAIL' "$LAB/audio-test.log" "$LAB/soak.log" "$LAB/latency.log" "$LAB/drive.log" || true
+          # the same game on an emptied street: first to fourth gear, then flat out in top gear
+          # (the plain drive reaches the car ahead before fourth; --no-build: the drive above built it)
+          name=drive-fast; run node scripts/audio-drive.mjs --fast --no-build --out "$LAB/fast" || status=1
+          grep -E '^FAIL' "$LAB/audio-test.log" "$LAB/soak.log" "$LAB/latency.log" "$LAB/drive.log" "$LAB/drive-fast.log" || true
           exit $status
       - name: Report
         if: always()
@@ -101,6 +104,12 @@ jobs:
             [ -f "$LAB/soak.md" ] && cat "$LAB/soak.md"
             echo
             [ -f "$LAB/drive.md" ] && cat "$LAB/drive.md"
+            if [ -f "$LAB/drive-fast.log" ]; then
+              echo
+              echo "## Through the gears and flat out (scripts/audio-drive.mjs --fast)"
+              echo
+              grep -E '^(ok|FAIL)' "$LAB/drive-fast.log" | sed 's/^/- /' || true
+            fi
             echo
             echo "## Audio latency (scripts/audio-latency.mjs, ms after the Start tap)"
             echo
