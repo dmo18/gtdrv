@@ -22,6 +22,7 @@ export const MARKER_COLORS = {
 const MAX_STARTS = 20;
 const SLOTS = 3;
 const START_SHOW_DIST = 320;
+const STRAP = new THREE.Color(0x2b2018); // a parcel icon's strap
 
 // A vertical open tube whose alpha fades from `a0` at the bottom to 0 at the top.
 function fadeTube(radius = 1, height = 1, segs = 28, a0 = 1) {
@@ -88,14 +89,14 @@ function geo() {
 // The parts of an icon as one shape (one draw a marker, not four), made once
 // a type; the strap keeps its own (another color).
 const ICONS = new Map();
-function makeIcon(type, mat) {
+function iconShapes(type) {
   let made = ICONS.get(type);
   if (!made) {
-    const parts = iconParts(type, mat), solid = [], strap = [];
+    const parts = iconParts(type, null), solid = [], strap = [];
     for (const m of parts.children) {
       m.updateMatrix();
       const f = m.geometry.clone().applyMatrix4(m.matrix);
-      if (!f.attributes.color) whiteColors(f); // (the attributes of the boxes: one shader program for all)
+      if (!f.attributes.color) whiteColors(f);
       (m.userData.strap ? strap : solid).push(f);
     }
     made = [solid, strap].map((list) => {
@@ -105,15 +106,69 @@ function makeIcon(type, mat) {
     });
     ICONS.set(type, made);
   }
-  const icon = new THREE.Group();
-  made.forEach((shape, i) => {
-    if (!shape) return;
-    const m = new THREE.Mesh(shape, mat);
-    if (i) m.userData.strap = true;
-    icon.add(m);
-  });
-  return icon;
+  return made;
 }
+
+// Many small shapes written into one mesh each frame: a set's start markers
+// are one draw for their glows and one for their icons, however many are in
+// reach (three jobs on one street were 11 draws for 650 triangles; Low has
+// 130 for everything). The arrays grow to the most ever shown, then stay.
+// Both use the glows' shader program (glow above), so they have the normals
+// those shapes have, all zero: no light falls on them. Written as three.js asks
+// whether the mesh is in the picture (boxcull.js), with only the markers that are.
+function shapeBatch(name, mat, order, write) {
+  const mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat);
+  mesh.name = name;
+  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(), Infinity);
+  mesh.renderOrder = order;
+  mesh.visible = false;
+  let pos = null, col = null, idx = null, nv = 0, ni = 0;
+  const grow = (v, i) => {
+    const g = new THREE.BufferGeometry(), p = pos, c = col, x = idx;
+    pos = new Float32Array(v * 3); col = new Float32Array(v * 4); idx = new Uint16Array(i);
+    if (p) { pos.set(p); col.set(c); idx.set(x); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(v * 3), 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1).setUsage(THREE.DynamicDrawUsage));
+    mesh.geometry.dispose();
+    mesh.geometry = g;
+  };
+  grow(256, 512); // (not empty when the shaders are warmed: an empty shape has a program of its own)
+  const self = {
+    mesh,
+    // The shape scaled (sx, sy, sz), turned by yaw about y, moved to x, y, z, in one color.
+    add(shape, x, y, z, sx, sy, sz, yaw, color, alpha) {
+      const sp = shape.attributes.position, sc = shape.attributes.color.array, si = shape.index;
+      const n = sp.count, m = si ? si.count : n, a = sp.array, c = Math.cos(yaw), s = Math.sin(yaw);
+      if ((nv + n) * 3 > pos.length || ni + m > idx.length) grow((nv + n) * 2, (ni + m) * 2);
+      for (let i = 0; i < n; i++) {
+        const px = a[i * 3] * sx, pz = a[i * 3 + 2] * sz, o = (nv + i) * 3, q = (nv + i) * 4;
+        pos[o] = x + px * c + pz * s;
+        pos[o + 1] = y + a[i * 3 + 1] * sy;
+        pos[o + 2] = z - px * s + pz * c;
+        col[q] = sc[i * 4] * color.r;
+        col[q + 1] = sc[i * 4 + 1] * color.g;
+        col[q + 2] = sc[i * 4 + 2] * color.b;
+        col[q + 3] = sc[i * 4 + 3] * alpha;
+      }
+      for (let i = 0; i < m; i++) idx[ni + i] = nv + (si ? si.array[i] : i);
+      nv += n;
+      ni += m;
+    },
+  };
+  mesh.userData.write = (frustum) => {
+    nv = ni = 0;
+    write(self, frustum);
+    if (!ni) return false;
+    const g = mesh.geometry;
+    g.setDrawRange(0, ni);
+    g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = g.index.needsUpdate = true;
+    return true;
+  };
+  return self;
+}
+const BALL = new THREE.Sphere();
 
 // Small icon shapes that float above a start pillar, one per type.
 function iconParts(type, mat) {
@@ -212,48 +267,64 @@ export function createMarkers(scene, opts = {}) {
   for (let i = 0; i < nStarts; i++) {
     const grp = new THREE.Group();
     grp.visible = false;
-    const tubeMat = glow(0xffffff, 0.55);
-    const discMat = flat(0xffffff, 1);
-    const iconMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: true });
-    const strapMat = new THREE.MeshBasicMaterial({ color: 0x2b2018, fog: true });
-    const tube = new THREE.Mesh(g.tube, tubeMat);
-    const disc = new THREE.Mesh(g.base, discMat);
-    disc.position.y = 0.08;
-    tube.renderOrder = disc.renderOrder = 2;
-    grp.add(disc, tube);
+    const icon = new THREE.Group();
+    icon.position.y = 9;
+    icon.scale.setScalar(2);
+    grp.add(icon);
     root.add(grp);
-    starts.push({ grp, tube, disc, tubeMat, discMat, iconMat, strapMat, icon: null, type: null, phase: i * 1.7, baseY: 0 });
+    starts.push({ grp, icon, color: new THREE.Color(), radius: 1, near: true, glow: 0.55, type: null, phase: i * 1.7, baseY: 0 });
+  }
+  // (Under the starts' groups, which only hold where each one is.) The icons
+  // are solid: they write depth and go before everything see-through.
+  const iconMat = glow(0xffffff, 1);
+  iconMat.depthWrite = true;
+  const each = (up, high, wide, draw) => (batch, frustum) => {
+    for (let i = 0; i < starts.length; i++) {
+      const s = starts[i];
+      if (!s.grp.visible || !s.near) continue;
+      BALL.center.copy(s.grp.position);
+      BALL.center.y += up;
+      BALL.radius = high + s.radius * wide;
+      if (frustum.intersectsSphere(BALL)) draw(batch, s, s.grp.position);
+    }
+  };
+  const glows = shapeBatch('start-glows', glow(0xffffff, 1), 2, each(3.5, 3.5, 1, (batch, s, p) => {
+    batch.add(g.base, p.x, p.y + 0.08, p.z, s.radius, 1, s.radius, 0, s.color, 1);
+    batch.add(g.tube, p.x, p.y, p.z, s.radius, 7, s.radius, 0, s.color, s.glow);
+  }));
+  const icons = shapeBatch('start-icons', iconMat, -1, each(9, 6, 0, (batch, s, p) => {
+    const made = iconShapes(s.type), y = p.y + s.icon.position.y;
+    for (let k = 0; k < 2; k++) if (made[k]) batch.add(made[k], p.x, y, p.z, 2, 2, 2, s.icon.rotation.y, k ? STRAP : s.color, 1);
+  }));
+  root.add(glows.mesh, icons.mesh);
+  function anyStart() {
+    let on = false;
+    for (let i = 0; i < starts.length; i++) if (starts[i].grp.visible && starts[i].near) on = true;
+    glows.mesh.visible = icons.mesh.visible = on;
   }
 
   function showStart(i, course, radius = 9) {
     const s = starts[i];
     if (!s) return;
     const type = course.type;
-    if (s.type !== type) {
-      if (s.icon) s.grp.remove(s.icon);
-      s.icon = makeIcon(type, s.iconMat);
-      s.icon.traverse((m) => { if (m.userData.strap) m.material = s.strapMat; });
-      s.grp.add(s.icon);
-      s.type = type;
-    }
-    const color = MARKER_COLORS[type] ?? MARKER_COLORS.street;
-    s.tubeMat.color.setHex(color);
-    s.discMat.color.setHex(color);
-    s.iconMat.color.setHex(color);
+    s.type = type;
+    s.color.setHex(MARKER_COLORS[type] ?? MARKER_COLORS.street);
+    s.radius = radius;
     const water = type === 'boat';
     s.baseY = (course.start.y || 0) + (water ? seaY + 0.1 : 0);
     s.grp.position.set(course.start.x, s.baseY, course.start.z);
-    s.tube.scale.set(radius, 7, radius);
-    s.disc.scale.set(radius, 1, radius);
     s.icon.position.y = 9;
-    s.icon.scale.setScalar(2);
     s.grp.visible = true;
+    anyStart();
   }
   function hideStart(i) {
-    if (starts[i]) starts[i].grp.visible = false;
+    if (!starts[i] || !starts[i].grp.visible) return;
+    starts[i].grp.visible = false;
+    anyStart();
   }
   function hideStarts() {
     for (const s of starts) s.grp.visible = false;
+    anyStart();
   }
 
   // --- Checkpoint slots ------------------------------------------------------
@@ -393,16 +464,16 @@ export function createMarkers(scene, opts = {}) {
       if (!s.type) continue;
       if (cameraPos) {
         const dx = s.grp.position.x - cameraPos.x, dz = s.grp.position.z - cameraPos.z;
-        const near = dx * dx + dz * dz < START_SHOW_DIST * START_SHOW_DIST;
-        s.tube.visible = s.disc.visible = s.icon.visible = near;
+        s.near = dx * dx + dz * dz < START_SHOW_DIST * START_SHOW_DIST;
       }
       if (!s.grp.visible) continue;
       const t = time + s.phase;
       s.icon.rotation.y = t * 0.9;
       s.icon.position.y = 9 + Math.sin(t * 1.6) * 0.5;
-      s.tubeMat.opacity = 0.42 + 0.12 * Math.sin(t * 2.2);
+      s.glow = 0.42 + 0.12 * Math.sin(t * 2.2);
       if (s.type === 'boat') s.grp.position.y = s.baseY + Math.sin(t * 1.3) * 0.12;
     }
+    anyStart();
     for (let k = 0; k < slots.length; k++) {
       const s = slots[k];
       if (!s.grp.visible) continue;

@@ -12,6 +12,7 @@ THREE.Frustum.prototype.intersectsObject = function (o) {
   if (box && !this.intersectsBox(box)) return false;
   if (o.isCellMesh) return o.seen(this);
   if (o.userData.picked) return pick(this, o);
+  if (o.userData.write) return o.userData.write(this); // written for each camera (markers.js)
   if (box && !(o.geometry.drawRange.count > 0)) return false; // nothing at this quality
   const spots = o.userData.cullSpots;
   return spots ? anySpot(this, spots) : true;

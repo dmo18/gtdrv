@@ -124,12 +124,14 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Install Chromium for the pinned playwright
         run: npx playwright install --with-deps chromium
-      - name: Low limit at the flagged spots
-        run: mkdir -p build && node scripts/perf-views.mjs --tiers low,shed --spots "4954,480,2.8;4915,409,-2.4;4882,396,2.8;4850,399,-1.8;4862,363,-1.4;4945,-100,-0.8;5076,-175,-0.8;5161,-274,-0.9;5247,-506,-1.4;5306,-1124,-1.9;5160,-1241,2.8" --out build/perf-spots.json | tee build/perf-spots.txt
+      - name: Low and Normal limits at the flagged spots
+        run: mkdir -p build && node scripts/perf-views.mjs --tiers low,shed,normal --spots "4954,480,2.8;4915,409,-2.4;4882,396,2.8;4850,399,-1.8;4862,363,-1.4;4945,-100,-0.8;5076,-175,-0.8;5161,-274,-0.9;5247,-506,-1.4;5306,-1124,-1.9;5160,-1241,2.8" --out build/perf-spots.json | tee build/perf-spots.txt
+      - name: Normal limit at the Ocean Drive start
+        run: node scripts/perf-views.mjs --tiers normal --views ocean-day --out build/perf-spots-start.json | tee -a build/perf-spots.txt
       - name: Summary
         if: always()
         run: |
-          { echo '## Low limit at the flagged spots (gate G1, report-only)'; echo '```'; grep -E ' calls ' build/perf-spots.txt || true; echo '```'; echo "Rows marked OVER (calls, triangles or shader programs over the Low budget): $(grep -c 'OVER' build/perf-spots.txt || true). Gate G1 counts calls (130) and triangles (120,000)."; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '## Low and Normal limits at the flagged spots (gate G1, report-only)'; echo '```'; grep -E ' calls ' build/perf-spots.txt || true; echo '```'; echo "Rows marked OVER (calls, triangles or shader programs over their level's budget): $(grep -c 'OVER' build/perf-spots.txt || true). Gate G1 counts calls (130) and triangles (120,000)."; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
