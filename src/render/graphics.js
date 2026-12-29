@@ -1015,6 +1015,7 @@ export function createGraphics(game) {
       skyVersion = -1; // the sky reflection strength again
     }
     ud.tier = tier; // for tiles a streamed map builds later
+    game.steppedLow = tier === 0 && q0 >= 1; // reallook.js: the test look goes off
     // Smaller lot caches on Low by choice (or after a lost context), not
     // when shedding for frame rate: a passing shed would empty them.
     if (ud.stream && ud.stream.setCacheLimits) {
@@ -1516,7 +1517,7 @@ export function createGraphics(game) {
     // bounded by the device, the quality setting and the size of the
     // drawing buffer for a w x h CSS px canvas (sizeCapFor).
     resolution(dpr, w, h) {
-      const real = game.realLook && game.realLook.on;
+      const real = !!game.realLook?.active?.();
       const max = capFor(dpr, w > 0 ? w : window.innerWidth, h > 0 ? h : window.innerHeight);
       res.setMax(max);
       resApplied = res.scale;

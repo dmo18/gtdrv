@@ -9,8 +9,8 @@
 //   2. ground: photographed asphalt grain (CC0, public/real/ground.jpg) and
 //      screen-space reflections on wet ground, puddles from a noise field
 //   3. bloom on the bright parts (quarter size)
-//   4. camera motion blur, a filmic tone curve, a muted grade, a vignette
-//      and grain
+//   4. sharpening, a filmic tone curve and grade; no motion blur, vignette
+//      or grain (they made the screen hard to read)
 // The cost follows the phone: LEVELS steps the picture size and the dearest
 // effects down while frames are slow and back up when there is room.
 // The pure helpers (realLookWanted, wetWanted, groundLod) run in node tests.
@@ -323,55 +323,46 @@ void main() {
 	gl_FragColor = vec4( c, 1.0 );
 }`;
 
-// Motion blur from the camera's own move, bloom, tone curve, grade, grain.
+// Sharpen, bloom, tone curve, grade. No motion blur and no darkened edges
+// (D 0.58.108: "hard to see what's on the screen").
 const FINAL_FS = COMMON + `
 uniform sampler2D tComp;
 uniform sampler2D tBloom;
-uniform mat4 uPrevViewProj;
-uniform vec4 uCar; // the player's car on screen: uv, radius (uv, height), aspect
-uniform float uBlur;
+uniform vec2 uTexel;
+uniform float uSharp;
 uniform float uBloom;
 uniform float uExposure;
-uniform float uFrame;
 uniform float uSat;
 vec3 rlTone( vec3 x ) {
 	return clamp( ( x * ( 2.51 * x + 0.03 ) ) / ( x * ( 2.43 * x + 0.59 ) + 0.14 ), 0.0, 1.0 );
 }
 void main() {
-	float d = texture2D( tDepth, vUv ).r;
-	vec3 P = ( uCamWorld * vec4( rlView( vUv, min( d, 0.99999 ) ), 1.0 ) ).xyz;
-	vec4 pc = uPrevViewProj * vec4( P, 1.0 );
-	vec2 vel = ( vUv - ( pc.xy / pc.w * 0.5 + 0.5 ) ) * uBlur * step( 0.0, pc.w );
-	vec2 dc = ( vUv - uCar.xy ) * vec2( uCar.w, 1.0 );
-	vel *= smoothstep( uCar.z * 0.75, uCar.z * 1.6, length( dc ) );
-	float vl = length( vel );
-	if ( vl > 0.012 ) vel *= 0.012 / vl;
-	vec3 col;
-	if ( vl > 0.0012 ) {
-		col = vec3( 0.0 );
-		for ( int i = 0; i < 5; i ++ ) col += texture2D( tComp, vUv - vel * ( float( i ) / 4.0 - 0.5 ) ).rgb;
-		col /= 5.0;
-	} else {
-		col = texture2D( tComp, vUv ).rgb;
-	}
+	// An unsharp mask, held inside the neighbors' range so edges get no halo.
+	vec3 col = texture2D( tComp, vUv ).rgb;
+	vec3 a = texture2D( tComp, vUv + vec2( uTexel.x, 0.0 ) ).rgb;
+	vec3 b = texture2D( tComp, vUv - vec2( uTexel.x, 0.0 ) ).rgb;
+	vec3 c = texture2D( tComp, vUv + vec2( 0.0, uTexel.y ) ).rgb;
+	vec3 e = texture2D( tComp, vUv - vec2( 0.0, uTexel.y ) ).rgb;
+	vec3 lo = min( col, min( min( a, b ), min( c, e ) ) );
+	vec3 hi = max( col, max( max( a, b ), max( c, e ) ) );
+	col = clamp( col + ( col - 0.25 * ( a + b + c + e ) ) * uSharp, lo, hi );
 	col += texture2D( tBloom, vUv ).rgb * uBloom;
 	col = rlTone( col * uExposure );
 	float l = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
 	col = mix( vec3( l ), col, uSat );
-	// A camera's toe and shoulder: slightly lifted blacks, cool shade, warm light.
-	col = mix( col, col * col * ( 3.0 - 2.0 * col ), 0.18 );
-	col *= mix( vec3( 0.95, 0.99, 1.05 ), vec3( 1.03, 1.0, 0.95 ), smoothstep( 0.05, 0.7, l ) );
-	col = col * 0.985 + 0.012;
-	vec2 q = vUv - 0.5;
-	col *= 1.0 - 0.38 * dot( q, q );
+	col *= mix( vec3( 0.97, 0.99, 1.03 ), vec3( 1.02, 1.0, 0.97 ), smoothstep( 0.05, 0.7, l ) );
 	col = mix( col * 12.92, 1.055 * pow( max( col, vec3( 0.0 ) ), vec3( 1.0 / 2.4 ) ) - 0.055, step( 0.0031308, col ) );
+	// A little more contrast, then shade lifted so streets and cars read at
+	// dusk. Black stays black and white stays white, so nothing turns milky.
+	col = mix( col, col * col * ( 3.0 - 2.0 * col ), 0.15 );
+	col += 0.35 * col * ( 1.0 - col ) * ( 1.0 - col );
 	gl_FragColor = vec4( col, 1.0 );
 }`;
 
 export function createRealLook(game, opts = {}) {
   const { renderer, scene, camera } = game;
   const search = opts.search !== undefined ? opts.search : typeof location !== 'undefined' ? location.search : '';
-  const api = { on: false, ok: true, wet: wetWanted(search), fps: 0, begin, end, set, setWet, dispose, describe, level: 0 };
+  const api = { on: false, ok: true, wet: wetWanted(search), fps: 0, active: () => false, begin, end, set, setWet, dispose, describe, level: 0 };
   if (!renderer || !scene || !camera || !renderer.capabilities || !renderer.capabilities.isWebGL2) {
     api.ok = false;
     return api;
@@ -403,29 +394,36 @@ export function createRealLook(game, opts = {}) {
   const brightMat = mat(BRIGHT_FS, { tMap: { value: null }, uThreshold: { value: 1.0 } });
   const blurMat = mat(BLUR_FS, { tMap: { value: null }, uStep: { value: new THREE.Vector2() } });
   const finalMat = mat(FINAL_FS, {
-    tComp: { value: null }, tBloom: { value: null }, uPrevViewProj: { value: new THREE.Matrix4() }, uCar: { value: new THREE.Vector4(0.5, 0.5, 0, 1) },
-    uBlur: { value: 0.6 }, uBloom: { value: 0.35 }, uExposure: { value: 1 }, uFrame: { value: 0 }, uSat: { value: 0.9 },
+    tComp: { value: null }, tBloom: { value: null }, uTexel: { value: new THREE.Vector2() }, uSharp: { value: 0.4 },
+    uBloom: { value: 0.35 }, uExposure: { value: 1 }, uSat: { value: 1.15 },
   });
   const mats = [aoMat, aoBlurMat, compMat, brightMat, blurMat, finalMat];
-  const tmp = new THREE.Vector4();
-  let prevValid = false;
   // The first phone report on this look was choppy: start one step down.
   const pinned = levelWanted(search);
   const adapt = { level: pinned >= 0 ? pinned : 1, slow: 0, fast: 0, floor: 0 };
   let seconds = 0;
   api.level = adapt.level;
   const cur = () => LEVELS[adapt.level];
+  // Low: picked in Settings, or the game stepped down to it to keep up. A
+  // step down holds until the look is switched off and on, so it never flips
+  // back and forth while driving.
+  let dropped = false;
+  function low() {
+    if (game.steppedLow) dropped = true;
+    return dropped || game.quality < 1;
+  }
+  api.active = () => api.on && !low();
   function applyLevel() {
     const L = cur();
     api.level = adapt.level;
     compMat.uniforms.uSteps.value = L.ssr;
     compMat.uniforms.uGrow.value = Math.exp(7.4 / L.ssr); // 0.12 m out to about 200 m
-    compMat.uniforms.uAO.value = L.ao ? 0.9 : 0;
+    compMat.uniforms.uAO.value = L.ao ? 0.65 : 0;
     w = h = 0; // the pictures are made again at the new size
   }
   // For the feedback report.
   function describe() {
-    if (api.on && game.quality < 1) return 'off on Low graphics';
+    if (api.on && low()) return 'off on Low graphics';
     return api.on ? `on, level ${adapt.level + 1} of ${LEVELS.length}, ${w}x${h}, ${api.fps.toFixed(0)} fps` : 'off';
   }
 
@@ -449,7 +447,6 @@ export function createRealLook(game, opts = {}) {
     rtA = target(w / 2, h / 2);
     rtB = target(w / 4, h / 4);
     rtC = target(w / 4, h / 4);
-    prevValid = false;
   }
   function release() {
     for (const t of [rtScene, rtAO, rtAOb, rtComp, rtA, rtB, rtC]) if (t) t.dispose();
@@ -475,7 +472,7 @@ export function createRealLook(game, opts = {}) {
     compMat.uniforms.tWall.value = wall;
   }
   // A small chip (test only): frames a second and a tap to compare.
-  let fpsT = 0, fpsN = 0, lastT = 0, frameMs = 1000 / 60, stalled = false;
+  let fpsT = 0, fpsN = 0, lastT = 0, stalled = false;
   function mountChip() {
     if (chip || typeof document === 'undefined' || opts.chip === false) return;
     chip = document.createElement('button');
@@ -489,12 +486,11 @@ export function createRealLook(game, opts = {}) {
     label();
   }
   function label() {
-    if (chip) chip.textContent = `Real look ${api.on ? (game.quality < 1 ? 'off on Low graphics' : 'ON') : 'OFF'} · ${api.fps ? api.fps.toFixed(0) : '--'} fps · tap to compare`;
+    if (chip) chip.textContent = `Real look ${api.on ? (low() ? 'off on Low graphics' : 'ON') : 'OFF'} · ${api.fps ? api.fps.toFixed(0) : '--'} fps · tap to compare`;
   }
   // Frames a second for the chip (the display only: never read by game logic).
   function tick() {
     const now = performance.now();
-    if (lastT) frameMs = Math.min(100, now - lastT);
     if (lastT && now - lastT > STALL_MS) stalled = true;
     lastT = now;
     fpsN++;
@@ -515,11 +511,11 @@ export function createRealLook(game, opts = {}) {
   }
   function set(on) {
     api.on = !!on && api.ok;
+    dropped = false;
     if (api.on) {
       loadGround();
       applyLevel();
       seconds = 0;
-      prevValid = false;
     } else {
       release();
       w = h = 0;
@@ -538,7 +534,7 @@ export function createRealLook(game, opts = {}) {
   function begin() {
     tick();
     // The Low setting keeps its budget: the look does nothing there.
-    if (!api.on || game.quality < 1) return false;
+    if (!api.on || low()) return false;
     if (game.resize && renderer.getPixelRatio() > REAL_RATIO + 0.01) game.resize();
     resize();
     renderer.setRenderTarget(rtScene);
@@ -588,25 +584,14 @@ export function createRealLook(game, opts = {}) {
     const fu = finalMat.uniforms;
     fu.tComp.value = rtComp.texture;
     fu.tBloom.value = rtC.texture;
-    if (!prevValid) fu.uPrevViewProj.value.copy(U.uViewProj.value);
-    fu.uExposure.value = renderer.toneMappingExposure * (opts.gain || 1.12);
-    fu.uBloom.value = 0.3 + 0.35 * (sky ? sky.lit || 0 : 0);
-    fu.uFrame.value = frame;
-    // A short shutter whatever the frame rate: a slow phone must not smear more.
-    fu.uBlur.value = 0.25 * Math.min(1, (1000 / 60) / Math.max(1000 / 120, frameMs));
-    const v = game.player && game.player.vehicle;
-    if (v && !opts.noCarMask) {
-      tmp.set(v.x, 0.7, v.z, 1).applyMatrix4(U.uViewProj.value);
-      if (tmp.w > 0.5) fu.uCar.value.set(tmp.x / tmp.w * 0.5 + 0.5, tmp.y / tmp.w * 0.5 + 0.5, 3.2 * pe[5] * 0.5 / tmp.w, w / h);
-      else fu.uCar.value.set(0.5, 0.5, 0, w / h);
-    } else {
-      fu.uCar.value.set(0.5, 0.5, 0, w / h);
-    }
+    fu.uExposure.value = renderer.toneMappingExposure * (opts.gain || 1.0);
+    fu.uBloom.value = 0.1 + 0.15 * (sky ? sky.lit || 0 : 0);
+    // More sharpening the smaller the picture is drawn.
+    fu.uTexel.value.set(1 / w, 1 / h);
+    fu.uSharp.value = 0.3 + 0.8 * (1 - cur().scale);
     renderer.autoClear = false;
     pass(finalMat, null);
     renderer.autoClear = ac;
-    fu.uPrevViewProj.value.copy(U.uViewProj.value);
-    prevValid = true;
     renderer.shadowMap.autoUpdate = sm;
   }
   function dispose() {
