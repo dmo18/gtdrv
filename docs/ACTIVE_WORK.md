@@ -16,7 +16,7 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
 - Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are
-  hard-surface modelling, procedural architecture, traffic simulation, wet-surface shading, dynamic lights (six
+  hard-surface modeling, procedural architecture, traffic simulation, wet-surface shading, dynamic lights (six
   nearest lamps in the road shader). Partial: inverse kinematics (driver's arms only, `seatdriver.js armReach`),
   fracture, fire (sprites). Motion blur only behind `?look=real`.
 - D 00:46 UTC: motion blur stays in the real-look switch until that look is smooth on a phone; fire with body on
