@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-30 17:50 UTC, release record 0.58.117 by the integration owner,
+**Last updated:** 2026-12-30 23:10 UTC, getting in and out by thread "Animate getting in and out"; release record 0.58.117 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -15,6 +15,25 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
+
+## Getting in and out is seen (thread "Animate getting in and out", 2026-12-30 23:10 UTC)
+- Branch `claude/project-thread-vxqjga`, base 0.58.117. D 22:14 UTC: "Real animation now."
+- The rule is unchanged and instant (drive off or run in the same step). Only the picture follows for about
+  half a second: `src/core/boarding.js` (pure timeline), the seated figure travels from the street to the seat
+  (`render/seatdriver.js update(..., bp, yaw)`), the walker's body from the seat to the player on the way out
+  (`game.js` render), the camera blends 0.4 s instead of cutting, and `render/cardoor.js` swings a door.
+- The door needs no model change: the shell's own skin under the belt line is cut once per body and side and
+  drawn three more times only while the move runs (opening, leaf in the body's paint, leaf inside). Nothing
+  is in the scene outside the move; no new program (the helmets' plain lit color).
+- Only a press plays it: `game.enterVehicle(v, true)` (ENTER, the end of a carjack) and
+  `game.exitVehicle(true)` (EXIT). Scenes, loans, the opening and every other caller cut as before.
+- Covered: far door and slide across, both sides blocked (climb over an end), bikes (hop on, helmet as the
+  leg swings over), boats from a dock, aircraft and tanks (the body runs into the cabin), a carjack's door,
+  jumping out at speed, first person (camera and door only), Low.
+- Shared files touched: `systems/audio.js` onEnter/onExit (door sound at the press on the way out, none on
+  a bike), `systems/carjack.js` (jack.doorSide, enter seen). Sound, driver and police threads told.
+- Checked headless only (pictures: project files `enter-exit-animation/`). Not seen on a phone. Upper door
+  (window frame and glass) stays with the body: a full door needs separate door parts in the models, D's yes.
 
 ## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-30 16:20 UTC)
 - Branch `claude/project-thread-q33gpl`. D is pointing palmjacked.com at a Cloudways PHP app (Hybrid stack).

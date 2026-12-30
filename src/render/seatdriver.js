@@ -235,6 +235,73 @@ export function poseOnBike(P, spec, steer) {
   P.head.rotation.y = -steer * 0.2;
 }
 
+// Getting in (core/boarding.js): the clip pose of the bones is kept, the
+// seated pose (hands on the wheel or the bars) is laid over it by `k`.
+const KEEP_BONES = ['body', 'torso', 'head', 'legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR'];
+const KEEP = new Float32Array(KEEP_BONES.length * 6);
+function keepBones(P) {
+  for (let i = 0; i < KEEP_BONES.length; i++) {
+    const b = P[KEEP_BONES[i]], o = i * 6;
+    KEEP[o] = b.rotation.x; KEEP[o + 1] = b.rotation.y; KEEP[o + 2] = b.rotation.z;
+    KEEP[o + 3] = b.position.x; KEEP[o + 4] = b.position.y; KEEP[o + 5] = b.position.z;
+  }
+}
+function mixKept(P, k) {
+  const q = 1 - k;
+  for (let i = 0; i < KEEP_BONES.length; i++) {
+    const b = P[KEEP_BONES[i]], o = i * 6;
+    b.rotation.set(KEEP[o] * q + b.rotation.x * k, KEEP[o + 1] * q + b.rotation.y * k, KEEP[o + 2] * q + b.rotation.z * k);
+    b.position.set(KEEP[o + 3] * q + b.position.x * k, KEEP[o + 4] * q + b.position.y * k, KEEP[o + 5] * q + b.position.z * k);
+  }
+}
+
+/**
+ * Where the player sits in craft `v` for getting in and out (core/boarding.js),
+ * craft frame, into `out`: x, y, z; `fig` the seated figure is drawn there
+ * (a car, a bike, a boat); `door` a car body with doors; `sit` 1 seated, 0 standing.
+ * Aircraft and tanks draw no figure of the player: the point is inside the cabin.
+ */
+export function boardSeat(v, out) {
+  out.fig = false;
+  out.door = false;
+  out.sit = 1;
+  out.x = 0;
+  out.y = ((v && v.spec && v.spec.height) || 1.6) * 0.3;
+  out.z = 0;
+  if (!v || !v.mesh) return out;
+  if (v.kind === 'boat') {
+    const h = boatHelm(v.spec);
+    out.x = h.x; out.y = h.y; out.z = h.z;
+    out.fig = true;
+    out.sit = h.stand ? 0 : 1;
+    return out;
+  }
+  const ud = v.mesh.userData;
+  if (v.kind === 'car' && ud && ud.rig) {
+    const bike = !!(v.spec && v.spec.body === 'bike');
+    if (bike) bikeSeat(v.spec, out);
+    else {
+      const s = seatFor(v);
+      out.x = s.x; out.y = s.y; out.z = s.z;
+    }
+    out.fig = true;
+    out.door = !bike;
+    return out;
+  }
+  if (v.spec && v.spec.length) out.x = v.spec.length * 0.12; // a cockpit sits ahead of the middle
+  return out;
+}
+
+// On their feet at a helm: hands forward on the wheel.
+function standPose(P, steer) {
+  armRoots(P);
+  P.armL.rotation.z = 0.85 + steer * 0.2;
+  P.armR.rotation.z = 0.85 - steer * 0.2;
+  P.elbowL.rotation.z = 0.7;
+  P.elbowR.rotation.z = 0.7;
+  P.head.rotation.y = -steer * 0.25;
+}
+
 export function createSeatDriver(palette) {
   const holder = new THREE.Group();
   holder.name = 'seat-driver';
@@ -246,8 +313,9 @@ export function createSeatDriver(palette) {
   const P = mesh.userData.person;
   P.anim.sit = 1; // seated from the first frame, no ease in from standing
   addHelmet(mesh, 1); // white, worn on a motorcycle only
-  let rig = null, open = false, stand = false;
+  let rig = null, open = false, stand = false, moved = false;
   const SEAT = { x: 0, y: 0, z: 0 };
+  const AT = { x: 0, y: 0, z: 0 }; // where the seated figure belongs on the rig
 
   function detach() {
     if (rig) rig.remove(holder);
@@ -262,7 +330,9 @@ export function createSeatDriver(palette) {
     // `low` the Low tier: under a roof the figure is the coarse body (seen
     // through the glass from the chase camera; 3.6k triangles near), as the
     // traffic drivers on Low (occupants.js). Open cars and bikes keep it near.
-    update(v, eyeLevel, low = false) {
+    // `bp` while the player is getting in (a pose of core/boarding.js, else null): the
+    // figure is on its way from the street to the seat, turned `yaw` from the craft's way.
+    update(v, eyeLevel, low = false, bp = null, yaw = 0) {
       const ud = v && v.kind === 'car' && v.mesh && v.mesh.userData;
       const boat = !!(v && v.kind === 'boat' && v.mesh);
       const want = boat ? v.mesh : ud && ud.rig ? ud.rig : null;
@@ -272,7 +342,10 @@ export function createSeatDriver(palette) {
         detach();
         if (want) {
           const s = helm || (bike ? bikeSeat(v.spec, SEAT) : seatFor(v));
+          AT.x = s.x; AT.y = s.y; AT.z = s.z;
           holder.position.set(s.x, s.y, s.z);
+          holder.rotation.y = 0;
+          moved = false;
           want.add(holder);
           rig = want;
           open = bike || boat || !!styleFor(v.spec).open;
@@ -286,21 +359,52 @@ export function createSeatDriver(palette) {
       // Off at eye level (the cockpit kit) and in a burnt-out shell.
       holder.visible = !eyeLevel && !v.wrecked;
       if (!holder.visible) return;
-      setPersonCheap(mesh, low && !open);
+      if (bp) {
+        // On the way in: out on the street the near body, the walker's own clips.
+        moved = true;
+        holder.position.set(bp.x, bp.y, bp.z);
+        holder.rotation.y = -yaw;
+        w.act = bp.run ? 'idle' : stand ? 'idle' : 'sit';
+        w.moving = bp.run > 0;
+        w.speed = bp.run ? 6 : 0;
+        if (bp.run) w.stride = (w.stride + 0.45) % (Math.PI * 2);
+        P.anim.sit = bp.sit;
+        P.anim.getin = bp.crouch;
+        if (!bp.run) P.anim.move = Math.min(P.anim.move, 1 - bp.w);
+        P.helmet.visible = bike && !boat && bp.w > 0.55; // on as the leg swings over
+      } else if (moved) {
+        moved = false;
+        P.helmet.visible = bike && !boat;
+        holder.position.set(AT.x, AT.y, AT.z);
+        holder.rotation.y = 0;
+        w.act = stand ? 'idle' : 'sit';
+        w.moving = false;
+        w.speed = 0;
+        P.anim.sit = stand ? 0 : 1;
+        P.anim.getin = 0;
+        P.anim.move = 0;
+      }
+      setPersonCheap(mesh, low && !open && !bp);
       updatePersonMesh(mesh, w, 1);
       const steer = Math.max(-1, Math.min(1, v.steer || 0));
+      if (bp) {
+        if (bp.hands <= 0) return;
+        keepBones(P);
+        if (bike) poseOnBike(P, v.spec, steer);
+        else if (stand) standPose(P, steer);
+        else {
+          poseAtWheel(P, steer);
+          if (boat) P.body.position.y = -0.35;
+        }
+        mixKept(P, bp.hands);
+        return;
+      }
       if (bike) {
         poseOnBike(P, v.spec, steer);
         return;
       }
       if (stand) {
-        // On their feet at the helm: hands forward on the wheel.
-        armRoots(P);
-        P.armL.rotation.z = 0.85 + steer * 0.2;
-        P.armR.rotation.z = 0.85 - steer * 0.2;
-        P.elbowL.rotation.z = 0.7;
-        P.elbowR.rotation.z = 0.7;
-        P.head.rotation.y = -steer * 0.25;
+        standPose(P, steer);
         return;
       }
       // Hands up on the wheel: upper arms forward, forearms bent toward the rim;
