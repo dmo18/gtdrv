@@ -179,6 +179,14 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 21:45 UTC: A1 speed work. Stage 2 (own draw list) gained under
+  1.3 ms in two designs and is dropped; stage 3 (still shadows, ceiling 1.2 ms)
+  and merging draws are not built. Stage 4 (WebAssembly) starts with one small
+  slice: D's 0.58.117 report shows it about 7 times faster on that phone, which
+  has Android Advanced Protection on (D: "It is on"), the likely reason it runs
+  JavaScript uncompiled. D is not asked to turn it off. Same report: 0 sound
+  cutouts on D's first phone; second phone unconfirmed. No drive is requested
+  until the report splits draw time.
 - 2026-12-30 19:22 UTC check-in: live 0.58.116. 0.58.117 (PR 484: busy
   streets, full own-car model, stage 1 speed, sweep fixes) has 60 checks green,
   2 running. Then 462 with 480, then 486 (police) alone. F1 to F6 not done until
