@@ -41,6 +41,7 @@ test('test drive offers: free first, then a video or points, never for owned or 
   assert.equal(testOffer(td, 'compact', f).mode, TEST_FREE); // each model has its own free one
   assert.equal(testPrice(5000), 300);
   assert.equal(testPrice(0), 0);
+  assert.equal(testPrice(120000), 1500, 'the dearest car: capped');
   assert.equal(testButton({ mode: '', price: 0 }, 'Kestrel'), null);
   assert.equal(testButton({ mode: TEST_POINTS, price: 900 }, 'Kestrel').label, 'Test drive 900 pts');
   assert.match(testButton({ mode: TEST_VIDEO, price: 900 }, 'Kestrel').say, /optional video/);
@@ -284,9 +285,9 @@ test('test drives: the first is free, then points, and the player own car is bro
   assert.equal(sys.done, null);
   assert.equal(sys.takeBack(), false);
   // The second one costs points: refused without them, charged once with them.
-  assert.deepEqual({ ...sys.offer('sports') }, { mode: TEST_POINTS, price: 900 });
+  assert.deepEqual({ ...sys.offer('sports') }, { mode: TEST_POINTS, price: 1500 }); // 3% of the price, never above 1,500 (TEST_PRICE_MAX)
   assert.equal(await sys.pay('sports'), TEST_POOR);
-  game.wallet.points = 1000;
+  game.wallet.points = 1600;
   assert.equal(await sys.pay('sports'), TEST_OK);
   assert.equal(game.wallet.points, 100);
   // Paid but no room at the door: kept, not charged again.

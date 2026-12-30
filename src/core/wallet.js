@@ -34,9 +34,16 @@ export const MEASURED = { cruise: 113, spirited: 330, cruiseMetersPerMin: 552, s
 // earn at least (MEASURED.typicalP10, rounded down to 50). It was an assumed 300 before 0.58.
 export const POINTS_PER_MINUTE = 250;
 const minutes = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
+// Cars above the entry class cost more than their minutes (D 2026-12-30: "slow the
+// middle", the first car stays fast and a full garage is 30 to 40 hours of
+// typical play, which earns well above the price rate once jobs and events are
+// in the mix; docs/ECONOMY.md "The long middle"). Up to 30 minutes a car costs
+// its minutes; from there the factor grows evenly to CAR_TOP at 2 hours.
+export const CAR_TOP = 4.5;
+export const carPrice = (m) => (m <= 30 ? minutes(m) : Math.round(m * (1 + (CAR_TOP - 1) * Math.min(1, (m - 30) / 90)) * POINTS_PER_MINUTE / 500) * 500);
 
-// Rule: the cheapest item costs 5 minutes of normal play, the dearest car
-// 2 hours. Keys are `weapon-<id>` (core/weapons.js), `car-<spec id>`
+// Rule: the cheapest item costs 5 minutes of normal play; cars run from 20
+// minutes to 135,000 points (carPrice above). Keys are `weapon-<id>` (core/weapons.js), `car-<spec id>`
 // (entities/vehicle.js) and `outfit-<id>` (core/shopstock.js, D2).
 export const PRICES = {
   'weapon-pistol': minutes(5),
@@ -45,37 +52,37 @@ export const PRICES = {
   'weapon-scatter': minutes(15),
   'weapon-sticky': minutes(20),
   'weapon-lobber': minutes(30),
-  'car-compact': minutes(20),
-  'car-streetbike': minutes(30),
-  'car-sportbike': minutes(80),
-  'car-sedan': minutes(25),
-  'car-midsize': minutes(25),
-  'car-taxi': minutes(30),
-  'car-pickup': minutes(35),
-  'car-van': minutes(35),
-  'car-minivan': minutes(35),
-  'car-crossover': minutes(40),
-  'car-crewcab': minutes(45),
-  'car-suv': minutes(50),
-  'car-convertible': minutes(60),
-  'car-truck': minutes(70),
-  'car-muscle': minutes(90),
-  'car-sports': minutes(120),
+  'car-compact': carPrice(20),
+  'car-streetbike': carPrice(30),
+  'car-sportbike': carPrice(80),
+  'car-sedan': carPrice(25),
+  'car-midsize': carPrice(25),
+  'car-taxi': carPrice(30),
+  'car-pickup': carPrice(35),
+  'car-van': carPrice(35),
+  'car-minivan': carPrice(35),
+  'car-crossover': carPrice(40),
+  'car-crewcab': carPrice(45),
+  'car-suv': carPrice(50),
+  'car-convertible': carPrice(60),
+  'car-truck': carPrice(70),
+  'car-muscle': carPrice(90),
+  'car-sports': carPrice(120),
   // Newer models (the v5 fleet, entities/labfleet.js), priced by the class
   // they match plus a small premium. Priced is not listed: whether the
   // showroom offers one is the showroom's choice (and a lab model needs the
   // owner's promotion approval first, CLAUDE.md).
-  'car-pocket-coupe': minutes(25),
-  'car-baywood-grand': minutes(35),
-  'car-tradewind': minutes(45),
-  'car-causeway-xl': minutes(60),
-  'car-solstice': minutes(70),
-  'car-harbor-patrol': minutes(80),
-  'car-ember-428': minutes(100),
-  'car-voltline-gt': minutes(100),
-  'car-outlaw': minutes(105),
-  'car-keyrunner': minutes(115),
-  'car-vesper': minutes(120),
+  'car-pocket-coupe': carPrice(25),
+  'car-baywood-grand': carPrice(35),
+  'car-tradewind': carPrice(45),
+  'car-causeway-xl': carPrice(60),
+  'car-solstice': carPrice(70),
+  'car-harbor-patrol': carPrice(80),
+  'car-ember-428': carPrice(100),
+  'car-voltline-gt': carPrice(100),
+  'car-outlaw': carPrice(105),
+  'car-keyrunner': carPrice(115),
+  'car-vesper': carPrice(120),
   // Customization that medals open can also be bought (core/custom.js LOOK_BUY).
   'look-finish-4': minutes(15), // Pearl
   'look-finish-5': minutes(35), // Chrome
@@ -131,7 +138,11 @@ export const VIDEO_KEYS = [
   'outfit-area305', 'outfit-tiedye', 'outfit-flames', 'outfit-usa', 'outfit-bighoodie', 'outfit-miami', 'outfit-hoops', 'outfit-gameday', 'outfit-tracksuit', 'outfit-gator', 'outfit-rodeo', 'outfit-varsity',
   'hair-teal', 'hair-coral', 'hair-sunset', 'hair-violet', 'hair-platinum',
 ];
-export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, Math.max(1, Math.ceil(PRICES[k] / POINTS_PER_MINUTE / 12))]));
+// Up to 15,000 points a video stands for 12 minutes of the price rate (3,000 points); above that for 5,000
+// points, the most one video ever pays anywhere (systems/wallet.js DOUBLE_MAX), so the dearest car is 27 videos.
+export const VIDEO_STEP = 12 * POINTS_PER_MINUTE, VIDEO_STEP_TOP = 5000, VIDEO_STEP_UNTIL = 15000;
+export const videosFor = (price) => Math.max(1, price <= VIDEO_STEP_UNTIL ? Math.ceil(price / VIDEO_STEP) : Math.max(Math.ceil(VIDEO_STEP_UNTIL / VIDEO_STEP), Math.ceil(price / VIDEO_STEP_TOP)));
+export const VIDEO_UNLOCK = Object.fromEntries(VIDEO_KEYS.map((k) => [k, videosFor(PRICES[k])]));
 // What a job pays (D5). Fixed numbers since 0.58 (they were 3 and 6 minutes
 // of the assumed rate, the same 900 and 1800): the measured rate depends on
 // them, so they must not move with it.
