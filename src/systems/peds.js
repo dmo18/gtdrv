@@ -14,6 +14,7 @@ import { createPersonMesh, updatePersonMesh, releasePersonMesh, personPose, setP
 import { ZONE_SHARE } from '../render/personlooks.js';
 import { createCrowd } from '../render/crowd.js';
 import { tierFor, drawnQuality } from '../core/tiers.js';
+import { inView } from '../core/viewcheck.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
 import { inRoadway, inRoadwayTry, inRoadwayJob, leaveRoadJob, crossingAheadJob, crossingAhead, mayCross, carClosing, speederNear, leaveRoad, safeFleeDir, safeFleeDirJob, safeFleeDirTry, fleeOffRoadJob, fleeOffRoadTry, curbHoldTry, segDist2, CROSS_SPEED, HURRY_SPEED, MAX_WAIT, curbHold, spawnAhead } from '../core/pedsense.js';
@@ -1073,6 +1074,16 @@ export function blockCapacity(b, clock) {
   return Math.min(BLOCK_MAX, Math.round((per / 100) * d * crowdAt(b.district, clock)));
 }
 const NEAR = 25, FAR = 110, RECYCLE = 150;
+// People where the player looks (D 2026-12-30: "driving through a ghost town").
+// At 30 mph on Ocean Drive 23 people were alive and 5 in sight (Low: 12 and 2):
+// they stood all round the car, most behind it or behind buildings. From a car
+// driven over GO_SPEED m/s a block ahead (within the AHEAD_COS cone) is chosen
+// AHEAD_W times as readily and one behind BEHIND_W times, and a walker left
+// RECYCLE_BEHIND m behind and out of the picture gives up its place. The
+// number alive (the tier's row) is the same.
+export const GO_SPEED = 4, AHEAD_COS = 0.35, AHEAD_W = 4, BEHIND_W = 0.2, RECYCLE_BEHIND = 70;
+// Someone just walking, standing or talking (not hurt, running or seated: those stay to be seen).
+const plainWalker = (p) => !p.down && !p.dead && !p.seat && (p.state === 'walking' || p.state === 'jogging' || p.state === 'paused' || p.state === 'chatting');
 const FAR_SEEN = 60; // m: a new walker in plain view only this far off
 const FAR_SEEN_DRIVING = 90; // from a car, which closes the distance in seconds
 // Chatting pairs: about this share of the people alive stand talking. Under
@@ -1487,6 +1498,8 @@ export function createPeds(game, { max = 30 } = {}) {
 
   // Pick a block or plaza near the player by weight (busier places at
   // this hour and closer ones first). Returns it or null.
+  // The way the player's car is going, while it is driven (scan sets it).
+  let goSet = false, goX = 1, goZ = 0;
   function pickBlock(px, pz, nearMin, farMax) {
     let n = 0, total = 0;
     const clock = clockNow();
@@ -1520,7 +1533,14 @@ export function createPeds(game, { max = 30 } = {}) {
             if (!lineUsable(city, b)) continue;
           }
           cand[n] = i;
-          candW[n] = (b.dens || DENSITY[b.district]) * (d < 40 ? 3 : d < 80 ? 2 : 1);
+          let w = (b.dens || DENSITY[b.district]) * (d < 40 ? 3 : d < 80 ? 2 : 1);
+          // From a moving car the people are put where it is going (AHEAD_W, BEHIND_W).
+          if (goSet) {
+            const mx = (b.x0 + b.x1) / 2 - px, mz = (b.z0 + b.z1) / 2 - pz, ml = Math.hypot(mx, mz) || 1;
+            const c = (mx * goX + mz * goZ) / ml;
+            w *= c > AHEAD_COS ? AHEAD_W : c < -AHEAD_COS ? BEHIND_W : 1;
+          }
+          candW[n] = w;
           total += candW[n];
           n++;
         }
@@ -1612,13 +1632,20 @@ export function createPeds(game, { max = 30 } = {}) {
     }
     lastX = px;
     lastZ = pz;
-    // Recycle the far ones and count.
+    const pv = game.player.vehicle;
+    const sp = pv && pv.kind === 'car' ? Math.hypot(pv.vx || 0, pv.vz || 0) : 0;
+    goSet = sp > GO_SPEED;
+    if (goSet) { goX = pv.vx / sp; goZ = pv.vz / sp; }
+    // Recycle the far ones and count. Behind a driven car they go sooner
+    // (RECYCLE_BEHIND, out of the picture only), for people ahead.
     active = 0;
     chatters = 0;
     for (let i = 0; i < slots.length; i++) {
       const p = slots[i].ped;
       if (!p.active) continue;
-      if (Math.hypot(p.x - px, p.z - pz) > RECYCLE || p.fade >= 1) deactivate(slots[i]);
+      const dx = p.x - px, dz = p.z - pz, d = Math.hypot(dx, dz);
+      const left = goSet && d > RECYCLE_BEHIND && dx * goX + dz * goZ < -AHEAD_COS * d && plainWalker(p) && !inView(game, p.x, p.z, 1);
+      if (d > RECYCLE || p.fade >= 1 || left) deactivate(slots[i]);
       else {
         active++;
         if (p.state === 'chatting') chatters++;
