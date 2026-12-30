@@ -115,6 +115,7 @@ export function createPed(rng) {
     state: 'walking', // walking | jogging | paused | chatting | fleeing
     kind: 'loop', // loop | jog | chat
     startled: false,
+    lookT: 0, lookH: 0, // turning to watch something (watchAround): seconds left, the way to face
     x: 0, z: 0, y: 0, heading: 0,
     px: 0, pz: 0, pheading: 0,
     vx: 0, vz: 0, speed: 0, moving: false, stride: 0,
@@ -184,6 +185,7 @@ function setPos(ped, x, z) {
   ped.vx = ped.vz = ped.speed = 0;
   ped.moving = false;
   ped.startled = false;
+  ped.lookT = 0;
   ped.stillT = 0;
   ped.vanish = false;
   ped.fleeT = 0;
@@ -795,6 +797,11 @@ export function stepPed(ped, dt, ctx) {
     ped.timer -= dt;
     if (ped.timer <= 0) resumeWalking(ped, ctx);
   } else if (st === 'paused' || st === 'chatting') {
+    // An onlooker turns to what it watches.
+    if (ped.lookT > 0) {
+      ped.lookT -= dt;
+      ped.heading = angleDiff(ped.heading + angleDiff(ped.lookH, ped.heading) * Math.min(1, WATCH_TURN * dt), 0);
+    }
     ped.timer -= dt;
     if (ped.timer <= 0) {
       if (st === 'chatting') resumeWalking(ped, ctx);
@@ -1081,6 +1088,15 @@ const NEAR = 25, FAR = 110, RECYCLE = 150;
 // AHEAD_W times as readily and one behind BEHIND_W times, and a walker left
 // RECYCLE_BEHIND m behind and out of the picture gives up its place. The
 // number alive (the tier's row) is the same.
+// Onlookers (D 2026-12-30: "the way the NPCs act and interact"): people
+// walking within reach of something worth a look stop, turn to it and watch
+// for WATCH_T s: the player's stunt landing (WATCH_STUNT_R), a crash of the
+// player's car (WATCH_CRASH_R, from WATCH_IMPACT up), its horn (WATCH_HORN_R)
+// and a slide at speed (WATCH_SLIDE_R). WATCH_SHARE of them do; nobody
+// crossing, running, hurt or seated. No new body or draw: a pause that faces
+// the event. Events 'pedWatches' (ped, kind) for the sound.
+export const WATCH_SHARE = 0.75, WATCH_T = [2.5, 5.5], WATCH_TURN = 6, WATCH_AGAIN = 2.5;
+export const WATCH_STUNT_R = 45, WATCH_CRASH_R = 32, WATCH_HORN_R = 20, WATCH_SLIDE_R = 26, WATCH_IMPACT = 4, WATCH_SLIP = 0.6, WATCH_SLIDE_SPEED = 8;
 export const GO_SPEED = 4, AHEAD_COS = 0.35, AHEAD_W = 4, BEHIND_W = 0.2, RECYCLE_BEHIND = 70;
 // Someone just walking, standing or talking (not hurt, running or seated: those stay to be seen).
 const plainWalker = (p) => !p.down && !p.dead && !p.seat && (p.state === 'walking' || p.state === 'jogging' || p.state === 'paused' || p.state === 'chatting');
@@ -1948,7 +1964,48 @@ export function createPeds(game, { max = 30 } = {}) {
       if (dx * dx + dz * dz < r2) scarePed(p, x, z);
     }
   }
+  // People walking within r of (x, z) stop and turn to watch; returns how many.
+  let watchGate = 0, watched = 0;
+  function watchAround(x, z, r, kind) {
+    const now = game.time || 0;
+    if (now < watchGate) return 0;
+    watchGate = now + WATCH_AGAIN;
+    const r2 = r * r;
+    let n = 0;
+    for (let i = 0; i < slots.length; i++) {
+      const p = slots[i].ped;
+      if (!p.active || p.state !== 'walking' || p.kind !== 'loop' || p.crossBusy || p.down || p.dead || (p.life && p.life !== 'ok')) continue;
+      const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz;
+      if (d2 > r2 || d2 < 4 || !p.rng.chance(WATCH_SHARE)) continue;
+      p.state = 'paused';
+      p.timer = p.rng.range(WATCH_T[0], WATCH_T[1]);
+      p.speed = 0;
+      p.lookT = p.timer;
+      p.lookH = Math.atan2(dz, dx);
+      n++;
+      if (game.events.emit) game.events.emit('pedWatches', p, kind);
+    }
+    watched += n;
+    return n;
+  }
+  // The player's car, where it is driven: its horn and its slides draw looks.
+  let hornWas = false;
+  function watchPlayer() {
+    const pl = game.player, v = pl && pl.vehicle;
+    if (!v || v.kind !== 'car' || (game.replay && game.replay.active)) { hornWas = false; return; }
+    const horn = !!(game.input && game.input.held && game.input.held('horn'));
+    if (horn && !hornWas) watchAround(v.x, v.z, WATCH_HORN_R, 'horn');
+    hornWas = horn;
+    if ((v.slip || 0) > WATCH_SLIP && Math.hypot(v.vx || 0, v.vz || 0) > WATCH_SLIDE_SPEED) watchAround(v.x, v.z, WATCH_SLIDE_R, 'slide');
+  }
   if (game.events && game.events.on) {
+    game.events.on('stunt', (e) => {
+      const v = e && e.player && game.player ? game.player.vehicle : null;
+      if (v && e.ok) watchAround(v.x, v.z, WATCH_STUNT_R, 'stunt');
+    });
+    game.events.on('vehicleImpact', (v, hard) => {
+      if (v && game.player && v === game.player.vehicle && hard >= WATCH_IMPACT) watchAround(v.x, v.z, WATCH_CRASH_R, 'crash');
+    });
     game.events.on('shot', (s) => scareAround(s.x, s.z, SHOT_SCARE));
     game.events.on('down', (d) => {
       if (d && d.target) scareAround(d.target.x, d.target.z, DOWN_SCARE);
@@ -1958,6 +2015,9 @@ export function createPeds(game, { max = 30 } = {}) {
 
   return {
     name: 'peds',
+    // People within r of (x, z) stop and watch it (`kind` goes with the event); how many did.
+    watchAround,
+    get watched() { return watched; },
     // Up to n look bodies built now (game.finishWarm); true while some are left.
     // Every look's body geometry, then the walkers' bodies themselves (up
     // to `max`, kept for freeSlot), n at a time; true while work is left.
@@ -2010,6 +2070,7 @@ export function createPeds(game, { max = 30 } = {}) {
         firstLeft -= dt;
         if (firstLeft <= 0 && fillLeft <= 0) first = false;
       } else firstLeft = 0;
+      watchPlayer();
       ctx.vehicles = game.vehicles;
       ctx.time = game.time || 0;
       ctx.senseLeft = 4;

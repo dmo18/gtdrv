@@ -1472,6 +1472,22 @@ export function streetShare(e) {
 // the picture (not DESPAWN m: at 30 mph that kept half the cap behind the
 // player for twenty seconds), so its place is taken by one ahead.
 export const BEHIND_M = 130, BEHIND_SPEED = 5, BEHIND_COS = 0.3;
+// Drivers answer the player (D 2026-12-30: "the way the NPCs act and
+// interact"): one held up behind the player's car for HONK_WAIT s sounds the
+// horn ('blocked'), and one that has to brake for it at speed, within
+// HONK_CLOSE_M, does at once ('close'). Each driver again after 4 to 8 s,
+// the street as a whole HONK_GAP s apart. The system only says so:
+// events 'carHonk' (vehicle, kind); the sound is src/systems/audio.js's.
+export const HONK_WAIT = 1.6, HONK_NEAR_M = 30, HONK_CLOSE_M = 6, HONK_CLOSE_SPEED = 6, HONK_GAP = 0.7;
+/**
+ * Does this driver honk now? `wait` s held up behind the player's car, `gap` m
+ * to it, at `speed` m/s; 0 no, 1 blocked, 2 a close call. Pure.
+ */
+export function honkKind(behindPlayer, wait, gap, speed) {
+  if (!behindPlayer) return 0;
+  if (gap < HONK_CLOSE_M && speed > HONK_CLOSE_SPEED) return 2;
+  return wait > HONK_WAIT ? 1 : 0;
+}
 // On foot (owner 2026-12-20: "when you exit your car you have to go a mile
 // running trying to find another car"): new cars come in a nearer ring and
 // cars far behind go sooner, so the live traffic stays round a walker, and
@@ -1501,6 +1517,7 @@ export function createTraffic(game, { max = 14 } = {}) {
   const makeWay = createMakeWay();
   const ctx = { time: 0, vehicles: game.vehicles, sirens, makeWay: null, walker: null };
   let nearTimer = 0, spawnTimer = 0;
+  let honkGate = 0, honks = 0;
   const warmQ = new Float64Array(WARM_LINES * 4);
   let warmN = 0, warmHead = 0;
   const warmStats = { queued: 0, filled: 0, unknown: 0 };
@@ -2009,6 +2026,8 @@ export function createTraffic(game, { max = 14 } = {}) {
     get warmed() {
       return warmer.done;
     },
+    /** Horn answers to the player so far (events 'carHonk'). */
+    get honks() { return honks; },
     get count() {
       return cars.length;
     },
@@ -2104,6 +2123,16 @@ export function createTraffic(game, { max = 14 } = {}) {
           continue;
         }
         driveStep(dr, v, dt, ctx);
+        // The horn, for the player's car in the way.
+        if (pv && dr.obsVeh === pv && d < HONK_NEAR_M && game.time >= honkGate && game.time >= (dr.honkAt || 0)) {
+          const k = honkKind(true, dr.waitTime, dr.obsGap, Math.abs(v.speed));
+          if (k) {
+            dr.honkAt = game.time + 4 + (dr.id % 5);
+            honkGate = game.time + HONK_GAP;
+            honks++;
+            if (game.events && game.events.emit) game.events.emit('carHonk', v, k === 2 ? 'close' : 'blocked');
+          }
+        }
       }
       if (idle) return;
       stepWarm(game.collision);
