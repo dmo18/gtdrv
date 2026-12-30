@@ -165,6 +165,16 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 06:05 UTC: **open defect, very slow devices:** street building is
+  capped at 2.1 ms a frame above 67 mph, so on the slowest emulator a tile can
+  arrive late (33 compact, 9 gaps). Owner: smoothness, with its own measurements;
+  fix before public launch unless a real low-end phone report (C1) shows margin.
+  Test rule: over 90 s to the title, the two tile drives report "instance too
+  slow", stay failed, get one re-run; a release still needs a pass under 90 s.
+- 2026-12-30 05:50 UTC: the opening suite did not run on releases 0.58.104 to
+  0.58.114 (paths filter; last green 2026-12-28 03:40). Its wheel check was
+  stale, not a game defect. The release owner now dispatches it with every
+  release (required for G1).
 - 2026-12-30 04:51 UTC: **D: "Build 1 to 5" plus a stand-in ad player**
   (points thread). See "Added by D" below. Billboards that show ads are a
   question from D, not a build order.
