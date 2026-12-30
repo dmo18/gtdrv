@@ -103,7 +103,13 @@ const CSS = `
 .rw-menu-head::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: var(--ui-deco-rule); opacity: 0.8; pointer-events: none; }
 .rw-menu-title { margin: 0; font-size: var(--ui-t-title); font-weight: 700; letter-spacing: 0.02em; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-menu-version { font-size: 16px; opacity: 0.8; }
-.rw-menu-goal { flex: 0 1 auto; min-width: 0; font-size: 16px; font-weight: 500; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 4px; }
+.rw-menu-goal { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ui-dim); white-space: nowrap; margin-right: 4px; }
+.rw-menu-goal svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: #5ee6e0; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-menu-goal b { color: #fff; font-weight: 700; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rw-goal-bar { flex: 0 0 74px; height: 9px; border-radius: 5px; background: rgba(160,140,255,0.25); overflow: hidden; }
+.rw-goal-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd34d, #5ee6e0); border-radius: 5px; }
+.rw-goal-bar.rw-goal-full i { background: #5ee6e0; }
+.rw-goal-count { display: flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid rgba(160,140,255,0.3); }
 @media (max-width: 700px) { .rw-menu-goal { display: none !important; } }
 .rw-menu-points {
   flex: 0 0 auto; font-size: 16px; font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap;
@@ -555,8 +561,23 @@ export function createMenu(root, game, economy) {
     hubHead.appendChild(b);
   }
   // The next goal, on the top screen only (core/nextgoal.js): what the player is saving toward.
+  // The next goal as a picture, not a sentence (D 2026-12-30: "way too texty"): a car, its name, a bar that
+  // fills toward its price, then the garage count. The sentence stays as the spoken label.
   const goalEl = h('span', 'rw-menu-goal');
   goalEl.dataset.role = 'next-goal';
+  goalEl.setAttribute('role', 'img');
+  const goalCar = h('span', '');
+  goalCar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3l2.5-4.5h10L19 11l2 1v3h-2"/><path d="M9 15h6"/><circle cx="7" cy="15.5" r="2"/><circle cx="17" cy="15.5" r="2"/></svg>';
+  goalCar.style.display = 'flex';
+  const goalName = h('b', '');
+  const goalBar = h('span', 'rw-goal-bar'), goalFill = h('i', '');
+  goalBar.appendChild(goalFill);
+  const goalPts = h('span', '');
+  const goalCount = h('span', 'rw-goal-count');
+  goalCount.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON.garages + '</svg>';
+  const goalNum = h('span', '');
+  goalCount.appendChild(goalNum);
+  goalEl.append(goalCar, goalName, goalBar, goalPts, goalCount);
   head.append(headBack, title, goalEl, groupBar, accessBtn, pointsEl, hubHead);
   const body = h('div', 'rw-menu-body');
   body.tabIndex = -1;
@@ -1581,7 +1602,20 @@ export function createMenu(root, game, economy) {
     // The same balance the HUD shows (systems/wallet.js); without a wallet, the lifetime score.
     const goalOn = isTop(active) && !parents.has(active) && !inSettings && !game.testMode && !!game.progress && !!game.progress.wallet;
     goalEl.style.display = goalOn ? '' : 'none';
-    if (goalOn) goalEl.textContent = nextGoal(game.progress.wallet, game.progress.score ? game.progress.score.total : 0, GOAL).text;
+    if (goalOn) {
+      const gl = nextGoal(game.progress.wallet, game.progress.score ? game.progress.score.total : 0, GOAL);
+      const nx = gl.next;
+      goalEl.setAttribute('aria-label', gl.text);
+      goalCar.style.display = goalName.style.display = goalBar.style.display = goalPts.style.display = nx ? '' : 'none';
+      if (nx) {
+        goalCar.style.display = 'flex';
+        goalName.textContent = nx.name;
+        goalFill.style.width = Math.round(Math.min(1, nx.price > 0 ? (nx.price - nx.short) / nx.price : 1) * 100) + '%';
+        goalBar.classList.toggle('rw-goal-full', !(nx.short > 0));
+        goalPts.textContent = nx.short > 0 ? num(nx.price - nx.short) + ' / ' + num(nx.price) : 'Ready';
+      }
+      goalNum.textContent = gl.owned + ' / ' + gl.of;
+    }
     pointsEl.style.display = inSettings ? 'none' : '';
     pointsEl.textContent = num(game.wallet ? game.wallet.balance : game.score ? game.score.total : game.progress.score.total) + ' pts';
     if (screenOf(active) === BUILTIN[active]) sc.render();

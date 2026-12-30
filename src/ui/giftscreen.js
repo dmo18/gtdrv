@@ -7,13 +7,36 @@ import { videoText } from './offers.js';
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
 const STYLE_ID = 'rw-gift-style';
 const CSS = `
-.rw-gift-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 4px 0 10px; }
-.rw-gift-day { border: 1.5px solid rgba(160,140,255,0.35); border-radius: 12px; padding: 7px 2px; text-align: center; font-size: 12px; line-height: 1.35; color: #cfc8ee; }
-.rw-gift-day b { display: block; font-size: 14px; color: #fff; }
-.rw-gift-day.rw-gift-done { opacity: 0.5; }
-.rw-gift-day.rw-gift-now { border-color: #ffd34d; background: rgba(255,211,77,0.14); color: #ffe9a6; }
-.rw-gift-day.rw-gift-top b { color: #5ee6e0; }
+.rw-gift-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 2px 0 12px; }
+.rw-gift-day { position: relative; border: 1.5px solid rgba(160,140,255,0.35); border-radius: 14px; padding: 6px 2px 7px; text-align: center; font-size: 12px; line-height: 1.3; color: #cfc8ee; }
+.rw-gift-day small { display: block; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.8; }
+.rw-gift-day svg { width: 30px; height: 30px; margin: 3px auto 2px; display: block; fill: none; stroke: #b9a8ff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.rw-gift-day b { display: block; font-size: 14px; color: #ffe08a; }
+.rw-gift-day.rw-gift-done { border-color: rgba(94,230,224,0.5); background: rgba(94,230,224,0.08); }
+.rw-gift-day.rw-gift-done svg { stroke: #5ee6e0; stroke-width: 2.4; }
+.rw-gift-day.rw-gift-done b { color: #9adfd9; }
+.rw-gift-day.rw-gift-now { border-color: #ffd34d; background: rgba(255,211,77,0.16); box-shadow: 0 0 14px rgba(255,211,77,0.35); }
+.rw-gift-day.rw-gift-now svg { stroke: #ffd34d; }
+.rw-gift-day.rw-gift-top svg { stroke: #19c3c0; fill: rgba(25,195,192,0.35); }
+.rw-gift-day.rw-gift-top.rw-gift-done svg { fill: none; }
+.rw-gift-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.rw-gift-acts .rw-menu-btn svg, .rw-gift-hint svg { width: 18px; height: 18px; vertical-align: -3px; margin-right: 6px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rw-gift-hint { margin: 10px 0 0; font-size: 13px; color: var(--ui-dim, #b7b0d6); }
 `;
+// Small line pictures (the menu's own icon style).
+const SVG = (d) => '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>';
+export const PIC = {
+  box: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  shirt: '<path d="M8 4l-5 3 2 4 2-1v10h10V10l2 1 2-4-5-3c-1 2-5 2-6 0z"/>',
+  play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  star: '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6-5.4-3.1-5.4 3.1 1.3-6L3.4 9.3l6-.7z"/>',
+  loop: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>',
+  lock: '<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>',
+  drop: '<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/>',
+};
+export const pic = (name) => SVG(PIC[name] || '');
 
 /** The subtitle of the hub's Gift tile. */
 export function giftSub(gift) {
@@ -41,27 +64,36 @@ export function registerGiftScreen(game, menu) {
     for (let i = 1; i <= gift.days; i++) {
       const top = i === gift.days;
       const done = ready ? i < now : i <= now;
-      const d = h('div', 'rw-gift-day' + (top ? ' rw-gift-top' : '') + (i === now ? ' rw-gift-now' : done ? ' rw-gift-done' : ''), '');
-      d.appendChild(h('b', '', 'Day ' + i));
-      d.appendChild(h('span', '', '+' + fmt(gift.points(i)) + (top && !gift.shirtOwned ? ' and the shirt' : '')));
+      const shirt = top && !gift.shirtOwned;
+      const d = h('div', 'rw-gift-day' + (top ? ' rw-gift-top' : '') + (done ? ' rw-gift-done' : '') + (i === now && ready ? ' rw-gift-now' : ''), '');
+      d.setAttribute('aria-label', 'Day ' + i + ': ' + fmt(gift.points(i)) + ' points' + (shirt ? ' and the ' + gift.exclusiveName : '') + (done ? ', taken' : ''));
+      d.appendChild(h('small', '', 'Day ' + i));
+      const art = h('span', '', '');
+      art.innerHTML = pic(done ? 'check' : shirt ? 'shirt' : 'box');
+      d.appendChild(art);
+      d.appendChild(h('b', '', '+' + fmt(gift.points(i))));
       row.appendChild(d);
     }
     body.appendChild(row);
+    const acts = h('div', 'rw-gift-acts', '');
+    body.appendChild(acts);
     const msg = h('p', 'rw-menu-dim', '');
     msg.dataset.role = 'gift-msg';
+    const withPic = (b, name, text) => { b.innerHTML = pic(name); b.appendChild(document.createTextNode(text)); };
     if (ready) {
-      const take = button('Take the day ' + now + ' gift: +' + fmt(gift.points(now)) + ' pts', 'rw-menu-btn rw-menu-primary', () => {
+      const take = button('', 'rw-menu-btn rw-menu-primary', () => {
         const r = gift.claim();
         api.rerender();
         const m = body.querySelector('[data-role="gift-msg"]');
         if (m && r) m.textContent = '+' + fmt(r.points) + ' points.' + (r.exclusive ? ' The ' + gift.exclusiveName + ' is yours: wear it at Seagrape Threads or a safehouse.' : '');
-      });
+      }, 'Take the day ' + now + ' gift: ' + fmt(gift.points(now)) + ' points');
+      withPic(take, 'box', 'Take  +' + fmt(gift.points(now)));
       take.dataset.role = 'gift-take';
-      body.appendChild(take);
+      acts.appendChild(take);
     } else {
       const extra = gift.doubleOffer();
       if (extra) {
-        const vid = button('Watch a video: double it, +' + fmt(extra) + ' pts', 'rw-menu-btn rw-menu-primary', () => {
+        const vid = button('', 'rw-menu-btn rw-menu-primary', () => {
           vid.disabled = true;
           msg.textContent = LOADING;
           gift.double().then((r) => {
@@ -74,21 +106,29 @@ export function registerGiftScreen(game, menu) {
             }
           });
         }, 'Watch a video to add ' + fmt(extra) + ' points');
+        withPic(vid, 'play', 'Double it  +' + fmt(extra));
         vid.dataset.role = 'gift-video';
-        body.appendChild(vid);
+        acts.appendChild(vid);
       }
-      const p = h('p', '', 'Today\u2019s gift is taken. Day ' + gift.next + ' is here tomorrow.');
-      p.dataset.role = 'gift-wait';
-      body.appendChild(p);
+      const wait = h('span', 'rw-gift-hint', '');
+      wait.style.margin = '0';
+      wait.innerHTML = pic('clock');
+      wait.appendChild(document.createTextNode('Day ' + gift.next + ' tomorrow'));
+      wait.dataset.role = 'gift-wait';
+      acts.appendChild(wait);
     }
-    body.appendChild(h('p', 'rw-menu-dim', 'One gift each day you play. Miss a day and the ladder waits for you: it never starts over. After day 7 it goes around again.'));
-    body.appendChild(msg);
     // The other half of Rewards: the season track.
     if (game.season && game.season.on) {
-      const sb = button('Season: step ' + game.season.reached + ' of ' + game.season.tiers.length, 'rw-menu-btn', () => api.go('season'));
+      const sb = button('', 'rw-menu-btn', () => api.go('season'), 'Season: step ' + game.season.reached + ' of ' + game.season.tiers.length);
+      withPic(sb, 'star', 'Season  ' + game.season.reached + ' / ' + game.season.tiers.length);
       sb.dataset.role = 'gift-season';
-      body.appendChild(sb);
+      acts.appendChild(sb);
     }
+    const hint = h('p', 'rw-gift-hint', '');
+    hint.innerHTML = pic('loop');
+    hint.appendChild(document.createTextNode('Miss a day? The ladder waits. It never starts over.'));
+    body.appendChild(hint);
+    body.appendChild(msg);
   } });
   return true;
 }
