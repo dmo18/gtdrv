@@ -135,8 +135,15 @@ try {
       await installTapLog();
       const n0 = await page.evaluate(() => (window.__tapLog || []).length).catch(() => 0);
       if (await kernelReady()) { kernelDown(x, y); await sleep(hold); kernelUp(); } else execFileSync('adb', ['shell', 'input', 'swipe', x, y, x, y, hold].map(String));
-      const hit = await page.evaluate((n) => ((window.__tapLog || []).slice(n).find((e) => e.type === 'pointerdown') || null), n0).catch(() => null);
-      (report.holds ||= []).push({ selector, how: kernel ? 'kernel' : 'swipe', page: [Math.round(p.x), Math.round(p.y)], hit: hit && { on: hit.on, x: hit.x, y: hit.y } });
+      // Every press the page saw during the hold, in order (the first hold also carries the kernel
+      // touchscreen's own probe tap, so the first press alone does not say where the hold landed; run
+      // 52691931474 left the player on foot after it), and whether the player is still in the car.
+      const seen = await page.evaluate((n) => ({
+        downs: (window.__tapLog || []).slice(n).filter((e) => e.type === 'pointerdown').map((e) => ({ on: e.on, x: e.x, y: e.y, t: e.t, cls: e.cls || undefined })),
+        mode: window.__rw && window.__rw.player ? window.__rw.player.mode : null,
+      }), n0).catch(() => null);
+      const downs = seen ? seen.downs : [], hit = downs.length ? downs[downs.length - 1] : null;
+      (report.holds ||= []).push({ selector, how: kernel ? 'kernel' : 'swipe', page: [Math.round(p.x), Math.round(p.y)], screen: [x, y], hit: hit && { on: hit.on, x: hit.x, y: hit.y }, downs, modeAfter: seen && seen.mode });
       return;
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });

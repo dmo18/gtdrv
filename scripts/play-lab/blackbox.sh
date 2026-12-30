@@ -50,11 +50,24 @@ size=$(stat -c %s "$out/blackbox-title-b.png")
 if alive && focused && [[ "$(crashes)" == "$c0" && "$(anrs)" == "$a0" && "$size" -gt 20000 ]]; then pass "$c" "activity TotalTime ${start} ms; screenshot ${size} bytes"
 else fail "$c" "alive=$(alive && echo y || echo n) start=${start} size=${size} crashes=$c0->$(crashes) anrs=$a0->$(anrs) focus=$(adb shell dumpsys window | grep -m1 mCurrentFocus | tr -d '\r' | xargs)"; fi
 
+# The game's pid. The emulator's adb link can drop for a moment ("device
+# offline"): the read is repeated only while adb itself fails, never because
+# the game is absent, so a dead game still reads as no pid.
+gamepid() {
+  local p n
+  for n in 1 2 3 4 5; do
+    if p=$(adb shell pidof "$pkg" 2>/dev/null); then break; fi
+    [[ "$(adb get-state 2>/dev/null)" == device ]] && break
+    sleep 3
+  done
+  printf '%s' "$p" | tr -d '\r'
+}
+
 c='exact phone APK backgrounds and resumes in the same process'
-pid0=$(adb shell pidof "$pkg" | tr -d '\r')
+pid0=$(gamepid)
 adb shell input keyevent KEYCODE_HOME; sleep 10
 adb shell am start -n "$act" >/dev/null; sleep 5
-pid1=$(adb shell pidof "$pkg" | tr -d '\r')
+pid1=$(gamepid)
 if [[ -n "$pid0" && "$pid0" == "$pid1" ]] && focused; then pass "$c" "pid $pid0"; else fail "$c" "pid $pid0 -> $pid1"; fi
 
 c='exact phone APK keeps landscape when the phone turns to portrait'
