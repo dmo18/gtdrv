@@ -25,6 +25,7 @@ import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 import { storeRows, TOKENS } from '../core/uikit.js';
 import { renderFeedback, createMarkButton } from './feedback.js';
 import { ownedGuns, bonusOffered } from './offers.js';
+import { menuPic } from './menupics.js';
 import { giftSub, pic } from './giftscreen.js';
 import { seasonSub } from './seasonscreen.js';
 import { hubColumns } from '../core/menuhub.js';
@@ -444,6 +445,53 @@ html[data-rw-contrast="high"] .rw-menu-switch[role="switch"]::before { box-shado
 .rw-hub2 .rw-menu-tile[data-role="quitmission"] { box-shadow: inset 0 0 0 1px rgba(255,107,107,0.5); }
 @media (max-width: 700px) { .rw-hub2 .rw-menu-tile { padding: 0 8px; column-gap: 8px; } .rw-hub2 .rw-menu-tile b { font-size: 15px; letter-spacing: 0; } .rw-hub2 .rw-menu-tile span { font-size: 14px; } .rw-menu-headbtn > span { display: none; } }
 @media (max-height: 380px) { .rw-hub2.rw-menu-hub { gap: 6px; padding-top: 8px; } .rw-hub2 .rw-menu-primary { height: 48px; } .rw-hub2-col { gap: 4px; } }
+/* The color cards (D 2026-12-30: "more like the color cards but graphical with actual visuals and icons"):
+   three colored panels, each a grid of picture tiles: a full color drawing (ui/menupics.js), one name, a
+   yellow count badge. Buttons have a lit top edge and a solid lower edge, and sink when pressed. */
+.rw-hub2 .rw-hub2-cols { gap: 12px; align-items: stretch; }
+.rw-hub2 .rw-hub2-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; border-radius: 22px; padding: 8px 10px 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 5px 0 rgba(8,4,24,0.7); }
+.rw-hub2 .rw-hub2-col[data-col="play"] { background: linear-gradient(170deg, #ff8a5b, #e8457a); }
+.rw-hub2 .rw-hub2-col[data-col="shop"] { background: linear-gradient(170deg, #25d6c6, #1b8fc4); }
+.rw-hub2 .rw-hub2-col[data-col="you"] { background: linear-gradient(170deg, #9f76ff, #5c3fd6); }
+.rw-hub2 .rw-hub2-label { grid-column: 1 / -1; margin: 0 0 -2px 6px; font-size: 14px; letter-spacing: 0.16em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+.rw-hub2 .rw-menu-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 94px; padding: 6px 4px 7px;
+  border-radius: 16px; background: rgba(22,9,50,0.8); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 0 rgba(0,0,0,0.38); }
+.rw-hub2 .rw-menu-tile:active { background: rgba(22,9,50,0.8); transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 1px 0 rgba(0,0,0,0.38); }
+.rw-hub2 .rw-menu-tile svg.rw-pic { width: 54px; height: 54px; stroke: none; fill: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.35)); }
+.rw-hub2 .rw-menu-tile svg:not(.rw-pic) { width: 34px; height: 34px; color: #fff; stroke-width: 1.8; }
+.rw-hub2 .rw-menu-tile b { font-size: 15px; font-weight: 700; letter-spacing: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rw-hub2 .rw-menu-tile span { position: absolute; top: -5px; right: -4px; font-size: 13px; font-weight: 800; line-height: 1; color: #2a1250; background: #ffd34d; border-radius: 999px; padding: 4px 8px;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.3); white-space: nowrap; max-width: none; overflow: visible; }
+.rw-hub2 .rw-menu-tile[data-new="true"]::after { display: none; }
+.rw-hub2 .rw-menu-tile[data-key="true"] { background: rgba(22,9,50,0.8); }
+.rw-hub2 .rw-menu-tile[data-new="true"] span { background: #fff; }
+.rw-menu-headbtn > span { display: none; }
+.rw-menu-btn.rw-menu-headbtn { width: 48px; padding: 0; justify-content: center; border-radius: 50%; background: linear-gradient(180deg, #3a2a78, #2a1c5c); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 0 rgba(8,4,24,0.8); }
+.rw-menu-btn.rw-menu-headbtn::before { display: none; }
+.rw-hub2 .rw-menu-tile[data-role="quitmission"] { box-shadow: inset 0 0 0 2px rgba(255,107,107,0.8), 0 4px 0 rgba(0,0,0,0.38); }
+.rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile { min-height: 58px; gap: 1px; padding: 3px 2px 4px; }
+.rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile svg.rw-pic { width: 30px; height: 30px; }
+.rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile b { font-size: 13px; }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { height: 58px; border-radius: 20px; font-size: 23px; box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), 0 5px 0 #5b3fc0; }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), 0 2px 0 #5b3fc0; }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam { border-radius: 20px; background: linear-gradient(180deg, #3a2a78, #2a1c5c); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 5px 0 rgba(8,4,24,0.8); font-weight: 700; }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 0 rgba(8,4,24,0.8); }
+@media (max-width: 700px) { .rw-hub2 .rw-hub2-cols { gap: 8px; } .rw-hub2 .rw-hub2-col { padding: 6px 7px 9px; gap: 7px; } .rw-hub2 .rw-menu-tile { padding-left: 1px; padding-right: 1px; } .rw-hub2 .rw-menu-tile b { font-size: 12px; } .rw-hub2 .rw-menu-tile span { font-size: 12px; padding: 3px 6px; } }
+/* short phones: the picture sits beside the name so both rows of every card still fit */
+@media (max-height: 400px) {
+  .rw-hub2 .rw-menu-tile { min-height: 78px; gap: 1px; padding: 4px; }
+  .rw-hub2 .rw-menu-tile svg.rw-pic { width: 44px; height: 44px; }
+  .rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { height: 50px; }
+  .rw-hub2 .rw-hub2-col { gap: 6px; padding: 5px 8px 9px; }
+}
+@media (max-height: 340px) {
+  .rw-hub2 .rw-menu-tile { min-height: 54px; }
+  .rw-hub2 .rw-menu-tile svg.rw-pic { width: 30px; height: 30px; }
+  .rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { height: 48px; font-size: 20px; }
+  .rw-hub2 .rw-hub2-label { font-size: 12px; }
+}
+@media (max-height: 400px) { .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile { min-height: 48px; } .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile svg.rw-pic { width: 24px; height: 24px; } .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile b { font-size: 12px; } }
 `;
 
 const TABS = [['resume', 'Resume'], ['stats', 'Stats'], ['settings', 'Settings'], ['help', 'Help']];
@@ -824,9 +872,9 @@ export function createMenu(root, game, economy) {
       const b = button('', 'rw-menu-tile', fn, name + (sub ? ', ' + sub : ''));
       b.dataset.role = role;
       if (key) b.dataset.key = 'true';
-      b.innerHTML = icon(role);
-      // Reworked hub: one-line rows, so a long status stays in the spoken label only.
-      b.append(h('b', '', name), h('span', '', v2 && sub && sub.length > 12 ? '' : sub));
+      b.innerHTML = (v2 && menuPic(role === 'shop' ? 'weapons' : role)) || icon(role);
+      // Reworked hub: a picture, one name and a short count badge; a long status stays in the spoken label only.
+      b.append(h('b', '', name), h('span', '', v2 && sub && sub.length > 12 ? '' : v2 && sub ? sub.replace(/ ready$| pts$/, '') : sub));
       if (v2) hubTmp.set(role, b);
       else tiles.appendChild(b);
       return b;
@@ -837,7 +885,7 @@ export function createMenu(root, game, economy) {
     // (systems/phone.js, the Jobs panel). The menu closes and the panel opens over the game.
     if (game.phone && game.phone.open) {
       const nj = game.phone.jobs ? game.phone.jobs().length : 0;
-      tile('jobs', 'Jobs', nj ? nj + ' nearby' : 'Contacts and odd jobs', () => { close(); game.phone.open(); }, true);
+      tile('jobs', 'Jobs', nj ? nj + (v2 ? '' : ' nearby') : 'Contacts and odd jobs', () => { close(); game.phone.open(); }, true);
     }
     // The last story result in full (QA report 0.48.2): while driving it was only the compact medal.
     const lr = game.story && game.story.lastResult;
@@ -863,7 +911,7 @@ export function createMenu(root, game, economy) {
       const giftNow = screens.has('gift') && !!game.gift && (game.gift.ready || game.gift.doubleOffer() > 0);
       const seasonOn = screens.has('season') && !!game.season && game.season.on;
       if (giftNow || seasonOn) {
-        const gt = tile('gift', 'Rewards', giftNow ? giftSub(game.gift) : 'Season ' + seasonSub(game.season).replace(/ /g, ''), () => go(giftNow ? 'gift' : 'season'), true);
+        const gt = tile('gift', 'Rewards', giftNow ? giftSub(game.gift) : (v2 ? '' : 'Season ') + seasonSub(game.season).replace(/ /g, ''), () => go(giftNow ? 'gift' : 'season'), true);
         if (giftNow && game.gift.ready) gt.dataset.new = 'true';
       }
     }
@@ -897,6 +945,7 @@ export function createMenu(root, game, economy) {
       for (const c of hubColumns(hubTmp.keys(), hubCols)) {
         const col = h('section', 'rw-hub2-col');
         col.dataset.col = c.id;
+        if (c.ids.length > 4) col.dataset.many = 'true';
         col.appendChild(h('h3', 'rw-hub2-label', c.label));
         for (const id of c.ids) col.appendChild(hubTmp.get(id));
         cols.appendChild(col);
