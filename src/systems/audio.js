@@ -29,7 +29,7 @@ import { createTankRig } from '../audio/tankrig.js'; // tank (task 32)
 import { createWander } from '../audio/wander.js';
 import { createSurf } from '../audio/surfwaves.js';
 import { createCombo, comboSemis, semisRate } from '../audio/combo.js';
-import { pickYell, blocksCar, crowdLevel } from '../audio/streetlife.js';
+import { pickYell, blocksCar, crowdLevel, HORN_ANSWER_R, TALK_R, TALK_SPEED, cheerVoices, newSay, sayPlan, talkGap, voiceRate, nearestVenue, venueLevel, venueLowpass, venueStation } from '../audio/streetlife.js';
 import { safetyCurve, bassCurve, BASS_HELPER } from '../audio/master.js';
 
 const HEARING = 70; // meters for crash sounds
@@ -120,6 +120,9 @@ const FIRST_SLICE_MS = 8;
 // (A1: music up 3 dB; it sat 6 dB under every effect in the phone check)
 // The menu press tick at full volume settings: quiet, well under the click and the chime of the ui bus.
 const UI_TAP_LEVEL = 0.07;
+// Music from a bar or cafe at its door, on the world bus (the radio in a
+// car plays its notes at 1 on the music bus at 0.28).
+const VENUE_GAIN = 0.5;
 const BUS = { engine: 0.42, tires: 0.5, world: 0.6, effects: 0.75, ui: 0.4, music: 0.28 };
 // Inside the car (the Cockpit view): engine, tires and the world outside
 // reach the ear through the body, so one shared low-pass closes over them
@@ -181,6 +184,16 @@ export function createAudio(game) {
   let sirenDuck = null; // music steps back under a close siren (after the explosion duck)
   let bgBus = null; // the background score; the radio takes over from it
   let radioPlayer = null;
+  // music from the nearest bar or cafe (audio/streetlife.js): a second
+  // player of the radio's stations, quiet and dulled, from the venue's door
+  let venuePlayer = null;
+  let venueG = null;
+  let venueLp = null;
+  let venuePan = null;
+  let venueOn = false; // tuned and allowed to sound
+  let venueId = -1; // the front it plays for
+  let venueLvl = 0;
+  const venue = { id: -1, x: 0, z: 0, d: Infinity };
   let radioLive = false; // a station is sounding in a car or boat: RADIO_MIX applies
   const rmix = radioMix(false);
   let wantStation = 'off';
@@ -935,6 +948,7 @@ export function createAudio(game) {
   function updateHorn(c, now) {
     const want = !!(c && (c.kind === 'car' || c.kind === 'boat') && game.input && game.input.held && game.input.held('horn'));
     if (want && !horn) {
+      hornAnswer(now);
       const id = c.spec && c.spec.id;
       const h = hashId(id);
       const deep = c.kind === 'boat' || id === 'truck' || id === 'van' || !!(c.spec && c.spec.service); // the fire truck's air horn: hornB is 155 and 196 Hz
@@ -1084,7 +1098,9 @@ export function createAudio(game) {
         const inWay = blocksCar(-sp.nx * sp.d, -sp.nz * sp.d, Math.cos(hd), Math.sin(hd), spd);
         s.blockT = inWay ? s.blockT + dt : 0;
         const cut = sp.d < 7 && s.lastD >= 7 && Math.hypot(pvel.vx - fin(v.vx), pvel.vz - fin(v.vz)) > 16;
-        if (now > s.honkT && (s.blockT > 1.1 || (cut && rng.next() < 0.6))) {
+        // (once traffic says itself when a driver honks, `carHonk`, the blocked
+        // case is its call and only the cut-by honk is decided here)
+        if (now > s.honkT && ((!trafficHonks && s.blockT > 1.1) || (cut && rng.next() < 0.6))) {
           const deep = !!(v.spec && (v.spec.id === 'truck' || v.spec.id === 'van' || v.spec.service));
           const long = cut || s.blockT > 4;
           voices.spot(deep ? 'hornB' : 'hornA', clamp(0.1 + 0.5 * sp.gain, 0.1, 0.42), sp.pan,
@@ -1292,19 +1308,121 @@ export function createAudio(game) {
   // ---- people within earshot (the murmur bed) ----
   let peopleNear = 0;
   const PEOPLE_R2 = 26 * 26;
+  // the nearest of them (slot number and place), for the one who speaks
+  const nearP = { i: -1, x: 0, z: 0, d2: Infinity, i2: -1, x2: 0, z2: 0, d22: Infinity };
   function countPeople(x, z) {
     const sl = game.peds && game.peds.slots;
     let n = 0;
+    nearP.i = nearP.i2 = -1;
+    nearP.d2 = nearP.d22 = Infinity;
     if (sl) {
       for (let i = 0; i < sl.length; i++) {
         const pd = sl[i].ped;
         if (!pd || !pd.active || pd.state === 'fleeing') continue;
         const dx = fin(pd.x) - x;
         const dz = fin(pd.z) - z;
-        if (dx * dx + dz * dz < PEOPLE_R2) n++;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < PEOPLE_R2) n++;
+        if (d2 < nearP.d2) {
+          nearP.i2 = nearP.i; nearP.x2 = nearP.x; nearP.z2 = nearP.z; nearP.d22 = nearP.d2;
+          nearP.i = i; nearP.x = pd.x; nearP.z = pd.z; nearP.d2 = d2;
+        } else if (d2 < nearP.d22) {
+          nearP.i2 = i; nearP.x2 = pd.x; nearP.z2 = pd.z; nearP.d22 = d2;
+        }
       }
     }
     return n;
+  }
+  // ---- people speak, answer the horn and cheer (audio/streetlife.js) ----
+  // A walker near a slow or standing player says a word or two in a voice
+  // of their own, from where they stand; a second one sometimes answers.
+  let talkT = 6;
+  let hornYellT = 0;
+  const say = newSay();
+  const life = { said: 0, answered: 0, cheered: 0, honked: 0, watched: 0 };
+  function speak(i, x, z, now, level, lp, delay) {
+    spatial(x, z, 30);
+    if (sp.gain < 0.02) return false;
+    sayPlan(rng, say);
+    const vr = voiceRate(i);
+    return voices.play(bus.world, clamp(level * (0.3 + 1.4 * sp.gain), 0, 0.5), sp.pan, (v, t) => {
+      for (let k = 0; k < say.n; k++) if (buf(say.name[k])) v.add(say.name[k], t + delay + say.at[k], say.level[k], vr * say.rate[k]);
+    }, lp);
+  }
+  function updateTalk(now, speed, alt) {
+    if (now < talkT) return;
+    if (nearP.i < 0 || nearP.d2 > TALK_R * TALK_R || speed > TALK_SPEED || alt > 0.05 || lowPriority()) {
+      talkT = now + 0.5;
+      return;
+    }
+    talkT = now + talkGap(rng, peopleNear);
+    // spoken, not shouted: quiet and without the top of the voice
+    if (speak(nearP.i, nearP.x, nearP.z, now, 0.34, 2300, 0)) life.said++;
+    if (nearP.i2 >= 0 && nearP.d22 < TALK_R * TALK_R && rng.next() < 0.4) speak(nearP.i2, nearP.x2, nearP.z2, now, 0.3, 2300, 0.55 + 0.3 * rng.next());
+  }
+  // Traffic says when a driver honks at the player (`carHonk`, kind
+  // 'blocked' or 'close'): the horn sounds from that car. From the first
+  // such event on, the blocked-driver rule in the vehicle voices is off.
+  let trafficHonks = false;
+  let carHonkT = 0;
+  function onCarHonk(v, kind) {
+    trafficHonks = true;
+    if (!ready || !v) return;
+    const now = ctx.currentTime;
+    if (now < carHonkT || lowPriority()) return;
+    carHonkT = now + 0.5;
+    spatial(v.x, v.z, HEARING);
+    if (sp.gain < 0.01) return;
+    const deep = !!(v.spec && (v.spec.id === 'truck' || v.spec.id === 'van' || v.spec.service));
+    voices.spot(deep ? 'hornB' : 'hornA', clamp(0.1 + 0.5 * sp.gain, 0.1, 0.42), sp.pan,
+      0.94 + (hashId(v.id) % 9) * 0.015, distanceLowpass(sp.d, 70), kind === 'close' ? 0.5 + 0.4 * rng.next() : 0.16 + 0.14 * rng.next());
+    life.honked++;
+  }
+  // A walker stops to watch the player (`pedWatches`, kind 'stunt', 'crash',
+  // 'horn' or 'slide'): one of them makes a sound, in their own voice. Many
+  // fire in one step, so at most one every 1.2 s; the horn has its answer
+  // already (hornAnswer) and a medal stunt its cheer, so those wait longer.
+  let watchT = 0;
+  function onPedWatches(ped, kind) {
+    if (!ready || !ped) return;
+    const now = ctx.currentTime;
+    if (now < watchT || lowPriority()) return;
+    if (kind === 'horn' && now < hornYellT) return;
+    watchT = now + 1.2;
+    if (kind === 'horn') hornYellT = now + 3;
+    const sl = game.peds && game.peds.slots;
+    let i = 0;
+    if (sl) for (let k = 0; k < sl.length; k++) if (sl[k].ped === ped) { i = k; break; }
+    spatial(ped.x, ped.z, 45);
+    if (sp.gain < 0.02) return;
+    // a rising "woo" for a stunt or a slide, a lower "oh" for a crash, a shout for the horn
+    const name = kind === 'crash' ? 'yellA' : kind === 'horn' ? 'yellC' : 'yellB';
+    if (!buf(name)) return;
+    const rate = voiceRate(i) * (kind === 'crash' ? 0.85 : kind === 'horn' ? 1 : 1.25);
+    if (voices.play(bus.effects, clamp(0.18 + 1.1 * sp.gain, 0, 0.7), sp.pan, (v, t) => v.add(name, t + 0.15 + 0.2 * rng.next(), 1, rate), distanceLowpass(sp.d, 70))) life.watched++;
+  }
+  // Someone shouts back when the horn sounds near them.
+  function hornAnswer(now) {
+    if (!ready || now < hornYellT || nearP.i < 0 || nearP.d2 > HORN_ANSWER_R * HORN_ANSWER_R || lowPriority()) return;
+    hornYellT = now + 3 + 2 * rng.next();
+    spatial(nearP.x, nearP.z, 40);
+    const name = pickYell(rng, lastYell, 0);
+    if (sp.gain < 0.02 || !buf(name)) return;
+    lastYell = name;
+    const vr = voiceRate(nearP.i);
+    if (voices.play(bus.effects, clamp(0.2 + 1.2 * sp.gain, 0, 0.8), sp.pan, (v, t) => v.add(name, t + 0.3 + 0.25 * rng.next(), 1, vr), distanceLowpass(sp.d, 70))) life.answered++;
+  }
+  // People who saw a stunt cheer it: a few high, rising voices, not together.
+  function cheer(medal) {
+    const n = cheerVoices(peopleNear, medal);
+    if (!n || !buf('yellB') || lowPriority()) return;
+    spatial(nearP.x, nearP.z, 60);
+    if (sp.gain < 0.02) return;
+    const pan = sp.pan;
+    watchT = ctx.currentTime + 1.5; // the cheer is the onlookers' sound for this one
+    if (voices.play(bus.effects, clamp(0.25 + 1.1 * sp.gain, 0, 0.8), pan, (v, t) => {
+      for (let k = 0; k < n; k++) v.add('yellB', t + 0.25 + 0.14 * k + 0.1 * rng.next(), 1 - 0.12 * k, 1.3 + 0.35 * rng.next());
+    }, distanceLowpass(sp.d, 70))) life.cheered++;
   }
 
   function probePlace() {
@@ -1316,6 +1434,7 @@ export function createAudio(game) {
     if (city && city.districtOf) district = city.districtOf(x, z) || district;
     place.shore = city && city.shoreDist ? fin(city.shoreDist(x, z), 50) : 50;
     peopleNear = countPeople(x, z);
+    probeVenue(x, z);
     place.park = false;
     if (city && city.blocks && city.blocks.length) {
       const bl = city.blocks;
@@ -1388,6 +1507,8 @@ export function createAudio(game) {
     // number of people within 26 m, heard on foot and from a slow car.
     const cw = crowdWander.step(1 / 30);
     level(amb.crowd, 0.2 * crowdLevel(peopleNear) * (1 - alt) * (c ? 0.5 * (1 - clamp(speed / 22, 0, 1)) : 1) * (1 + 0.25 * cw), now, 0.7);
+    updateTalk(now, speed, alt);
+    levelVenue(now, night, !!c, alt);
     if (amb.crowd.srcs[0]) set(amb.crowd.srcs[0].playbackRate, 1 + 0.07 * cw, now, 0.5);
     if (amb.crowd.srcs[1]) set(amb.crowd.srcs[1].playbackRate, 0.93 - 0.06 * cw, now, 0.5);
     const harbor = place.district === 'docks' ? 0.22 : sd < -20 ? 0.14 * (1 - alt) : 0;
@@ -1620,6 +1741,7 @@ export function createAudio(game) {
     if (!e || !e.player || !e.ok || !(e.points > 0)) return;
     const n = e.medal === 'gold' ? 5 : e.medal === 'silver' ? 4 : e.medal === 'bronze' ? 3 : 0;
     if (n) dingRun(e.medal === 'gold' ? 5 : 3, n, 0.075, 0.6, false, 0.16);
+    if (ready) cheer(e.medal);
   }
   // ---- people shout (src/audio/streetlife.js) ----
   let yellT = 0;
@@ -2070,10 +2192,48 @@ export function createAudio(game) {
     }
   }
   // ---- the car radio (audio/radioplayer.js, docs/AUDIO.md) ----
+  // The venue's music: tuned without the radio's static (one tick with the
+  // music off does the tuning), scheduled from the same pump as the radio.
+  // Not played with the lighter sound on (a phone that drops out).
+  function updateVenue(now, play) {
+    if (!venuePlayer) return;
+    const want = venueOn && !light && play && !hidden;
+    if (!want) {
+      venuePlayer.tick(now, false, false);
+      venueId = -1;
+      return;
+    }
+    if (venueId !== venue.id) {
+      venueId = venue.id;
+      venuePlayer.setStation(venueStation(venue.id));
+      venuePlayer.tick(now, true, false);
+      return;
+    }
+    venuePlayer.tick(now, true, true);
+  }
+  // Which venue, how loud and from where: looked up with the place probe.
+  function probeVenue(x, z) {
+    nearestVenue(game.city && game.city.fronts, x, z, venue);
+  }
+  function levelVenue(now, night, inCar, alt) {
+    if (!venueG) return;
+    const own = !!(radioPlayer && radioPlayer.onAir && inCar);
+    const lvl = venue.id >= 0 && alt < 0.05 ? venueLevel(venue.d, night, inCar, own) : 0;
+    venueLvl = lvl;
+    // keeps playing while it fades to nothing, then stops being scheduled
+    venueOn = lvl > 0.002 || (venueOn && venueG.gain.value > 0.004);
+    set(venueG.gain, VENUE_GAIN * lvl, now, 0.6);
+    if (lvl > 0) {
+      set(venueLp.frequency, venueLowpass(venue.d, inCar), now, 0.4);
+      spatial(venue.x, venue.z, 60);
+      if (venuePan) set(venuePan.pan, 0.7 * sp.pan, now, 0.3);
+    }
+  }
   function updateRadio(now, play) {
     if (!radioPlayer) return;
     const m = game.player ? game.player.mode : 'foot';
     radioPlayer.tick(now, canListen(m), play && !hidden);
+    updateVenue(now, play);
     const live = !!(radioPlayer.onAir && play && !hidden);
     if (live !== radioLive) {
       radioLive = live;
@@ -2153,6 +2313,7 @@ export function createAudio(game) {
     hidden = document.hidden === true;
     // a hidden tab keeps no radio note sounding or waiting
     if (hidden && radioPlayer && ctx) radioPlayer.silence(ctx.currentTime);
+    if (hidden && venuePlayer && ctx) venuePlayer.silence(ctx.currentTime);
     syncRunState();
   }
 
@@ -2369,6 +2530,11 @@ export function createAudio(game) {
         caption: (text, dur) => { if (api.onCaption) api.onCaption(text, dur); },
       });
       radioPlayer.setStation(wantStation);
+      // the venue's music goes with the street sounds (the ambience volume)
+      venueG = gainNode(0, bus.world);
+      venuePan = panNode(venueG, 0);
+      venueLp = biq('lowpass', 800, 0.5, venuePan || venueG);
+      venuePlayer = createRadioPlayer({ ctx, out: venueLp, bg: gainNode(0, null), getBuf: buf, seed: 0x7e11 + (hashId(game.seed) % 9973), nowMs });
       boomDuck = gainNode(1, bus.world);
       duck = gainNode(1, boomDuck);
       voices = createVoices(ctx, () => bank && bank.buffers, rng, duck);
@@ -2411,6 +2577,8 @@ export function createAudio(game) {
         ev.on('reward', guard((a, from) => { if (from === 'flow') dingRun(6, 7, 0.05, 0.4, true, 0.22); })), // points paid in: coins after the chime
         ev.on('stunt', guard(onStunt)),
         ev.on('pedStartled', guard(onPedStartled)),
+        ev.on('carHonk', guard(onCarHonk)),
+        ev.on('pedWatches', guard(onPedWatches)),
         ev.on('bought', guard(() => dingRun(6, 6, 0.05, 0.4, true))),
         ev.on('unlocked', guard(() => dingRun(2, 6, 0.07, 0.6))),
         ev.on('pickup', guard(() => dingRun(7, 2, 0.08, 0.5))),
@@ -2684,6 +2852,8 @@ export function createAudio(game) {
         renderErrors: perf.errors,
         renderError: perf.lastError,
         waves: wavesOn,
+        venue: { id: venue.id, d: venue.d, level: venueLvl, on: venueOn, station: venuePlayer ? venuePlayer.station : 'off', bars: venuePlayer ? venuePlayer.stats.bars : 0 },
+        life, // people heard: said, answered (the horn), cheered
         peopleNear,
         caps: { voices: MAX_VOICES, raw: MAX_RAW, spots: MAX_SPOTS },
         sampleRate: ctx ? ctx.sampleRate : 0,

@@ -114,3 +114,71 @@ test('the new sounds: in the bank, voices pitched like voices, the wash in step 
   const ding = f('ding', 300, 1500);
   assert.ok(Math.abs(ding / 659.3 - 1) < 0.03, `the reward note is E5 (${ding.toFixed(0)} Hz)`);
 });
+
+// People who speak, answer and cheer (0.58.116, D: "a ghost town").
+test('street life: every walker has their own voice, the same each time', async () => {
+  const { voiceRate } = await import('../src/audio/streetlife.js');
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    const r = voiceRate(i);
+    assert.ok(r >= 0.78 && r <= 1.3, `voice ${i} ${r}`);
+    assert.equal(voiceRate(i), r);
+    seen.add(r.toFixed(2));
+  }
+  assert.ok(seen.size > 20, `40 walkers, ${seen.size} different voices`);
+});
+
+test('street life: more is said where more people are, and a word or two at a time', async () => {
+  const { talkGap, sayPlan, newSay, cheerVoices } = await import('../src/audio/streetlife.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const rng = createRng(7);
+  const mean = (people) => { let s = 0; for (let k = 0; k < 400; k++) s += talkGap(rng, people); return s / 400; };
+  const alone = mean(1), busy = mean(8);
+  assert.ok(alone > 6 && alone < 8, `alone ${alone}`);
+  assert.ok(busy > 2 && busy < 3.2, `busy ${busy}`);
+  const out = newSay();
+  for (let k = 0; k < 200; k++) {
+    sayPlan(rng, out);
+    assert.ok(out.n >= 1 && out.n <= 3);
+    for (let j = 1; j < out.n; j++) {
+      assert.notEqual(out.name[j], out.name[j - 1], 'no sound twice running');
+      assert.ok(out.at[j] - out.at[j - 1] >= 0.2);
+    }
+  }
+  assert.equal(cheerVoices(0, 'gold'), 0, 'nobody there, nobody cheers');
+  assert.equal(cheerVoices(1, 'gold'), 1);
+  assert.equal(cheerVoices(9, 'gold'), 4);
+  assert.equal(cheerVoices(9, 'bronze'), 2);
+});
+
+test('venue music: the nearest cafe front, its own station, quiet with distance and under the car radio', async () => {
+  const { nearestVenue, venueStation, venueLevel, venueLowpass, VENUE_R, VENUE_STATIONS } = await import('../src/audio/streetlife.js');
+  const fronts = [
+    { id: 0, kind: 'hotel', door: { x: 1, z: 0 }, tables: [] },
+    { id: 1, kind: 'cafe', door: { x: 20, z: 0 }, tables: [] },
+    { id: 2, kind: 'cafe', door: { x: 0, z: 23 }, tables: [{ x: 0, z: 22 }] },
+    { id: 3, kind: 'cafe', door: { x: 500, z: 0 }, tables: [] },
+  ];
+  const out = { id: -1, x: 0, z: 0, d: 0 };
+  nearestVenue(fronts, 0, 0, out);
+  assert.equal(out.id, 2, 'the terrace a little further wins over the bare front');
+  assert.equal(out.d, 23);
+  nearestVenue(fronts, 300, 300, out);
+  assert.equal(out.id, -1);
+  nearestVenue(null, 0, 0, out);
+  assert.equal(out.id, -1);
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const s = venueStation(i);
+    assert.ok(VENUE_STATIONS.includes(s) && s !== 'talk');
+    assert.equal(venueStation(i), s);
+    seen.add(s);
+  }
+  assert.equal(seen.size, VENUE_STATIONS.length, 'every station is played somewhere');
+  assert.equal(venueLevel(0, 1, false, false), 1);
+  assert.equal(venueLevel(VENUE_R, 1, false, false), 0);
+  assert.equal(venueLevel(5, 1, true, true), 0, 'the car radio is on: no second tune over it');
+  assert.ok(venueLevel(10, 0, false, false) < venueLevel(10, 1, false, false), 'louder at night');
+  assert.ok(venueLevel(10, 1, true, false) < venueLevel(10, 1, false, false), 'softer from inside a car');
+  assert.ok(venueLowpass(0, false) > 3000 && venueLowpass(VENUE_R, false) < 700, 'dull from far, open at the door');
+});
