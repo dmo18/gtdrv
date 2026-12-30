@@ -16,6 +16,21 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 23:00 UTC)
+- Branch `claude/project-thread-e1a702`, PR 499, base the release branch at 0.58.118; rebase on the live head once 0.58.118 is out.
+- Method: play in headless Chromium at phone size and judge pictures and frame sequences. Trap: a free camera re-render
+  shows the distance levels, glows and culling chosen for the game's real camera (bikes without wheels, one-sided glows).
+  Judge only through the game camera (move the player, then `g.draw`). Test shortcuts that skip missions also fake overlaps.
+- Fixed in PR 499: brake lights, road glow and braking marks stayed on through a reverse (`core/brakelight.js`, all readers);
+  start pillars washed the screen green or gold when near (`core/markerfade.js`, `markers.js`); parcel icon second strap;
+  radio caption two lines (`radiostrip.js`). Tests `brakelight`, `markerfade`.
+- Open: brake calipers turn with the wheels (in the wheel part: `scripts/blender/kestrel.py` 718, `blender-kit/kit.py` 315,
+  `coupe.py` 708; lab wheels carry 24 vertices of color 0.55,0.02,0.01). Changes production models: needs a side by side
+  and D's yes. Getting in and out is an instant swap (D asked 5A or 5B). The sea stops a car from 128 mph in one step.
+  D's phone log shows 100 degrees a second at 30 to 40 mph on full lock: not reproduced. The 22.7 g "hardest turn" is the
+  one-frame 3 degree nudge of a collision counted as turning (`core/steertrace.js`).
+- Not yet covered: police, boats, aircraft, shops, map, pause, Low graphics. Pictures: project files `detail-review/`.
+
 ## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-30 16:20 UTC)
 - Branch `claude/project-thread-q33gpl`. D is pointing palmjacked.com at a Cloudways PHP app (Hybrid stack).
   Cloudways only pulls files, so `.github/workflows/cloudways-branch.yml` rebuilds the published commit after
