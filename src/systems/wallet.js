@@ -31,6 +31,8 @@ const CSS = `
   padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
   background: rgba(4, 6, 10, 0.6); pointer-events: auto; touch-action: none; }
 .rw-shop.rw-shop-open { display: flex; }
+/* opened from the pause menu: the menu's words must not show through and around the sheet */
+.rw-menu.rw-menu-open ~ .rw-shop, .rw-shop:has(~ .rw-menu.rw-menu-open) { background: rgba(8, 5, 20, 0.94); }
 @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-shop.rw-shop-open > .rw-shop-box { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); } }
 .rw-shop-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
 .rw-shop-head { flex: none; padding-left: var(--ui-s1); }
