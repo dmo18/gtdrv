@@ -588,7 +588,7 @@ try {
     await waitPlay(page);
   }
   if (suites.some(x => x !== 'core' && x !== 'soak')) {
-    const ctx = { page, host, state, results: report.results };
+    const ctx = { page, host, state, results: report.results, titleMs: report.titleMs || 0 };
     await runSuites(ctx, suites, check);
     page = ctx.page;
   }
