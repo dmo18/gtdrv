@@ -1,0 +1,239 @@
+{
+  "note": "Real photographed skies, CC0 only. Made by scripts/cc0/sky.py; do not edit by hand.",
+  "skies": [
+    {
+      "slot": "afternoon",
+      "assetId": "DaySkyHDRI008B",
+      "file": "afternoon.jpg",
+      "source": "https://ambientcg.com/view?id=DaySkyHDRI008B",
+      "download": "https://ambientcg.com/get?file=DaySkyHDRI008B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        4096,
+        1024
+      ],
+      "bytes": 266835,
+      "sunTurn": 0.5254,
+      "sunElevation": 0.3828,
+      "sunStrength": 0.925,
+      "horizon": [
+        186,
+        193,
+        202
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "dawn",
+      "assetId": "MorningSkyHDRI007B",
+      "file": "dawn.jpg",
+      "source": "https://ambientcg.com/view?id=MorningSkyHDRI007B",
+      "download": "https://ambientcg.com/get?file=MorningSkyHDRI007B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        2048,
+        512
+      ],
+      "bytes": 29461,
+      "sunTurn": 0.5215,
+      "sunElevation": 0.0703,
+      "sunStrength": 0.863,
+      "horizon": [
+        156,
+        139,
+        136
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "dusk",
+      "assetId": "EveningSkyHDRI016B",
+      "file": "dusk.jpg",
+      "source": "https://ambientcg.com/view?id=EveningSkyHDRI016B",
+      "download": "https://ambientcg.com/get?file=EveningSkyHDRI016B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        2048,
+        512
+      ],
+      "bytes": 28175,
+      "sunTurn": 0.4902,
+      "sunElevation": 0.0859,
+      "sunStrength": 0.776,
+      "horizon": [
+        129,
+        131,
+        129
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "morning",
+      "assetId": "MorningSkyHDRI005B",
+      "file": "morning.jpg",
+      "source": "https://ambientcg.com/view?id=MorningSkyHDRI005B",
+      "download": "https://ambientcg.com/get?file=MorningSkyHDRI005B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        4096,
+        1024
+      ],
+      "bytes": 96551,
+      "sunTurn": 0.502,
+      "sunElevation": 0.0547,
+      "sunStrength": 0.945,
+      "horizon": [
+        183,
+        184,
+        180
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "night",
+      "assetId": "NightSkyHDRI016B",
+      "file": "night.jpg",
+      "source": "https://ambientcg.com/view?id=NightSkyHDRI016B",
+      "download": "https://ambientcg.com/get?file=NightSkyHDRI016B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        2048,
+        512
+      ],
+      "bytes": 58636,
+      "sunTurn": 0.1777,
+      "sunElevation": 0.0078,
+      "sunStrength": 0.788,
+      "horizon": [
+        154,
+        157,
+        159
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "noon",
+      "assetId": "DaySkyHDRI047B",
+      "file": "noon.jpg",
+      "source": "https://ambientcg.com/view?id=DaySkyHDRI047B",
+      "download": "https://ambientcg.com/get?file=DaySkyHDRI047B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        4096,
+        1024
+      ],
+      "bytes": 156290,
+      "sunTurn": 0.498,
+      "sunElevation": 0.5859,
+      "sunStrength": 0.929,
+      "horizon": [
+        153,
+        166,
+        173
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "overcast",
+      "assetId": "DaySkyHDRI021B",
+      "file": "overcast.jpg",
+      "source": "https://ambientcg.com/view?id=DaySkyHDRI021B",
+      "download": "https://ambientcg.com/get?file=DaySkyHDRI021B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        2048,
+        512
+      ],
+      "bytes": 39484,
+      "sunTurn": 0.502,
+      "sunElevation": 0.3516,
+      "sunStrength": 0.918,
+      "horizon": [
+        142,
+        147,
+        148
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "storm",
+      "assetId": "DaySkyHDRI020B",
+      "file": "storm.jpg",
+      "source": "https://ambientcg.com/view?id=DaySkyHDRI020B",
+      "download": "https://ambientcg.com/get?file=DaySkyHDRI020B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        2048,
+        512
+      ],
+      "bytes": 40357,
+      "sunTurn": 0.5137,
+      "sunElevation": 0.0703,
+      "sunStrength": 0.925,
+      "horizon": [
+        180,
+        183,
+        181
+      ],
+      "horizonClutterDeg": 0
+    },
+    {
+      "slot": "sunset",
+      "assetId": "EveningSkyHDRI022B",
+      "file": "sunset.jpg",
+      "source": "https://ambientcg.com/view?id=EveningSkyHDRI022B",
+      "download": "https://ambientcg.com/get?file=EveningSkyHDRI022B_4K.zip",
+      "license": "CC0 1.0 Universal",
+      "licenseUrl": "https://docs.ambientcg.com/license/",
+      "licenseChecked": "2026-12-25",
+      "licenseEvidence": "asset page states CC0",
+      "attributionRequired": false,
+      "size": [
+        4096,
+        1024
+      ],
+      "bytes": 124512,
+      "sunTurn": 0.5254,
+      "sunElevation": 0.1016,
+      "sunStrength": 0.788,
+      "horizon": [
+        133,
+        124,
+        125
+      ],
+      "horizonClutterDeg": 0
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2B1550">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Palmjacked">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-y63eB7jhIXpDrwPQCEtQhpuZU+7Co9cBEnVWTARHtew='; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Palmjacked</title>
+<style>
+  /* Palmjacked UI font (Outfit, SIL OFL 1.1, public/fonts), bundled: no font is fetched from elsewhere. */
+  @font-face { font-family: "Outfit"; src: url("fonts/outfit-latin-400-normal.woff2") format("woff2"); font-weight: 400 600; font-display: swap; }
+  @font-face { font-family: "Outfit"; src: url("fonts/outfit-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+  @font-face { font-family: "Outfit"; src: url("fonts/outfit-latin-800-normal.woff2") format("woff2"); font-weight: 800 900; font-display: swap; }
+  /* No page background: the canvas covers the whole viewport, insets included (docs/REVAMP.md 6.5). */
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; overscroll-behavior: none; }
+  body { font-family: "Outfit", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #f4efe6; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #ui { position: fixed; inset: 0; }
+  /* Title screen (docs/REVAMP.md 6.8): name top left, Start and Continue bottom center, credit bottom left, version bottom right.
+     0.13.7: dark glass pills. 0.19 polish: the name as a neon Art Deco sign (coral tubes, a teal double rule, a sunburst
+     fan behind it), a cinematic frame over the street (dark top and bottom bands, thin teal corner brackets), 16 px text.
+     Everything is static paint or opacity / transform animation: no new canvas, no shader, nothing redrawn per frame. */
+  #boot { --sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)); --sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)); --sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)); --st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px));
+    --acc: #B79BFF; --acc-hi: #8FF7F4; --teal: #5FF3EF; --glass: rgba(35,26,74,0.78); --edge: rgba(200,180,255,0.4);
+    position: fixed; inset: 0; background: radial-gradient(130% 120% at 50% 30%, #3a1d66, #1A0D33 72%); z-index: 50; transition: background-color 0.4s; -webkit-font-smoothing: antialiased; }
+  /* Over the live view: a film grade in paint only (no shader): a soft plum vignette, a dusk-dark top band for the
+     wordmark, a deep band under the buttons, a warm sunset wash low on the horizon. Fades out as play begins. */
+  #boot.rw-clear { background: radial-gradient(120% 140% at 58% 46%, rgba(30,15,56,0) 52%, rgba(30,15,56,0.5) 100%),
+      linear-gradient(180deg, rgba(20,6,30,0.58), rgba(20,6,30,0) 32%), linear-gradient(0deg, rgba(30,15,56,0.7), rgba(30,15,56,0) 36%),
+      linear-gradient(90deg, rgba(30,15,56,0.4), rgba(30,15,56,0) 40%), linear-gradient(0deg, rgba(255,94,91,0) 30%, rgba(255,138,43,0.1) 52%, rgba(255,94,91,0) 70%); }
+  #boot.rw-leave { opacity: 0; pointer-events: none; transition: opacity 0.45s ease-out; }
+  #boot.rw-leave * { pointer-events: none; }
+  /* thin teal corner brackets: a Deco frame that never takes a tap */
+  #boot::before { content: ""; position: absolute; pointer-events: none; top: calc(8px + var(--st)); bottom: calc(8px + var(--sb)); left: calc(8px + var(--sl)); right: calc(8px + var(--sr)); opacity: 0.7;
+    background: linear-gradient(var(--teal), var(--teal)) left top / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) left top / 2px 28px no-repeat,
+      linear-gradient(var(--teal), var(--teal)) right top / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) right top / 2px 28px no-repeat,
+      linear-gradient(var(--teal), var(--teal)) left bottom / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) left bottom / 2px 28px no-repeat,
+      linear-gradient(var(--teal), var(--teal)) right bottom / 28px 2px no-repeat, linear-gradient(var(--teal), var(--teal)) right bottom / 2px 28px no-repeat; }
+  /* Palmjacked: the brand wordmark (public/brand/wordmark.svg: yellow letters, purple outline, coral shadow), top left. */
+  #boot h1 { position: absolute; z-index: 1; left: calc(20px + var(--sl)); top: calc(14px + var(--st)); margin: 0; height: 54px; line-height: 0; font-size: 0; }
+  #boot h1 img { display: block; height: 54px; width: auto; filter: drop-shadow(0 4px 10px rgba(26,13,51,0.45)); }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-rw-calm="on"]) #boot h1 { animation: rw-mark-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+    @keyframes rw-mark-in { from { opacity: 0; } to { opacity: 1; } }
+  }
+  #boot p { margin: 0; }
+  #bootmsg { position: absolute; left: calc(26px + var(--sl)); top: calc(74px + var(--st)); max-width: 42vw; font-size: 16px; font-weight: 600; letter-spacing: 0.01em; line-height: 22px; padding: 4px 12px; margin-left: -12px; border-radius: 12px; background: var(--glass); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1), 0 6px 16px rgba(0,0,0,0.25); color: #fff; }
+  /* Loading bar under the message: fixed size and place (748x360 up to 915x412), never wider than the map button's left edge. */
+  #bootbar { position: absolute; left: calc(26px + var(--sl)); top: calc(106px + var(--st)); width: min(300px, 38vw); height: 6px; border-radius: 3px; background: rgba(255,255,255,0.14); box-shadow: 0 0 0 1px rgba(0,0,0,0.3); overflow: hidden; }
+  #bootbar[hidden] { display: none; }
+  #bootbarfill { position: relative; display: block; width: 0; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--teal), var(--acc-hi)); overflow: hidden; transition: width 0.35s ease-out; }
+  /* A soft glow pulse on the filled part: an opacity animation on the compositor, so it keeps moving while a long build step holds the page (phones). */
+  @media (prefers-reduced-motion: no-preference) {
+    html:not([data-rw-calm="on"]) #bootbarfill::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,0.15), rgba(255,255,255,0.7)); opacity: 0; animation: rw-glow 1.2s ease-in-out infinite; will-change: opacity; }
+    @keyframes rw-glow { 50% { opacity: 1; } }
+  }
+  #bootbtns { position: absolute; left: 50%; bottom: calc(24px + var(--sb)); transform: translateX(-50%); display: flex; gap: 16px; }
+  #bootbtns button { width: 180px; height: 56px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; font: inherit; font-size: 20px; font-weight: 800; letter-spacing: 0.06em; border-radius: 999px; border: 0; cursor: pointer; touch-action: manipulation; transition: filter 0.14s ease, transform 0.14s ease; }
+  #bootbtns button:active { filter: brightness(1.12); transform: scale(0.97); }
+  #bootbtns button:focus-visible, #boot .rw-aboutbtn:focus-visible, #boot .rw-mapbtn:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 3px; }
+  /* Holo Pop (ui/skin.js): the one main action is holographic */
+  #play { color: #160A30; background: linear-gradient(115deg, #5FF3EF, #B79BFF 30%, #FF8AC4 55%, #FFD23F 80%, #5FF3EF) 0 0 / 220% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 0 0 2px #1A1238, 0 0 24px rgba(255,138,196,0.55), 0 8px 22px rgba(26,13,51,0.4); order: 2; }
+  @keyframes rw-holo-boot { from { background-position: 0 0; } to { background-position: 220% 0; } }
+  @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) #play:not([disabled]) { animation: rw-holo-boot 3.5s linear infinite; } }
+  #play::before { content: ""; width: 0; height: 0; border-left: 13px solid currentColor; border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-left: 4px; }
+  #play::after { content: "Start"; }
+  #play[disabled] { color: rgba(255,255,255,0.85); background: var(--glass); box-shadow: inset 0 0 0 1px var(--edge); cursor: default; }
+  #play[disabled]::before { width: 16px; height: 16px; margin: 0; border: 2px solid rgba(255,255,255,0.25); border-top-color: var(--acc-hi); border-radius: 50%; animation: rw-spin 0.9s linear infinite; }
+  #play[disabled]::after { content: "Loading"; }
+  @keyframes rw-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { #play[disabled]::before { animation: none; } #bootbtns button { transition: none; } }
+  #continue { color: #fff; background: rgba(35,26,74,0.86); box-shadow: inset 0 0 0 2px rgba(183,155,255,0.85), 0 0 16px rgba(95,243,239,0.3), 0 6px 18px rgba(0,0,0,0.3); order: 1; }
+  #continue[hidden], #play[hidden] { display: none; }
+  #bootretry { color: #160A30; background: linear-gradient(115deg, #5FF3EF, #B79BFF 30%, #FF8AC4 55%, #FFD23F 80%, #5FF3EF) 0 0 / 220% 100%; box-shadow: inset 0 1px 0 rgba(255,255,255,0.7), 0 8px 22px rgba(255,138,196,0.4); }
+  #bootretry[hidden] { display: none; }
+  #boot .rw-aboutbtn, #boot .rw-mapbtn { position: absolute; top: calc(16px + var(--st)); height: 48px; font: inherit; font-size: 16px; font-weight: 700; line-height: 48px; color: #fff; background: var(--glass); border: 0; box-shadow: inset 0 0 0 1px var(--edge), 0 6px 16px rgba(0,0,0,0.25); border-radius: 999px; cursor: pointer; touch-action: manipulation; }
+  #boot .rw-aboutbtn:active, #boot .rw-mapbtn:active { background: rgba(40,48,60,0.8); }
+  #boot .rw-aboutbtn { right: calc(24px + var(--sr)); min-width: 96px; padding: 0 16px; }
+  #boot .rw-mapbtn { right: calc(132px + var(--sr)); min-width: 96px; max-width: min(260px, calc(100vw - 420px)); padding: 0 18px 0 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #boot .rw-mapbtn::before { content: ""; position: absolute; left: 16px; top: 16px; width: 10px; height: 10px; border: 2px solid var(--teal); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
+  /* credit and version: 12 px labels on the very bottom edge, below the buttons' bottom line (never under Start) */
+  #bootcredit, #bootver { position: absolute; z-index: 1; bottom: calc(4px + var(--sb)); margin: 0; padding: 1px 8px; border-radius: 999px; font-size: 12px; line-height: 15px; color: rgba(255,255,255,0.92); background: var(--glass); letter-spacing: 0.01em; }
+  #bootcredit { left: calc(8px + var(--sl)); }
+  #bootver { right: calc(8px + var(--sr)); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+  #rotate { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #3a1d66, #1A0D33 72%); color: #FFF6E8; font-weight: 600; z-index: 60; font-size: 20px; text-align: center; padding: 24px; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Palmjacked game view"></canvas>
+<div id="ui"></div>
+<div id="boot">
+  <h1><img src="brand/wordmark.svg" alt="Palmjacked" width="247" height="54"></h1>
+  <button id="mapbtn" class="rw-mapbtn" type="button" aria-label="Choose a map">Map</button>
+  <button id="aboutbtn" class="rw-aboutbtn" type="button">About</button>
+  <p id="bootmsg">Loading the island&hellip;</p>
+  <div id="bootbar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="bootbarfill"></span></div>
+  <div id="bootbtns">
+    <button id="continue" type="button" hidden>Continue</button>
+    <button id="bootretry" type="button" hidden>Retry</button>
+    <button id="play" type="button" disabled></button>
+  </div>
+  <p id="bootcredit">Map data (c) OpenStreetMap contributors, ODbL</p>
+  <p id="bootver" class="rw-ver">v0.58.116</p>
+</div>
+<div id="rotate">Turn your phone sideways to play</div>
+<script>
+(function () {
+  var MSG = {
+    graphics: 'Graphics failed to start. Try closing other tabs or apps, or open the game in another browser.',
+    download: 'The game did not finish downloading. Check your connection and try again.',
+    other: 'The game could not start on this device. Try again, or use another browser.'
+  };
+  var LIMIT = 25000, FIRST = 90000, failed = false, ready = false, ticked = false, timer = 0, armed = 0;
+  function $(id) { return document.getElementById(id); }
+  function arm() {
+    clearTimeout(timer);
+    if (ready) return;
+    armed = Date.now();
+    var limit = ticked ? LIMIT : FIRST;
+    timer = setTimeout(function () {
+      if (ready || failed) return;
+      if (document.hidden || Date.now() - armed > limit + 3000) { arm(); return; }
+      fail('download');
+    }, limit);
+  }
+  function fail(kind, detail) {
+    if (failed || ready) return;
+    failed = true;
+    clearTimeout(timer);
+    var m = $('bootmsg'), bar = $('bootbar'), play = $('play'), cont = $('continue'), retry = $('bootretry');
+    if (m) m.textContent = (MSG[kind] || MSG.other) + (detail ? ' (' + detail + ')' : '');
+    if (bar) bar.hidden = true;
+    if (play) play.hidden = true;
+    if (cont) cont.hidden = true;
+    if (retry) { retry.hidden = false; retry.onclick = function () { location.reload(); }; }
+  }
+  window.__rwFail = fail;
+  window.__rwTick = function () {
+    ticked = true;
+    if (failed) {
+      failed = false;
+      var retry = $('bootretry'), bar = $('bootbar');
+      if (retry) retry.hidden = true;
+      if (bar) bar.hidden = false;
+    }
+    arm();
+  };
+  window.__rwOk = function () {
+    ready = true;
+    clearTimeout(timer);
+    if (failed) {
+      failed = false;
+      var retry = $('bootretry'), play = $('play');
+      if (retry) retry.hidden = true;
+      if (play) play.hidden = false;
+    }
+  };
+  window.addEventListener('error', function (e) {
+    var t = e && e.target;
+    if (t && t.tagName === 'SCRIPT') fail('download');
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e && e.reason, s = String((r && (r.name + ' ' + r.message)) || r || '').toLowerCase();
+    var kind = /webgl|context|gpu|renderer|shader/.test(s) ? 'graphics' : /fetch|import|network|load|chunk|script|module/.test(s) ? 'download' : '';
+    if (kind) fail(kind);
+  });
+  arm();
+})();
+</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
