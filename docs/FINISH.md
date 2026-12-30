@@ -178,6 +178,12 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 14:31 UTC: **A1 speed plan** (smoothness; lab estimates, not
+  measured). Each stage its own revertible PR, kept only with a measured gain:
+  1 skip work on what did not move (started, no visual change); 2 prepared draw
+  list for the static world (after 1 is measured; zero picture difference);
+  3 reuse still shadows (needs D's yes on pictures); 4 WebAssembly (only if a
+  report from D's phone shows it runs at full speed).
 - 2026-12-30 14:26 UTC: **D: keep refining everything (map, graphics, sounds,
   how players interact, how NPCs act); "today it feels like you're driving
   through a ghost town all by yourself".** See "Living city" below. D is busy
