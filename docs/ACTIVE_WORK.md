@@ -23,10 +23,13 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   welcome-only wallet, Points help entry (ui/menu.js). Lint, unit tests, smoke, economy sim pass. Details:
   `docs/ECONOMY.md` last section. No ads, billing, prices or version touched. Project manager thread told.
 
-## Live ads mode, switched off (same thread, D 13:57 UTC: start implementing video ads)
-- Second commit on PR 462. Integration owner: points alone are PR 462 at e09d5a7; the ads commit is meant to stay
-  out of 0.58.112. `-PpalmjackedAds=live` refuses to build without D's AdMob ids (none in the repo). Going live,
-  privacy, listing and Data Safety changes still need D's yes (`docs/ADS.md`).
+## Come-back and video features (thread "Fix points and rewards system", D 2026-12-30 04:51 UTC)
+- Branch `claude/project-thread-ywoamf`, PR 462. D: build the stand-in video player, then (PM order) 1 videos at the
+  moment of need, 5 next-goal prompts, 2 seven day gift ladder, 3 slower mid economy plus weekly special, house ads on
+  billboards, 4 four week seasons. No expiry, no streak resets, no forced ads. Real billboard ads wait (D agreed).
+- Done: live ads mode switched off (`-PpalmjackedAds=live`, needs D's AdMob ids, `docs/ADS.md`); stand-in player
+  `src/ui/sampleads.js` (web test builds only, not the store build). Pictures: project files `video-ads/`.
+- Next: feature 1. Research summary and numbers are in the thread.
 
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
 - Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are

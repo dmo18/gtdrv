@@ -14,6 +14,14 @@ shown. Rules and limits: `src/core/rewarded.js`, `docs/ECONOMY.md`.
   `PALMJACKED_ADMOB_UNIT_ID`. No owner id is in the repository, and nothing
   uses it until D says yes.
 
+## The stand-in player (D, 2026-12-30)
+`src/ui/sampleads.js`: on the web test site and lab builds a labeled sample
+panel ("Sample video (test)", 15 s countdown, close early for nothing) plays
+wherever a real video would, so every offer can be tried without an ad
+network. No network, no ad library. Never in the store build
+(`PALMJACKED_STORE=1`), never where the app carries the real plugin, never in
+the testing profile. Off with `?sampleads=0` or About, Sample videos.
+
 ## How it works
 | Part | File |
 |---|---|

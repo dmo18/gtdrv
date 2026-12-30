@@ -17,6 +17,8 @@
 // the pause menu shows the same content on its About screen.
 import { fillMapPicker, switchMap } from './mappicker.js';
 import { ensureUiTokens } from './tokens.js';
+import { storeBuild } from '../core/storebuild.js';
+import { sampleAdsOn, setSampleAds } from './sampleads.js';
 import { nativeAds } from '../core/nativeads.js';
 import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
@@ -70,6 +72,21 @@ export function fillAbout(doc, parent, opts = {}) {
   a.target = '_blank';
   a.rel = 'noopener';
   const storage = opts.storage !== undefined ? opts.storage : store('localStorage');
+  // The stand-in video player (ui/sampleads.js): test builds only, never where real videos play.
+  if (!ads && !storeBuild() && storage) {
+    const row = add('div', 'rw-about-resetrow', undefined, 'about-sample-row');
+    const txt = doc.createElement('span');
+    txt.textContent = 'Sample videos (test): a stand-in panel plays where a real video would. Nothing is sent anywhere.';
+    const sb = doc.createElement('button');
+    sb.type = 'button';
+    sb.className = 'rw-about-reset';
+    sb.dataset.role = 'about-sample-toggle';
+    const label = () => { sb.textContent = 'Sample videos: ' + (sampleAdsOn(storage, '') ? 'On' : 'Off'); };
+    label();
+    sb.addEventListener('click', () => { setSampleAds(storage, !sampleAdsOn(storage, '')); label(); });
+    row.appendChild(txt);
+    row.appendChild(sb);
+  }
   const revealDev = addHiddenReset(doc, parent, add, opts.onReset || fullResetAndReload, storage, opts.onUnlimitedMoney);
   addCodeBox(doc, parent, add, ver, opts, storage, revealDev);
 }

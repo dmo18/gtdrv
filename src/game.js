@@ -49,6 +49,7 @@ import { testModeOn, profileStorage, unlimitedMoneyOn } from './core/testmode.js
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
 import { createCodes } from './systems/codes.js';
 import { nativeAds } from './core/nativeads.js';
+import { chooseAds, createSampleAds, sampleAdsOn } from './ui/sampleads.js';
 import { createAmmo } from './systems/ammo.js';
 import { registerOfferScreens } from './ui/offers.js';
 import { createTraffic } from './systems/traffic.js';
@@ -790,7 +791,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.score = game.addSystem(createScore(game));
   game.fronts = game.addSystem({ stats: frontMesh.stats, list: frontMesh.fronts, group: frontMesh.group, render() { frontMesh.update(camera, nightAt(game.clock), game.quality, game.daynight && game.daynight.sky, drawnQuality(game)); } }); // SB:B3
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
-  if (!game.testMode) game.ads = nativeAds(); // optional videos: only an app built with them ever offers one (docs/ADS.md)
+  // Optional videos: the app's real plugin where it has one (docs/ADS.md), else the labeled
+  // stand-in player on test builds (ui/sampleads.js; never in the store build).
+  if (!game.testMode) game.ads = chooseAds(nativeAds(), createSampleAds(typeof document !== 'undefined' ? document : null, () => sampleAdsOn(storage, typeof location !== 'undefined' ? location.search : '')));
   game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
   game.addSystem(createAmmo(game)); // game.ammo: the player's ammo reserves (core/ammo.js), after the wallet
