@@ -70,7 +70,12 @@ test('index.html links the manifest and icons and keeps a strict CSP', () => {
   for (const d of ["default-src 'self'", "manifest-src 'self'", "worker-src 'self'", "connect-src 'none'", "object-src 'none'"]) {
     assert.ok(csp.includes(d), `CSP lacks ${d}`);
   }
-  assert.ok(!/unsafe-eval|https?:\/\/|\*/.test(csp), 'CSP must not allow other origins or eval');
+  // ('wasm-unsafe-eval' lets the page compile WebAssembly from its own bytes
+  // and nothing else: no eval, no Function from text. JavaScript eval stays
+  // forbidden, and only script-src may carry the WebAssembly word.)
+  assert.ok(!/(?<!wasm-)unsafe-eval|https?:\/\/|\*/.test(csp), 'CSP must not allow other origins or eval');
+  assert.equal((csp.match(/wasm-unsafe-eval/g) || []).length, 1);
+  assert.match(csp, /script-src 'self' 'wasm-unsafe-eval' 'sha256-[^;]+;/);
 });
 
 test('service worker template is same-origin only and has build slots', () => {
