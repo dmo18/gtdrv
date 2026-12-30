@@ -236,17 +236,27 @@ export function updateShownOnly(force) {
 // themselves, 166 of them stand still: parked cars and their parts, marker
 // slots, props). The local matrix depends only on position, quaternion and
 // scale, so the last composed values are kept on the object and compared.
-// The result is the same matrices as before, bit for bit. (Nothing in the
-// game writes an auto-updated object's matrix by hand.)
+// The result is the same matrices as before, bit for bit.
+// The kept values are written wherever a matrix is composed (updateMatrix
+// itself, below), not only in this walk: other code composes too (three.js's
+// own updateMatrixWorld on a subtree, as a figure's bones in their rest pose
+// when it is bound again, personmesh.js dressPerson). Kept by the walk alone,
+// a bone posed back to the values of the last walk kept the rest-pose matrix
+// for good: the seated driver stood half a meter high, head and shoulders
+// through the roof (D 2026-12-30, 0.58.117, the day this shortcut shipped).
+const composeMatrix = THREE.Object3D.prototype.updateMatrix;
+THREE.Object3D.prototype.updateMatrix = function () {
+  const p = this.position, q = this.quaternion, s = this.scale;
+  this._mpx = p.x; this._mpy = p.y; this._mpz = p.z;
+  this._mqx = q.x; this._mqy = q.y; this._mqz = q.z; this._mqw = q.w;
+  this._msx = s.x; this._msy = s.y; this._msz = s.z;
+  composeMatrix.call(this);
+};
 function movedSince(o) {
   const p = o.position, q = o.quaternion, s = o.scale;
-  if (o._mpx === p.x && o._mpy === p.y && o._mpz === p.z &&
+  return !(o._mpx === p.x && o._mpy === p.y && o._mpz === p.z &&
     o._mqx === q.x && o._mqy === q.y && o._mqz === q.z && o._mqw === q.w &&
-    o._msx === s.x && o._msy === s.y && o._msz === s.z) return false;
-  o._mpx = p.x; o._mpy = p.y; o._mpz = p.z;
-  o._mqx = q.x; o._mqy = q.y; o._mqz = q.z; o._mqw = q.w;
-  o._msx = s.x; o._msy = s.y; o._msz = s.z;
-  return true;
+    o._msx === s.x && o._msy === s.y && o._msz === s.z);
 }
 function walkShown(o, force) {
   if (o.matrixAutoUpdate && movedSince(o)) o.updateMatrix();
