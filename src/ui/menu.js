@@ -31,6 +31,7 @@ import { seasonSub } from './seasonscreen.js';
 import { hubColumns } from '../core/menuhub.js';
 import { videosOn } from '../systems/adctx.js';
 import { nextGoal } from '../core/nextgoal.js';
+import { carriedTap } from '../core/tapguard.js';
 const GOAL = { owned: 0, of: 0, next: null, text: '' };
 
 const STYLE_ID = 'rw-menu-style';
@@ -1842,7 +1843,16 @@ export function createMenu(root, game, economy) {
     el.classList.remove('rw-menu-closing');
     if (!opened) el.classList.remove('rw-menu-see');
   }
+  // The tap that opened the menu does not press what appears under it (core/tapguard.js).
+  let pressedHere = false;
+  el.addEventListener('pointerdown', () => { pressedHere = true; }, true);
+  el.addEventListener('click', (e) => {
+    if (!carriedTap(e.detail || 0, pressedHere)) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, true);
   function reveal(id) {
+    if (!opened) pressedHere = false;
     opened = true;
     endClosing();
     el.classList.add('rw-menu-open');
