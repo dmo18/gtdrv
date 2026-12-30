@@ -313,6 +313,13 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   steer by the report's `of the final draw` and `outside the game's JavaScript` lines (shadow pass,
   picture, effects; GPU time only where the browser has a timer, else `unknown`) and the
   `in WebAssembly` speed line, not by lab profiles. A profiler in that mode inflates call-heavy code.
+- [decision] D 2026-12-30: both of D's phones have Android's Advanced Protection on (it turns off
+  Chrome's JavaScript optimizer; WebAssembly stays fast: report 0.58.117, the same loop 12.3 ms in
+  JavaScript, 1.8 ms in WebAssembly). These phones as they are set up are the target: never treat
+  the mode as a special case, never suggest changing the phone. Hot math moves to WebAssembly in
+  small slices: C in `scripts/wasm/` built by `build.sh` (clang, wasm32) into committed bytes, the
+  JavaScript kept as the fallback and proved equal to the bit by a test, `?wasm=off` for on/off
+  pairs. Slice 1: cell visibility (`src/render/cullwasm.js`, 0.82 to 0.04 ms a picture in the lab).
 - [decision] D 2026-12-29: Low's 48 shader programs counts programs compiled for a game that
   starts on Low; a High game stepped down to Low is counted by the programs a frame draws with
   (it keeps High's compiled, 63, and draws with 16 to 33; freeing them would hitch). The spots job
