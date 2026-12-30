@@ -111,3 +111,17 @@ test('a pace is only "held" while pictures really arrive at it', () => {
   assert.equal(q.holding, true);
   assert.equal(createPacePick().holding, false, 'never at level 0');
 });
+
+test('a slowest pace that is still missed on many frames is not held', () => {
+  // Owner report 0.58.114, second phone, 60 Hz: paced at 30, own work about
+  // 27 ms, half the frames took 50 ms. The 33 ms pace must not count as on
+  // time there: detail has to be shed (budget back to 1/60) until 30 holds.
+  const p = createPacePick();
+  let n = 0;
+  for (let t = 0; t < 30; t += 0.04) { const slow = n++ % 2 === 0; p.update(slow ? 0.05 : 1 / 30, slow ? 0.034 : 0.022, 1 / 60); }
+  assert.equal(p.fps, 30, 'the slowest pace a 60 Hz screen offers');
+  assert.equal(p.holding, false, 'half the frames late: not held');
+  // With detail shed the work fits: held again.
+  for (let t = 0; t < 10; t += 1 / 30) p.update(1 / 30, 0.02, 1 / 60);
+  assert.equal(p.holding, true);
+});

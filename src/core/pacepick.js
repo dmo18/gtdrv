@@ -75,13 +75,17 @@ export function createPacePick(opts = {}) {
       if (dt > 0.25) dt = 0.25;
       const budget = budgetAt(st.level);
       st.dt += (dt - st.dt) * o.smooth;
-      if (st.level > 0) {
-        if (st.dt < budget * o.holdAt) st.holding = true;
-        else if (st.dt > budget * o.holdLost) st.holding = false;
-      }
       st.js += (Math.min(work, 0.1) - st.js) * o.smooth;
       const late = dt > budget * o.lateAt && work >= dt * o.mine ? 1 : 0;
       st.late += (late - st.late) * o.smooth;
+      if (st.level > 0) {
+        // Held: frames average near the pace and few of them are late. A
+        // slowest pace that is still missed is not held either (owner report
+        // 0.58.114, a second phone: paced at 30, half the frames 50 ms, yet
+        // 33 ms counted as on time, so Normal detail stayed and pixels rose).
+        if (st.dt > budget * o.holdLost || st.late > o.lateShare) st.holding = false;
+        else if (st.dt < budget * o.holdAt && st.late < o.lateShare / 2) st.holding = true;
+      }
       st.sinceUp += dt;
       const top = budgetAt(2) > budgetAt(1) + 1e-6 ? 2 : 1;
       if (st.late > o.lateShare || st.js > budget * o.fullAt) st.over += dt; else st.over = 0;
