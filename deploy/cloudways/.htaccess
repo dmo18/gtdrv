@@ -9,6 +9,17 @@ DirectoryIndex index.html
 # The deployment clones the branch into the web folder: never serve .git.
 RedirectMatch 404 /\.git
 
+# One address, so progress (kept per address by the browser) is never split:
+# www.palmjacked.com goes to palmjacked.com. Pages only: Cloudways serves
+# .js and pictures before this file is read. A browser that stored the www
+# site offline before this rule keeps that copy (its own stored page never
+# asks the server); it must be told to use the bare address.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+  RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L]
+</IfModule>
+
 <IfModule mod_mime.c>
   AddType application/manifest+json .webmanifest
   AddType text/javascript .js
