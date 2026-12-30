@@ -1,5 +1,6 @@
 import { ensureUiTokens, backButton } from './tokens.js';
 import { LOADING } from '../systems/adctx.js';
+import { guardCarriedTaps } from '../core/tapguard.js';
 // The buy panel of a walk-in place (docs/DESIGN_SB.md D2): the car showroom
 // and the clothing shop. It only draws what core/shopstock.js panelView
 // says and reports taps; the weapons keep the wallet's own Shop panel
@@ -217,6 +218,7 @@ export function createShopPanel(uiRoot, handlers) {
   style.textContent = CSS;
   document.head.appendChild(style);
   const panel = mk('div', 'rw-store', uiRoot);
+  const freshOpen = guardCarriedTaps(panel); // the tap that opens the sheet must not also press on it
   panel.setAttribute('role', 'dialog');
   const box = mk('div', 'rw-store-box rw-ui-sheet', panel);
   const head = mk('div', 'rw-store-head rw-ui-head', box);
@@ -464,6 +466,7 @@ export function createShopPanel(uiRoot, handlers) {
       dmsg.textContent = view.message;
       buyBtn.textContent = view.action.label;
       buyBtn.disabled = !view.action.enabled;
+      if (!open) freshOpen();
       open = true;
       panel.classList.add('rw-store-open');
     },

@@ -15,6 +15,7 @@ import { offerFor } from '../core/offers.js';
 import { topUpWallet } from '../core/testmode.js';
 import { createRewardLedger, watchForReward, AD_OFF } from '../core/rewarded.js';
 import { adOpts, adsOf } from './adctx.js';
+import { guardCarriedTaps } from '../core/tapguard.js';
 
 // A doubled reward pays at most this (a job tops out at 1800).
 export const DOUBLE_MAX = 5000;
@@ -156,7 +157,7 @@ export function createWallet(game, uiRoot) {
   }
 
   // ---- the buy panel (DOM, optional) ----
-  let panel = null, balEl = null, msgEl = null, picked = '', open = false, shownBal = -1, pausedHere = false;
+  let panel = null, balEl = null, msgEl = null, picked = '', open = false, shownBal = -1, pausedHere = false, freshOpen = null;
   const items = {};
   function paint() {
     if (!panel) return;
@@ -220,6 +221,7 @@ export function createWallet(game, uiRoot) {
     style.textContent = CSS;
     document.head.appendChild(style);
     panel = mk('div', 'rw-shop', uiRoot);
+    freshOpen = guardCarriedTaps(panel); // the tap that opens the sheet must not also press on it
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', 'Buy weapons');
     const box = mk('div', 'rw-shop-box rw-ui-sheet', panel);
@@ -259,6 +261,7 @@ export function createWallet(game, uiRoot) {
       game.paused = true;
       pausedHere = true;
     }
+    if (!open && freshOpen) freshOpen();
     open = true;
     panel.classList.add('rw-shop-open');
     paint();

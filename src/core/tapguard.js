@@ -16,3 +16,19 @@
 export function carriedTap(detail, pressedHere) {
   return detail > 0 && !pressedHere;
 }
+
+/**
+ * Puts the rule on a screen's root element: clicks carried over from the tap
+ * that opened it are swallowed. Call the returned function each time the
+ * screen opens. Safe without a DOM (returns a function that does nothing).
+ */
+export function guardCarriedTaps(el) {
+  if (!el || !el.addEventListener) return () => {};
+  let pressedHere = false;
+  el.addEventListener('pointerdown', () => { pressedHere = true; }, true);
+  el.addEventListener('click', (e) => {
+    if (!carriedTap(e.detail || 0, pressedHere)) return;
+    e.stopPropagation(); e.preventDefault();
+  }, true);
+  return () => { pressedHere = false; };
+}
