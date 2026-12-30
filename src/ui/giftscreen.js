@@ -42,6 +42,9 @@ export const PIC = {
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
   burst: '<path d="M12 2l2 6 6-3-3 6 5 2-6 2 2 6-6-4-5 4 1-6-6-1 5-4-3-5 6 2z"/>',
   calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+  jump: '<path d="M3 19c3-9 8-13 12-13M15 6l-3.500.500M15 6l-.5 3.500"/><path d="M3 21h18"/>',
+  flow: '<path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 14c3-3 6 3 9 0s6 3 9 0"/>',
+  car: '<path d="M3 15v-3l2.500-4.500h10L19 11l2 1v3h-2"/><path d="M9 15h6"/><circle cx="7" cy="15.5" r="2"/><circle cx="17" cy="15.5" r="2"/>',
   garage: '<path d="M3 10l9-6 9 6v10H3z"/><path d="M7 20v-6h10v6M7 17h10"/>',
   pin: '<path d="M12 21s-6-6.5-6-11a6 6 0 0 1 12 0c0 4.500-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',
 };

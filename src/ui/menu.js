@@ -227,6 +227,10 @@ const CSS = `
 .rw-menu-confirmrow > span { flex: 1 1 auto; font-size: 16px; line-height: 1.35; }
 .rw-menu-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .rw-menu-stat { padding: 5px 10px; border-radius: var(--ui-r-card); background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line); min-height: 56px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.rw-menu-stat:has(.rw-st-art) { flex-direction: row; align-items: center; justify-content: flex-start; gap: 9px; }
+.rw-st-art { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; display: flex !important; align-items: center; justify-content: center; background: rgba(94,230,224,0.13); color: #5ee6e0; }
+.rw-st-art svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-st-words { min-width: 0; display: block; }
 .rw-menu-stat b { display: block; font-size: 20px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
 .rw-menu-stat span { display: block; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; } /* wraps: a cut label hid what the number counts (ui-sweep) */
 @media (max-width: 700px) { .rw-menu-stat { padding: 5px 8px; } .rw-menu-stat b { font-size: 18px; } }
@@ -508,6 +512,22 @@ function button(text, cls, onClick, label) {
   return b;
 }
 const num = (n) => Math.round(n).toLocaleString('en-US');
+// A number tile with a small picture of what it counts (D 2026-12-30: pictures, not only words).
+const STAT_PICS = [[/point|score|session|banked/i, 'coin'], [/medal|gold/i, 'star'], [/jump|air|flight/i, 'jump'], [/drift|combo|multiplier|flow/i, 'flow'],
+  [/speed/i, 'gauge'], [/near miss/i, 'target'], [/smash/i, 'burst'], [/vehicle|race/i, 'car'], [/distance|explored|area/i, 'pin']];
+function statTile(v, label) {
+  const s = h('div', 'rw-menu-stat');
+  const hit = STAT_PICS.find((q) => q[0].test(label));
+  if (hit) {
+    const art = h('span', 'rw-st-art');
+    art.setAttribute('aria-hidden', 'true');
+    art.innerHTML = pic(hit[1]);
+    const words = h('span', 'rw-st-words');
+    words.append(h('b', '', v), h('span', 'rw-menu-dim', label));
+    s.append(art, words);
+  } else s.append(h('b', '', v), h('span', 'rw-menu-dim', label));
+  return s;
+}
 const isFlag = (k) => k.startsWith('seen_') || k.startsWith('hint_');
 
 export function createMenu(root, game, economy) {
@@ -950,11 +970,7 @@ export function createMenu(root, game, economy) {
     const sc = p.score;
     const live = game.score;
     const stats = h('div', 'rw-menu-stats');
-    const add = (v, label) => {
-      const s = h('div', 'rw-menu-stat');
-      s.append(h('b', '', v), h('span', 'rw-menu-dim', label));
-      stats.appendChild(s);
-    };
+    const add = (v, label) => { stats.appendChild(statTile(v, label)); };
     // Points is the one spendable balance (the HUD number); the lifetime score keeps its own line.
     if (game.wallet) add(num(game.wallet.balance), 'Points');
     add(num(live ? live.total : sc.total), 'Score earned');
@@ -1334,11 +1350,7 @@ export function createMenu(root, game, economy) {
     const here = se ? se.slug : '';
     const stats = h('div', 'rw-menu-stats');
     stats.dataset.role = 'records-stats';
-    const add = (v, label) => {
-      const s = h('div', 'rw-menu-stat');
-      s.append(h('b', '', v), h('span', 'rw-menu-dim', label));
-      stats.appendChild(s);
-    };
+    const add = (v, label) => { stats.appendChild(statTile(v, label)); };
     const mc = medalCounts(L), mh = medalCounts(L, here);
     add(num(L.flow[here] || 0), 'Best Flow run, this map');
     add(num(bestFlow(L)), 'Best Flow run, all maps');

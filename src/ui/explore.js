@@ -41,6 +41,9 @@ const CSS = `
 .rw-ex-art { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(160,140,255,0.16); color: #b9a8ff; }
 .rw-ex-art.rw-ex-found { background: rgba(94,230,224,0.16); color: #5ee6e0; }
 .rw-ex-art svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-ex-pips { display: inline-flex; gap: 4px; margin: 0 8px 0 10px; vertical-align: middle; }
+.rw-ex-pips i { width: 16px; height: 8px; border-radius: 4px; background: rgba(160,140,255,0.3); display: inline-block; }
+.rw-ex-pips i.rw-ex-on { background: #5ee6e0; }
 .rw-ex-words { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .rw-ex-g b { font-size: 17px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ex-g small { font-size: 16px; color: var(--rw-dim); font-weight: 500; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -295,7 +298,16 @@ export function registerExploreScreens(game) {
       const clue = locked ? 'Finish ' + a.needs.map((n) => (game.explore.adventures.find((q) => q.id === n) || ADVENTURE_DEFS.find((q) => q.id === n) || { name: n }).name).join(', ') + ' first.'
         : k >= 0 ? a.steps[k].clue : '';
       const n = stepsDone(ex, a);
-      info.append(h('b', '', a.name + (a.steps.length > 1 ? '  ' + n + ' / ' + a.steps.length : '')), h('small', '', clue));
+      // The steps as pips (filled: done) beside the name, instead of only "1 / 3".
+      const nameEl = h('b', '', a.name);
+      if (a.steps.length > 1) {
+        const pips = h('span', 'rw-ex-pips', '');
+        pips.setAttribute('aria-label', n + ' of ' + a.steps.length + ' steps done');
+        for (let q = 0; q < a.steps.length; q++) pips.appendChild(h('i', q < n ? 'rw-ex-on' : '', ''));
+        nameEl.appendChild(pips);
+        nameEl.appendChild(document.createTextNode(n + ' / ' + a.steps.length));
+      }
+      info.append(nameEl, h('small', '', clue));
       row.appendChild(info);
       const tracked = A.tracked === a.id;
       const tb = button(tracked ? 'Tracking' : 'Track', tracked ? 'rw-menu-primary' : '', () => {
