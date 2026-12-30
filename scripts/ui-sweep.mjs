@@ -160,6 +160,18 @@ try {
     check(up, `${w}x${h}: Play puts the player in a car with the HUD up`, `after ${Date.now() - t0} ms`);
 
     // ---- In the game (autostart: no cold open), a player part way in. ----
+    // Play above began the opening in its loaned car, and a reload now continues in that car
+    // (0.58.118; scripts/continue-check.mjs checks it in the smoke test). The views below are a
+    // player's with their own car (a loaned one cannot be tuned), so this one reload starts at
+    // the start place, as it did before Continue covered a loaned car.
+    await page.addInitScript(() => {
+      try {
+        if (sessionStorage.getItem('rw-sweep-own')) return;
+        sessionStorage.setItem('rw-sweep-own', '1');
+        const k = 'rustwater.save.v1', raw = localStorage.getItem(k), p = raw && JSON.parse(raw);
+        if (p && p.session && p.session.loan) { p.session = null; localStorage.setItem(k, JSON.stringify(p)); }
+      } catch { /* no save yet */ }
+    });
     await page.goto(`http://127.0.0.1:${port}/?autostart`);
     await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__rw.player.vehicle, null, { timeout: 120000 });
     await page.waitForTimeout(1500);
