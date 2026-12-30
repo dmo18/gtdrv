@@ -118,6 +118,9 @@ export const CATCH_MS = 8, SOON_MS = 3;
 // The far level keeps the street drawn meanwhile, and collision does not
 // depend on tiles, so the cost is coarser scenery for a moment, not holes.
 export const FAST_DRIVE = { speed: 30, ms: 3 };
+// (Seconds before the car reaches an unbuilt tile from which the cap above
+// no longer applies to it: see `entering` in update.)
+export const ENTER_S = 2;
 // Palm fronds and tree foliage of a near tile (the 'trees-detail' quarters)
 // are drawn out to this distance (m, by quality tier: Low, Normal, High);
 // past it the trunks and canopies in 'plain' carry the tree.
@@ -1803,9 +1806,18 @@ export function buildRealCity(city, collision, opts = {}) {
     // an 8 ms burst a frame on a 40 mph drive (stream-drive --rail --fast 1.8
     // --cpu 4, Low: 67 of 3600 frames over 8 ms), with seconds still in hand.
     const hereBare = driving && !tiles[here].group;
-    const capped = fast || (driving && !hereBare && !urgent && !(jobTile && jobUrgent));
+    // At speed the cap holds except for the tile the car is on or will be on
+    // within ENTER_S seconds while it is still unbuilt: that one takes the
+    // CATCH_MS burst, a short one, instead of the car driving onto ground
+    // without its detail (Android Play Lab, 0.58.115 candidate, 80 m/s run,
+    // an emulator that builds a tile in about 85 ms: the tile entered at
+    // x 3797 came 6 to 9 pictures late three runs in a row; 2.1 ms a picture
+    // over the 2.75 s lead cannot build it beside the others).
+    const entering = fast && (hereBare || (next >= 0 && next !== here && !tiles[next].group && dist(tiles[next], x, z, 0) < stats.speed * ENTER_S));
+    stats.entering = entering;
+    const capped = (fast && !entering) || (driving && !hereBare && !urgent && !(jobTile && jobUrgent) && !entering);
     stats.capped = capped;
-    stats.why = capped ? '' : urgent ? 'urgent' : jobTile && jobUrgent ? 'jobUrgent' : hereBare ? 'here' : !driving ? 'notDriving' : '?';
+    stats.why = capped ? '' : entering ? 'entering' : urgent ? 'urgent' : jobTile && jobUrgent ? 'jobUrgent' : hereBare ? 'here' : !driving ? 'notDriving' : '?';
     // (Capped: no slice starts within SLICE_MS of the cap.)
     if (capped) budget = Math.min(budget, FAST_DRIVE.ms) - SLICE_MS;
     // The worker fills the next tiles; one it is filling waits for it
