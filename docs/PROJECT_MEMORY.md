@@ -305,6 +305,14 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   frames late for the main thread pace the loop to the next even rate of the screen (40 at 120 Hz,
   30 at 60 Hz, then 30) and `adaptres` takes that as its budget (`setBudget`); 60 returns when the
   work would fit. Measured frames only; a fast phone stays at 60. A1 still says steady 60.
+- [fact] 2026-12-30, renderer levers measured in that mode with on/off pairs (lab, High, about 6 ms a
+  picture): drawing street meshes outside three.js's per-object work (two prototypes, identical
+  picture, `/mnt/project-files/speed/`) saves 0.3 to 0.8 ms; the whole shadow pass is 1.2 ms; every
+  still street mesh at no cost at all is 2.1 ms; the cell visibility math is about 0.8 ms. None
+  reaches 2 ms, so none was built. The lab does not reproduce the phones' 14 to 21 ms of drawing:
+  steer by the report's `of the final draw` and `outside the game's JavaScript` lines (shadow pass,
+  picture, effects; GPU time only where the browser has a timer, else `unknown`) and the
+  `in WebAssembly` speed line, not by lab profiles. A profiler in that mode inflates call-heavy code.
 - [decision] D 2026-12-29: Low's 48 shader programs counts programs compiled for a game that
   starts on Low; a High game stepped down to Low is counted by the programs a frame draws with
   (it keeps High's compiled, 63, and draws with 16 to 33; freeing them would hitch). The spots job

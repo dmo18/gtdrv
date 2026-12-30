@@ -62,6 +62,13 @@ export function createFlightProbe(game, opts = {}) {
   // loopStep and loopRender), so the report can say how much of a frame no
   // part accounts for.
   let curSteps = 0, curDraw = 0;
+  // The final draw split in three (render/graphics.js): the shadow pass,
+  // the picture, the final effects, JavaScript time on sampled frames. And the
+  // GPU's own time for a whole draw, where the browser has a timer for it
+  // (EXT_disjoint_timer_query_webgl2; most phone browsers have none): 'unknown' otherwise.
+  const curSplit = new Float64Array(3), splitSum = new Float64Array(3);
+  const gpu = { state: 'unknown', ms: 0, n: 0 };
+  let splitFrames = 0, curSplitOn = false;
   const partOf = (name) => {
     if (partName.length >= PARTS) return -1;
     partName.push(name);
@@ -142,7 +149,8 @@ export function createFlightProbe(game, opts = {}) {
     const all = partName.map((name, i) => [name, partSum[i] / pn]).filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]);
     let sum = 0;
     for (const x of all) sum += x[1];
-    return { frames: n, ms: avg.ms / n, work: avg.work / n, top: all.slice(0, 12), steps: avg.steps / pn, draw: avg.draw / pn, parts: sum };
+    const split = splitFrames > 0 ? { shadows: splitSum[0] / splitFrames, picture: splitSum[1] / splitFrames, effects: splitSum[2] / splitFrames, gpu: gpu.state, gpuMs: gpu.n > 0 ? gpu.ms / gpu.n : -1, gpuN: gpu.n } : null;
+    return { frames: n, ms: avg.ms / n, work: avg.work / n, top: all.slice(0, 12), steps: avg.steps / pn, draw: avg.draw / pn, parts: sum, split };
   }
 
   const flags = [];
@@ -167,6 +175,16 @@ export function createFlightProbe(game, opts = {}) {
       const t1 = now();
       if (ix >= 0) cur[ix] += t1 - t;
       return t1;
+    },
+    /** The final draw's JavaScript time on this (sampled) frame: its shadow pass, the picture, the final effects, ms. */
+    drawSplit(shadows, picture, effects) {
+      curSplit[0] = shadows; curSplit[1] = picture; curSplit[2] = effects; // (the frame's last draw: a warm-up draw before it is not the picture shown)
+      curSplitOn = true;
+    },
+    /** The GPU timer: 'timer' when the browser has one (then ms: one whole draw's GPU time, or omitted), else 'unknown'. */
+    gpuTime(state, ms) {
+      gpu.state = state;
+      if (ms >= 0) { gpu.ms += ms; gpu.n++; }
     },
     /** The whole of this frame's steps (kind 0) or drawing (kind 1), ms. */
     whole(kind, ms) {
@@ -249,7 +267,13 @@ export function createFlightProbe(game, opts = {}) {
         for (let i = 0; i < partName.length; i++) partSum[i] += cur[i];
         avg.steps += curSteps;
         avg.draw += curDraw;
+        if (curSplitOn) {
+          splitFrames++;
+          for (let i = 0; i < 3; i++) splitSum[i] += curSplit[i];
+        }
       }
+      curSplit.fill(0);
+      curSplitOn = false;
       cur.fill(0);
       curSteps = curDraw = 0;
       sampling = frame % every === 0;
