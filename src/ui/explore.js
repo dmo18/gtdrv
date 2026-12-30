@@ -2,6 +2,7 @@
 // registered on the pause menu through menu.registerScreen. Bodies only:
 // the menu draws the frame, the Back button and the title. All text goes
 // through textContent / DOM APIs, never innerHTML. No money anywhere.
+import { pic } from './giftscreen.js';
 import { PAINT_COLORS, GARAGE_CARS_MAX, GARAGE_DEFS } from '../world/garages.js';
 import { ADVENTURE_DEFS } from '../world/adventures.js';
 import { regionsAt, GARAGE_MARGIN } from '../world/regions.js';
@@ -36,6 +37,11 @@ const CSS = `
 .rw-ex-head .rw-menu-btn { flex: 0 0 auto; }
 .rw-ex-garages { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(64px, auto); align-content: start; gap: 8px; height: auto; padding-bottom: 8px; }
 .rw-ex-g { min-height: 64px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: left; gap: 2px; padding: 6px 14px; overflow: hidden; }
+.rw-ex-g:has(.rw-ex-art) { flex-direction: row; align-items: center; gap: 12px; }
+.rw-ex-art { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(160,140,255,0.16); color: #b9a8ff; }
+.rw-ex-art.rw-ex-found { background: rgba(94,230,224,0.16); color: #5ee6e0; }
+.rw-ex-art svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-ex-words { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
 .rw-ex-g b { font-size: 17px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ex-g small { font-size: 16px; color: var(--rw-dim); font-weight: 500; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-ex-g:disabled { opacity: 0.6; }
@@ -219,7 +225,12 @@ export function registerExploreScreens(game) {
         if (game.input && game.input.press) { game.input.press('map'); game.input.release('map'); }
       }, found ? g.name + ', ' + g.place + '. Show on map' : 'Unknown garage');
       b.dataset.garage = g.id;
-      b.append(h('b', '', found ? g.name : 'Unknown'), h('small', '', found ? g.place + '. Show on map' : (ex.garages.seen.includes(g.id) ? 'Seen on the map' : 'Not found yet')));
+      // A garage or a padlock beside the words (D 2026-12-30: pictures, not sentences).
+      const art = h('span', 'rw-ex-art' + (found ? ' rw-ex-found' : ''), '');
+      art.innerHTML = pic(found ? 'garage' : 'lock');
+      const words = h('span', 'rw-ex-words', '');
+      words.append(h('b', '', found ? g.name : '? ? ?'), h('small', '', found ? g.place : (ex.garages.seen.includes(g.id) ? 'Seen on the map' : 'Not found yet')));
+      b.append(art, words);
       if (!found) b.disabled = true;
       wrap.appendChild(b);
     }

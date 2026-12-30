@@ -25,7 +25,7 @@ import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 import { storeRows, TOKENS } from '../core/uikit.js';
 import { renderFeedback, createMarkButton } from './feedback.js';
 import { ownedGuns, bonusOffered } from './offers.js';
-import { giftSub } from './giftscreen.js';
+import { giftSub, pic } from './giftscreen.js';
 import { seasonSub } from './seasonscreen.js';
 import { hubColumns } from '../core/menuhub.js';
 import { videosOn } from '../systems/adctx.js';
@@ -296,6 +296,20 @@ const CSS = `
 .rw-lp-card { display: flex; align-items: center; gap: 12px; min-height: 68px; margin: 0 0 8px; padding: 8px 8px 8px 16px; border-radius: var(--ui-r-card); background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line); }
 .rw-lp-card[data-done="true"] { box-shadow: inset 0 0 0 2px var(--ui-good); }
 .rw-lp-card > div { flex: 1 1 auto; min-width: 0; }
+.rw-dy-top { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 15px; color: var(--ui-dim); }
+.rw-dy-pips { display: flex; gap: 6px; } .rw-dy-pips i { width: 26px; height: 10px; border-radius: 5px; background: rgba(160,140,255,0.25); }
+.rw-dy-pips i.rw-dy-on { background: #5ee6e0; }
+.rw-dy-count { font-weight: 700; color: #fff; }
+.rw-dy-days { margin-left: auto; display: flex; align-items: center; gap: 6px; color: #ffe08a; border: 1.5px solid rgba(255,211,77,0.45); border-radius: 999px; padding: 3px 12px; }
+.rw-dy-days svg, .rw-dy-art svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-dy-days svg { width: 17px; height: 17px; }
+.rw-dy-art { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-left: -6px; }
+.rw-dy-art svg { width: 26px; height: 26px; }
+.rw-dy-g0 { background: rgba(94,230,224,0.16); color: #5ee6e0; } .rw-dy-g1 { background: rgba(255,211,77,0.16); color: #ffd34d; } .rw-dy-g2 { background: rgba(255,94,91,0.18); color: #ff7a6e; }
+.rw-lp-card[data-done="true"] .rw-dy-art { background: rgba(94,230,224,0.16); color: #5ee6e0; }
+.rw-dy-sub { display: flex; align-items: center; gap: 6px; }
+.rw-dy-sub i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; } .rw-dy-sub i + * { margin-right: 8px; }
+.rw-dy-sub em { font-style: normal; margin-left: 8px; color: #5ee6e0; }
 .rw-lp-card b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rw-lp-card span { font-size: 16px; color: var(--rw-dim); }
 .rw-lp-card .rw-menu-btn { flex: 0 0 auto; min-width: 88px; }
@@ -1419,10 +1433,18 @@ export function createMenu(root, game, economy) {
     if (d && d.refresh) d.refresh();
     if (!d || !d.picks.length) { body.appendChild(h('p', 'rw-menu-dim', 'No daily events on this map.')); return; }
     const st = d.state;
-    const top = h('p', '', 'Three events a day, each with a twist. Days played: ' + st.streak + '.');
+    // Three pips for today's three and a calendar badge for the days played (D 2026-12-30: pictures, not sentences).
+    const top = h('div', 'rw-dy-top');
     top.dataset.role = 'daily-streak';
+    top.setAttribute('aria-label', 'Three events a day, each with a twist. Days played: ' + st.streak + '.');
+    const pips = h('span', 'rw-dy-pips');
+    for (let i = 0; i < 3; i++) { const pp = h('i', st.done[i] ? 'rw-dy-on' : ''); pips.appendChild(pp); }
+    const days = h('span', 'rw-dy-days');
+    days.innerHTML = pic('calendar');
+    days.appendChild(document.createTextNode(st.streak + (st.streak === 1 ? ' day' : ' days')));
+    top.append(pips, h('span', 'rw-dy-count', st.done.filter(Boolean).length + ' / 3'), days);
     body.appendChild(top);
-    const msg = h('p', 'rw-menu-dim', 'A missed day costs nothing.');
+    const msg = h('p', 'rw-menu-dim', '');
     msg.dataset.role = 'daily-msg';
     const L = loopOf(game.progress);
     for (const p of d.picks) {
@@ -1431,8 +1453,15 @@ export function createMenu(root, game, economy) {
       card.dataset.done = String(!!st.done[p.slot]);
       const text = h('div');
       const r = L.events[p.ev.id] || null;
-      text.append(h('b', '', p.group + ': ' + TEMPLATE_INFO[p.ev.tpl].title + ' ' + p.twist.text),
-        h('span', '', cap(p.ev.name) + '. Bronze ' + valueText(p.ev.tpl, p.ev.targets.bronze) + ', gold ' + valueText(p.ev.tpl, p.ev.targets.gold) + (r && r.m ? '. Yours: ' + r.m : '') + '.'));
+      // A round picture per kind (easy, skill, mayhem), then the two targets as medal dots.
+      const art = h('span', 'rw-dy-art rw-dy-g' + p.slot);
+      art.innerHTML = pic(st.done[p.slot] ? 'check' : ['gauge', 'target', 'burst'][p.slot] || 'star');
+      card.appendChild(art);
+      const sub = h('span', 'rw-dy-sub');
+      sub.setAttribute('aria-label', cap(p.ev.name) + '. Bronze ' + valueText(p.ev.tpl, p.ev.targets.bronze) + ', gold ' + valueText(p.ev.tpl, p.ev.targets.gold) + (r && r.m ? '. Yours: ' + r.m : '') + '.');
+      sub.append(h('i', 'rw-lp-bronze'), valueText(p.ev.tpl, p.ev.targets.bronze), h('i', 'rw-lp-gold'), valueText(p.ev.tpl, p.ev.targets.gold));
+      if (r && r.m) sub.append(h('em', '', 'You: ' + r.m));
+      text.append(h('b', '', TEMPLATE_INFO[p.ev.tpl].title + ' ' + p.twist.text), sub);
       const b = button(st.done[p.slot] ? 'Again' : 'Go', st.done[p.slot] ? '' : 'rw-menu-primary', () => {
         const why = d.go(p.slot);
         if (why) msg.textContent = why; else close();

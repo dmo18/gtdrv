@@ -9,6 +9,7 @@
 //
 // The logic runs in node tests: the menu screen is registered only when a
 // menu exists.
+import { pic } from '../ui/giftscreen.js';
 import { defaultFuel, burn, isEmpty, percent, crossedLow, refillPrice, fillUp, canReady, useCan, FUEL_MAX, EMERGENCY_FILL, LOW_AT } from '../core/fuel.js';
 import { createNoAds, createRewardLedger, watchForReward, stepAds, AD_REWARDED, AD_CANCELED, AD_OFF, AD_BUSY, AD_LIMIT } from '../core/rewarded.js';
 import { adOpts, adLeft, videosOn, videoWait, LOADING } from './adctx.js';
@@ -138,22 +139,46 @@ export function registerFuelScreen(game) {
     const fuel = game.fuel;
     const msg = h('p', 'rw-menu-dim', '');
     msg.dataset.role = 'fuel-msg';
-    const head = h('p', '', 'Fuel ' + fuel.percent + ' percent' + (game.testMode ? ' (testing: unlimited)' : ''));
+    // The tank as a gauge, not a sentence (D 2026-12-30: "way too texty"): pump, bar, percent.
+    if (!document.getElementById('rw-fuelscreen-style')) {
+      const st = document.createElement('style');
+      st.id = 'rw-fuelscreen-style';
+      st.textContent = '.rw-fs-gauge{display:flex;align-items:center;gap:14px;margin:2px 0 6px}.rw-fs-gauge svg{width:40px;height:40px;fill:none;stroke:#5ee6e0;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}'
+        + '.rw-fs-bar{flex:1 1 auto;height:22px;border-radius:11px;background:rgba(160,140,255,0.22);overflow:hidden}.rw-fs-bar i{display:block;height:100%;border-radius:11px;background:linear-gradient(90deg,#19c3c0,#5ee6e0)}'
+        + '.rw-fs-bar[data-level="low"] i{background:#ff5e5b}.rw-fs-bar[data-level="mid"] i{background:#ffd34d}.rw-fs-gauge b{font-size:28px;color:#fff;min-width:84px;text-align:right}'
+        + '.rw-fs-acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.rw-fs-acts svg{width:18px;height:18px;vertical-align:-3px;margin-right:6px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}';
+      document.head.appendChild(st);
+    }
+    const pct = Math.max(0, Math.min(100, fuel.percent));
+    const head = h('div', 'rw-fs-gauge', '');
     head.dataset.role = 'fuel-level';
+    head.setAttribute('role', 'img');
+    head.setAttribute('aria-label', 'Fuel ' + fuel.percent + ' percent' + (game.testMode ? ' (testing: unlimited)' : ''));
+    const pump = h('span', '', '');
+    pump.innerHTML = pic('pump');
+    const bar = h('span', 'rw-fs-bar', ''), fillEl = h('i', '', '');
+    bar.dataset.level = pct < 15 ? 'low' : pct < 40 ? 'mid' : 'ok';
+    fillEl.style.width = pct + '%';
+    bar.appendChild(fillEl);
+    head.append(pump, bar, h('b', '', game.testMode ? 'Full' : fuel.percent + '%'));
     body.appendChild(head);
-    body.appendChild(h('p', 'rw-menu-dim', 'One reserve for every car you drive, bought or borrowed.'));
+    body.appendChild(h('p', 'rw-menu-dim', 'One tank for every car you drive.'));
+    const acts = h('div', 'rw-fs-acts', '');
+    const withPic = (b, name, text) => { b.innerHTML = pic(name); b.appendChild(document.createTextNode(text)); };
     const price = fuel.price;
-    const pts = button(price > 0 ? 'Fill up: ' + fmt(price) + ' pts' : 'Full', 'rw-menu-btn', () => {
+    const pts = button('', 'rw-menu-btn' + (price > 0 ? ' rw-menu-primary' : ''), () => {
       const r = fuel.refillWithPoints();
       msg.textContent = r === 'ok' ? 'Filled up.' : r === 'poor' ? 'Not enough points yet. Points come from driving, events and jobs.' : '';
       if (r === 'ok') api.rerender();
-    });
+    }, price > 0 ? 'Fill up for ' + fmt(price) + ' points' : 'Full');
+    withPic(pts, price > 0 ? 'coin' : 'check', price > 0 ? 'Fill up  ' + fmt(price) : 'Full');
     pts.dataset.role = 'fuel-points';
     if (price <= 0) pts.disabled = true;
-    body.appendChild(pts);
+    acts.appendChild(pts);
+    body.appendChild(acts);
     if (price > 0 && fuel.videoOffered()) {
       const wait = videoWait(fuel.view().video);
-      const vid = button(wait ? 'Video refill: ' + wait : 'Watch a video: free fill up', 'rw-menu-btn', () => {
+      const vid = button('', 'rw-menu-btn', () => {
         vid.disabled = true;
         msg.textContent = LOADING;
         fuel.refillWithVideo().then((r) => {
@@ -162,14 +187,17 @@ export function registerFuelScreen(game) {
           if (r === AD_REWARDED) api.rerender();
         });
       });
+      vid.setAttribute('aria-label', wait ? 'Video refill: ' + wait : 'Watch a video: free fill up');
+      withPic(vid, 'play', wait ? 'Free: ' + wait : 'Free fill up');
       vid.dataset.role = 'fuel-video';
       if (wait) vid.disabled = true;
-      body.appendChild(vid);
+      acts.appendChild(vid);
     }
     if (fuel.canReady) {
-      const can = button('Free emergency can (' + EMERGENCY_FILL + ' percent)', 'rw-menu-btn', () => { if (fuel.emergencyCan()) api.rerender(); });
+      const can = button('', 'rw-menu-btn', () => { if (fuel.emergencyCan()) api.rerender(); }, 'Free emergency can (' + EMERGENCY_FILL + ' percent)');
+      withPic(can, 'can', 'Free can  +' + EMERGENCY_FILL + '%');
       can.dataset.role = 'fuel-can';
-      body.appendChild(can);
+      acts.appendChild(can);
     }
     body.appendChild(msg);
   } });
