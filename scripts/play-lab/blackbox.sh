@@ -14,7 +14,23 @@ fail() { ok["$1"]=false; detail["$1"]="$2"; }
 crashes() { adb logcat -d -b crash 2>/dev/null | grep -c "Process: $pkg" || true; }
 anrs() { adb logcat -d 2>/dev/null | grep -c "ANR in $pkg" || true; }
 alive() { [[ -n "$(adb shell pidof "$pkg" | tr -d '\r')" ]]; }
-focused() { adb shell dumpsys window | grep mCurrentFocus | grep -q "$pkg"; }
+# The emulator's own apps can hang (seen on API 35 compact, three runs in a
+# row: the launcher's "Application Not Responding" box sat over the running
+# game and held the focus). That box says nothing about the game, so the app
+# it names is stopped and the stop is recorded in the report. A box that
+# names the game itself is never touched: it stays a failure (focus and anrs).
+dismissed=""
+clear_foreign_anr() {
+  local n who
+  for n in 1 2 3; do
+    who=$(adb shell dumpsys window | tr -d '\r' | grep -m1 mCurrentFocus | sed -n 's/.*Application Not Responding: \([A-Za-z0-9_.]*\).*/\1/p')
+    [[ -z "$who" || "$who" == "$pkg" ]] && return 0
+    adb shell am force-stop "$who"
+    dismissed="${dismissed:+$dismissed,}$who"
+    sleep 3
+  done
+}
+focused() { clear_foreign_anr; adb shell dumpsys window | grep mCurrentFocus | grep -v "Application Not Responding" | grep -q "$pkg"; }
 
 c='exact phone APK installs with its recorded identity'
 adb install "$apk" >/dev/null
@@ -26,6 +42,7 @@ c0=$(crashes)
 a0=$(anrs)
 start=$(adb shell am start -W -n "$act" | tr -d '\r' | sed -n 's/^TotalTime: //p')
 sleep 90
+clear_foreign_anr
 adb exec-out screencap -p >"$out/blackbox-title-a.png"
 sleep 20
 adb exec-out screencap -p >"$out/blackbox-title-b.png"
@@ -66,7 +83,8 @@ for line in filter(None, names.split("\n")):
     results.append({"suite": "phone-apk", "name": n, "result": "pass" if checks[n] else "fail", "data": d})
     if not checks[n]: failures.append(n)
 json.dump({"package": "$pkg", "apk": "$apk", "api": "${ANDROID_API}", "profile": "${PHONE_PROFILE}", "suites": ["phone-apk"],
-           "checks": checks, "results": results, "failures": failures, "samples": []}, open(sys.argv[1], "w"), indent=2)
+           "checks": checks, "results": results, "failures": failures, "samples": [],
+           "dismissedForeignAnr": [x for x in "$dismissed".split(",") if x]}, open(sys.argv[1], "w"), indent=2)
 PY
 # The job's exit status is the report's verdict (the earlier line-based grep
 # never matched the indented JSON, so failing reports exited 0).
