@@ -240,7 +240,10 @@ async function touchRun() {
     check(out.launchToMoveS !== null && out.launchToMoveS <= TARGET_S, `touch: moving within ${TARGET_S} s of launch (headless upper bound)`, out.launchToMoveS === null ? 'never' : out.launchToMoveS.toFixed(1) + ' s');
 
     // The wheel, by a second finger, GAS still held: right and left, from the
-    // upper and the lower half. A slide right must steer right in both halves.
+    // upper and the lower half, in both wheel modes of Settings (ui/wheel.js).
+    // "Turn it" (the default) reads travel round the circle, clockwise is
+    // right: a slide right steers right on the upper half and left on the
+    // lower half. "Slide across" steers the way the finger slides in both.
     // From here the game's own clock is stepped by the script, 1/60 s at a
     // time, and the fingers are still real touches. A headless browser draws
     // too slowly to time a turn against the wall clock: by the time a reading
@@ -268,7 +271,16 @@ async function touchRun() {
       const v = g.player.vehicle;
       return { done, turned, peak, minThrottle, bad, steer: i.steer, speed: v ? v.speed : 0 };
     }, [n, until]);
-    for (const [half, dir] of [['upper', 1], ['upper', -1], ['lower', 1], ['lower', -1]]) {
+    const MODES = ['turn', 'slide'];
+    // The mode is set the way Settings sets it (the saved setting, then applied), so nothing sets it back mid-test.
+    const setMode = (m) => page.evaluate((id) => { const g = window.__rw; if (!g.touch || !g.economy) return null; g.progress.settings.wheelMode = id; g.economy.applySettings(); return g.touch.getSteering().wheelMode; }, m);
+    const turns = [];
+    for (const mode of MODES) for (const half of ['upper', 'lower']) for (const dir of [1, -1]) turns.push([mode, half, dir]);
+    let modeNow = '';
+    for (const [mode, half, dir] of turns) {
+      if (mode !== modeNow) { modeNow = mode; const got = await setMode(mode); check(got === mode, `touch: the wheel takes the "${mode}" mode`, String(got)); }
+      // The way the wheel must answer a slide to `dir`: +1 right, -1 left.
+      const want = mode === 'turn' && half === 'lower' ? -dir : dir;
       const y0 = wheel.y + (half === 'upper' ? -1 : 1) * wheel.h * 0.3;
       const x0 = wheel.x - dir * 30;
       // Every turn starts from the same easy pace, the way a player lines up a
@@ -302,8 +314,8 @@ async function touchRun() {
         break;
       }
       const g = {
-        half, dir: dir > 0 ? 'right' : 'left', startSpeed: Math.round(pace.speed * 10) / 10, peakSteer: Math.round(peak * 100) / 100,
-        wrongWay: peak * dir <= 0.2, gasHeld: minThrottle > 0, headingChangeDeg: Math.round(turned * 1800 / Math.PI) / 10,
+        mode, half, dir: dir > 0 ? 'right' : 'left', want: want > 0 ? 'right' : 'left', startSpeed: Math.round(pace.speed * 10) / 10, peakSteer: Math.round(peak * 100) / 100,
+        modeAfter: await page.evaluate(() => window.__rw.touch.getSteering().wheelMode), wrongWay: peak * want <= 0.2, gasHeld: minThrottle > 0, headingChangeDeg: Math.round(turned * 1800 / Math.PI) / 10,
         stepsHeld: 8 + (held ? held.done : 0), backedUp, steerAfterLift: Math.round(settled.steer * 100) / 100,
       };
       out.gestures.push(g);
@@ -311,11 +323,12 @@ async function touchRun() {
       if (g.wrongWay) out.wrongWay++;
       if (!g.gasHeld) out.gasLost++;
     }
-    const tell = out.gestures.map((g) => `${g.half} ${g.dir}: from ${g.startSpeed} m/s, steer ${g.peakSteer}, heading ${g.headingChangeDeg} deg in ${g.stepsHeld} steps${g.backedUp ? ' (backed up ' + g.backedUp + 'x)' : ''}`).join('; ');
-    check(out.wrongWay === 0, 'touch: the wheel steers the way the finger slides, upper and lower half, GAS held', tell);
-    check(out.gasLost === 0, 'touch: GAS stays held while the second finger steers', `${out.gasLost} of 4 turns lost it`);
+    await setMode('turn'); // the default again for the mission below
+    const tell = out.gestures.map((g) => `${g.mode} ${g.half} slide ${g.dir} (must steer ${g.want}): from ${g.startSpeed} m/s, steer ${g.peakSteer}, heading ${g.headingChangeDeg} deg in ${g.stepsHeld} steps${g.backedUp ? ' (backed up ' + g.backedUp + 'x)' : ''}`).join('; ');
+    check(out.wrongWay === 0, 'touch: the wheel steers by its rule in both modes (turn: round the circle; slide: the way the finger slides), upper and lower half, GAS held', tell);
+    check(out.gasLost === 0, 'touch: GAS stays held while the second finger steers', `${out.gasLost} of ${out.gestures.length} turns lost it`);
     check(out.gestures.every((g) => Math.abs(g.steerAfterLift) < 0.2), 'touch: the wheel lets go when the finger lifts', out.gestures.map((g) => g.steerAfterLift).join(', '));
-    check(out.gestures.every((g) => g.headingChangeDeg * (g.dir === 'right' ? 1 : -1) > 0), 'touch: the car turns the way it is steered', tell);
+    check(out.gestures.every((g) => g.headingChangeDeg * (g.want === 'right' ? 1 : -1) > 0), 'touch: the car turns the way it is steered', tell);
     check(!out.asked && out.interruptions === 0, 'touch: no question, pause or title in the way of the first drive', `${out.interruptions} interruptions`);
     // The opening mission by fingers only (first corner, then as far as 100 s
     // of game time take it), then a crash and the way out of it. A thumb

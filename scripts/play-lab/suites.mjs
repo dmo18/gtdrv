@@ -329,9 +329,17 @@ export const CHECKS = {
   },
 
   async 'driven 80 m/s run stays on finished, shown tiles'({ page }) {
-    return inPage(page, () => {
+    return inPage(page, async () => {
       const g = window.__rw, s = g.cityMesh.userData.stream;
       g.loop.stop();
+      // One picture per browser frame, as the game's loop draws (each picture here is 2 steps' worth
+      // of travel, under the loop's cap of 3). See nextFrame in firstMinute.
+      const nextFrame = () => new Promise((res) => {
+        let done = false;
+        const go = () => { if (!done) { done = true; res(); } };
+        requestAnimationFrame(go);
+        setTimeout(go, 250);
+      });
       const v = g.player.vehicle;
       const b = g.city.bounds;
       // Along the longest east-west line through the spawn that stays in the map.
@@ -341,7 +349,7 @@ export const CHECKS = {
       v.x = v.px = x0;
       v.z = v.pz = z;
       const built0 = s.stats.built, ms0 = s.stats.buildMs || 0, drawn0 = g.drawn || 0;
-      for (let i = 0; i < 90; i++) g.draw(1, 1 / 30);
+      for (let i = 0; i < 90; i++) { g.draw(1, 1 / 30); await nextFrame(); }
       // Why a run fails on a slow emulator: the start tile's state after settling and the build effort.
       const t0 = s.tiles[s.tileOf(v.x, v.z)];
       const settle = { tile: t0 ? { group: !!t0.group, shown: !!t0.shown } : null, built: s.stats.built - built0,
@@ -356,6 +364,7 @@ export const CHECKS = {
         v.speed = v.vx = 80;
         v.vz = 0;
         g.draw(1, 1 / 30);
+        await nextFrame();
         frames++;
         if (s.stats.hold) held++;
         const t = s.tiles[s.tileOf(v.x, v.z)];
@@ -986,6 +995,19 @@ async function firstMinute() {
   let edge = best, toB = Math.cos(v.heading) * edge.ux + Math.sin(v.heading) * edge.uz >= 0;
   let prev = 0, stopSteps = 0, lastHit = -1000, hitSparks = 0;
   const cam = g.camera;
+  // The game's own rhythm: its loop shows one picture per screen refresh
+  // and at most MAX_STEPS = 3 steps in it (src/core/loop.js). So the drive
+  // waits for the browser's next frame after each picture (bounded: a
+  // hidden page must not hang the run). The tile streamer's worker hands
+  // its tiles over in a message and works while the picture is on its way
+  // to the screen; a drive that never returns to the browser gets neither.
+  const nextFrame = () => new Promise((res) => {
+    let done = false;
+    const go = () => { if (!done) { done = true; res(); } };
+    requestAnimationFrame(go);
+    setTimeout(go, 250);
+  });
+  const STEPS_PER_PICTURE = 3; // src/core/loop.js MAX_STEPS
   for (let i = 0; i < 3600; i++) {
     const A = c.nodes[toB ? edge.a : edge.b], B = c.nodes[toB ? edge.b : edge.a];
     const ux = (B.x - A.x) / (edge.length || 1), uz = (B.z - A.z) / (edge.length || 1);
@@ -1016,7 +1038,14 @@ async function firstMinute() {
     src.brake = sp > 18 ? 1 : 0;
     const px = v.x, pz = v.z;
     g.step(1 / 60);
-    if (i % 4 === 0) { g.draw(1, 1 / 15); out.frames++; }
+    // A picture every 3 steps (it was every 4: a third further per picture
+    // than the game's loop can show). Without the return to the browser
+    // the web lab, page clock 10 times fast, met 139 gaps; with it 0.
+    if (i % STEPS_PER_PICTURE === 0) {
+      g.draw(1, STEPS_PER_PICTURE / 60);
+      out.frames++;
+      await nextFrame();
+    }
     const moved = Math.hypot(v.x - px, v.z - pz);
     out.driven += moved;
     if (out.movedAt === null && Math.hypot(v.x - x0, v.z - z0) > 3) out.movedAt = +(i / 60).toFixed(2);
@@ -1039,7 +1068,7 @@ async function firstMinute() {
     if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
       !L.nearDynamic(v)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
     for (const b of W.boxes || []) if (b.tag !== 'lot' && v.x > b.x0 + 0.5 && v.x < b.x1 - 0.5 && v.z > b.z0 + 0.5 && v.z < b.z1 - 0.5 && (b.h === undefined || b.h > 1.5)) { if (out.inside.length < 5) out.inside.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), tag: b.tag || '' }); break; }
-    if (i % 4 === 0) {
+    if (i % STEPS_PER_PICTURE === 0) {
       const s = g.cityMesh.userData.stream, t = s.tiles[s.tileOf(v.x, v.z)];
       if (!t || !t.group || !t.shown) out.gaps++;
       const cd = Math.hypot(cam.position.x - v.x, cam.position.z - v.z);
@@ -1077,6 +1106,23 @@ async function firstMinute() {
 }
 
 // Run the selected suites' checks in checks.json order (core is run by the caller).
+// The two tile drives on an instance too slow to judge them (project manager,
+// 2026-12-30). Evidence, Android lab, PR 473: the tile drives passed on every
+// instance that reached the title in 43 to 81 s and met gaps only at 98, 118
+// and 126 s, where one tile costs the main thread about 100 ms and the tile
+// worker is starved (the owner's slower phone: title in 22 s, a tile in 47
+// to 72 ms). Past SLOW_INSTANCE_TITLE_MS a failed tile drive says so. It
+// STAYS FAILED, never a pass: the job gets one re-run, and a release still
+// needs these drives to pass on an instance under the floor. A gap under the
+// floor is a game defect. No other check has a floor.
+export const SLOW_INSTANCE_TITLE_MS = 90000;
+export const TILE_DRIVES = ['first 60 s: world, camera and frames stay sound', 'driven 80 m/s run stays on finished, shown tiles'];
+/** The note for a failed tile drive on a slow instance ('' otherwise). titleMs: the profile's time to the title. */
+export function slowInstanceNote(name, ok, titleMs) {
+  if (ok || !TILE_DRIVES.includes(name) || !(titleMs > SLOW_INSTANCE_TITLE_MS)) return '';
+  return `infrastructure: instance too slow (title after ${Math.round(titleMs / 1000)} s, floor ${SLOW_INSTANCE_TITLE_MS / 1000} s); failed, one re-run`;
+}
+
 export async function runSuites(ctx, suites, check) {
   await ctx.page.evaluate(installHelpers);
   for (const suite of suites) {
@@ -1101,7 +1147,8 @@ export async function runSuites(ctx, suites, check) {
       const stars = await ctx.page.evaluate(() => { const g = window.__rw; return g && g.player ? (g.police ? g.police.stars : g.player.wanted) | 0 : null; }).catch(() => null);
       if (r && r.skip) ctx.results.push({ suite, name, result: 'skipped', reason: r.skip, ms, stars });
       else {
-        ctx.results.push({ suite, name, result: r && r.ok ? 'pass' : 'fail', ms, stars, data: r && r.data, error: r && r.error });
+        const slow = slowInstanceNote(name, !!(r && r.ok), ctx.titleMs);
+        ctx.results.push({ suite, name, result: r && r.ok ? 'pass' : 'fail', ms, stars, data: r && r.data, error: r && r.error, ...(slow ? { infrastructure: slow } : {}) });
         check(!!(r && r.ok), name);
       }
       console.log('PLAY_LAB_CHECK ' + JSON.stringify(ctx.results.at(-1)).slice(0, 1500));

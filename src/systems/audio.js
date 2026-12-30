@@ -70,12 +70,43 @@ export function hitDip(strength) {
 // ANDROID_LATENCY seconds instead; ?audio=balanced restores the old buffer
 // for a side-by-side check.
 export const ANDROID_LATENCY = 0.05;
-export function latencyHintFor(search, ua = '') {
+export function latencyHintFor(search, ua = '', slow = false) {
   const q = String(search || '');
   if (/(?:^|[?&])audio=interactive(?:&|$)/.test(q)) return 'interactive';
   if (/(?:^|[?&])audio=balanced(?:&|$)/.test(q)) return 'balanced';
-  return /Android/i.test(String(ua || '')) ? ANDROID_LATENCY : 'balanced';
+  return /Android/i.test(String(ua || '')) ? (slow ? SLOW_LATENCY : ANDROID_LATENCY) : 'balanced';
 }
+// A phone that runs the game's code slowly (0.58.114, a second phone: 505
+// dropouts in 10 minutes at 26 frames a second, one 51 ms buffer each, the
+// browser not compiling JavaScript) gets twice the buffer: sound 50 ms
+// later, against a tenth of a second of silence about once a second.
+export const SLOW_LATENCY = 0.1;
+// Whether this browser runs plain arithmetic slowly, asked once when the
+// sound starts: a fixed loop, best of three, 0.4 ms where the code is
+// compiled and ten times that where it is only interpreted. A device
+// reading, not game logic.
+export const SLOW_CODE_MS = 2.5;
+export function codeSpeedMs(now) {
+  const a = new Float64Array(1024);
+  let best = Infinity, s = 0;
+  for (let r = 0; r < 3; r++) {
+    const t = now();
+    for (let k = 0; k < 60; k++) for (let i = 0; i < 1024; i++) { a[i] = a[i] * 0.5 + Math.sqrt(i + k) + s * 1e-9; s += a[i]; }
+    best = Math.min(best, now() - t);
+  }
+  return best;
+}
+// Dropouts the browser counts (AudioContext.playbackStats) before the
+// sound is made lighter for the rest of the session: this many new ones
+// inside LIGHT_WINDOW seconds. See `lighten`.
+export const LIGHT_AFTER = 3;
+export const LIGHT_WINDOW = 10;
+export function lightDue(newDropouts) {
+  return newDropouts >= LIGHT_AFTER;
+}
+// A parameter move closer than this to the last one sent (0.2 %: 0.02 dB,
+// 3 cents) is not sent again; see `set`.
+const SET_TOL = 0.002;
 const PLACE_EVERY = 0.5; // seconds between place/enclosure probes
 const WAVE_MUSIC = 1.4; // music gain during a flow Heat Wave (docs/DESIGN_PLAY.md 3.1: the music gets louder)
 const SLICE_MS = 5; // generation budget per slice
@@ -129,6 +160,12 @@ export function createAudio(game) {
   const send = {};
   let duck = null; // world-bus ducking at speed
   let convolver = null;
+  let bassSh = null;
+  let slowCode = false; // this browser runs the game's code slowly (codeSpeedMs), read when the sound starts
+  let light = false; // the lighter sound is on (lighten)
+  let lightAt = 0; // next look at the browser's dropout counter, context seconds
+  const drops = new Float64Array(6); // that counter at the last looks, LIGHT_WINDOW seconds in all
+  let dropsI = 0;
   let ret = null;
   let bank = null;
   let voices = null;
@@ -154,7 +191,7 @@ export function createAudio(game) {
   let cabinLp = null; // the inside-the-car filter (CABIN)
   let cabinOn = false;
   let resumeAt = 0;
-  const perf = { renderMs: 0, renderN: 0, renderMax: 0, over4: 0, errors: 0, lastError: '' };
+  const perf = { renderMs: 0, renderN: 0, renderMax: 0, over4: 0, errors: 0, lastError: '', moves: 0 };
   let disposed = false;
   const unsubs = [];
   const gen = { startMs: 0, wallMs: 0, fullMs: 0, cpuMs: 0, lazyMs: 0, maxSliceMs: 0, slices: 0 };
@@ -186,8 +223,26 @@ export function createAudio(game) {
     p.connect(dest);
     return p;
   }
+  // Every sound's level, pitch and filter is aimed here once a frame, and
+  // most frames ask for what the parameter is already heading to (96 % of
+  // 2,100 moves a second in a parked car). Each move is a command the
+  // sound thread has to take over from the game and then follow sample by
+  // sample, so one is only sent when the target really changed (SET_TOL),
+  // when it is asked for faster, or when the parameter was moved by
+  // something else and did not arrive.
   function set(param, v, now, tc = 0.05) {
-    if (Number.isFinite(v)) param.setTargetAtTime(v, now, tc);
+    if (!Number.isFinite(v)) return;
+    const last = param._to;
+    if (last !== undefined && tc >= param._tc && Math.abs(v - last) <= SET_TOL * Math.abs(last) + 1e-4) {
+      if (now < param._until) return;
+      const d = param.value - v;
+      if (!(Math.abs(d) > 2 * SET_TOL * Math.abs(v) + 2e-4)) return;
+    }
+    param._to = v;
+    param._tc = tc;
+    param._until = now + 4 * tc;
+    param.setTargetAtTime(v, now, tc);
+    perf.moves++;
   }
   function buf(name) {
     return bank ? bank.buffers[name] || null : null;
@@ -344,7 +399,7 @@ export function createAudio(game) {
         off.push({ g: g2, s: src(`eng:${ch}:${i}:off`, g2, rate) });
       }
     }
-    return { ch, pts, per, out, on, off };
+    return { ch, pts, per, out, on, off, rateAt: -1, rateTc: -1 };
   }
   function setEngine(r, rpm, load, level, mul, now, tc = ENGINE_TC, soften = 0, drift = 0) {
     const pts = r.pts;
@@ -362,18 +417,28 @@ export function createAudio(game) {
     const wB = Math.sin((x * Math.PI) / 2);
     const lOn = r.off.length ? Math.sqrt(clamp(load, 0, 1)) : 1;
     const lOff = r.off.length ? Math.sqrt(1 - clamp(load, 0, 1)) : 0;
+    // The rates of all loops move together or not at all, by one decision
+    // for the engine (0.1 % of pitch, under 2 cents), never loop by loop:
+    // they stay in step only while every loop gets the same moves (see
+    // engineRig), so `set` and its own tolerance are not used for them.
+    const rr = Math.max(0.02, rpm) * mul;
+    const move = !(Math.abs(rr - r.rateAt) <= 0.001 * r.rateAt) || tc !== r.rateTc;
+    if (move) {
+      r.rateAt = rr;
+      r.rateTc = tc;
+    }
     for (let j = 0; j < n; j++) {
       const w = j === i ? wA : j === i + 1 ? wB : 0;
       // never held at a limit inside the rev range: a held loop falls out
       // of step with the others (the limits were 0.2 and 3.2, which the
       // idle loop passed at 45 % of the revs and the top loop at idle)
-      const rate = clamp(Math.max(0.02, rpm) * r.per[j] * mul, ENGINE_RATE_MIN, ENGINE_RATE_MAX);
+      const rate = clamp(rr * r.per[j], ENGINE_RATE_MIN, ENGINE_RATE_MAX);
       const a = r.on[j];
-      if (a.s) set(a.s.playbackRate, rate, now, tc);
+      if (a.s && move) a.s.playbackRate.setTargetAtTime(rate, now, tc);
       set(a.g.gain, w * lOn, now, tc);
       const b = r.off[j];
       if (b) {
-        if (b.s) set(b.s.playbackRate, rate, now, tc);
+        if (b.s && move) b.s.playbackRate.setTargetAtTime(rate, now, tc);
         set(b.g.gain, w * lOff, now, tc);
       }
     }
@@ -2231,7 +2296,8 @@ export function createAudio(game) {
         // 'balanced', not 'interactive': Android Chrome then gives the
         // audio thread a larger buffer, so a busy frame does not underrun
         // it (underruns are heard as crackle on every sound)
-        ctx = new Ctor({ latencyHint: latencyHintFor(typeof location !== 'undefined' ? location.search : '', typeof navigator !== 'undefined' ? navigator.userAgent : '') });
+        slowCode = codeSpeedMs(nowMs) > SLOW_CODE_MS;
+        ctx = new Ctor({ latencyHint: latencyHintFor(typeof location !== 'undefined' ? location.search : '', typeof navigator !== 'undefined' ? navigator.userAgent : '', slowCode) });
       } catch {
         ctx = new Ctor();
       }
@@ -2267,7 +2333,7 @@ export function createAudio(game) {
       // turned into their 2nd and 3rd harmonics and mixed in, so booms and
       // engines keep their weight. Three filters and a curve, run once.
       bassIn = biq('lowpass', 140, 0.7, null);
-      const bassSh = ctx.createWaveShaper();
+      bassSh = ctx.createWaveShaper();
       bassSh.curve = bassCurve();
       bassSh.oversample = '2x';
       const bassIn2 = biq('lowpass', 140, 0.7, null);
@@ -2311,6 +2377,7 @@ export function createAudio(game) {
       return;
     }
     applyBus();
+    if (slowCode) lighten();
     wantRunning = true;
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
     // Android Chrome only lets a context start inside a real activation
@@ -2409,6 +2476,7 @@ export function createAudio(game) {
       if (acc < UPDATE_EVERY) return;
       const r0 = nowMs();
       const now = ctx.currentTime;
+      watchDropouts(now);
       const udt = clamp(lastUpdate > 0 ? now - lastUpdate : acc, 1 / 120, 0.25);
       lastUpdate = now;
       acc = 0;
@@ -2477,8 +2545,41 @@ export function createAudio(game) {
     }
   }
 
+  // The lighter sound, for a phone whose sound drops out (0.58.114: the
+  // dropouts follow late frames on phones that run the code uncompiled).
+  // The sound thread then has less to do in each buffer: no street reverb
+  // (the largest single cost of the master chain) and no oversampling in
+  // the two curves (the safety curve only rounds rare peaks; the bass
+  // helper sits under 750 Hz). It stays on for the session: the first
+  // dropouts or a slow-code reading turn it on, nothing turns it off.
+  function lighten() {
+    if (light || !ctx) return;
+    light = true;
+    try {
+      for (const k of Object.keys(send)) send[k].disconnect();
+      if (convolver) convolver.disconnect();
+      if (shaper) shaper.oversample = 'none';
+      if (bassSh) bassSh.oversample = 'none';
+    } catch {
+      // a node that is already gone
+    }
+  }
+  // Looked at every LIGHT_WINDOW / 5 seconds of sound, never per frame.
+  function watchDropouts(now) {
+    if (light || now < lightAt) return;
+    lightAt = now + LIGHT_WINDOW / 5;
+    const ps = ctx.playbackStats;
+    const n = ps && Number.isFinite(ps.underrunEvents) ? ps.underrunEvents : 0;
+    // drops holds the last six looks: the oldest is LIGHT_WINDOW ago
+    const oldest = drops[(dropsI + 1) % drops.length];
+    dropsI = (dropsI + 1) % drops.length;
+    drops[dropsI] = n;
+    if (lightDue(n - oldest)) lighten();
+  }
+
   const api = {
     name: 'audio',
+    lighten, // for the lab: the lighter sound on demand
     unlock,
     prewarm,
     render,
@@ -2491,7 +2592,8 @@ export function createAudio(game) {
       const ps = ctx.playbackStats || null;
       const ms = (v) => (Number.isFinite(v) ? Math.round(v * 1000) : -1);
       return {
-        hint: latencyHintFor(typeof location !== 'undefined' ? location.search : '', typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+        hint: latencyHintFor(typeof location !== 'undefined' ? location.search : '', typeof navigator !== 'undefined' ? navigator.userAgent : '', slowCode),
+        slowCode, light, moves: perf.moves,
         rate: ctx.sampleRate, state: ctx.state,
         baseMs: ms(ctx.baseLatency), outMs: ms(ctx.outputLatency),
         underruns: ps && Number.isFinite(ps.underrunEvents) ? ps.underrunEvents : -1,

@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-29 21:50 UTC, release record 0.58.114 by the integration owner,
+**Last updated:** 2026-12-30 03:25 UTC, release record 0.58.115 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -124,7 +124,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2026-12-29 19:27 UTC) | **0.58.113**, Android code 279, `237c170b`, release PR 466: 461 at e464564 (even picture rate on a slow device: 40 or 30 a second; the picker is fed only in play, tiles get the paced frame as room) and the eight store pictures retaken on 0.58.112 (D approved them for the listing 2026-12-29 19:15 UTC; tuning scene moved 20 m to a clear spot). 42 checks green, six phones; one re-run (phone 35 compact: emulator launcher ANR at the calibration tap, harness force-stop path). The first head 12ccdfc7 with 461 at 6b36b3b was held, never published. Before it: 0.58.112 `2e1ee6e3` PR 463 (curb cars on Low, store build C7, bundle proof C2, points review 462 at e09d5a7; baseline PRs 464 and 465). Spots: Low at 4850,399 reads 123 and 126 stepped down (limit 130); Normal start 328k of 330k triangles. In checks: **0.58.114**, code 280: 470 at 83882b5 (the pace is the resolution budget only while frames really hold it; head 9342499f without it was held on 30 compact tileGaps 3, cause unproven) and 468 at fadfdaa (sharp look test switch `?look=sharp`, D chose the test link 19:13 UTC; off in the normal game). Stale `visual-baselines-proposal/52536081642` and `.../52544941928` are superseded: never merge them. |
+| Live (verified 2026-12-29 23:15 UTC) | **0.58.114**, Android code 280, `2e113faa`, release PR 469: 468 at fadfdaa (sharp look test switch `?look=sharp`, off in the normal game) and 470 at 83882b5 (the pace is the resolution budget only while frames hold it). 40 checks green, six phones, no re-runs. Open question: 30 compact showed tileGaps 3 twice on slow emulator instances (heads 12ccdfc7 and 9342499f, both held); not reproduced since, not proven fixed. Before it: 0.58.113 `237c170b` PR 466 (461 even picture rate; eight store pictures, D approved them for the listing 2026-12-29 19:15 UTC); 0.58.112 `2e1ee6e3` PR 463 (curb cars on Low, store build C7, bundle proof C2, points review). Spots: Low at 4850,399 reads 123 and 125 stepped down (limit 130); Normal start 327k of 330k triangles. In checks: **0.58.115**, code 281: 472 at 696f2ff (larger sound buffer and lighter sound on a slow phone) and the play lab test fixes 2dadef3 and 4af4318 from PR 471 (the two tile drives keep the game loop rhythm: a picture every 3 steps and one browser frame per picture, limits unchanged, manager decision 04:36 UTC; blackbox.sh stops a hung emulator app over the game, 3f7fe59; slow instance floor 58dd454: title over 90 s marks a tile drive failure as infrastructure with one re-run, never a pass; opening check asserts the wheel rule in both modes; pid read waits out a dropped adb link) and the streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797, three runs; cause of tileGaps 3 on slow emulators, also red on live 0.58.114 run 52664385312; manager accepted). 471's game change (shed detail when 30 a second is missed) was taken OUT: D 2026-12-30 03:18 UTC wants no resolution drop on modern phones and a permanent solution; smoothness thread is cutting per-picture work instead. Stale `visual-baselines-proposal/52536081642` and `.../52544941928`: never merge them. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -182,6 +182,16 @@ model is in; not measured on a phone.
 - Checked: lint, unit tests, smoke. The H1 step-time test in `test/spatial.test.js` fails on this container
   with and without the change (wall clock). Not seen on a phone. No version change.
 
+
+## Sound that holds when frames run late (A8, 2026-12-30)
+
+- Branch `claude/project-thread-0sd1rq`, from 0.58.114. Touches `src/systems/audio.js`, two lines in
+  `src/core/flightrec.js` (the report's `audio:` line), `test/audio-pause.test.js`, docs/AUDIO.md.
+- D's second phone on 0.58.114: 505 dropouts in 10 minutes, code not compiled. Changes: twice the output
+  buffer and a lighter sound (no reverb, no oversampling) on slow code; the lighter sound after three counted
+  dropouts in 10 s on any phone; repeated parameter moves no longer sent. Lab cannot reproduce dropouts:
+  judge by the next phone report's `audio:` line (underruns, `slow code`, `lighter sound`, `asked 100 ms`).
+- Owner communication rule (docs/OWNER_COMMUNICATION.md) applies to any handoff from here.
 
 ## Exciting, varied sound (thread "Make game sounds exciting and varied", 2026-12-27 02:40 UTC)
 - Branch `claude/project-thread-0sd1rq`, from 0.58.92 (b4eb96f). D 2026-12-26: waves repeat, the helicopter is not
