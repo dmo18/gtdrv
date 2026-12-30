@@ -327,6 +327,9 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
     let line = `audio: ${a.state}, ${a.rate} Hz, asked ${hint}, base ${a.baseMs} ms, output ${a.outMs} ms`;
     line += a.underruns >= 0 ? `, underruns ${a.underruns} (${a.underrunMs} ms)` : ', underruns not counted';
     line += `, loops parked ${a.parked}, woken ${a.woken}`;
+    // slow code: twice the buffer was asked; lighter: reverb and oversampling off (systems/audio.js lighten)
+    if (a.slowCode) line += ', slow code';
+    if (a.light) line += ', lighter sound';
     L.push(line);
   }
   const top = rec.top;

@@ -201,3 +201,29 @@ test('Android asks for a 50 ms output buffer (D: "sounds lock up and chop"); ?au
   assert.equal(latencyHintFor('', desktop), 'balanced');
   assert.equal(latencyHintFor('?audio=balanced'), 'balanced');
 });
+
+// 0.58.114, a second phone: 505 dropouts in 10 minutes with the browser not
+// compiling the code. Slow code asks for twice the buffer on Android, and
+// dropouts the browser counts turn the lighter sound on.
+test('slow code: Android gets twice the output buffer, nothing else changes', async () => {
+  const { latencyHintFor, ANDROID_LATENCY, SLOW_LATENCY } = await import('../src/systems/audio.js');
+  const android = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/159.0.0.0 Mobile Safari/537.36';
+  assert.equal(SLOW_LATENCY, 2 * ANDROID_LATENCY);
+  assert.equal(latencyHintFor('', android, true), SLOW_LATENCY);
+  assert.equal(latencyHintFor('', android, false), ANDROID_LATENCY);
+  assert.equal(latencyHintFor('', '', true), 'balanced');
+  assert.equal(latencyHintFor('?audio=interactive', android, true), 'interactive');
+  assert.equal(latencyHintFor('?audio=balanced', android, true), 'balanced');
+});
+
+test('lighter sound: three dropouts inside the window turn it on, fewer do not', async () => {
+  const { lightDue, LIGHT_AFTER, codeSpeedMs } = await import('../src/systems/audio.js');
+  assert.equal(LIGHT_AFTER, 3);
+  assert.equal(lightDue(0), false);
+  assert.equal(lightDue(2), false);
+  assert.equal(lightDue(3), true);
+  // the speed reading uses only the clock it is given: best of three rounds
+  let t = 0;
+  const steps = [0, 5, 5, 6, 6, 9];
+  assert.equal(codeSpeedMs(() => steps[t++]), 1);
+});

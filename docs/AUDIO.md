@@ -773,3 +773,33 @@ Causes found in headless Chromium with an instrumented live build
 - **Diagnostics**: `audio.health()` and the feedback report's `audio:` line
   give the buffer asked for, base and output latency and, where Chrome
   counts them (`AudioContext.playbackStats`), underrun events and time.
+
+## Dropouts when frames run late (0.58.114, D's second phone)
+
+Report: 505 dropouts (25.6 s of 597 s) by the browser's own counter
+(`AudioContext.playbackStats`), one 51 ms buffer each, at about 26 frames
+a second with 755 frames over 50 ms; the browser was not compiling
+JavaScript. The first phone showed the same on 0.58.108 (1,514 and 651)
+and none in a Chrome drive on 0.58.110. Not reproduced in the lab: a
+desktop Chromium with the compiler off, the page slowed 12 times and every
+core busy never counts a dropout, so the phone's counter is the judge.
+What was measured instead, in the real game (`AudioOutputDevice` thread
+time, moves counted in `set`):
+- The sound thread worked 160 to 220 ms in every second on a desktop core.
+  The lighter sound (`lighten`: street reverb off, no oversampling in the
+  safety and bass curves) takes 110 to 135 ms, about 35 % less.
+- The game sent about 2,100 parameter moves a second, 96 % of them repeats
+  in a parked car. `set` now sends a move only when its target changed by
+  more than 0.2 %: 130 to 750 a second. Engine loop rates move together by
+  one decision per engine (they must stay in step, see the gear change
+  section), not through `set`.
+Three changes, so the sound does not depend on the frame rate fix alone:
+1. Slow code (`codeSpeedMs` over `SLOW_CODE_MS`, read once when the sound
+   starts, about 15 ms on such a phone) asks Android for twice the output
+   buffer (`SLOW_LATENCY`, 100 ms: sound 50 ms later) and starts lighter.
+2. Any phone: three dropouts counted inside 10 s (`LIGHT_AFTER`,
+   `LIGHT_WINDOW`) turn the lighter sound on for the rest of the session.
+3. Repeated moves are not sent (all devices).
+The report's `audio:` line says `slow code` and `lighter sound` when they
+apply, and `asked 100 ms`. Not yet confirmed on a phone: the next report
+from the second phone shows whether the count falls.
