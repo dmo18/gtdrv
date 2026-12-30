@@ -72,7 +72,8 @@ jobs:
         working-directory: src
         run: |
           npm ci
-          npm run build
+          # The version label shows the built commit, not this workflow's.
+          GITHUB_SHA=$(git rev-parse HEAD) npm run build
           test -f dist/index.html && test -f dist/game.js && test -f dist/sw.js
       - name: Commit the build to the branch
         id: commit
