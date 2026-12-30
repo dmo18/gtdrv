@@ -298,6 +298,7 @@ try {
           g.menu.open('settings');
           for (const b of document.querySelectorAll('.rw-menu-groups [role=tab]')) b.click();
           g.menu.close();
+          g.paused = true; // close() resumes the game: hold it again at once, or people and cars recycle between samples (busier streets, 0.58.117) and their meshes count as the menu's
           await new Promise((r) => setTimeout(r, 30));
         }
         await new Promise((r) => setTimeout(r, 400)); // the close fade

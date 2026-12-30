@@ -53,12 +53,12 @@ const CSS = `
 .rw-fuel.rw-fuel-low i b, .rw-fuel.rw-fuel-critical i b, .rw-fuel.rw-fuel-empty i b { background: #ff5e5b; }
 @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-fuel.rw-fuel-critical { animation: rw-fuel-pulse 1.4s ease-in-out infinite; } }
 @keyframes rw-fuel-pulse { 50% { background: rgba(120, 30, 40, 0.7); } }
-.rw-refuel { position: relative; display: block; width: 100%; height: 30px; margin: 4px 0 0; padding: 0 6px; box-sizing: border-box; border: 0; border-radius: 10px; cursor: pointer;
+.rw-refuel { position: relative; display: block; width: 100%; height: 44px; margin: 4px 0 0; padding: 0 6px; box-sizing: border-box; border: 0; border-radius: 10px; cursor: pointer;
   background: linear-gradient(180deg, #ff7a5c, #ff5e5b); color: #1c0f07; font: 800 13px/15px var(--ui-font, system-ui, sans-serif); letter-spacing: 0.04em; white-space: pre-line; text-align: center;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .rw-refuel::before { content: ""; position: absolute; inset: -7px -6px; }
 .rw-refuel.rw-none { display: none; }
-.rw-refuel.rw-refuel-empty { height: 42px; background: linear-gradient(180deg, #ffd34d, #ff8a2b); }
+.rw-refuel.rw-refuel-empty { height: 48px; background: linear-gradient(180deg, #ffd34d, #ff8a2b); }
 .rw-refuel:active { filter: brightness(1.15); }
 @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-refuel.rw-refuel-empty { animation: rw-refuel-pulse 1.1s ease-in-out infinite; } }
 @keyframes rw-refuel-pulse { 50% { transform: scale(1.05); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 0 14px rgba(255, 180, 60, 0.85); } }

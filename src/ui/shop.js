@@ -98,6 +98,7 @@ const CSS = `
 .rw-store-dsub { flex: none; display: flex; align-items: center; gap: var(--ui-s2); font-size: 15px; font-weight: 600; color: var(--ui-dim); white-space: nowrap; overflow: hidden; }
 .rw-store-dsub b { font-variant-numeric: tabular-nums; color: var(--ui-text); font-weight: 700; }
 .rw-store-dsub span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.rw-store-dsub.rw-store-gift b { display: none; }
 /* narrow phones (under 620 px): the left pane is exactly the paint grid wide (6 x 48), and the
    finish is one full-width button that steps to the next finish (Finish: Satin) */
 @media (max-width: 619px) {
@@ -387,6 +388,7 @@ export function createShopPanel(uiRoot, handlers) {
     dstate.textContent = card.owned ? 'In your garage' : card.earn ? 'Earn it' : card.gift ? 'Story reward: ' + card.gift : card.status === 'locked' ? card.lock : card.status === 'short' ? card.short.toLocaleString('en-US') + ' pts to go' : 'You can buy it';
     finishes.style.display = card.status === 'locked' ? 'none' : '';
     dsub.classList.toggle('rw-store-locked', card.status === 'locked' && !card.earn);
+    dsub.classList.toggle('rw-store-gift', !!card.gift && !card.owned && !card.earn); // the mission name takes the whole line on the smallest phone; the Speed bar below still shows the pace
     const g = card.earn;
     box.classList.toggle('rw-store-earnedcar', !!g);
     if (g) {
