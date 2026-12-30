@@ -45,6 +45,7 @@ import { createBustPrompt } from '../ui/bustprompt.js';
 import { videosOn, adLeft, adOpts } from './adctx.js';
 import { createRewardLedger, watchForReward, AD_CANCELED } from '../core/rewarded.js';
 import { findRespawnSpot, HOME_NEAR } from '../core/respawn.js';
+import { brakeLit } from '../core/brakelight.js';
 
 // --- Heat rules (the ladder itself: src/core/heat.js). ---
 export * from '../core/heat.js';
@@ -3311,7 +3312,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     render(alpha) {
       for (let i = 0; i < cars.length; i++) {
         const v = cars[i];
-        if (v.mesh) setVehicleLights(v.mesh, { brake: v.brake > 0.1 || v.handbrake, siren: !!v.siren, time: game.time });
+        if (v.mesh) setVehicleLights(v.mesh, { brake: brakeLit(v), siren: !!v.siren, time: game.time });
       }
       // The player's own siren (game.js draws the player's car with it off first).
       const own = game.player.vehicle;

@@ -18,6 +18,7 @@ import { CRASH_FEEL, softShare, hitMark } from '../core/feelprofile.js';
 import { dustTone } from './blastplan.js';
 import { SHARDS_MAX, SHARD, createShards, addShard, stepShards, shardScale } from './shards.js';
 import { castBlob, liftFade, liftGrow, blobAlpha, BARE_SHADOW, BARE_SPREAD_M } from './castblob.js';
+import { brakeAsk } from '../core/brakelight.js';
 
 const MAX_ALPHA = 1400;
 const MAX_ADD = 700;
@@ -1091,7 +1092,7 @@ export function createEffects(game) {
     const ax = an ? an.ax : spec.wheelBase / 2, az = an ? an.az : spec.width / 2 - 0.15;
     const road = onRoad(v.x, v.z);
     const slip = v.slip || 0;
-    const braking = (v.brake || 0) > 0.6 && spd > 7;
+    const braking = brakeAsk(v) > 0.6 && spd > 7;
     const sliding = slip > 0.28 && spd > 2.5;
     const hand = !!v.handbrake && spd > 3;
     // Tracks in the sand (look pass 2026-12-18): any car rolling on the

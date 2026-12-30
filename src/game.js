@@ -150,6 +150,7 @@ import { registerExploreScreens } from './ui/explore.js';
 import { SEA_LEVEL } from './world/ground.js';
 import { createRotationGate } from './core/launch.js';
 import { staticTouch, pairTouch } from './core/contact.js';
+import { brakeLit } from './core/brakelight.js';
 
 const SKY = 0x9fc8e8;
 // Street tiles built before the first frame (docs/PERF.md, 0.13.8
@@ -1440,7 +1441,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     if (p.vehicle) {
       const v = p.vehicle;
-      if (v.kind === 'car' && v.mesh) setVehicleLights(v.mesh, { brake: v.brake > 0.1 || v.handbrake, siren: false, time: game.time });
+      if (v.kind === 'car' && v.mesh) setVehicleLights(v.mesh, { brake: brakeLit(v), siren: false, time: game.time });
       camTarget.x = v.px + (v.x - v.px) * alpha;
       camTarget.z = v.pz + (v.z - v.pz) * alpha;
       camTarget.y = shownY(v, alpha);
