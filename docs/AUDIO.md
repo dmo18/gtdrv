@@ -825,6 +825,16 @@ errors. `audio.debug.life` counts them. The voices are the same synthetic,
 wordless ones; levels are first settings by numbers, not heard on a phone
 by anyone yet. Not made: footsteps of walkers.
 
+Two events from the street life work are voiced when they arrive (they are
+emitted by traffic and walkers from the "Make South Beach feel alive"
+branch on; nothing fires before it is released): `carHonk` (vehicle, kind
+`blocked` or `close`) sounds that car's horn, and from the first one on
+the blocked-driver rule in the vehicle voices is off, so a horn is never
+doubled; `pedWatches` (ped, kind `stunt`, `crash`, `horn`, `slide`) lets
+one onlooker make a sound in their own voice, at most every 1.2 s, and not
+on top of the horn answer or the stunt cheer. Emitted by hand in the real
+game: 2 of 2 horns, 4 voices for 12 watch events, 0 errors.
+
 **Music from the bars and cafes** (`nearestVenue`, `venueStation`,
 `venueLevel`, `venueLowpass`; `updateVenue`, `levelVenue`). The nearest
 cafe, bar or hotel terrace on Ocean Drive (`city.fronts`: kind `cafe`, or

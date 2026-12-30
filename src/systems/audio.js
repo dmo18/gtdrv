@@ -1098,7 +1098,9 @@ export function createAudio(game) {
         const inWay = blocksCar(-sp.nx * sp.d, -sp.nz * sp.d, Math.cos(hd), Math.sin(hd), spd);
         s.blockT = inWay ? s.blockT + dt : 0;
         const cut = sp.d < 7 && s.lastD >= 7 && Math.hypot(pvel.vx - fin(v.vx), pvel.vz - fin(v.vz)) > 16;
-        if (now > s.honkT && (s.blockT > 1.1 || (cut && rng.next() < 0.6))) {
+        // (once traffic says itself when a driver honks, `carHonk`, the blocked
+        // case is its call and only the cut-by honk is decided here)
+        if (now > s.honkT && ((!trafficHonks && s.blockT > 1.1) || (cut && rng.next() < 0.6))) {
           const deep = !!(v.spec && (v.spec.id === 'truck' || v.spec.id === 'van' || v.spec.service));
           const long = cut || s.blockT > 4;
           voices.spot(deep ? 'hornB' : 'hornA', clamp(0.1 + 0.5 * sp.gain, 0.1, 0.42), sp.pan,
@@ -1337,7 +1339,7 @@ export function createAudio(game) {
   let talkT = 6;
   let hornYellT = 0;
   const say = newSay();
-  const life = { said: 0, answered: 0, cheered: 0 };
+  const life = { said: 0, answered: 0, cheered: 0, honked: 0, watched: 0 };
   function speak(i, x, z, now, level, lp, delay) {
     spatial(x, z, 30);
     if (sp.gain < 0.02) return false;
@@ -1358,6 +1360,47 @@ export function createAudio(game) {
     if (speak(nearP.i, nearP.x, nearP.z, now, 0.34, 2300, 0)) life.said++;
     if (nearP.i2 >= 0 && nearP.d22 < TALK_R * TALK_R && rng.next() < 0.4) speak(nearP.i2, nearP.x2, nearP.z2, now, 0.3, 2300, 0.55 + 0.3 * rng.next());
   }
+  // Traffic says when a driver honks at the player (`carHonk`, kind
+  // 'blocked' or 'close'): the horn sounds from that car. From the first
+  // such event on, the blocked-driver rule in the vehicle voices is off.
+  let trafficHonks = false;
+  let carHonkT = 0;
+  function onCarHonk(v, kind) {
+    trafficHonks = true;
+    if (!ready || !v) return;
+    const now = ctx.currentTime;
+    if (now < carHonkT || lowPriority()) return;
+    carHonkT = now + 0.5;
+    spatial(v.x, v.z, HEARING);
+    if (sp.gain < 0.01) return;
+    const deep = !!(v.spec && (v.spec.id === 'truck' || v.spec.id === 'van' || v.spec.service));
+    voices.spot(deep ? 'hornB' : 'hornA', clamp(0.1 + 0.5 * sp.gain, 0.1, 0.42), sp.pan,
+      0.94 + (hashId(v.id) % 9) * 0.015, distanceLowpass(sp.d, 70), kind === 'close' ? 0.5 + 0.4 * rng.next() : 0.16 + 0.14 * rng.next());
+    life.honked++;
+  }
+  // A walker stops to watch the player (`pedWatches`, kind 'stunt', 'crash',
+  // 'horn' or 'slide'): one of them makes a sound, in their own voice. Many
+  // fire in one step, so at most one every 1.2 s; the horn has its answer
+  // already (hornAnswer) and a medal stunt its cheer, so those wait longer.
+  let watchT = 0;
+  function onPedWatches(ped, kind) {
+    if (!ready || !ped) return;
+    const now = ctx.currentTime;
+    if (now < watchT || lowPriority()) return;
+    if (kind === 'horn' && now < hornYellT) return;
+    watchT = now + 1.2;
+    if (kind === 'horn') hornYellT = now + 3;
+    const sl = game.peds && game.peds.slots;
+    let i = 0;
+    if (sl) for (let k = 0; k < sl.length; k++) if (sl[k].ped === ped) { i = k; break; }
+    spatial(ped.x, ped.z, 45);
+    if (sp.gain < 0.02) return;
+    // a rising "woo" for a stunt or a slide, a lower "oh" for a crash, a shout for the horn
+    const name = kind === 'crash' ? 'yellA' : kind === 'horn' ? 'yellC' : 'yellB';
+    if (!buf(name)) return;
+    const rate = voiceRate(i) * (kind === 'crash' ? 0.85 : kind === 'horn' ? 1 : 1.25);
+    if (voices.play(bus.effects, clamp(0.18 + 1.1 * sp.gain, 0, 0.7), sp.pan, (v, t) => v.add(name, t + 0.15 + 0.2 * rng.next(), 1, rate), distanceLowpass(sp.d, 70))) life.watched++;
+  }
   // Someone shouts back when the horn sounds near them.
   function hornAnswer(now) {
     if (!ready || now < hornYellT || nearP.i < 0 || nearP.d2 > HORN_ANSWER_R * HORN_ANSWER_R || lowPriority()) return;
@@ -1376,6 +1419,7 @@ export function createAudio(game) {
     spatial(nearP.x, nearP.z, 60);
     if (sp.gain < 0.02) return;
     const pan = sp.pan;
+    watchT = ctx.currentTime + 1.5; // the cheer is the onlookers' sound for this one
     if (voices.play(bus.effects, clamp(0.25 + 1.1 * sp.gain, 0, 0.8), pan, (v, t) => {
       for (let k = 0; k < n; k++) v.add('yellB', t + 0.25 + 0.14 * k + 0.1 * rng.next(), 1 - 0.12 * k, 1.3 + 0.35 * rng.next());
     }, distanceLowpass(sp.d, 70))) life.cheered++;
@@ -2533,6 +2577,8 @@ export function createAudio(game) {
         ev.on('reward', guard((a, from) => { if (from === 'flow') dingRun(6, 7, 0.05, 0.4, true, 0.22); })), // points paid in: coins after the chime
         ev.on('stunt', guard(onStunt)),
         ev.on('pedStartled', guard(onPedStartled)),
+        ev.on('carHonk', guard(onCarHonk)),
+        ev.on('pedWatches', guard(onPedWatches)),
         ev.on('bought', guard(() => dingRun(6, 6, 0.05, 0.4, true))),
         ev.on('unlocked', guard(() => dingRun(2, 6, 0.07, 0.6))),
         ev.on('pickup', guard(() => dingRun(7, 2, 0.08, 0.5))),
