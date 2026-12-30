@@ -19,7 +19,8 @@ const CSS = `
 .rw-radiocap.rw-radio-off { opacity: 0.72; border-left-color: rgba(255, 255, 255, 0.45); }
 .rw-radiocap b { display: block; white-space: nowrap; font-size: 9px; letter-spacing: 0.03em; text-transform: uppercase; color: var(--rw-accent, #FF8A2B); }
 .rw-radiocap.rw-radio-off b { color: rgba(255, 255, 255, 0.8); }
-.rw-radiocap span { display: block; overflow: hidden; text-overflow: ellipsis; }
+/* Two lines at most: a four line caption reached down over the VIEW button (detail review 2026-12-30). */
+.rw-radiocap span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .rw-radiocap { transition: none; } }
 html[data-rw-calm="on"] .rw-radiocap { transition: none; }
 `;
