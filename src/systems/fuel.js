@@ -95,6 +95,8 @@ export function createFuel(game) {
     videoOffered: () => videosOn(game),
     refillWithPoints,
     refillWithVideo,
+    /** A full reserve at no charge (a video the need-offer card showed: systems/needoffers.js). */
+    fillFree() { const r = reserve(); if (r) { fillUp(r); emptyTold = false; saved(); } },
     emergencyCan,
     fixedUpdate(dt) {
       const f = reserve();

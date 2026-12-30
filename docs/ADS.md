@@ -22,6 +22,18 @@ network. No network, no ad library. Never in the store build
 (`PALMJACKED_STORE=1`), never where the app carries the real plugin, never in
 the testing profile. Off with `?sampleads=0` or About, Sample videos.
 
+## Videos at the moment of need (D, 2026-12-30)
+Offered where the player wants something now, each optional and paid only on the earned result:
+| Offer | Where | Placement, a day | File |
+|---|---|---|---|
+| Double it | the job result card | `double-reward`, 5 | `systems/jobs.js` doubleOffer |
+| Save your run | a card after a wreck took 500 points or more | `save-run`, 5 | `systems/needoffers.js` |
+| Free fill up | a card when the tank runs dry | `fuel-refill`, 6 | `systems/needoffers.js` |
+| Call a lawyer | the Busted prompt | `lawyer`, 3 | `systems/police.js` callLawyer |
+The game stands still under every video (`adctx.js watchPaused`; the Busted prompt already holds it). Cards never
+show while wanted, in the testing profile, without a provider or past the day's limit. Rewards are spendable
+points only; the lifetime score, records and medals stay what play earned.
+
 ## How it works
 | Part | File |
 |---|---|

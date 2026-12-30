@@ -28,3 +28,18 @@ export function adLeft(game, placement, out) {
   if (a) rollAds(a, d);
   return adStatus(a, placement, d, out);
 }
+
+/**
+ * Runs a video offer with the game held still (D 2026-12-30: videos at the
+ * moment of need are offered on cards over play, and nothing may move under
+ * a video). `watch()` returns the offer's promise; the pause is put back as
+ * it was found, also when the offer throws.
+ */
+export function watchPaused(game, watch) {
+  const was = !!game.paused;
+  game.paused = true;
+  let p;
+  try { p = Promise.resolve(watch()); } catch (e) { p = Promise.reject(e); }
+  const back = () => { if (!was) game.paused = false; };
+  return p.then((r) => { back(); return r; }, (e) => { back(); throw e; });
+}
