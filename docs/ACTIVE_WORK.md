@@ -16,7 +16,7 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
-## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 23:00 UTC)
+## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 22:55 UTC)
 - Branch `claude/project-thread-e1a702`, PR 499, base the release branch at 0.58.118; rebase on the live head once 0.58.118 is out.
 - Method: play in headless Chromium at phone size and judge pictures and frame sequences. Trap: a free camera re-render
   shows the distance levels, glows and culling chosen for the game's real camera (bikes without wheels, one-sided glows).
@@ -29,7 +29,17 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   and D's yes. Getting in and out is an instant swap (D asked 5A or 5B). The sea stops a car from 128 mph in one step.
   D's phone log shows 100 degrees a second at 30 to 40 mph on full lock: not reproduced. The 22.7 g "hardest turn" is the
   one-frame 3 degree nudge of a collision counted as turning (`core/steertrace.js`).
-- Not yet covered: police, boats, aircraft, shops, map, pause, Low graphics. Pictures: project files `detail-review/`.
+- Also in PR 499 (22:55 UTC): one tap on PAUSE showed Help, not the pause menu (the lift's click landed on the head button
+  under PAUSE): `core/tapguard.js`, `ui/menu.js`. Radio strip hidden while the minimap is grown. `scripts/menu-test.mjs`
+  stops at line 463 (`[data-role="map"]`) on the release base too.
+- PR 499's `compare` is red on purpose for street-day, street-sunset, street-night, hud-drive: the scenes pin the car on
+  `brake: 1`, which is reverse gear, so its brake lights are now dark. Needs `mode: propose` after the rebase.
+- Covered through the game camera with no new fault: dinghy, helicopter, Low day and night, the pause pages, every
+  on-screen control tapped once (only PAUSE pressed two things). Passed on: getting in and out to "Animate getting in and
+  out" (D: build it now); no police car in sight in the opening chase at low speed to "Make police chases fun".
+- Small ones seen, not fixed: the Customize title wraps under its header; the Weapons sheet lets hub text show round it;
+  the map hint pill sits on a place label. Not covered: seaplane, jet ski, on-foot combat, interiors of stores, long drives.
+  Pictures: project files `detail-review/`.
 
 ## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-30 16:20 UTC)
 - Branch `claude/project-thread-q33gpl`. D is pointing palmjacked.com at a Cloudways PHP app (Hybrid stack).
