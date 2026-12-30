@@ -1,0 +1,118 @@
+# Keeps the `palmjacked-com` branch equal to the built game of the latest
+# published release, so Cloudways (which only pulls files and builds nothing)
+# can serve palmjacked.com from it. It runs after "Check and publish" has
+# published a release to the test site and never changes that workflow, the
+# test site, the version or the default branch.
+#
+# Optional automatic pull: if the repository has the secrets
+# CLOUDWAYS_API_TOKEN, CLOUDWAYS_SERVER_ID and CLOUDWAYS_APP_ID, the last step
+# asks Cloudways to pull the branch. Without them D presses Pull in Cloudways.
+name: palmjacked.com branch
+on:
+  workflow_run:
+    workflows: ['Check and publish']
+    types: [completed]
+  # Manual run: rebuilds the branch from the release in release/last.json.
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: palmjacked-com
+  cancel-in-progress: false
+env:
+  DEPLOY_BRANCH: palmjacked-com
+jobs:
+  branch:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The workflow's own files (the .htaccess) from the default branch.
+      - uses: actions/checkout@v4
+        with:
+          path: cfg
+          sparse-checkout: |
+            deploy/cloudways
+            release
+      - name: Pick the published commit
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            # Only a run whose publish job succeeded is a release ([wip] and
+            # failed runs have none).
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs?per_page=100" --jq '[.jobs[]|select(.name=="publish" and .conclusion=="success")]|length')
+            if [ "$ok" != 1 ]; then echo "no successful publish job in run $RUN_ID: nothing to do"; exit 0; fi
+            echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=v$(node -p "require('./cfg/release/last.json').version")" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.pick.outputs.sha
+        with:
+          path: src
+          ref: ${{ steps.pick.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        if: steps.pick.outputs.sha
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/package-lock.json
+      - name: Build the published commit
+        if: steps.pick.outputs.sha
+        working-directory: src
+        run: |
+          npm ci
+          npm run build
+          test -f dist/index.html && test -f dist/game.js && test -f dist/sw.js
+      - name: Commit the build to the branch
+        id: commit
+        if: steps.pick.outputs.sha
+        run: |
+          v=$(node -p "require('./src/package.json').version")
+          sha=$(git -C src rev-parse --short=8 HEAD)
+          url="https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY.git"
+          mkdir out && cd out && git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898099+github-actions[bot]@users.noreply.github.com"
+          # History is kept (no force push), so a plain pull always works.
+          if git fetch -q --depth 1 "$url" "$DEPLOY_BRANCH" 2>/dev/null; then
+            git checkout -q -B "$DEPLOY_BRANCH" FETCH_HEAD
+            git rm -rq --ignore-unmatch .
+          else
+            git checkout -q --orphan "$DEPLOY_BRANCH"
+          fi
+          cp -R ../src/dist/. .
+          cp ../cfg/deploy/cloudways/.htaccess .htaccess
+          printf '{"version":"%s","commit":"%s"}\n' "$v" "$sha" > release.json
+          git add -A
+          if git diff --cached --quiet; then echo "branch already holds v$v"; exit 0; fi
+          git commit -q -m "Palmjacked v$v ($sha)"
+          git push -q "$url" "HEAD:refs/heads/$DEPLOY_BRANCH"
+          echo "pushed=1" >> "$GITHUB_OUTPUT"
+          echo "### palmjacked.com branch now holds v$v ($sha)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Ask Cloudways to pull (only when the secrets exist)
+        if: steps.commit.outputs.pushed
+        env:
+          CW_TOKEN: ${{ secrets.CLOUDWAYS_API_TOKEN }}
+          CW_SERVER: ${{ secrets.CLOUDWAYS_SERVER_ID }}
+          CW_APP: ${{ secrets.CLOUDWAYS_APP_ID }}
+        run: |
+          if [ -z "$CW_TOKEN" ] || [ -z "$CW_SERVER" ] || [ -z "$CW_APP" ]; then
+            echo "Cloudways secrets not set: press Pull in Cloudways." >> "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
+          curl -sS --fail -X POST https://api.cloudways.com/api/v1/git/pull \
+            -H "Authorization: Bearer $CW_TOKEN" \
+            --data-urlencode "server_id=$CW_SERVER" --data-urlencode "app_id=$CW_APP" \
+            --data-urlencode "git_url=git@github.com:$GITHUB_REPOSITORY.git" \
+            --data-urlencode "branch_name=$DEPLOY_BRANCH" >/dev/null
+          echo "Cloudways pull requested." >> "$GITHUB_STEP_SUMMARY"
