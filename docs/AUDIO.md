@@ -823,4 +823,19 @@ Real-game run (Chromium, standing by walkers in a car and on foot, three
 horn taps, a gold stunt): said 5, answered 3 of 3, cheered 1, 0 update
 errors. `audio.debug.life` counts them. The voices are the same synthetic,
 wordless ones; levels are first settings by numbers, not heard on a phone
-by anyone yet. Not made: music from bars and cafes, footsteps of walkers.
+by anyone yet. Not made: footsteps of walkers.
+
+**Music from the bars and cafes** (`nearestVenue`, `venueStation`,
+`venueLevel`, `venueLowpass`; `updateVenue`, `levelVenue`). The nearest
+cafe, bar or hotel terrace on Ocean Drive (`city.fronts`: kind `cafe`, or
+two tables or more) within 48 m plays one of the radio's five music
+stations, always the same one for the same place, through a second
+`createRadioPlayer` on the world bus: dull from far (650 Hz) and open at
+the door (3.8 kHz), from the side the door is on, louder at night, less
+than half from inside a car, silent under the car's own radio, and not
+played with the lighter sound on (a phone that drops out). Tuned without
+the radio's static. Real-game walk to two cafes: on at 5 and 30 m, another
+station at the second, off far away, 0 update errors; the output rose 3 to
+5 dB at the door. No new sound memory (the stations' own buffers).
+`audio.debug.venue`. Only Ocean Drive has fronts today (61, 5 of them
+cafes), so the rest of South Beach has no venue music yet.

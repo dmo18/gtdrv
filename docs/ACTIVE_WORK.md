@@ -190,7 +190,8 @@ model is in; not measured on a phone.
   their own voice, shout back at the horn and cheer a stunt. No new sound memory. Reads
   `game.peds.slots` and the `stunt` event; the "Make South Beach feel alive" thread owns people and
   traffic and was asked to emit events for new behaviours that should be heard.
-- Next candidates, not started: music from bars and cafes, walkers' footsteps.
+- Music from the nearest cafe, bar or hotel terrace on Ocean Drive (`city.fronts`), a second radio player on
+  the world bus. Next candidates, not started: venues off Ocean Drive, walkers' footsteps.
 
 ## Sound that holds when frames run late (A8, 2026-12-30)
 

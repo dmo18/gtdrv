@@ -83,3 +83,51 @@ export function cheerVoices(people, medal) {
 }
 // Someone shouts back at a horn sounded within this many meters.
 export const HORN_ANSWER_R = 22;
+
+// ---- music from the bars and cafes (0.58.116) ----
+// Heard from this far (m), and which station a venue plays: the same one
+// every time for the same front, never the talk station.
+export const VENUE_R = 48;
+export const VENUE_STATIONS = ['latin', 'steel', 'lounge', 'riddim', 'wave'];
+export function venueStation(id) {
+  const h = (Math.imul((id | 0) + 7, 0x85ebca6b) >>> 0) >>> 8;
+  return VENUE_STATIONS[h % VENUE_STATIONS.length];
+}
+// The nearest cafe, bar or hotel terrace to (x, z) within VENUE_R, by its door.
+// Writes out.id (-1 for none), out.x, out.z, out.d; allocates nothing.
+// A front with tables outside wins over one without at the same range
+// (its distance counts 0.8 times): the terrace is where the music is.
+export function nearestVenue(fronts, x, z, out) {
+  out.id = -1;
+  out.d = Infinity;
+  let best = Infinity;
+  if (!fronts) return out;
+  for (let i = 0; i < fronts.length; i++) {
+    const f = fronts[i];
+    // a cafe or bar, or a hotel with a terrace of tables (its own bar)
+    if (!f || !f.door || !(f.kind === 'cafe' || (f.tables && f.tables.length >= 2))) continue;
+    const d = Math.hypot(f.door.x - x, f.door.z - z);
+    if (d > VENUE_R) continue;
+    const score = d * (f.tables && f.tables.length ? 0.8 : 1);
+    if (score < best) {
+      best = score;
+      out.id = f.id;
+      out.x = f.door.x;
+      out.z = f.door.z;
+      out.d = d;
+    }
+  }
+  return out;
+}
+// How loud the venue's music is, 0..1, and how open it sounds (the
+// low-pass, Hz): full at the door, gone at VENUE_R; louder at night (the
+// bars), softer from inside a car, and silent under the car's own radio.
+export function venueLevel(d, night, inCar, ownRadio) {
+  if (ownRadio) return 0;
+  const near = clamp(1 - d / VENUE_R, 0, 1);
+  return near * Math.sqrt(near) * (0.65 + 0.35 * clamp(night, 0, 1)) * (inCar ? 0.45 : 1);
+}
+export function venueLowpass(d, inCar) {
+  const near = clamp(1 - d / VENUE_R, 0, 1);
+  return (inCar ? 500 : 650) + (inCar ? 900 : 3200) * near * near;
+}

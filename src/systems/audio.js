@@ -29,7 +29,7 @@ import { createTankRig } from '../audio/tankrig.js'; // tank (task 32)
 import { createWander } from '../audio/wander.js';
 import { createSurf } from '../audio/surfwaves.js';
 import { createCombo, comboSemis, semisRate } from '../audio/combo.js';
-import { pickYell, blocksCar, crowdLevel, HORN_ANSWER_R, TALK_R, TALK_SPEED, cheerVoices, newSay, sayPlan, talkGap, voiceRate } from '../audio/streetlife.js';
+import { pickYell, blocksCar, crowdLevel, HORN_ANSWER_R, TALK_R, TALK_SPEED, cheerVoices, newSay, sayPlan, talkGap, voiceRate, nearestVenue, venueLevel, venueLowpass, venueStation } from '../audio/streetlife.js';
 import { safetyCurve, bassCurve, BASS_HELPER } from '../audio/master.js';
 
 const HEARING = 70; // meters for crash sounds
@@ -120,6 +120,9 @@ const FIRST_SLICE_MS = 8;
 // (A1: music up 3 dB; it sat 6 dB under every effect in the phone check)
 // The menu press tick at full volume settings: quiet, well under the click and the chime of the ui bus.
 const UI_TAP_LEVEL = 0.07;
+// Music from a bar or cafe at its door, on the world bus (the radio in a
+// car plays its notes at 1 on the music bus at 0.28).
+const VENUE_GAIN = 0.5;
 const BUS = { engine: 0.42, tires: 0.5, world: 0.6, effects: 0.75, ui: 0.4, music: 0.28 };
 // Inside the car (the Cockpit view): engine, tires and the world outside
 // reach the ear through the body, so one shared low-pass closes over them
@@ -181,6 +184,16 @@ export function createAudio(game) {
   let sirenDuck = null; // music steps back under a close siren (after the explosion duck)
   let bgBus = null; // the background score; the radio takes over from it
   let radioPlayer = null;
+  // music from the nearest bar or cafe (audio/streetlife.js): a second
+  // player of the radio's stations, quiet and dulled, from the venue's door
+  let venuePlayer = null;
+  let venueG = null;
+  let venueLp = null;
+  let venuePan = null;
+  let venueOn = false; // tuned and allowed to sound
+  let venueId = -1; // the front it plays for
+  let venueLvl = 0;
+  const venue = { id: -1, x: 0, z: 0, d: Infinity };
   let radioLive = false; // a station is sounding in a car or boat: RADIO_MIX applies
   const rmix = radioMix(false);
   let wantStation = 'off';
@@ -1377,6 +1390,7 @@ export function createAudio(game) {
     if (city && city.districtOf) district = city.districtOf(x, z) || district;
     place.shore = city && city.shoreDist ? fin(city.shoreDist(x, z), 50) : 50;
     peopleNear = countPeople(x, z);
+    probeVenue(x, z);
     place.park = false;
     if (city && city.blocks && city.blocks.length) {
       const bl = city.blocks;
@@ -1450,6 +1464,7 @@ export function createAudio(game) {
     const cw = crowdWander.step(1 / 30);
     level(amb.crowd, 0.2 * crowdLevel(peopleNear) * (1 - alt) * (c ? 0.5 * (1 - clamp(speed / 22, 0, 1)) : 1) * (1 + 0.25 * cw), now, 0.7);
     updateTalk(now, speed, alt);
+    levelVenue(now, night, !!c, alt);
     if (amb.crowd.srcs[0]) set(amb.crowd.srcs[0].playbackRate, 1 + 0.07 * cw, now, 0.5);
     if (amb.crowd.srcs[1]) set(amb.crowd.srcs[1].playbackRate, 0.93 - 0.06 * cw, now, 0.5);
     const harbor = place.district === 'docks' ? 0.22 : sd < -20 ? 0.14 * (1 - alt) : 0;
@@ -2133,10 +2148,48 @@ export function createAudio(game) {
     }
   }
   // ---- the car radio (audio/radioplayer.js, docs/AUDIO.md) ----
+  // The venue's music: tuned without the radio's static (one tick with the
+  // music off does the tuning), scheduled from the same pump as the radio.
+  // Not played with the lighter sound on (a phone that drops out).
+  function updateVenue(now, play) {
+    if (!venuePlayer) return;
+    const want = venueOn && !light && play && !hidden;
+    if (!want) {
+      venuePlayer.tick(now, false, false);
+      venueId = -1;
+      return;
+    }
+    if (venueId !== venue.id) {
+      venueId = venue.id;
+      venuePlayer.setStation(venueStation(venue.id));
+      venuePlayer.tick(now, true, false);
+      return;
+    }
+    venuePlayer.tick(now, true, true);
+  }
+  // Which venue, how loud and from where: looked up with the place probe.
+  function probeVenue(x, z) {
+    nearestVenue(game.city && game.city.fronts, x, z, venue);
+  }
+  function levelVenue(now, night, inCar, alt) {
+    if (!venueG) return;
+    const own = !!(radioPlayer && radioPlayer.onAir && inCar);
+    const lvl = venue.id >= 0 && alt < 0.05 ? venueLevel(venue.d, night, inCar, own) : 0;
+    venueLvl = lvl;
+    // keeps playing while it fades to nothing, then stops being scheduled
+    venueOn = lvl > 0.002 || (venueOn && venueG.gain.value > 0.004);
+    set(venueG.gain, VENUE_GAIN * lvl, now, 0.6);
+    if (lvl > 0) {
+      set(venueLp.frequency, venueLowpass(venue.d, inCar), now, 0.4);
+      spatial(venue.x, venue.z, 60);
+      if (venuePan) set(venuePan.pan, 0.7 * sp.pan, now, 0.3);
+    }
+  }
   function updateRadio(now, play) {
     if (!radioPlayer) return;
     const m = game.player ? game.player.mode : 'foot';
     radioPlayer.tick(now, canListen(m), play && !hidden);
+    updateVenue(now, play);
     const live = !!(radioPlayer.onAir && play && !hidden);
     if (live !== radioLive) {
       radioLive = live;
@@ -2216,6 +2269,7 @@ export function createAudio(game) {
     hidden = document.hidden === true;
     // a hidden tab keeps no radio note sounding or waiting
     if (hidden && radioPlayer && ctx) radioPlayer.silence(ctx.currentTime);
+    if (hidden && venuePlayer && ctx) venuePlayer.silence(ctx.currentTime);
     syncRunState();
   }
 
@@ -2432,6 +2486,11 @@ export function createAudio(game) {
         caption: (text, dur) => { if (api.onCaption) api.onCaption(text, dur); },
       });
       radioPlayer.setStation(wantStation);
+      // the venue's music goes with the street sounds (the ambience volume)
+      venueG = gainNode(0, bus.world);
+      venuePan = panNode(venueG, 0);
+      venueLp = biq('lowpass', 800, 0.5, venuePan || venueG);
+      venuePlayer = createRadioPlayer({ ctx, out: venueLp, bg: gainNode(0, null), getBuf: buf, seed: 0x7e11 + (hashId(game.seed) % 9973), nowMs });
       boomDuck = gainNode(1, bus.world);
       duck = gainNode(1, boomDuck);
       voices = createVoices(ctx, () => bank && bank.buffers, rng, duck);
@@ -2747,6 +2806,7 @@ export function createAudio(game) {
         renderErrors: perf.errors,
         renderError: perf.lastError,
         waves: wavesOn,
+        venue: { id: venue.id, d: venue.d, level: venueLvl, on: venueOn, station: venuePlayer ? venuePlayer.station : 'off', bars: venuePlayer ? venuePlayer.stats.bars : 0 },
         life, // people heard: said, answered (the horn), cheered
         peopleNear,
         caps: { voices: MAX_VOICES, raw: MAX_RAW, spots: MAX_SPOTS },

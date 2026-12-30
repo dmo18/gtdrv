@@ -150,3 +150,35 @@ test('street life: more is said where more people are, and a word or two at a ti
   assert.equal(cheerVoices(9, 'gold'), 4);
   assert.equal(cheerVoices(9, 'bronze'), 2);
 });
+
+test('venue music: the nearest cafe front, its own station, quiet with distance and under the car radio', async () => {
+  const { nearestVenue, venueStation, venueLevel, venueLowpass, VENUE_R, VENUE_STATIONS } = await import('../src/audio/streetlife.js');
+  const fronts = [
+    { id: 0, kind: 'hotel', door: { x: 1, z: 0 }, tables: [] },
+    { id: 1, kind: 'cafe', door: { x: 20, z: 0 }, tables: [] },
+    { id: 2, kind: 'cafe', door: { x: 0, z: 23 }, tables: [{ x: 0, z: 22 }] },
+    { id: 3, kind: 'cafe', door: { x: 500, z: 0 }, tables: [] },
+  ];
+  const out = { id: -1, x: 0, z: 0, d: 0 };
+  nearestVenue(fronts, 0, 0, out);
+  assert.equal(out.id, 2, 'the terrace a little further wins over the bare front');
+  assert.equal(out.d, 23);
+  nearestVenue(fronts, 300, 300, out);
+  assert.equal(out.id, -1);
+  nearestVenue(null, 0, 0, out);
+  assert.equal(out.id, -1);
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const s = venueStation(i);
+    assert.ok(VENUE_STATIONS.includes(s) && s !== 'talk');
+    assert.equal(venueStation(i), s);
+    seen.add(s);
+  }
+  assert.equal(seen.size, VENUE_STATIONS.length, 'every station is played somewhere');
+  assert.equal(venueLevel(0, 1, false, false), 1);
+  assert.equal(venueLevel(VENUE_R, 1, false, false), 0);
+  assert.equal(venueLevel(5, 1, true, true), 0, 'the car radio is on: no second tune over it');
+  assert.ok(venueLevel(10, 0, false, false) < venueLevel(10, 1, false, false), 'louder at night');
+  assert.ok(venueLevel(10, 1, true, false) < venueLevel(10, 1, false, false), 'softer from inside a car');
+  assert.ok(venueLowpass(0, false) > 3000 && venueLowpass(VENUE_R, false) < 700, 'dull from far, open at the door');
+});
