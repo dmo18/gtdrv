@@ -178,6 +178,12 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 15:11 UTC: A1 update. Stage 1 (PR 482) measured 0.45 ms a
+  picture in the lab, not the 2 to 3 estimated. Stage 2 is now an own draw loop
+  in slices (street tiles, then cars and people, then shadows), after PR 482 is
+  released: behind a switch, standard path default until D's phone shows the
+  gain, zero picture difference; stop if the first slice gains under 2 ms in the
+  lab. Phone gain of 4 to 6 ms is an estimate.
 - 2026-12-30 14:31 UTC: **A1 speed plan** (smoothness; lab estimates, not
   measured). Each stage its own revertible PR, kept only with a measured gain:
   1 skip work on what did not move (started, no visual change); 2 prepared draw
