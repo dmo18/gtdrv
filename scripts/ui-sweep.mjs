@@ -194,16 +194,19 @@ try {
     {
       const pb = await page.evaluate(() => { const b = document.querySelector('.rw-pause'); const r = b && b.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
       if (pb) {
+        // Nothing may lie over PAUSE when the finger lands, and the menu is waited for, not timed:
+        // a runner on software GL draws a picture every few seconds and the pause is taken up on a step.
+        const top = await page.waitForFunction(([x, y]) => { const e = document.elementFromPoint(x, y); return !!e && !!e.closest('.rw-pause'); }, [pb.x, pb.y], { timeout: 20000, polling: 200 }).then(() => 'pause', () => page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? String(e.className || e.tagName).slice(0, 60) : 'nothing'; }, [pb.x, pb.y]));
         await page.touchscreen.tap(pb.x, pb.y);
+        await page.waitForFunction(() => window.__rw.menu.isOpen(), null, { timeout: 30000, polling: 200 }).catch(() => {});
         await page.waitForTimeout(700);
         const shown = await page.evaluate(() => { const g = window.__rw, hub = document.querySelector('.rw-hub2'); return { open: g.menu.isOpen(), hub: !!hub && hub.getClientRects().length > 0, title: (document.querySelector('.rw-menu-title, .rw-menu h2') || {}).textContent || '' }; });
-        check(shown.open && shown.hub, `${w}x${h}: one tap on PAUSE shows the pause menu, not a screen under the finger`, JSON.stringify(shown));
+        check(shown.open && shown.hub, `${w}x${h}: one tap on PAUSE shows the pause menu, not a screen under the finger`, JSON.stringify(shown) + ' under the finger before the tap: ' + top);
         // And a real tap on a button of the open menu still presses it.
         const hb = await page.$('.rw-menu-headbtn');
         if (hb) {
           await hb.tap();
-          await page.waitForTimeout(500);
-          const gone = await page.evaluate(() => { const hub = document.querySelector('.rw-hub2'); return window.__rw.menu.isOpen() && !(hub && hub.getClientRects().length > 0); });
+          const gone = await page.waitForFunction(() => { const hub = document.querySelector('.rw-hub2'); return window.__rw.menu.isOpen() && !(hub && hub.getClientRects().length > 0); }, null, { timeout: 20000, polling: 200 }).then(() => true, () => false);
           check(gone, `${w}x${h}: a real tap on the open menu's Help button opens Help`);
         }
         await page.evaluate(() => window.__rw.menu.close());
