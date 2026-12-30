@@ -129,6 +129,20 @@ test build waits for them; it does not. Order: stand-in ad, 1, 5, 2, 3, 4.
 Live ads, an AdMob account and the matching store disclosures still need D's
 explicit yes (C5). G1 to G8 apply to every item.
 
+## Living city (D 2026-12-30 14:26 UTC; lifts the freeze for this)
+
+Order: F1 first. Every item: same frame pacing on a slow device, G1 to G8, no
+budget raised.
+
+| Item | What | Done when |
+|---|---|---|
+| F1 | Busy streets, most of all on the lowest level | count moving cars and people in view on the first drive before and after; at least double on Low on main streets; side streets stay calmer and the first minute easy (D 14:27 UTC); draws, triangles and frame time inside limits |
+| F2 | People act alive: cross, chat, sit, beach, react to the car and horn | recorded drive shows each on Ocean Drive; no one walks through walls or cars |
+| F3 | Drivers act alive: honk, brake, pull out, pull over, park | traffic audit and collision checks green; each seen in a recorded drive |
+| F4 | The street sounds inhabited: voices, horns, passing cars, beach, music from places | Audio Lab green, no new dropouts, volume controls apply |
+| F5 | South Beach detail where the first drive goes: street life and props | visual comparisons reviewed; D approves changed reference pictures |
+| F6 | Police that deal with you: notice, approach, chase, confront, arrest, escalate in clear steps; the player can stop, pay, talk, run and escape | each step seen in a recorded drive; no chase in the opening, cool-downs hold in a simulated long drive; police react only to what the player does; rule tests and traffic audit green |
+
 ## After launch (frozen until A, B and C are done, unless D says otherwise)
 
 **Freeze decided by D, 2026-12-29 01:56 UTC: "Finish what's started, then
@@ -165,6 +179,26 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 15:24 UTC: **D: police are "mostly an afterthought"; rework how
+  they come to you, deal with you and escalate, without killing the fun by
+  always being after you.** Item F6.
+- 2026-12-30 15:11 UTC: A1 update. Stage 1 (PR 482) measured 0.45 ms a
+  picture in the lab, not the 2 to 3 estimated. Stage 2 is now an own draw loop
+  in slices (street tiles, then cars and people, then shadows), after PR 482 is
+  released: behind a switch, standard path default until D's phone shows the
+  gain, zero picture difference; stop if the first slice gains under 2 ms in the
+  lab. Phone gain of 4 to 6 ms is an estimate.
+- 2026-12-30 14:31 UTC: **A1 speed plan** (smoothness; lab estimates, not
+  measured). Each stage its own revertible PR, kept only with a measured gain:
+  1 skip work on what did not move (started, no visual change); 2 prepared draw
+  list for the static world (after 1 is measured; zero picture difference);
+  3 reuse still shadows (needs D's yes on pictures); 4 WebAssembly (only if a
+  report from D's phone shows it runs at full speed).
+- 2026-12-30 14:26 UTC: **D: keep refining everything (map, graphics, sounds,
+  how players interact, how NPCs act); "today it feels like you're driving
+  through a ghost town all by yourself".** See "Living city" below. D is busy
+  today, so it is proven in the lab first. Found in code: Low keeps 8 moving
+  cars and 12 people (Normal 14 and 28, High 20 and 40).
 - 2026-12-30 06:05 UTC: **open defect, very slow devices:** street building is
   capped at 2.1 ms a frame above 67 mph, so on the slowest emulator a tile can
   arrive late (33 compact, 9 gaps). Owner: smoothness, with its own measurements;

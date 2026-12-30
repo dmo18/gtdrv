@@ -1,0 +1,33 @@
+# Palmjacked on palmjacked.com (Cloudways, Hybrid stack).
+# Copied to the root of the `palmjacked-com` branch by
+# .github/workflows/cloudways-branch.yml. Not part of the game's dist, so
+# the GitHub Pages site and the service worker's file list never see it.
+
+Options -Indexes
+DirectoryIndex index.html
+
+# The deployment clones the branch into the web folder: never serve .git.
+RedirectMatch 404 /\.git
+
+<IfModule mod_mime.c>
+  AddType application/manifest+json .webmanifest
+  AddType text/javascript .js
+  AddType font/woff2 .woff2
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/javascript application/javascript application/json application/manifest+json image/svg+xml text/plain
+</IfModule>
+
+<IfModule mod_headers.c>
+  # Entry files keep their names between releases: always ask the server.
+  # The service worker also fetches every file with cache: 'reload'.
+  <FilesMatch "^(index\.html|privacy\.html|sw\.js|game\.js|carworker\.js|manifest\.webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+  # Code chunks carry a content hash in their name: safe to keep.
+  <FilesMatch "^chunk-[A-Z0-9]+\.js$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  Header always set X-Content-Type-Options "nosniff"
+</IfModule>
