@@ -986,6 +986,11 @@ async function firstMinute() {
   let edge = best, toB = Math.cos(v.heading) * edge.ux + Math.sin(v.heading) * edge.uz >= 0;
   let prev = 0, stopSteps = 0, lastHit = -1000, hitSparks = 0;
   const cam = g.camera;
+  // (A zero-delay turn of the event loop: a message, not a clamped timer.)
+  const turnCh = new MessageChannel();
+  let turnDone = null;
+  turnCh.port1.onmessage = () => { const d = turnDone; turnDone = null; if (d) d(); };
+  const breathe = () => new Promise((res) => { turnDone = res; turnCh.port2.postMessage(0); });
   for (let i = 0; i < 3600; i++) {
     const A = c.nodes[toB ? edge.a : edge.b], B = c.nodes[toB ? edge.b : edge.a];
     const ux = (B.x - A.x) / (edge.length || 1), uz = (B.z - A.z) / (edge.length || 1);
@@ -1016,7 +1021,18 @@ async function firstMinute() {
     src.brake = sp > 18 ? 1 : 0;
     const px = v.x, pz = v.z;
     g.step(1 / 60);
-    if (i % 4 === 0) { g.draw(1, 1 / 15); out.frames++; }
+    if (i % 4 === 0) {
+      g.draw(1, 1 / 15);
+      out.frames++;
+      // Back to the browser after each picture, as the game's own loop does.
+      // The street builder's worker hands its tiles over in a message; in a
+      // drive that never returns, none can arrive, and the main thread alone
+      // (a slice of real time per picture) falls behind on a slow emulator:
+      // 3 gaps on runs where this drive took 76 s or more, 0.58.113 to
+      // 0.58.115. Reproduced in the web lab with the page clock 10 times
+      // fast: 139 gaps without this, 0 with it.
+      await breathe();
+    }
     const moved = Math.hypot(v.x - px, v.z - pz);
     out.driven += moved;
     if (out.movedAt === null && Math.hypot(v.x - x0, v.z - z0) > 3) out.movedAt = +(i / 60).toFixed(2);
