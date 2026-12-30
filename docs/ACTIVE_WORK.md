@@ -183,6 +183,16 @@ model is in; not measured on a phone.
   with and without the change (wall clock). Not seen on a phone. No version change.
 
 
+## Sound that holds when frames run late (A8, 2026-12-30)
+
+- Branch `claude/project-thread-0sd1rq`, from 0.58.114. Touches `src/systems/audio.js`, two lines in
+  `src/core/flightrec.js` (the report's `audio:` line), `test/audio-pause.test.js`, docs/AUDIO.md.
+- D's second phone on 0.58.114: 505 dropouts in 10 minutes, code not compiled. Changes: twice the output
+  buffer and a lighter sound (no reverb, no oversampling) on slow code; the lighter sound after three counted
+  dropouts in 10 s on any phone; repeated parameter moves no longer sent. Lab cannot reproduce dropouts:
+  judge by the next phone report's `audio:` line (underruns, `slow code`, `lighter sound`, `asked 100 ms`).
+- Owner communication rule (docs/OWNER_COMMUNICATION.md) applies to any handoff from here.
+
 ## Exciting, varied sound (thread "Make game sounds exciting and varied", 2026-12-27 02:40 UTC)
 - Branch `claude/project-thread-0sd1rq`, from 0.58.92 (b4eb96f). D 2026-12-26: waves repeat, the helicopter is not
   real, a car at speed repeats, people make no noise, make it fun. Owns for now `src/audio/` (new `lifesounds.js`,
