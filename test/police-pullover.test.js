@@ -205,3 +205,15 @@ test('system: talking never costs more than the player has, and an answer nobody
   }
   assert.ok(paid <= 30);
 });
+
+test('system: a staged star (a mission holds the ceiling at one, as the cold open does) shows no card: the stop only takes the star', () => {
+  const game = fakeGame(1000);
+  const sys = createPolice(game);
+  sys.autoStop = STOP_RUN; // even a player who would drive off is not asked
+  sys.heat.ceiling = 1;
+  sys.heat.record = RECORD_S;
+  assert.equal(pullOver(game, sys, 1), 0);
+  assert.equal(sys.lastStop.choice, STOP_STAY);
+  assert.equal(game.wallet.balance, 1000, 'no ticket in a staged chase');
+  assert.equal(sys.heat.record, 0, 'and no mark on the record');
+});

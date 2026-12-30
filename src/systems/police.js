@@ -173,7 +173,7 @@ export function createCop(city, rng) {
     police: true,
     state: 0,
     e: -1, f: -1, t: -1, n1: -1, n2: -1,
-    lane: 0, pass: 0, passTime: 0,
+    lane: 0, pass: 0, passTime: 0, shy: 0,
     routeTimer: 0,
     los: false, roadLine: false, slot: 0, ax: 0, az: 0, curbL: false, curbR: false, lostTime: 99, tick: Math.floor(rng.next() * 4),
     side: 1,
@@ -726,6 +726,8 @@ function roadAim2(cop, v) {
 // Two corridors: straight ahead, and toward the last aim point when the car
 // is turning (round a corner the car stopped in the new lane is off the
 // straight one until too late to stop: cruisers ran into queues, C3).
+const PARK_CLEAR = 0.5, PARK_OWN = 2.2; // m: a parked car this clear of the lane is not in the way; while the car is this near its lane
+const SHY_MAX = 0.45, SHY_ROOM = 0.25; // m: a parked car this little into the way is steered round; with this much to spare
 function scanAhead(cop, v, target, vehicles) {
   const ch = Math.cos(v.heading), sh = Math.sin(v.heading);
   const sp = Math.max(0, v.speed);
@@ -738,13 +740,32 @@ function scanAhead(cop, v, target, vehicles) {
     az /= al;
     turn = ax * ch + az * sh < 0.995;
   }
-  let gap = Infinity, gs = 0, ob = null;
+  let gap = Infinity, gs = 0, ob = null, shy = 0;
+  // Its own street, for the parked cars along it (below).
+  const SE = cop.state === ROAD && cop.e >= 0 && !cop.turning ? cop.city.edges[cop.e] : null;
+  const SF = SE ? cop.city.nodes[cop.f] : null, ST = SE ? cop.city.nodes[cop.t] : null;
   for (let i = 0; i < vehicles.length; i++) {
     const o = vehicles[i];
     if (o === v || o === target || o.removed || (o.y || 0) > 2.5 || o.kind === 'plane' || o.kind === 'heli') continue;
     const rx = o.x - v.x, rz = o.z - v.z;
     if (rx * rx + rz * rz > (range + 8) * (range + 8)) continue;
     const ow = o.spec ? o.spec.width : 2, ol = o.spec ? o.spec.length : 4;
+    // A car parked along this street clear of the car's own lane is no car
+    // in its way, wherever the nose points: a cruiser still swinging out of
+    // the turn into Ocean Drive (33 degrees off the street, 1.4 m off its
+    // lane) braked to a stop for a car in the parking row 4 m to the side
+    // and stood there askew until it was replaced (2026-12-30, three units
+    // in one chase). Only while the car is near its lane itself.
+    if (SE && (o.parked || o.asleep)) {
+      const ux = (ST.x - SF.x) / SE.length, uz = (ST.z - SF.z) / SE.length;
+      const oa = (o.x - SF.x) * ux + (o.z - SF.z) * uz;
+      if (oa > 0 && oa < SE.length) {
+        drawnLanePoint(cop.city, SE, cop.f, oa, Math.min(cop.lane, lanesFrom(SE, cop.f) - 1), LP);
+        const gx = Math.cos(LP.heading), gz = Math.sin(LP.heading);
+        const olat = -(o.x - LP.x) * gz + (o.z - LP.z) * gx, vlat = -(v.x - LP.x) * gz + (v.z - LP.z) * gx;
+        if (Math.abs(olat) > ow / 2 + v.spec.width / 2 + PARK_CLEAR && Math.abs(vlat) < PARK_OWN && vlat * olat < Math.abs(olat) * (Math.abs(olat) - ow / 2 - v.spec.width / 2 - PARK_CLEAR)) continue;
+      }
+    }
     for (let k = 0; k < (turn ? 2 : 1); k++) {
       const dx = k ? ax : ch, dz = k ? az : sh;
       const lx = rx * dx + rz * dz;
@@ -759,6 +780,15 @@ function scanAhead(cop, v, target, vehicles) {
       const side = os * ol / 2 + oc * ow / 2 + v.spec.width / 2 + (o.parked || o.asleep ? 0.1 : 0.3);
       const ly = -rx * dz + rz * dx;
       if (Math.abs(ly) > side) continue;
+      // A parked car that only clips the edge of the way (SHY_MAX m or less):
+      // steer that much clear of it and drive on. (2026-12-30: a cruiser
+      // turning into 10th Street stood 4 s behind a parked car 0 to 7 cm
+      // into its way, and the one unit of a first star was lost for good.)
+      if ((o.parked || o.asleep) && side - Math.abs(ly) < SHY_MAX) {
+        const want = (ly > 0 ? -1 : 1) * (side - Math.abs(ly) + SHY_ROOM);
+        if (Math.abs(want) > Math.abs(shy)) shy = want;
+        continue;
+      }
       const g = lx - v.spec.length / 2 - (oc * ol / 2 + os * ow / 2);
       if (g < gap) {
         gap = g;
@@ -770,6 +800,7 @@ function scanAhead(cop, v, target, vehicles) {
   cop.obsGap = gap;
   cop.obsSpeed = gs;
   cop.obsCar = ob;
+  cop.shy = shy;
 }
 
 // The speed that stops the car short of the junction it is coming to while
@@ -1102,7 +1133,7 @@ export function chaseStep(cop, v, dt, target, ctx = {}) {
     // Closing in along the road: no faster than it can still follow the
     // lane when it gets there (no overshoot onto a curb near the target).
     if (dist < DIRECT_IN * 3) vt = Math.min(vt, tsp + Math.max(6, (dist - DIRECT_IN * 0.5) * 0.45));
-    const pt = passSideFree(cop.city.edges[cop.e]) ? cop.passTarget || 0 : 0;
+    const pt = (passSideFree(cop.city.edges[cop.e]) ? cop.passTarget || 0 : 0) + (cop.shy || 0);
     cop.pass += clamp(pt - cop.pass, -4 * dt, 4 * dt);
   }
   vt = Math.min(direct ? vt * (cop.pace || 1) : vt, V_AVENUE);
@@ -2140,7 +2171,11 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   };
   function caughtStop() {
     heat.bust = 0;
-    const auto = sys.autoStop;
+    // A staged star (a mission holds the ceiling at one, as the cold open does): no card,
+    // the stop only takes the star, as before, and is no mark on the record.
+    const staged = heat.ceiling <= 1;
+    const auto = staged ? STOP_STAY : sys.autoStop;
+    if (staged) heat.record = 0;
     if (!auto && stopPrompt) {
       const wal = game.wallet;
       stopPrompt.show(stopFine(), wal ? wal.balance : 0, !game.player.vehicle);
@@ -2189,7 +2224,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     if (fine > 0 && !(wal && wal.spendPoints && wal.spendPoints(fine, 'Police ticket'))) fine = 0;
     lastStop.fine = fine; lastStop.ok = deal.ok;
     resetHeat(heat, 6);
-    heat.record = RECORD_S;
+    if (heat.ceiling > 1) heat.record = RECORD_S;
     if (game.hud && game.hud.toast) game.hud.toast(fine === deal.fine ? deal.line : 'Pulled over! Off with a warning.', 3, 'police');
     if (ev && ev.emit) {
       ev.emit('fail', 'Pulled over');

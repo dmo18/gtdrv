@@ -31,9 +31,12 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - After: the same ram is a call, two stars at 20 s, boxed in and pulled over at 72 s. Proofs:
   `test/police-pullover.test.js`, `scripts/stop-card.mjs` (card at phone size). Lint, test:ci, smoke pass.
   Not played on a phone. Automation answers 'stay' (`police.autoStop`).
-- Open: a cruiser stands about 5 s behind a parked car on one-lane streets (10th Street, Ocean Drive) before it
-  pulls out (`scanAhead` and the pass rule in `chaseStep`); not touched here. The sound thread may voice
-  the events `policeStop`, `policeFled`, `stopChoice`.
+- Cruiser keeps up (22:55 UTC, after the detail review saw no police car in the cold open's chase): `scanAhead`
+  no longer brakes for a parked car clear of the cruiser's own lane (a unit swinging into Ocean Drive stood askew
+  behind the parking row until replaced) and steers round one that clips the lane by under 0.45 m (10th Street).
+  Same ram: a unit within 60 m 53 percent of the wanted time (was 5). The cold open's staged star (ceiling 1)
+  shows no card. police-chase, police-stop, test:ci, smoke pass. The cold open itself was not re-run.
+- The sound thread may voice the events `policeStop`, `policeFled`, `stopChoice`.
 
 ## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
 - Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome
