@@ -242,16 +242,16 @@
    "previous": "120d7cc3e9577b6a95b5790ef9f7b0aa18dcd47f713222a5e8dbc1df2c21eb53"
   },
   "normal/hud-drive.png": {
-   "pixels": "3872a495450a1fde5a8de3b25ff34c7a636098c9d66cf54930d52ccf9ad2e385",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "75c4ad2e389b7c0cd6f36a167da9056196c8e957db56b866c55d506565260ae2",
+   "review": "https://github.com/dmo18/gtdrv/pull/483",
+   "reason": "Owner approved the busier driving screen 2026-12-30 15:20 UTC (PR 483): moving cars in the distance and their map dots. Normal and High show the same change; High was not compared on the PR (targeted run, Low and Normal)",
    "by": "dmo18",
-   "at": "2026-12-29T15:01:53.511Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-30T18:50:52.663Z",
+   "commit": "94278a8db43f1d7ecb6aa7ead877b17504e159ed",
+   "version": "0.58.117",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "43f5a98efd87fea12caa516e5545d90d85bba1ef42124b7c9ec411004bd84484"
+   "previous": "3872a495450a1fde5a8de3b25ff34c7a636098c9d66cf54930d52ccf9ad2e385"
   },
   "normal/menu-pause.png": {
    "pixels": "74c0d4c7ce52e5da4f63a18f79ac2619ac150d379f682144d38ccc5c3aa42b13",
@@ -470,16 +470,16 @@
    "previous": "36f6cdbc735eae207bb14feb79f1ac2270a04e6d632c89b409ee550401696081"
   },
   "high/hud-drive.png": {
-   "pixels": "5c8234575f5ded2eb3ed6691651e74a1a26b009a850568a0bbccb97dc6c35f94",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "164418d8a6daaab88e3371d1a91c8f959707f958106aabbc5d69ef1d1cf58dcf",
+   "review": "https://github.com/dmo18/gtdrv/pull/483",
+   "reason": "Owner approved the busier driving screen 2026-12-30 15:20 UTC (PR 483): moving cars in the distance and their map dots. Normal and High show the same change; High was not compared on the PR (targeted run, Low and Normal)",
    "by": "dmo18",
-   "at": "2026-12-29T15:01:53.571Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-30T18:50:52.690Z",
+   "commit": "94278a8db43f1d7ecb6aa7ead877b17504e159ed",
+   "version": "0.58.117",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "163b9c55a350d92850e42235ce0eae62e7cefb4cacc12cdbd562c2246006af60"
+   "previous": "5c8234575f5ded2eb3ed6691651e74a1a26b009a850568a0bbccb97dc6c35f94"
   },
   "high/menu-pause.png": {
    "pixels": "f4873acc75281af218710e5bc9113d606fda73f69abd4b2b242654d2d8f84aad",
@@ -686,5 +686,5 @@
    "previous": "4edaa698c17abc6afc97ff0f1c609250d4b137938d39ccd76f6b30bb8bb26142"
   }
  },
- "source": "v0.58.117 a2de093"
+ "source": "v0.58.117 94278a8"
 }
