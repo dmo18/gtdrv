@@ -492,6 +492,75 @@ html[data-rw-contrast="high"] .rw-menu-switch[role="switch"]::before { box-shado
   .rw-hub2 .rw-hub2-label { font-size: 12px; }
 }
 @media (max-height: 400px) { .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile { min-height: 48px; } .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile svg.rw-pic { width: 24px; height: 24px; } .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile b { font-size: 12px; } }
+/* The same look on every screen behind a tile: a head in its card's color with its picture, and buttons with a
+   lit top edge and a solid lower edge that sink when pressed. Shadows only: no row changes its size. */
+.rw-menu-v2[data-section] .rw-menu-head { border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 0 rgba(8,4,24,0.7); }
+.rw-menu-v2[data-section] .rw-menu-head::after { display: none; }
+.rw-menu-v2[data-section="play"] .rw-menu-head { background: linear-gradient(170deg, #ff8a5b, #e8457a); }
+.rw-menu-v2[data-section="shop"] .rw-menu-head { background: linear-gradient(170deg, #25d6c6, #1b8fc4); }
+.rw-menu-v2[data-section="you"] .rw-menu-head { background: linear-gradient(170deg, #9f76ff, #5c3fd6); }
+.rw-menu-v2[data-section] .rw-menu-title { color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+.rw-menu-see .rw-menu-title svg.rw-pic { display: none; }
+.rw-menu-v2 .rw-menu-title svg.rw-pic { display: inline-block; vertical-align: -9px; margin-right: 8px; width: 34px; height: 34px; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3)); }
+.rw-menu-v2[data-section] .rw-menu-head > .rw-menu-headback { background: rgba(22,9,50,0.8); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 3px 0 rgba(0,0,0,0.38); }
+.rw-menu-v2[data-section] .rw-menu-head > .rw-menu-headback::before { display: none; }
+.rw-menu-v2[data-section] .rw-menu-headback svg { color: #fff; }
+.rw-menu-v2[data-section] .rw-menu-points { background: #ffd34d; color: #2a1250; font-weight: 800; box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
+.rw-menu svg.rw-pic { stroke: none !important; fill: none !important; }
+.rw-menu .rw-menu-body > :not(.rw-hub2) svg.rw-pic { width: 38px; height: 38px; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3)); }
+.rw-menu .rw-menu-body .rw-gift-day svg.rw-pic.rw-pic, .rw-menu .rw-menu-body .rw-season-step svg.rw-pic.rw-pic { width: 40px; height: 40px; }
+.rw-menu-v2[data-section] .rw-menu-body { padding-top: 8px; }
+.rw-menu .rw-menu-body > :not(.rw-hub2) .rw-menu-btn svg.rw-pic { width: 24px; height: 24px; margin-right: 8px; vertical-align: -6px; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:not(.rw-menu-tile):not(.rw-menu-primary):not(.rw-menu-danger) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 0 rgba(8,4,24,0.75); background: linear-gradient(180deg, #3a2a78, #2a1c5c); font-weight: 700; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn.rw-menu-primary { box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), 0 4px 0 #5b3fc0; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn.rw-menu-danger { background: var(--ui-bad); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 4px 0 #8f2433; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:not(.rw-menu-tile):active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 1px 0 rgba(8,4,24,0.75); }
+/* 3D and glow (D 2026-12-30: "missing the 3d effects and glow. remember.. TIKTOK generation"): every card and
+   tile is a raised glossy block with a thick colored lower edge, a shine across its top and a neon glow in its
+   own color; pictures glow; badges glow; Resume and anything ready to collect pulse (opacity only). */
+.rw-hub2 .rw-hub2-col { position: relative; border: 2px solid rgba(255,255,255,0.55); padding-bottom: 12px; }
+.rw-hub2 .rw-hub2-col::before { content: ""; position: absolute; left: 6px; right: 6px; top: 4px; height: 38%; border-radius: 18px 18px 60% 60% / 18px 18px 22px 22px; background: linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0)); pointer-events: none; }
+.rw-hub2 .rw-hub2-col > * { position: relative; }
+.rw-hub2 .rw-hub2-col[data-col="play"] { background: linear-gradient(170deg, #ffa25f, #ff4f7e 70%, #e0348f); box-shadow: 0 7px 0 #a01c53, 0 0 26px rgba(255,92,120,0.75), 0 16px 26px rgba(0,0,0,0.5); }
+.rw-hub2 .rw-hub2-col[data-col="shop"] { background: linear-gradient(170deg, #4ff2d6, #19b7d8 70%, #1a86e0); box-shadow: 0 7px 0 #0f5a94, 0 0 26px rgba(47,214,220,0.75), 0 16px 26px rgba(0,0,0,0.5); }
+.rw-hub2 .rw-hub2-col[data-col="you"] { background: linear-gradient(170deg, #c08bff, #7a52ff 70%, #5a2fe6); box-shadow: 0 7px 0 #3a1a9c, 0 0 26px rgba(150,110,255,0.8), 0 16px 26px rgba(0,0,0,0.5); }
+.rw-hub2 .rw-hub2-label { font-size: 15px; font-weight: 800; text-shadow: 0 2px 0 rgba(0,0,0,0.3), 0 0 12px rgba(255,255,255,0.75); }
+.rw-hub2 .rw-menu-tile { overflow: visible; border: 1.5px solid rgba(255,255,255,0.28); background: radial-gradient(circle at 50% 36%, rgba(255,255,255,0.2), rgba(255,255,255,0) 58%), linear-gradient(180deg, #3b1d78, #170a3a);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -8px 12px rgba(0,0,0,0.35), 0 5px 0 #0c0424, 0 9px 12px rgba(0,0,0,0.45); }
+.rw-hub2 .rw-menu-tile[data-key="true"] { background: radial-gradient(circle at 50% 36%, rgba(255,255,255,0.2), rgba(255,255,255,0) 58%), linear-gradient(180deg, #3b1d78, #170a3a); }
+.rw-hub2 .rw-menu-tile::before { content: ""; position: absolute; left: 5px; right: 5px; top: 3px; height: 42%; border-radius: 12px 12px 50% 50% / 12px 12px 14px 14px; background: linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0)); pointer-events: none; }
+.rw-hub2 .rw-menu-tile:active { transform: translateY(4px); background: radial-gradient(circle at 50% 36%, rgba(255,255,255,0.28), rgba(255,255,255,0) 58%), linear-gradient(180deg, #3b1d78, #170a3a);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -8px 12px rgba(0,0,0,0.35), 0 1px 0 #0c0424, 0 2px 4px rgba(0,0,0,0.45); }
+.rw-hub2 [data-col="play"] .rw-menu-tile svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.45)) drop-shadow(0 0 9px rgba(255,150,110,0.95)); }
+.rw-hub2 [data-col="shop"] .rw-menu-tile svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.45)) drop-shadow(0 0 9px rgba(80,235,225,0.95)); }
+.rw-hub2 [data-col="you"] .rw-menu-tile svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.45)) drop-shadow(0 0 9px rgba(190,150,255,0.95)); }
+.rw-hub2 .rw-menu-tile b { text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+.rw-hub2 .rw-menu-tile span { z-index: 1; background: linear-gradient(180deg, #fff3a6, #ffc62e); border: 1.5px solid #fff; box-shadow: 0 3px 0 #b3720a, 0 0 12px rgba(255,211,77,0.95); }
+.rw-hub2 .rw-menu-tile[data-new="true"] span { background: linear-gradient(180deg, #ffffff, #ffe9f2); box-shadow: 0 3px 0 #c2417a, 0 0 14px rgba(255,120,190,1); }
+.rw-hub2 .rw-menu-tile[data-new="true"]::after { content: ""; display: block; position: absolute; inset: -3px; top: -3px; right: -3px; width: auto; height: auto; border-radius: 18px; background: none; border: 2px solid #fff; box-shadow: 0 0 16px 3px rgba(255,255,255,0.9), inset 0 0 14px rgba(255,255,255,0.5); pointer-events: none; animation: rw-glow 1.1s ease-in-out infinite alternate; }
+@keyframes rw-glow { from { opacity: 0.25; } to { opacity: 1; } }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { position: relative; border: 2px solid rgba(255,255,255,0.85); text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+  box-shadow: inset 0 4px 0 rgba(255,255,255,0.6), inset 0 -10px 14px rgba(60,20,140,0.28), 0 7px 0 #4a2fb0, 0 0 28px rgba(140,220,255,0.8), 0 16px 24px rgba(0,0,0,0.45); }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary:active { transform: translateY(5px); box-shadow: inset 0 4px 0 rgba(255,255,255,0.6), inset 0 -10px 14px rgba(60,20,140,0.28), 0 2px 0 #4a2fb0, 0 0 18px rgba(140,220,255,0.8); }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary::after { content: ""; position: absolute; inset: -5px; border-radius: 24px; box-shadow: 0 0 26px 6px rgba(255,160,230,0.85); pointer-events: none; animation: rw-glow 1.4s ease-in-out infinite alternate; }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam { border: 2px solid rgba(255,255,255,0.3); background: linear-gradient(180deg, #5a3fc0, #2a1a70); box-shadow: inset 0 3px 0 rgba(255,255,255,0.3), inset 0 -8px 12px rgba(0,0,0,0.3), 0 7px 0 #150a44, 0 0 18px rgba(120,100,255,0.6); }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam:active { transform: translateY(5px); box-shadow: inset 0 3px 0 rgba(255,255,255,0.3), inset 0 -8px 12px rgba(0,0,0,0.3), 0 2px 0 #150a44, 0 0 12px rgba(120,100,255,0.6); }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam svg { color: #7ff5ee; filter: drop-shadow(0 0 6px rgba(94,230,224,0.95)); }
+.rw-menu-btn.rw-menu-headbtn { border: 2px solid rgba(255,255,255,0.3); background: linear-gradient(180deg, #5a3fc0, #2a1a70); box-shadow: inset 0 3px 0 rgba(255,255,255,0.3), 0 4px 0 #150a44, 0 0 14px rgba(120,100,255,0.6); }
+.rw-menu-headbtn svg { filter: drop-shadow(0 0 6px rgba(94,230,224,0.95)); }
+.rw-menu-v2 .rw-menu-title { text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+.rw-menu-v2 .rw-menu-points { box-shadow: 0 0 14px rgba(255,211,77,0.55), inset 0 0 0 1.5px rgba(255,211,77,0.7); }
+.rw-menu-v2[data-section] .rw-menu-points { background: linear-gradient(180deg, #fff3a6, #ffc62e); border: 1.5px solid #fff; box-shadow: 0 3px 0 #b3720a, 0 0 12px rgba(255,211,77,0.95); }
+.rw-menu-v2[data-section] .rw-menu-head { border: 2px solid rgba(255,255,255,0.5); }
+.rw-menu-v2[data-section="play"] .rw-menu-head { background: linear-gradient(170deg, #ffa25f, #ff4f7e 70%, #e0348f); box-shadow: inset 0 3px 0 rgba(255,255,255,0.4), 0 5px 0 #a01c53, 0 0 22px rgba(255,92,120,0.7); }
+.rw-menu-v2[data-section="shop"] .rw-menu-head { background: linear-gradient(170deg, #4ff2d6, #19b7d8 70%, #1a86e0); box-shadow: inset 0 3px 0 rgba(255,255,255,0.4), 0 5px 0 #0f5a94, 0 0 22px rgba(47,214,220,0.7); }
+.rw-menu-v2[data-section="you"] .rw-menu-head { background: linear-gradient(170deg, #c08bff, #7a52ff 70%, #5a2fe6); box-shadow: inset 0 3px 0 rgba(255,255,255,0.4), 0 5px 0 #3a1a9c, 0 0 22px rgba(150,110,255,0.75); }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:not(.rw-menu-tile):not(.rw-menu-primary):not(.rw-menu-danger) { border: 1.5px solid rgba(255,255,255,0.28); background: linear-gradient(180deg, #5a3fc0, #2a1a70); box-shadow: inset 0 3px 0 rgba(255,255,255,0.28), 0 5px 0 #150a44, 0 0 14px rgba(120,100,255,0.5); }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn.rw-menu-primary { border: 2px solid rgba(255,255,255,0.85); box-shadow: inset 0 3px 0 rgba(255,255,255,0.6), 0 5px 0 #4a2fb0, 0 0 20px rgba(140,220,255,0.8); }
+.rw-menu .rw-menu-body > :not(.rw-hub2) svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.4)) drop-shadow(0 0 8px rgba(255,255,255,0.6)); }
+@media (max-width: 620px) { .rw-hub2 .rw-menu-tile b, .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile b { font-size: 11px; letter-spacing: -0.01em; } .rw-hub2 .rw-menu-tile { padding-left: 0; padding-right: 0; border-width: 1px; } }
+@media (prefers-reduced-motion: reduce) { .rw-hub2 .rw-menu-tile[data-new="true"]::after, .rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary::after { animation: none; } }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:disabled { border-color: transparent; box-shadow: inset 0 0 0 1px var(--rw-line); background: var(--rw-fill); transform: none; }
 `;
 
 const TABS = [['resume', 'Resume'], ['stats', 'Stats'], ['settings', 'Settings'], ['help', 'Help']];
@@ -531,6 +600,9 @@ const ICON = {
   quitmission: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
 };
+// Which color card a screen belongs to (core/menuhub.js columns), and the picture in its head when its id has none.
+const SCREEN_CARD = { daily: 'play', adventures: 'play', records: 'play', lastresult: 'play', stores: 'shop', customize: 'shop', garages: 'shop', travel: 'shop', gift: 'you', season: 'you', bonus: 'you', fuel: 'you', ammo: 'you', stats: 'you' };
+const SCREEN_PIC = { season: 'records', lastresult: 'records', travel: 'adventures' };
 const icon = (name) => (ICON[name] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>' : '');
 const h = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -1677,6 +1749,11 @@ export function createMenu(root, game, economy) {
     accessBtn.style.display = inSettings ? '' : 'none';
     title.style.display = inSettings ? 'none' : '';
     title.textContent = active === 'customize' && game.player && game.player.vehicle && game.player.vehicle.spec ? 'Customize: ' + game.player.vehicle.spec.label : sc.title;
+    // The color card look carries into every screen: its head takes its card's color and shows its picture.
+    const sect = v2 && active !== 'resume' && !inSettings ? SCREEN_CARD[active] || '' : '';
+    if (sect) el.dataset.section = sect; else delete el.dataset.section;
+    const tp = sect ? menuPic(SCREEN_PIC[active] || active) : '';
+    if (tp) title.insertAdjacentHTML('afterbegin', tp);
     // Customize steps aside (the car shows while its look changes) and keeps a Done button in its head.
     const see = active === 'customize';
     el.classList.toggle('rw-menu-see', see);

@@ -10,6 +10,7 @@
 // The logic runs in node tests: the menu screen is registered only when a
 // menu exists.
 import { pic } from '../ui/giftscreen.js';
+import { menuPic } from '../ui/menupics.js';
 import { defaultFuel, burn, isEmpty, percent, crossedLow, refillPrice, fillUp, canReady, useCan, FUEL_MAX, EMERGENCY_FILL, LOW_AT } from '../core/fuel.js';
 import { createNoAds, createRewardLedger, watchForReward, stepAds, AD_REWARDED, AD_CANCELED, AD_OFF, AD_BUSY, AD_LIMIT } from '../core/rewarded.js';
 import { adOpts, adLeft, videosOn, videoWait, LOADING } from './adctx.js';
@@ -155,7 +156,7 @@ export function registerFuelScreen(game) {
     head.setAttribute('role', 'img');
     head.setAttribute('aria-label', 'Fuel ' + fuel.percent + ' percent' + (game.testMode ? ' (testing: unlimited)' : ''));
     const pump = h('span', '', '');
-    pump.innerHTML = pic('pump');
+    pump.innerHTML = menuPic('fuel');
     const bar = h('span', 'rw-fs-bar', ''), fillEl = h('i', '', '');
     bar.dataset.level = pct < 15 ? 'low' : pct < 40 ? 'mid' : 'ok';
     fillEl.style.width = pct + '%';

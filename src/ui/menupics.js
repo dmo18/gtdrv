@@ -92,6 +92,13 @@ const PICS = {
     <rect x="13" y="35" width="14" height="4" rx="2" fill="${INK}"/>
     <circle cx="35" cy="33" r="10" fill="${YELLOW}" stroke="#f5b72e" stroke-width="2"/>
     <path d="M35 27l1.800 3.700 4 .600-2.900 2.800.700 4-3.600-1.900-3.600 1.900.700-4-2.900-2.800 4-.600z" fill="${ORANGE}"/>`,
+  // a tee shirt
+  shirt: `<path d="M16 6l-12 7 5 9 5-3v23h20V19l5 3 5-9-12-7c-1 4-4 6-8 6s-7-2-8-6z" fill="${TEAL}"/>
+    <path d="M24 12c4 0 7-2 8-6l12 7-5 9-5-3v23H24z" fill="#22b3a8"/>
+    <path d="M24 22l1.900 3.900 4.300.600-3.100 3 .700 4.300-3.800-2-3.800 2 .700-4.300-3.100-3 4.300-.600z" fill="${YELLOW}"/>`,
+  // a done mark
+  done: `<circle cx="24" cy="24" r="19" fill="${TEAL}"/><circle cx="24" cy="24" r="19" fill="none" stroke="${WHITE}" stroke-width="2.500" opacity="0.5"/>
+    <path d="M14.500 24.500l6.500 6.500 13-14" fill="none" stroke="${WHITE}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`,
   // a crate of refills
   ammo: `<rect x="5" y="16" width="38" height="26" rx="4" fill="${ORANGE}"/>
     <rect x="5" y="16" width="38" height="7" rx="3" fill="#f2702f"/>

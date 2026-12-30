@@ -1,5 +1,6 @@
 // The pause menu's Gift screen (systems/gift.js; D 2026-12-30): the seven
 // day ladder, today's gift and the one optional video that doubles it.
+import { menuPic } from './menupics.js';
 import { AD_REWARDED, AD_CLAIMED } from '../core/rewarded.js';
 import { LOADING } from '../systems/adctx.js';
 import { videoText } from './offers.js';
@@ -81,7 +82,7 @@ export function registerGiftScreen(game, menu) {
       d.setAttribute('aria-label', 'Day ' + i + ': ' + fmt(gift.points(i)) + ' points' + (shirt ? ' and the ' + gift.exclusiveName : '') + (done ? ', taken' : ''));
       d.appendChild(h('small', '', 'Day ' + i));
       const art = h('span', '', '');
-      art.innerHTML = pic(done ? 'check' : shirt ? 'shirt' : 'box');
+      art.innerHTML = menuPic(done ? 'done' : shirt ? 'shirt' : 'gift');
       d.appendChild(art);
       d.appendChild(h('b', '', '+' + fmt(gift.points(i))));
       row.appendChild(d);
@@ -91,7 +92,7 @@ export function registerGiftScreen(game, menu) {
     body.appendChild(acts);
     const msg = h('p', 'rw-menu-dim', '');
     msg.dataset.role = 'gift-msg';
-    const withPic = (b, name, text) => { b.innerHTML = pic(name); b.appendChild(document.createTextNode(text)); };
+    const withPic = (b, name, text) => { b.innerHTML = menuPic(name) || pic(name); b.appendChild(document.createTextNode(text)); };
     if (ready) {
       const take = button('', 'rw-menu-btn rw-menu-primary', () => {
         const r = gift.claim();
@@ -99,7 +100,7 @@ export function registerGiftScreen(game, menu) {
         const m = body.querySelector('[data-role="gift-msg"]');
         if (m && r) m.textContent = '+' + fmt(r.points) + ' points.' + (r.exclusive ? ' The ' + gift.exclusiveName + ' is yours: wear it at Seagrape Threads or a safehouse.' : '');
       }, 'Take the day ' + now + ' gift: ' + fmt(gift.points(now)) + ' points');
-      withPic(take, 'box', 'Take  +' + fmt(gift.points(now)));
+      withPic(take, 'gift', 'Take  +' + fmt(gift.points(now)));
       take.dataset.role = 'gift-take';
       acts.appendChild(take);
     } else {

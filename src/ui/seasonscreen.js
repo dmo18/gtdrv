@@ -1,5 +1,6 @@
 // The pause menu's Season screen (systems/season.js; D 2026-12-30): the free
 // track, how far play has come this season and what the last step hands over.
+import { menuPic } from './menupics.js';
 import { pic } from './giftscreen.js';
 
 const fmt = (n) => Math.floor(n).toLocaleString('en-US');
@@ -71,7 +72,7 @@ export function registerSeasonScreen(game, menu) {
       const d = h('div', 'rw-season-step' + (done ? ' rw-season-done' : i === reached ? ' rw-season-next' : '') + (paint && !done ? ' rw-season-paint' : ''), '');
       d.setAttribute('aria-label', 'Step ' + (i + 1) + ' at ' + fmt(t.need) + ' points played: ' + fmt(t.points) + ' points' + (paint ? ' and the ' + s.paintName + ' car paint' : '') + (done ? ', reached' : ''));
       const art = h('span', '', '');
-      art.innerHTML = pic(done ? 'check' : paint ? 'drop' : 'box');
+      art.innerHTML = menuPic(done ? 'done' : paint ? 'customize' : 'gift');
       if (paint && !done) art.firstChild.style.fill = '#' + s.paintRgb.toString(16).padStart(6, '0');
       d.appendChild(art);
       d.appendChild(h('b', '', '+' + fmt(t.points)));
@@ -83,7 +84,7 @@ export function registerSeasonScreen(game, menu) {
     // The other half of Rewards: the seven day gift.
     if (game.gift && !game.testMode) {
       const gb = api.button('', 'rw-menu-btn' + (game.gift.ready ? ' rw-menu-primary' : ''), () => api.go('gift'), game.gift.ready ? 'Daily gift: day ' + game.gift.next + ' is waiting' : 'Daily gift');
-      gb.innerHTML = pic('box');
+      gb.innerHTML = menuPic('gift');
       gb.appendChild(document.createTextNode(game.gift.ready ? 'Daily gift  Day ' + game.gift.next : 'Daily gift'));
       gb.dataset.role = 'season-gift';
       acts.appendChild(gb);
