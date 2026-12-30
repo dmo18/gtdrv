@@ -51,9 +51,9 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   show dents), `game.js`, `core/save.js` (`progress.wear`), `ui/menu.js`, `core/menuhub.js`, `scripts/econ-sim.mjs`
   (repairs and a careless driver type).
 - Proof: lint, `npm test` (3,033 pass), smoke, economy sim 12 seeds x 60 h with no violations. Careless driver
-  pays 8.6 percent of earnings for repairs, a player who never watches a video 2.1 percent; first buy and
-  wishlist times move by under 2 percent. Pictures: project files `car-damage/`.
-- Open: D has not approved the prices (owner communication rule, `docs/OWNER_COMMUNICATION.md`); the points
+  pays 17 percent of earnings for repairs, a player who never watches a video 4 percent; the wishlist takes
+  11.8 hours for that player (was 11.3 without repairs). Pictures: project files `car-damage/`.
+- D chose "Make repairs dearer" on the card 23:15 UTC: 800 to 2,400 points (was 400 to 1,200). Open: the points
   thread's PR 462 touches `core/wallet.js`, `rewarded.js` and the pause menu (expect a small merge; repair prices
   read the car prices, so they follow 462). Not seen on a phone. Repair is a pause menu screen, not yet a place
   on the map. Version untouched: the release owner publishes.

@@ -19,9 +19,10 @@
 export const MAX_WEAR = 0.85; // the crash floor of the default mode (systems/combat.js CRASH_FLOOR) is 15 percent health
 export const FINE_BELOW = 0.03; // less damage than this reads as fine and costs nothing (light bumps)
 // A full repair costs a share of the model's price, between two bounds:
-// 400 points for the starter and cheap cars (the fuel tank costs 500),
-// 1,200 for the dearest. Typical play earns 300 to 500 points a minute.
-export const PRICE_SHARE = 0.01, PRICE_MIN = 400, PRICE_MAX = 1200;
+// 800 points for the starter and cheap cars (the fuel tank costs 500),
+// 2,400 for the dearest (D 2026-12-30 on the card: "Make repairs dearer",
+// double the first proposal). Typical play earns 300 to 500 points a minute.
+export const PRICE_SHARE = 0.02, PRICE_MIN = 800, PRICE_MAX = 2400;
 export const FREE_REPAIRS = 1; // the first repair of a save is on the house (it teaches the loop)
 export const PATCH_TO = 0.5; // damage left after the free patch-up
 export const PATCH_COOLDOWN_S = 300; // simulated seconds between free patch-ups

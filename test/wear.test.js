@@ -35,9 +35,9 @@ test('wear: prices follow the damage and the car, light bumps are free, and stay
   assert.equal(fullPrice(1e9), PRICE_MAX);
   assert.ok(repairPrice(0.5, 1e9) > repairPrice(0.5, 0), 'a dear car costs more to mend');
   const dearest = Math.max(...Object.keys(PRICES).filter((k) => k.startsWith('car-')).map((k) => PRICES[k]));
-  // The worst bill there is: under 5 minutes of typical play, and the cheap cars under a fuel tank.
-  assert.ok(repairPrice(MAX_WEAR, dearest) <= MEASURED.typical * 5, String(repairPrice(MAX_WEAR, dearest)));
-  assert.ok(repairPrice(MAX_WEAR, 0) <= refillPrice({ level: 0 }));
+  // The worst bill there is: under 6 minutes of typical play, and the cheap cars under two fuel tanks.
+  assert.ok(repairPrice(MAX_WEAR, dearest) <= MEASURED.typical * 6, String(repairPrice(MAX_WEAR, dearest)));
+  assert.ok(repairPrice(MAX_WEAR, 0) <= 2 * refillPrice({ level: 0 }));
   assert.equal(repairPrice(0.33, 0) % 10, 0);
 });
 

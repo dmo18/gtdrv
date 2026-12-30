@@ -183,12 +183,12 @@ content (first medals at 30 street events, up to 180,000 points) still pays in f
 ## Car damage and repairs (D, 2026-12-30)
 
 Rules in `src/core/wear.js`. Damage is kept per owned model and only a repair lowers it. A full repair costs
-1 percent of the car's price, at least 400 and at most 1,200 points, scaled by the damage, in tens; under 3
+2 percent of the car's price, at least 800 and at most 2,400 points (D chose the dearer level on the card, 2026-12-30 23:15 UTC), scaled by the damage, in tens; under 3
 percent damage is free. The first repair of a save is free. A player who cannot pay gets a free patch-up
 back to half damage every 5 simulated minutes when the car is more than half damaged. The `repair` video
 (6 a day, 2 minutes apart) gives the same full repair. Repairs need the car stopped and no stars; story
 missions and lent cars are never billed. The simulation (`scripts/econ-sim.mjs`, `WEAR_PER_MIN`) repairs at
-half damage: repairs take 2 to 3.5 percent of earnings for ordinary types and 8.6 percent for the careless
+half damage: repairs take 4 to 7 percent of earnings for ordinary types and 17 percent for the careless
 driver (four times the crashes), with no violations. The damage rates are a model, not yet measured from play.
 
 ## Points review before the store (D, 2026-12-29)
