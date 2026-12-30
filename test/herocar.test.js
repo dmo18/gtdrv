@@ -1,6 +1,6 @@
-// The hero level: the player's own car on Normal and High swaps in a finer
-// near body and wheels (vehiclemesh.js setHeroDetail / heroEntry), and
-// gives them back when the player leaves it or the tier drops to Low.
+// The hero level: the player's own car swaps in a finer near body and
+// wheels on every tier (vehiclemesh.js setHeroDetail / heroEntry), and gives
+// them back when the player leaves it. Traffic takes it on Normal and High only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -26,7 +26,7 @@ test('hero body: finer than the traffic body, same size, every car body builds, 
   }
 });
 
-test('hero swap: only the player-driven car, only while hero detail is on', () => {
+test('hero swap: the player-driven car on every tier, no traffic car on Low', () => {
   const spec = VEHICLE_SPECS.sedan;
   const mesh = createVehicleMesh(spec, spec.colors[0]);
   const ud = mesh.userData;
@@ -40,9 +40,13 @@ test('hero swap: only the player-driven car, only while hero detail is on', () =
   assert.equal(ud.body.geometry, heroEntry(spec).body);
   assert.equal(ud.wheelLevels[0].geometry, heroEntry(spec).wheel);
   assert.ok(tris(ud.wheelLevels[0].geometry) > tris(wheel));
-  setHeroDetail(false); // Low
+  // Low, or a stepped-down game: the car the player drives keeps its full
+  // body (D 2026-12-30: the reduced copy showed flat panels from the chase
+  // camera); only traffic goes back to the traffic body.
+  setHeroDetail(false);
   updateVehicleMesh(mesh, v, 1, 0);
-  assert.equal(ud.body.geometry, base);
+  assert.ok(ud.body.geometry === heroEntry(spec).body, 'the player car keeps the hero body on Low');
+  assert.ok(ud.wheelLevels[0].geometry === heroEntry(spec).wheel, 'and its hero wheels');
   setHeroDetail(true);
   updateVehicleMesh(mesh, v, 1, 0);
   v.driver = null;
@@ -50,4 +54,6 @@ test('hero swap: only the player-driven car, only while hero detail is on', () =
   assert.equal(ud.body.geometry, base);
   assert.equal(ud.wheelLevels[0].geometry, wheel);
   setHeroDetail(false);
+  updateVehicleMesh(mesh, v, 1, 0);
+  assert.ok(ud.body.geometry === base, 'a car nobody drives keeps the traffic body on Low');
 });
