@@ -138,8 +138,8 @@ const host = {
 
 try {
   await page.goto(url);
-  await play(page);
-  const ctx = { page, host, state: {}, results: report.results };
+  const started = await play(page);
+  const ctx = { page, host, state: {}, results: report.results, titleMs: (started && started.titleMs) || 0 };
   await runSuites(ctx, suites, check);
 } catch (error) {
   check(false, 'runner: ' + error.message);

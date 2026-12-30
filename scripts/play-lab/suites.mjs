@@ -1106,6 +1106,23 @@ async function firstMinute() {
 }
 
 // Run the selected suites' checks in checks.json order (core is run by the caller).
+// The two tile drives on an instance too slow to judge them (project manager,
+// 2026-12-30). Evidence, Android lab, PR 473: the tile drives passed on every
+// instance that reached the title in 43 to 81 s and met gaps only at 98, 118
+// and 126 s, where one tile costs the main thread about 100 ms and the tile
+// worker is starved (the owner's slower phone: title in 22 s, a tile in 47
+// to 72 ms). Past SLOW_INSTANCE_TITLE_MS a failed tile drive says so. It
+// STAYS FAILED, never a pass: the job gets one re-run, and a release still
+// needs these drives to pass on an instance under the floor. A gap under the
+// floor is a game defect. No other check has a floor.
+export const SLOW_INSTANCE_TITLE_MS = 90000;
+export const TILE_DRIVES = ['first 60 s: world, camera and frames stay sound', 'driven 80 m/s run stays on finished, shown tiles'];
+/** The note for a failed tile drive on a slow instance ('' otherwise). titleMs: the profile's time to the title. */
+export function slowInstanceNote(name, ok, titleMs) {
+  if (ok || !TILE_DRIVES.includes(name) || !(titleMs > SLOW_INSTANCE_TITLE_MS)) return '';
+  return `infrastructure: instance too slow (title after ${Math.round(titleMs / 1000)} s, floor ${SLOW_INSTANCE_TITLE_MS / 1000} s); failed, one re-run`;
+}
+
 export async function runSuites(ctx, suites, check) {
   await ctx.page.evaluate(installHelpers);
   for (const suite of suites) {
@@ -1130,7 +1147,8 @@ export async function runSuites(ctx, suites, check) {
       const stars = await ctx.page.evaluate(() => { const g = window.__rw; return g && g.player ? (g.police ? g.police.stars : g.player.wanted) | 0 : null; }).catch(() => null);
       if (r && r.skip) ctx.results.push({ suite, name, result: 'skipped', reason: r.skip, ms, stars });
       else {
-        ctx.results.push({ suite, name, result: r && r.ok ? 'pass' : 'fail', ms, stars, data: r && r.data, error: r && r.error });
+        const slow = slowInstanceNote(name, !!(r && r.ok), ctx.titleMs);
+        ctx.results.push({ suite, name, result: r && r.ok ? 'pass' : 'fail', ms, stars, data: r && r.data, error: r && r.error, ...(slow ? { infrastructure: slow } : {}) });
         check(!!(r && r.ok), name);
       }
       console.log('PLAY_LAB_CHECK ' + JSON.stringify(ctx.results.at(-1)).slice(0, 1500));

@@ -72,7 +72,9 @@ for c in EXPECTED:
     cells = []
     for r in rows:
         v = (r.get("checks") or {}).get(c)
-        cells.append("pass" if v is True else "FAIL" if v is False else "missing")
+        # (A failed tile drive on an instance too slow to judge it: still FAIL, with the reason. suites.mjs slowInstanceNote.)
+        slow = any(x.get("name") == c and x.get("infrastructure") for x in r.get("results", []))
+        cells.append("pass" if v is True else ("FAIL (infrastructure: instance too slow, one re-run)" if slow else "FAIL") if v is False else "missing")
     lines.append(f"| {c} | " + " | ".join(cells) + " |")
 # Frame timing while driving (emulator CPU rendering: compare rows and commits, not phones).
 lines += ["", "| Driving frames | Frames | Frame p50 ms | p95 | p99 | >33 ms % | Work p50 ms | p95 | p99 | >16 ms % |",
