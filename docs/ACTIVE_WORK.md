@@ -27,6 +27,23 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - Open: saves are per web address (no carry-over from the test link); share links (`SPOT_URL`,
   src/core/spotcode.js) still point at the test site; D decides both.
 
+## Living streets: traffic and people where the player looks (thread "Make South Beach feel alive", 2026-12-30 15:20 UTC)
+- Branch `claude/project-thread-9v3mbe`, base 0.58.116. D 14:26 UTC: "driving through a ghost town"; 14:27 UTC:
+  busier on bigger streets, calmer on small ones, calm at the start. FINISH.md Living city F1 to F3 (PR 479).
+- Measured headless (South Beach, the player's car at 13 m/s, cars and people in the picture with a clear
+  line): the full 14 cars were alive and 0.8 in sight on Collins Avenue, none 43% of the time (Low: 8 and
+  0.5, none 57%). Cause: spawns spread evenly over every street within 220 m, and a passed car lived until 280 m.
+- Done, caps unchanged (tiers.js untouched): `traffic.js` `streetShare` (drivers take main roads 3x, collectors
+  2x, small streets 0.35x), spawn score by class, `lineEdge` spawns 184 to 216 m down the player's own street
+  scaled by `LINE_SHARE`, `BEHIND_M` 130 recycle behind a driven car. `peds.js` `AHEAD_W`, `BEHIND_W`,
+  `RECYCLE_BEHIND` 70. Now: Collins 5.0 cars in sight, Ocean Drive 4.8, Low Collins 3.1, small street
+  (Pennsylvania Avenue) 2.2; people on Ocean Drive Low 1.8 to 4.4. Tests `traffic-busy`, `peds-ahead`.
+- The quiet first minute (`core/quietstart.js`): the hold with no moving car is 15 s, was 50 s (project manager's
+  reading of D 14:27 UTC, calm not empty; separate commit, revert it alone if D disagrees). The other rules hold. Not seen
+  on a phone. Open for the smoothness thread: more of the same cars and people are in the picture at once, so
+  drawn calls while driving on Low need its measurement. Sound thread reads `game.peds.slots`: shape unchanged.
+- Next in this thread: behavior (F2, F3): people reacting to the player, cars honking and pulling out.
+
 ## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
 - Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome
   points for new games; a wreck loses half an unbanked run, not all.

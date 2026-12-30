@@ -151,6 +151,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   Signs keep invented names. No owner, address or folio data is ever fetched.
 - [decision] Verify streaming at 80 m/s. Keep normal traffic audits separate
   from collision stress tests; do not rely only on ghost drivers.
+- [decision] D 2026-12-30: main roads busy, small streets calm, the start calm. Life comes from placing the
+  tier's cars and people where the player looks (`traffic.js` streetShare, lineEdge, BEHIND_M; `peds.js`
+  AHEAD_W), never from raising a tier row. Judge it by "in sight", not "alive" (`test/traffic-busy.test.js`).
 - [fact] Cut-out pictures (alpha test 0.5) with features under 3 texels lose them a few meters off: the
   palm frond keeps a 0.41 alpha film under its leaflets (`textures.js` 'frond') so it never goes bare.
 - [fact] Street streaming budget 3 ms a frame while driving, 8 ms bursts only

@@ -6,7 +6,12 @@
 // player's own lane. Pure: no three.js, no DOM, no allocation.
 
 export const QUIET_S = 60; // s of game time after Start
-export const QUIET_HOLD_S = 50; // no moving traffic at all for this long (a car put out after it needs seconds more to come near)
+// Calm, not empty (D 2026-12-30: "driving through a ghost town", and less busy
+// "especially when the game first starts"): the hold was 50 s, which left the
+// whole first minute without one moving car. Now the first cars are out after
+// QUIET_HOLD_S, still far off (QUIET_SPAWN_M) and never ahead on the player's
+// own line (QUIET_LANE_M), and still QUIET_CARS at most until the minute ends.
+export const QUIET_HOLD_S = 15; // no moving traffic at all for this long (a car put out after it needs seconds more to come near)
 export const QUIET_CARS = 4; // moving cars alive at the end of the quiet minute
 export const QUIET_CLEAR_M = 300; // moving cars this near are taken away at Start (all of them: traffic lives within 280 m)
 export const QUIET_PARKED_M = 30; // no parked car this near the start spot
