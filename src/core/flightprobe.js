@@ -142,7 +142,8 @@ export function createFlightProbe(game, opts = {}) {
   }
 
   // The report's "where a frame goes" numbers: frame and own work average,
-  // the 12 largest parts (ms a played frame), the whole of the steps and
+  // the 12 largest parts and every other of 0.05 ms or more (ms a played
+  // frame; the phones' frame is many small parts), the whole of the steps and
   // of the drawing, and the sum of every part. Only when the report is made.
   function partsAverage() {
     const n = avg.frames, pn = avg.partFrames || 1;
@@ -150,7 +151,7 @@ export function createFlightProbe(game, opts = {}) {
     let sum = 0;
     for (const x of all) sum += x[1];
     const split = splitFrames > 0 ? { shadows: splitSum[0] / splitFrames, picture: splitSum[1] / splitFrames, effects: splitSum[2] / splitFrames, gpu: gpu.state, gpuMs: gpu.n > 0 ? gpu.ms / gpu.n : -1, gpuN: gpu.n } : null;
-    return { frames: n, ms: avg.ms / n, work: avg.work / n, top: all.slice(0, 12), steps: avg.steps / pn, draw: avg.draw / pn, parts: sum, split };
+    return { frames: n, ms: avg.ms / n, work: avg.work / n, top: all.filter((x, i) => i < 12 || x[1] >= 0.05).slice(0, 40), steps: avg.steps / pn, draw: avg.draw / pn, parts: sum, split };
   }
 
   const flags = [];
