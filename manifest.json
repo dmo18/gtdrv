@@ -2,28 +2,28 @@
  "about": "Approved visual regression baselines (docs/VISUAL_REGRESSION.md). Each picture needs a documented review.",
  "images": {
   "low/cockpit.png": {
-   "pixels": "32f15e1e79190730e3e810f2898109c1dcf965119280fe76560a92078dd32600",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "On Low the nearest curb cars get their own paint, tinted glass and wheels instead of the plain far body (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "d963ab9dda345e32824d2b9e15552f904abfb3e5e88603bf23448a7b13adc1e0",
+   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
+   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
    "by": "dmo18",
-   "at": "2026-12-29T15:05:57.854Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-30T16:49:16.287Z",
+   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
+   "version": "0.58.117",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "7506c21a432e6d46233747400f942fa6dac1596cf830c21b2ae4550a87297c55"
+   "previous": "32f15e1e79190730e3e810f2898109c1dcf965119280fe76560a92078dd32600"
   },
   "low/hud-drive.png": {
-   "pixels": "f71cf9140ac71ba5e8640d6147a30ff013ea06a1c9edf3b528b0c1bbbf34815a",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "fd371b93b3ffe80cae0e89a3c38d54db2fa264065a7951f16494a0597a1f77ea",
+   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
+   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
    "by": "dmo18",
-   "at": "2026-12-29T15:01:53.444Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-30T16:49:16.315Z",
+   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
+   "version": "0.58.117",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "2af4161151773bc45bbf2f301d3e0634ab7b6a2a145bb01189c493c7a58df24f"
+   "previous": "f71cf9140ac71ba5e8640d6147a30ff013ea06a1c9edf3b528b0c1bbbf34815a"
   },
   "low/menu-pause.png": {
    "pixels": "0a6c037f96f4d731d4df2b25c9333a438953a3c207d9ee0339fe3da84462b53e",
@@ -194,16 +194,16 @@
    "previous": "84795baae927aa66d5e36c4322c25cfd3f044315c6643d42a7901df6cb125718"
   },
   "low/street-day.png": {
-   "pixels": "b55ec19bfd3ec6d4b334a723df31ed8f38f86e4044ba306f4bd247d3282d4559",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "On Low the nearest curb cars get their own paint, tinted glass and wheels instead of the plain far body (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "e59b85faf90c469f400bfa5e814821530e32cefe2567b39e8877565ccb6370b3",
+   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
+   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
    "by": "dmo18",
-   "at": "2026-12-29T15:05:57.957Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-30T16:49:16.338Z",
+   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
+   "version": "0.58.117",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "f1d7347ed8f6576ae321c455c4307d61eebac4e2da8cbf7dc19d5642f36aaa5e"
+   "previous": "b55ec19bfd3ec6d4b334a723df31ed8f38f86e4044ba306f4bd247d3282d4559"
   },
   "low/street-night.png": {
    "pixels": "bd662bea89fc474beb95eea3b14c1e7c7095ac9cfe0320cf619d864689858178",
@@ -218,16 +218,16 @@
    "previous": "d7e510f559c2b2182620385b127f560870abb8c6c07895985e8d6ecfcb3f3cca"
   },
   "low/street-sunset.png": {
-   "pixels": "160a29af8d7de2f6a29dc6b0902f7416d8df88ad02b175392ff00f0346eaaf24",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "On Low the nearest curb cars get their own paint, tinted glass and wheels instead of the plain far body (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "495056abbf2b6af853e57afd983f9cab42a891e15e1658ffd2be94a57d68180c",
+   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
+   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
    "by": "dmo18",
-   "at": "2026-12-29T15:05:58.020Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-30T16:49:16.361Z",
+   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
+   "version": "0.58.117",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "334b1661926af65db86cc734e6414d6fabc7f915e550abfced8770e913b556b7"
+   "previous": "160a29af8d7de2f6a29dc6b0902f7416d8df88ad02b175392ff00f0346eaaf24"
   },
   "normal/cockpit.png": {
    "pixels": "ea34e2ba9b24b85fe5d9fc9833603021520ef3d550e3feec40d7defe5a43afd7",
@@ -686,5 +686,5 @@
    "previous": "4edaa698c17abc6afc97ff0f1c609250d4b137938d39ccd76f6b30bb8bb26142"
   }
  },
- "source": "v0.58.112 44b93a7"
+ "source": "v0.58.117 a2de093"
 }

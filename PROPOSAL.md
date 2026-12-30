@@ -1,14 +1,12 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/463
-Reason: On Low the nearest curb cars get their own paint, tinted glass and wheels instead of the plain far body (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.
+Review: https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525
+Reason: Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car
 By: dmo18
-From: v0.58.112 44b93a7
+From: v0.58.117 a2de093
 
-Pictures (6):
+Pictures (4):
 - low/cockpit.png
-- low/on-foot.png
-- low/overhead-shadows.png
+- low/hud-drive.png
 - low/street-day.png
-- low/street-night.png
 - low/street-sunset.png
