@@ -148,6 +148,15 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 03:40 UTC: **D (03:18 UTC): "Find a permanent solution to this
+  problem because we can't be dropping game resolution on modern high-end
+  phones."** Under A1 (phone thread): first measure WebAssembly speed in the
+  drive report; then a staged plan to make the per-frame work cheap, sized
+  before any rework starts. The detail-lowering change in PR 471 is out of
+  0.58.115.
+- 2026-12-30 03:09 UTC: G5 first-minute tile gaps were already on 0.58.114; the
+  cause was the test never returning to the browser (fix 2dadef3d, no limit
+  changed). G5 stays open until a slow 33 compact instance passes with it.
 - 2026-12-29 19:25 UTC: live 0.58.113 (code 279, commit 237c170b): even frame
   rate on a slow phone (PR 461); its `spots` job was still running. 0.58.112
   carried the parked-car fix (A3), the store build switch (C7) and the points
