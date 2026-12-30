@@ -179,6 +179,15 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 19:22 UTC check-in: live 0.58.116. 0.58.117 (PR 484: busy
+  streets, full own-car model, stage 1 speed, sweep fixes) has 60 checks green,
+  2 running. Then 462 with 480, then 486 (police) alone. F1 to F6 not done until
+  released and seen. Open defects: testing profile writes the normal save start
+  data (since 12-25, nothing lost, fixed in 0.58.117); a police cruiser waits
+  about 5 s behind parked cars. Releases now dispatch the opening suite and the
+  UI sweep (G1). The 0.58.115 streamer fix covers the late-tile defect, proven
+  at emulator speeds up to 81 s to the title, not on the slowest (98 s and up).
+  palmjacked.com publishing is being set up (D, PR 487).
 - 2026-12-30 15:24 UTC: **D: police are "mostly an afterthought"; rework how
   they come to you, deal with you and escalate, without killing the fun by
   always being after you.** Item F6.
