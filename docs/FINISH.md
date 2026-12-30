@@ -136,7 +136,7 @@ budget raised.
 
 | Item | What | Done when |
 |---|---|---|
-| F1 | Busy streets, most of all on the lowest level | count moving cars and people in view on the first drive before and after; at least double on Low, with draws, triangles and frame time inside limits |
+| F1 | Busy streets, most of all on the lowest level | count moving cars and people in view on the first drive before and after; at least double on Low on main streets; side streets stay calmer and the first minute easy (D 14:27 UTC); draws, triangles and frame time inside limits |
 | F2 | People act alive: cross, chat, sit, beach, react to the car and horn | recorded drive shows each on Ocean Drive; no one walks through walls or cars |
 | F3 | Drivers act alive: honk, brake, pull out, pull over, park | traffic audit and collision checks green; each seen in a recorded drive |
 | F4 | The street sounds inhabited: voices, horns, passing cars, beach, music from places | Audio Lab green, no new dropouts, volume controls apply |
