@@ -112,6 +112,23 @@ for something a player would hit.
 | C7 | Test profile | developer privileges restricted in the store build | done in 0.58.112 (store build switch); verify on the signed store build |
 | C8 | Internal testing | build uploaded to the Play internal track | explicit yes |
 
+## Added by D after the freeze (2026-12-30 04:51 UTC)
+
+Owner: the points thread. D approved all five and did not say whether the Play
+test build waits for them; it does not. Order: stand-in ad, 1, 5, 2, 3, 4.
+
+| Item | What | Done when | Gates |
+|---|---|---|---|
+| E0 | Stand-in ad player: labeled as a test, no network, pays only on its earned callback | D has tried it on the test site; absent from the store build | public launch decision on ads |
+| E1 | Video offers at the moment of need: double a win, save a run, busted, empty tank | offered only when play has stopped, always a no-video way; capped, no duplicate rewards | public launch |
+| E2 | Seven day gift ladder; a missed day pauses it | simulation and save migration green | public launch |
+| E3 | Slower middle of the economy, weekly showroom special | simulation green for all six player types; no one loses anything owned | public launch |
+| E4 | Four week seasons with a free reward track | works offline; never gives Sunchaser, Tidewinder or Night Heron | may ship in the first update if it is the last thing open |
+| E5 | Next goal shown when a session ends | HUD and menu sweeps green | public launch |
+
+Live ads, an AdMob account and the matching store disclosures still need D's
+explicit yes (C5). G1 to G8 apply to every item.
+
 ## After launch (frozen until A, B and C are done, unless D says otherwise)
 
 **Freeze decided by D, 2026-12-29 01:56 UTC: "Finish what's started, then
@@ -148,6 +165,9 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 04:51 UTC: **D: "Build 1 to 5" plus a stand-in ad player**
+  (points thread). See "Added by D" below. Billboards that show ads are a
+  question from D, not a build order.
 - 2026-12-30 03:40 UTC: **D (03:18 UTC): "Find a permanent solution to this
   problem because we can't be dropping game resolution on modern high-end
   phones."** Under A1 (phone thread): first measure WebAssembly speed in the
