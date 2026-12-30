@@ -242,16 +242,16 @@
    "previous": "120d7cc3e9577b6a95b5790ef9f7b0aa18dcd47f713222a5e8dbc1df2c21eb53"
   },
   "normal/hud-drive.png": {
-   "pixels": "3872a495450a1fde5a8de3b25ff34c7a636098c9d66cf54930d52ccf9ad2e385",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "75c4ad2e389b7c0cd6f36a167da9056196c8e957db56b866c55d506565260ae2",
+   "review": "https://github.com/dmo18/gtdrv/pull/483",
+   "reason": "PR 483 places traffic and walkers where the player looks; the street random sequence shifts, so far walkers and far parked car colours differ (0.12 % of the picture). No interface change.",
    "by": "dmo18",
-   "at": "2026-12-29T15:01:53.511Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-30T15:25:00.897Z",
+   "commit": "b7bf7cd026445aba9c55fdf0248c24583062909d",
+   "version": "0.58.116",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "43f5a98efd87fea12caa516e5545d90d85bba1ef42124b7c9ec411004bd84484"
+   "previous": "3872a495450a1fde5a8de3b25ff34c7a636098c9d66cf54930d52ccf9ad2e385"
   },
   "normal/menu-pause.png": {
    "pixels": "74c0d4c7ce52e5da4f63a18f79ac2619ac150d379f682144d38ccc5c3aa42b13",
@@ -686,5 +686,5 @@
    "previous": "4edaa698c17abc6afc97ff0f1c609250d4b137938d39ccd76f6b30bb8bb26142"
   }
  },
- "source": "v0.58.112 44b93a7"
+ "source": "v0.58.116 b7bf7cd"
 }
