@@ -76,7 +76,7 @@ export function createGift(game, now = () => new Date()) {
       if (noteT <= 0) return;
       noteT -= dt;
       if (noteT > 0 || !ready()) return;
-      if (game.hud && game.hud.toast) game.hud.toast('Day ' + giftStep(state()) + ' gift is waiting: Pause, then Gift', 4, 'info');
+      if (game.hud && game.hud.toast) game.hud.toast('Day ' + giftStep(state()) + ' gift is waiting: Pause, then Rewards', 4, 'info');
     },
     get ready() { return ready(); },
     /** The ladder place (1..7) of the gift to take next. */

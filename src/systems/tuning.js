@@ -11,7 +11,7 @@ import {
   TUNE_STATS, STAT_INFO, MAX_LEVEL, MAX_TUNES, KIT, defaultTune, isDefaultTune, sanitizeTune, tunable, tunedSpec, stockSpec,
   partsOf, kitOf, fit, statView, kitView, usefulMax, levelPrice,
 } from '../core/tuning.js';
-import { PAINTS, STORY_PAINTS, PAINT_LIST, FINISHES, WHEELS, TINTS, DECALS, LOOK_BUY, lookKey, lockText, paintRgb, paintName, lookFinish } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, SEASON_BASE, PAINT_LIST, FINISHES, WHEELS, TINTS, DECALS, LOOK_BUY, lookKey, lockText, paintRgb, paintName, lookFinish } from '../core/custom.js';
 import { BUY_OK } from '../core/wallet.js';
 import { encodeLook, decodeLook, lookToShare, planLook, lookMessage } from '../core/lookcode.js';
 import { loopOf } from '../core/records.js';
@@ -277,7 +277,7 @@ export function createTuning(game, uiRoot = null, opts = {}) {
         // Every paint in look-index order (option k is paint k - 1); a story paint not handed over yet is locked.
         options: [{ name: 'Stock', color: null, picked: look.paint < 0 }].concat(PAINT_LIST.map((p, i) => {
           const open = i < PAINTS.length || !game.custom || game.custom.open('paint', i);
-          return { name: p[0], color: open ? p[1] : null, picked: look.paint === i, locked: !open, sub: open ? '' : 'Story reward' };
+          return { name: p[0], color: open ? p[1] : null, picked: look.paint === i, locked: !open, sub: open ? '' : i >= SEASON_BASE ? 'Season reward' : 'Story reward' };
         })),
         lockNote: STORY_PAINTS.some((p, j) => game.custom && !game.custom.open('paint', PAINTS.length + j)) ? 'Story reward' : '',
         action: null, bar: null, state: look.paint < 0 ? 'Stock color' : 'Fitted: ' + paintName(look.paint),

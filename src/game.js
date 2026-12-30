@@ -52,6 +52,8 @@ import { nativeAds } from './core/nativeads.js';
 import { createNeedOffers } from './systems/needoffers.js';
 import { createGift } from './systems/gift.js';
 import { createSpecial } from './systems/special.js';
+import { createSeason } from './systems/season.js';
+import { registerSeasonScreen } from './ui/seasonscreen.js';
 import { createHouseSignSystem } from './systems/housesign.js';
 import { createHouseSign } from './render/housesign.js';
 import { storeBuild } from './core/storebuild.js';
@@ -812,6 +814,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.needOffers = game.addSystem(createNeedOffers(game)); // videos at the moment of need: after the fuel it reads
   game.gift = game.addSystem(createGift(game)); // the seven day gift: taken in the pause menu, never over play
   game.special = createSpecial(game); // the weekly special: one car a quarter off, Monday to Sunday
+  game.season = game.addSystem(createSeason(game)); // four week seasons: a free track walked by playing
   game.houseSign = game.addSystem(createHouseSignSystem(game, { createSign: createHouseSign })); // the game's own ad board over Coral Motors
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
   game.addSystem(createAmmo(game)); // game.ammo: the player's ammo reserves (core/ammo.js), after the wallet
@@ -1055,6 +1058,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
+  registerSeasonScreen(game, game.menu); // the season track (systems/season.js)
   registerGiftScreen(game, game.menu); // the seven day gift (systems/gift.js)
   registerOfferScreens(game); // Ammo and Bonus (optional videos only where a provider is available)
 

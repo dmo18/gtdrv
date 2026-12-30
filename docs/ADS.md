@@ -103,3 +103,7 @@ Encrypted in transit: yes. Optional: yes, only when the player asks for a video.
 ## The game's own ad board (D 2026-12-30)
 
 Not paid advertising: `core/housead.js`, `systems/housesign.js`, `render/housesign.js`. One board on the roof edge of Coral Motors (beside the fin, two readable faces, one draw call, no collision needed) takes turns every 8 s of game time between the weekly special (`core/special.js`) and the waiting gift, and redraws only when its words change. Real ad network billboards wait until after launch (D agreed). `?day=yyyymmdd` (web test builds only) fixes the calendar day the gift, the special and the video limits read; the picture harness uses it so scenes do not change with the date.
+
+## Four week seasons (D 2026-12-30)
+
+`core/season.js`, `systems/season.js`, `ui/seasonscreen.js`. A free track every player walks by playing: it counts the lifetime score's growth since the season began (no new currency, nothing to buy, no videos) and pays spendable points at 5,000, 15,000, 30,000, 50,000, 80,000 and 120,000 points played (500 to 5,000); the last step hands over the season's car paint (`core/custom.js SEASON_PAINTS`, six in turn, look index after the brand paints, never sold). Steps pay themselves with a short note during play. A new season starts the count again; points and paints stay. The pause menu has one Rewards tile for the gift and the season (the hub keeps four rows). The testing profile has no season.

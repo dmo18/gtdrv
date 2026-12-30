@@ -23,7 +23,7 @@ export function houseAds(special, gift, out = []) {
     });
   }
   if (gift && gift.ready) {
-    out.push({ tag: 'DAILY GIFT', big: 'DAY ' + gift.next + ' IS WAITING', line: '+' + fmt(gift.points(gift.next)) + ' POINTS', foot: 'PAUSE, THEN GIFT' });
+    out.push({ tag: 'DAILY GIFT', big: 'DAY ' + gift.next + ' IS WAITING', line: '+' + fmt(gift.points(gift.next)) + ' POINTS', foot: 'PAUSE, THEN REWARDS' });
   }
   if (!out.length) out.push({ tag: 'CORAL MOTORS', big: 'A NEW SPECIAL', line: 'EVERY MONDAY', foot: 'OCEAN DRIVE' });
   return out;

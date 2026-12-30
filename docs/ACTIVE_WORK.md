@@ -37,7 +37,9 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   (`carPrice`, `CAR_TOP`), weekly special (`core/special.js`); `docs/ECONOMY.md` "The long middle".
 - Done 2026-12-30: the game's own ad board over Coral Motors (`core/housead.js`); `?day=` hook, used by
   `scripts/visual-regress/capture.mjs`. Known and not from here: the shop name signs are cut by a front's center fin.
-- Next: 4 seasons. Picture changes (pause menu
+- Done 2026-12-30: feature 4, four week seasons (`core/season.js`, season paints in `core/custom.js`), one Rewards
+  tile in the pause hub for gift and season. All five of D's items and the board are built; waiting on checks, D's
+  picture approval (pause menu) through the release owner, and D's try on the test site. Picture changes (pause menu
   head and Gift tile) go to D through the release owner's combined baseline proposal, not a baseline PR from here.
 
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)

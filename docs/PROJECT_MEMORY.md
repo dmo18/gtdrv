@@ -189,6 +189,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   points (`src/core/wallet.js`). Refunds and migration grants are idempotent.
   Economy sims cover casual, frequent, returning, no-ads, reward-using and
   high-progression players (`docs/ECONOMY.md`).
+- [decision] Coming back (D 2026-12-30, "Build 1 to 5", not live until released): videos at the moment of need,
+  a seven day gift that never resets, cars above the entry class dearer (`carPrice`, full garage about 30 h of
+  typical play), a weekly special, four week seasons with a free track, the next goal in the pause menu, the game's
+  own ad board over Coral Motors. No expiry, no streak resets, no forced ads. `docs/ADS.md`, `docs/ECONOMY.md`.
 - [decision] Sunchaser, Tidewinder and Night Heron are earned by achievement
   only (`src/core/rewardcars.js`): never points, purchases or videos. Show
   locked previews and progress.

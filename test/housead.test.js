@@ -11,7 +11,7 @@ test('the board says the weekly special, the waiting gift, or the standing line'
   const both = houseAds(special, gift);
   assert.equal(both.length, 2);
   assert.deepEqual(both[0], { tag: 'THIS WEEK AT CORAL MOTORS', big: 'REDTAIL', line: '25% OFF   56,300 PTS', foot: '5 DAYS LEFT' });
-  assert.deepEqual(both[1], { tag: 'DAILY GIFT', big: 'DAY 3 IS WAITING', line: '+500 POINTS', foot: 'PAUSE, THEN GIFT' });
+  assert.deepEqual(both[1], { tag: 'DAILY GIFT', big: 'DAY 3 IS WAITING', line: '+500 POINTS', foot: 'PAUSE, THEN REWARDS' });
   assert.equal(houseAds({ ...special, daysLeft: 1 }, null)[0].foot, 'LAST DAY');
   assert.equal(houseAds(null, { ...gift, ready: false }).length, 1);
   assert.equal(houseAds(null, null)[0].tag, 'CORAL MOTORS');

@@ -111,6 +111,7 @@ test('tuning screen: a locked story paint says so and carries no color', () => {
   g.tuning.open('garage');
   g.tuning.pick('paint');
   const d = g.tuning.view().detail, locked = d.options.filter((o) => o.locked);
-  assert.deepEqual(locked.map((o) => o.sub), ['Story reward', 'Story reward']);
+  // Two story paints, then the six season paints (core/season.js), each saying what opens it.
+  assert.deepEqual(locked.map((o) => o.sub), ['Story reward', 'Story reward', 'Season reward', 'Season reward', 'Season reward', 'Season reward', 'Season reward', 'Season reward']);
   assert.ok(locked.every((o) => o.color === null) && d.lockNote === 'Story reward');
 });

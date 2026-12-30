@@ -34,6 +34,7 @@ import { sanitizeSession, sanitizeMapSessions, selectMapSession } from './garage
 import { defaultWallet, sanitizeWallet, VIDEO_KEYS } from './wallet.js';
 import { defaultPromo, sanitizePromo } from './promo.js';
 import { defaultGift, sanitizeGift } from './gift.js';
+import { defaultSeason, sanitizeSeason } from './season.js';
 import { STATION_IDS, LEGACY_STATIONS, sanitizeStation } from './radio.js';
 import { PRESETS, VERDICTS } from './handlingpreset.js';
 import { HUD_SIZES, DEFAULT_HUD_SIZE } from './hudsize.js';
@@ -89,6 +90,8 @@ export function defaultProgress() {
     ads: defaultAds(),
     // The seven day gift (core/gift.js). Added without a new version: a save without it has taken none.
     gift: defaultGift(),
+    // The four week season (core/season.js). Added without a new version: a save without it starts its first season.
+    season: defaultSeason(),
     // Showroom test drives (core/loaner.js): the models whose free one is used. Added without a new version.
     testdrive: defaultTestDrives(),
     medals: {},
@@ -268,6 +271,7 @@ export function sanitizeProgress(raw) {
     if (own(raw, 'promo')) p.promo = sanitizePromo(raw.promo);
     if (own(raw, 'ads')) p.ads = sanitizeAds(raw.ads, VIDEO_KEYS);
     if (own(raw, 'gift')) p.gift = sanitizeGift(raw.gift);
+    if (own(raw, 'season')) p.season = sanitizeSeason(raw.season);
     if (own(raw, 'testdrive')) p.testdrive = sanitizeTestDrives(raw.testdrive);
     if (own(raw, 'session')) p.session = sanitizeSession(raw.session);
     if (own(raw, 'mapSessions')) p.mapSessions = sanitizeMapSessions(raw.mapSessions);

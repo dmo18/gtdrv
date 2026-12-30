@@ -17,7 +17,7 @@ import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
 import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES, wantedText } from '../core/records.js';
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
-import { PAINTS, STORY_PAINTS, BRAND_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText, lookFinish } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, SEASON_PAINTS, SEASON_BASE, FINISHES, WHEELS, TINTS, DECALS, lockText, lookFinish } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
 import { DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
@@ -26,6 +26,7 @@ import { storeRows, TOKENS } from '../core/uikit.js';
 import { renderFeedback, createMarkButton } from './feedback.js';
 import { ownedGuns, bonusOffered } from './offers.js';
 import { giftSub } from './giftscreen.js';
+import { seasonSub } from './seasonscreen.js';
 import { hubColumns } from '../core/menuhub.js';
 import { videosOn } from '../systems/adctx.js';
 import { nextGoal } from '../core/nextgoal.js';
@@ -801,10 +802,15 @@ export function createMenu(root, game, economy) {
     if (game.fuel && screens.has('fuel')) tile('fuel', 'Fuel', game.testMode ? 'Unlimited' : game.fuel.percent + (v2 ? '%' : ' percent'), () => go('fuel'));
     // Ammo and the optional job bonus (ui/offers.js): Ammo once a gun that uses it is owned, Bonus only while a video can double the last job.
     if (game.ammo && screens.has('ammo') && ownedGuns(game, gunsTmp).length) tile('ammo', 'Ammo', game.testMode ? 'Unlimited' : ammoSub(), () => go('ammo'));
-    // The seven day gift (systems/gift.js): shown while one is waiting or a video can still double today's.
-    if (screens.has('gift') && game.gift && !game.testMode && (game.gift.ready || game.gift.doubleOffer() > 0)) {
-      const gt = tile('gift', 'Gift', giftSub(game.gift), () => go('gift'), true);
-      if (game.gift.ready) gt.dataset.new = 'true';
+    // Rewards: one tile for the seven day gift (systems/gift.js) and the four week season (systems/season.js),
+    // so the hub keeps its four rows. It opens the gift while one waits or a video can double today's, else the season.
+    if (!game.testMode) {
+      const giftNow = screens.has('gift') && !!game.gift && (game.gift.ready || game.gift.doubleOffer() > 0);
+      const seasonOn = screens.has('season') && !!game.season && game.season.on;
+      if (giftNow || seasonOn) {
+        const gt = tile('gift', 'Rewards', giftNow ? giftSub(game.gift) : 'Season ' + seasonSub(game.season).replace(/ /g, ''), () => go(giftNow ? 'gift' : 'season'), true);
+        if (giftNow && game.gift.ready) gt.dataset.new = 'true';
+      }
     }
     if (screens.has('bonus') && bonusOffered(game)) tile('bonus', 'Bonus', '+' + num(game.bonus.points) + ' pts', () => go('bonus'));
     if (miami && ex && ex.garagesTotal > 0 && screens.has('garages')) tile('garages', 'Garages', ex.garagesFound + ' / ' + ex.garagesTotal, () => go('garages'));
@@ -1454,7 +1460,7 @@ export function createMenu(root, game, economy) {
       body.appendChild(row);
     };
     // The story's paints (DESIGN_PLAY.md 3.3) show once handed over; their index follows the free ones, then the brand paints.
-    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null)), BRAND_PAINTS), true);
+    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null)), BRAND_PAINTS, SEASON_PAINTS.map((p, j) => (C.open('paint', SEASON_BASE + j) ? p : null))), true);
     group('Finish', 'finish', FINISHES, false);
     group('Wheels', 'wheels', WHEELS, false);
     group('Window tint', 'tint', TINTS, false);

@@ -83,6 +83,12 @@ export function registerGiftScreen(game, menu) {
     }
     body.appendChild(h('p', 'rw-menu-dim', 'One gift each day you play. Miss a day and the ladder waits for you: it never starts over. After day 7 it goes around again.'));
     body.appendChild(msg);
+    // The other half of Rewards: the season track.
+    if (game.season && game.season.on) {
+      const sb = button('Season: step ' + game.season.reached + ' of ' + game.season.tiers.length, 'rw-menu-btn', () => api.go('season'));
+      sb.dataset.role = 'gift-season';
+      body.appendChild(sb);
+    }
   } });
   return true;
 }
