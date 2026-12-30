@@ -57,6 +57,10 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   thread's PR 462 touches `core/wallet.js`, `rewarded.js` and the pause menu (expect a small merge; repair prices
   read the car prices, so they follow 462). Not seen on a phone. Repair is a pause menu screen, not yet a place
   on the map. Version untouched: the release owner publishes.
+- 23:05 UTC, same PR: a badly damaged car is scraped all over (`render/vehiclemats.js`, the damage branch only,
+  no new material or draw call) and its tail shows the kept damage; the Garage screen offers Repair for the car
+  driven in (`ui/explore.js`, not yet seen in a run). Visual regression decides on the shader change. After PR 462:
+  read `listPrice` in `systems/repair.js` so the weekly special does not lower repair prices (economy thread).
 
 ## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
 - Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome

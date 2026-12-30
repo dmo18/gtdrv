@@ -951,9 +951,9 @@ export function showVehicleWear(mesh, d) {
   if (!ud || !ud.hits || !(d > 0)) return;
   const k = Math.min(1, d);
   if (ud.hits[0].w < k) ud.hits[0].set(1, 0, 0, k);
-  if (ud.hits[1].w < k * 0.7) ud.hits[1].set(-1, 0, 0, k * 0.7);
+  if (ud.hits[1].w < k) ud.hits[1].set(-1, 0, 0, k); // the tail is what the driver sees
   ud.crushF = Math.max(ud.crushF, Math.min(0.32, k * 0.3));
-  ud.crushR = Math.max(ud.crushR, Math.min(0.32, k * 0.15));
+  ud.crushR = Math.max(ud.crushR, Math.min(0.32, k * 0.25));
   ud.hitDirty = true;
 }
 
