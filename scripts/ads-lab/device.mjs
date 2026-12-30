@@ -41,7 +41,7 @@ try {
   let page = null;
   for (let tries = 1; ; tries++) {
     try {
-      page = await (await device.webView({ pkg: PKG, timeout: 40000 })).page();
+      page = await (await device.webView({ pkg: PKG }, { timeout: 120000 })).page();
       await page.waitForFunction(() => window.__rw && document.querySelector('#play:not(:disabled)'), null, { timeout: 300000, polling: 1000 });
       await page.evaluate(() => document.querySelector('#play').click());
       await page.waitForFunction(() => window.__rw.player.vehicle && window.__rw.loop.running, null, { timeout: 120000, polling: 1000 });

@@ -160,6 +160,18 @@ try {
     check(up, `${w}x${h}: Play puts the player in a car with the HUD up`, `after ${Date.now() - t0} ms`);
 
     // ---- In the game (autostart: no cold open), a player part way in. ----
+    // Play above began the opening in its loaned car, and a reload now continues in that car
+    // (0.58.118; scripts/continue-check.mjs checks it in the smoke test). The views below are a
+    // player's with their own car (a loaned one cannot be tuned), so this one reload starts at
+    // the start place, as it did before Continue covered a loaned car.
+    await page.addInitScript(() => {
+      try {
+        if (sessionStorage.getItem('rw-sweep-own')) return;
+        sessionStorage.setItem('rw-sweep-own', '1');
+        const k = 'rustwater.save.v1', raw = localStorage.getItem(k), p = raw && JSON.parse(raw);
+        if (p && p.session && p.session.loan) { p.session = null; localStorage.setItem(k, JSON.stringify(p)); }
+      } catch { /* no save yet */ }
+    });
     await page.goto(`http://127.0.0.1:${port}/?autostart`);
     await page.waitForFunction(() => window.__rw && window.__rw.loop.running && window.__rw.player.vehicle, null, { timeout: 120000 });
     await page.waitForTimeout(1500);
@@ -177,6 +189,27 @@ try {
       g.events.emit('progress');
     });
     await view(page, w, h, 'hud-drive', '#ui', null, { wait: 600 });
+    // One real tap on PAUSE shows the pause menu's first screen. PAUSE acts on finger down, and the
+    // lift's click must not press what the menu puts under the finger (Help sits there; 0.58.118).
+    {
+      const pb = await page.evaluate(() => { const b = document.querySelector('.rw-pause'); const r = b && b.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
+      if (pb) {
+        await page.touchscreen.tap(pb.x, pb.y);
+        await page.waitForTimeout(700);
+        const shown = await page.evaluate(() => { const g = window.__rw, hub = document.querySelector('.rw-hub2'); return { open: g.menu.isOpen(), hub: !!hub && hub.getClientRects().length > 0, title: (document.querySelector('.rw-menu-title, .rw-menu h2') || {}).textContent || '' }; });
+        check(shown.open && shown.hub, `${w}x${h}: one tap on PAUSE shows the pause menu, not a screen under the finger`, JSON.stringify(shown));
+        // And a real tap on a button of the open menu still presses it.
+        const hb = await page.$('.rw-menu-headbtn');
+        if (hb) {
+          await hb.tap();
+          await page.waitForTimeout(500);
+          const gone = await page.evaluate(() => { const hub = document.querySelector('.rw-hub2'); return window.__rw.menu.isOpen() && !(hub && hub.getClientRects().length > 0); });
+          check(gone, `${w}x${h}: a real tap on the open menu's Help button opens Help`);
+        }
+        await page.evaluate(() => window.__rw.menu.close());
+        await page.waitForTimeout(500);
+      } else check(false, `${w}x${h}: PAUSE button on screen for the tap check`);
+    }
     // Fuel gauge low: the gauge must show the reserve's percent.
     await page.evaluate(() => { const g = window.__rw; if (g.progress.fuel) g.progress.fuel.level = g.progress.fuel.level * 0.08; });
     // The gauge reads the reserve each drawn frame: wait for frames, not a fixed time (a CI runner on software GL draws one every few seconds).
