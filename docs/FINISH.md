@@ -141,6 +141,7 @@ budget raised.
 | F3 | Drivers act alive: honk, brake, pull out, pull over, park | traffic audit and collision checks green; each seen in a recorded drive |
 | F4 | The street sounds inhabited: voices, horns, passing cars, beach, music from places | Audio Lab green, no new dropouts, volume controls apply |
 | F5 | South Beach detail where the first drive goes: street life and props | visual comparisons reviewed; D approves changed reference pictures |
+| F6 | Police that deal with you: notice, approach, chase, confront, arrest, escalate in clear steps; the player can stop, pay, talk, run and escape | each step seen in a recorded drive; no chase in the opening, cool-downs hold in a simulated long drive; police react only to what the player does; rule tests and traffic audit green |
 
 ## After launch (frozen until A, B and C are done, unless D says otherwise)
 
@@ -178,6 +179,24 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 19:22 UTC check-in: live 0.58.116. 0.58.117 (PR 484: busy
+  streets, full own-car model, stage 1 speed, sweep fixes) has 60 checks green,
+  2 running. Then 462 with 480, then 486 (police) alone. F1 to F6 not done until
+  released and seen. Open defects: testing profile writes the normal save start
+  data (since 12-25, nothing lost, fixed in 0.58.117); a police cruiser waits
+  about 5 s behind parked cars. Releases now dispatch the opening suite and the
+  UI sweep (G1). The 0.58.115 streamer fix covers the late-tile defect, proven
+  at emulator speeds up to 81 s to the title, not on the slowest (98 s and up).
+  palmjacked.com publishing is being set up (D, PR 487).
+- 2026-12-30 15:24 UTC: **D: police are "mostly an afterthought"; rework how
+  they come to you, deal with you and escalate, without killing the fun by
+  always being after you.** Item F6.
+- 2026-12-30 15:11 UTC: A1 update. Stage 1 (PR 482) measured 0.45 ms a
+  picture in the lab, not the 2 to 3 estimated. Stage 2 is now an own draw loop
+  in slices (street tiles, then cars and people, then shadows), after PR 482 is
+  released: behind a switch, standard path default until D's phone shows the
+  gain, zero picture difference; stop if the first slice gains under 2 ms in the
+  lab. Phone gain of 4 to 6 ms is an estimate.
 - 2026-12-30 14:31 UTC: **A1 speed plan** (smoothness; lab estimates, not
   measured). Each stage its own revertible PR, kept only with a measured gain:
   1 skip work on what did not move (started, no visual change); 2 prepared draw

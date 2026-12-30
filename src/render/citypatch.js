@@ -57,11 +57,13 @@ export const GROUND = { asphalt: 1, paving: 2, sand: 3, paint: 4, grass: 5 };
 export function sharpWanted(search) {
   return /[?&]look=sharp(&|$)/.test(String(search || ''));
 }
-// The lawn and lot ground (covermat.js) keeps the normal game's shader: with
-// the two photographs added it did not draw on D's phone (0.58.114: the sea
-// color showed where the lawns were). It takes no photograph anyway.
+// Only the plain city program takes the photographs. The ones that already
+// sample the most textures (lawn and lot ground, walls with windows) stay
+// the normal game's: with two more they did not draw on D's phone (0.58.114
+// lawns, 0.58.116 walls). The flicker check holds the sharp look to the
+// normal game's highest texture count.
 export function sharpCode(key, on) {
-  return !!on && key !== 'rw-city|cover';
+  return !!on && key === 'rw-city';
 }
 const SHARP = typeof location !== 'undefined' && sharpWanted(location.search);
 export const SHARP_U = { tRwRoad: { value: null }, tRwPlaster: { value: null }, uRwSharpOn: { value: 0 } };

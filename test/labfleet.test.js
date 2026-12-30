@@ -29,7 +29,11 @@ for (const [id, cfg] of Object.entries(LAB_FLEET)) {
       assert.ok(mesh.userData.body.geometry===authoredParts(id).body,id+': hero is the generated model');
     } finally { setHeroDetail(false); }
     updateVehicleMesh(mesh,v);
-    // Without the hero level (Low) the car keeps a generated reduction, not its donor's body.
+    // The car the player drives keeps its full model on Low too (D 2026-12-30: the reduction showed flat panels).
+    assert.ok(v.driver!=='player' || mesh.userData.body.geometry===authoredParts(id).body,id+': the player car keeps the generated model on Low');
+    v.driver=null;
+    updateVehicleMesh(mesh,v);
+    // Without the hero level (Low) a car nobody drives keeps a generated reduction, not its donor's body.
     assert.ok(light!==labEntry(v.spec).near && mesh.userData.body.geometry===labEntry(v.spec).near,id+': Low draws the generated reduction');
     // ...with the model's own see-through glass, not panes baked into the body
     // (0.58.51, owner: "it has no windshield and the window is just white").

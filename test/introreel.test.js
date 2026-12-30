@@ -183,7 +183,7 @@ test('system: refuses a map without shots, runs once, rearms the quiet start and
   assert.equal(done, 1);
   assert.equal(g.rearmed, 1);
   assert.ok(g.emitted.includes('introReelEnd'));
-  // in control, in the quiet start: the whole hold of 50 s is still ahead
+  // in control, in the quiet start: the whole hold is still ahead
   assert.ok(quietLeft(g) >= QUIET_S - 0.1);
   assert.ok(QUIET_S - quietLeft(g) < QUIET_HOLD_S);
   sys.fixedUpdate(DT); // idle once over: nothing happens

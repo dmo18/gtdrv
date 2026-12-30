@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-30 16:20 UTC, police rework entry by thread "Make police chases fun"; release record 0.58.116 (10:05 UTC) by the integration owner,
+**Last updated:** 2026-12-30 17:50 UTC, release record 0.58.117 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -37,6 +37,33 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   Same ram: a unit within 60 m 53 percent of the wanted time (was 5). The cold open's staged star (ceiling 1)
   shows no card. police-chase, police-stop, test:ci, smoke pass. The cold open itself was not re-run.
 - The sound thread may voice the events `policeStop`, `policeFled`, `stopChoice`.
+## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-30 16:20 UTC)
+- Branch `claude/project-thread-q33gpl`. D is pointing palmjacked.com at a Cloudways PHP app (Hybrid stack).
+  Cloudways only pulls files, so `.github/workflows/cloudways-branch.yml` rebuilds the published commit after
+  each successful "Check and publish" release and commits the build plus `deploy/cloudways/.htaccess` to the
+  branch `palmjacked-com` (history kept, never force pushed). Manual run rebuilds from `release/last.json`.
+  `pages.yml`, the test site and the version are untouched. Never edit `palmjacked-com` by hand.
+- Optional automatic pull needs D's secrets CLOUDWAYS_API_TOKEN, CLOUDWAYS_SERVER_ID, CLOUDWAYS_APP_ID
+  (never in chat or the repository). Without them D presses Pull in Cloudways.
+- Open: saves are per web address (no carry-over from the test link); share links (`SPOT_URL`,
+  src/core/spotcode.js) still point at the test site; D decides both.
+
+## Living streets: traffic and people where the player looks (thread "Make South Beach feel alive", 2026-12-30 15:20 UTC)
+- Branch `claude/project-thread-9v3mbe`, base 0.58.116. D 14:26 UTC: "driving through a ghost town"; 14:27 UTC:
+  busier on bigger streets, calmer on small ones, calm at the start. FINISH.md Living city F1 to F3 (PR 479).
+- Measured headless (South Beach, the player's car at 13 m/s, cars and people in the picture with a clear
+  line): the full 14 cars were alive and 0.8 in sight on Collins Avenue, none 43% of the time (Low: 8 and
+  0.5, none 57%). Cause: spawns spread evenly over every street within 220 m, and a passed car lived until 280 m.
+- Done, caps unchanged (tiers.js untouched): `traffic.js` `streetShare` (drivers take main roads 3x, collectors
+  2x, small streets 0.35x), spawn score by class, `lineEdge` spawns 184 to 216 m down the player's own street
+  scaled by `LINE_SHARE`, `BEHIND_M` 130 recycle behind a driven car. `peds.js` `AHEAD_W`, `BEHIND_W`,
+  `RECYCLE_BEHIND` 70. Now: Collins 5.0 cars in sight, Ocean Drive 4.8, Low Collins 3.1, small street
+  (Pennsylvania Avenue) 2.2; people on Ocean Drive Low 1.8 to 4.4. Tests `traffic-busy`, `peds-ahead`.
+- The quiet first minute (`core/quietstart.js`): the hold with no moving car is 15 s, was 50 s (project manager's
+  reading of D 14:27 UTC, calm not empty; separate commit, revert it alone if D disagrees). The other rules hold. Not seen
+  on a phone. Open for the smoothness thread: more of the same cars and people are in the picture at once, so
+  drawn calls while driving on Low need its measurement. Sound thread reads `game.peds.slots`: shape unchanged.
+- Next in this thread: behavior (F2, F3): people reacting to the player, cars honking and pulling out.
 
 ## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
 - Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome
@@ -146,7 +173,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2026-12-30 09:57 UTC) | **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that leaves the car after a launcher box (cause not proven; report.holds now records every press and the mode after; if it recurs, treat as a possible game defect, manager). **In checks: 0.58.116, code 282**: 476 at 7299964 (sharp look test link: lawns) and the rest of 471 at 6a16501 (WebAssembly speed test in the report; CSP gains wasm-unsafe-eval, manager accepted). PR 462 (come-back features, stand-in video player) waits for D's yes on the pause menu card. Before: **0.58.114**, Android code 280, `2e113faa`, release PR 469: 468 at fadfdaa (sharp look test switch `?look=sharp`, off in the normal game) and 470 at 83882b5 (the pace is the resolution budget only while frames hold it). 40 checks green, six phones, no re-runs. Open question: 30 compact showed tileGaps 3 twice on slow emulator instances (heads 12ccdfc7 and 9342499f, both held); not reproduced since, not proven fixed. Before it: 0.58.113 `237c170b` PR 466 (461 even picture rate; eight store pictures, D approved them for the listing 2026-12-29 19:15 UTC); 0.58.112 `2e1ee6e3` PR 463 (curb cars on Low, store build C7, bundle proof C2, points review). Spots: Low at 4850,399 reads 123 and 125 stepped down (limit 130); Normal start 327k of 330k triangles. In checks: **0.58.115**, code 281: 472 at 696f2ff (larger sound buffer and lighter sound on a slow phone) and the play lab test fixes 2dadef3  |
+| Live (verified 2026-12-30 11:32 UTC) | **0.58.116**, Android code 282, `93975cd1`, release PR 478: 476 (sharp look lawns) and the rest of 471 (WebAssembly speed test in the report). 39 checks green, no re-runs. **In checks: 0.58.117, code 283**: the player's own car keeps its full model on every tier (D 2026-12-30 14:34 UTC "cars look like they have panels all over": on Low or a stepped-down game it drew the reduced copy; about 14,600 triangles more on Low, no call more; D approved the four Low pictures 16:32 UTC, baselines PR 489), 481 at d924766 (sharp look test link: walls), 483 at 0d7a214 (living streets; D approved normal hud-drive 15:20 UTC, baselines PR 488), 482 at 5ab205d (matrix walk), and three faults the UI sweep found that are also live: testing profile start no longer writes the normal save (main.js), refuel button 44 px, showroom story reward line fits at 568 px. Next: PR 462 at 508033a (D's yes 16:47 UTC, menu-pause baseline from the release head) with PR 480 at 739d290, then PR 486 at 52b001c alone. F5 street life: birds approved by the manager, rule core and mesh drafted in /mnt/project-files/f5-birds/ (not wired, not in the tree). Before: **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that  |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |

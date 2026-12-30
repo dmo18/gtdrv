@@ -139,8 +139,10 @@ export function prebuildInWorker(specs) {
 // hero build (carbody.js buildCar `hero`: about twice the stations, ten
 // side sections, twenty-segment arches) and finer wheels (32-segment tire,
 // 20 for the rim). One car on screen, under the chase camera all game:
-// about 3,000 more body triangles and 1,500 more in the wheels. Low keeps
-// the traffic model. Built once per spec, on first entry.
+// about 3,000 more body triangles and 1,500 more in the wheels (a Blender
+// model: its full mesh, about 14,600 more than its reduced copy). The
+// player's own car takes it on Low too (updateVehicleMesh); traffic on Low
+// keeps the traffic model. Built once per spec, on first entry.
 const heroCache = new Map();
 let heroOk = false;
 export function setHeroDetail(on) {
@@ -1117,7 +1119,12 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // model on every tier: the procedural chassis under it is a family SUV.
   // The fire engine too (its service kit body is the boxy fallback).
   const always = !!ud.spec.model || ud.spec.service === 'fire';
-  const hero = (heroOk || always) && (ud.own || ((!!ud.spec.unit || always || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
+  // The car the player drives takes it on every tier, Low and stepped-down
+  // included (D 2026-12-30: "cars look like they have panels all over"):
+  // its reduced copy shows flat patches and a jagged glass line from the
+  // chase camera, the one car that fills the screen all game. One car's
+  // triangles, no draw call more.
+  const hero = (heroOk || always || ud.own) && (ud.own || ((!!ud.spec.unit || always || ud.heroNear === true) && authoredParts(modelKey(ud.spec)) !== null));
   if (!ud.fallbackShown && (hero !== !!ud.heroOn || (hero && !ud.labSpec && ud.heroVer !== authoredVersion()) ||
       (ud.labSpec && (!ud.modelFamily || ud.labLow !== !heroOk)))) applyHero(ud, hero);
   if (v.lodFar != null || ud.own) {
