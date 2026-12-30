@@ -33,7 +33,9 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   Save your run and Free fill up cards (`systems/needoffers.js`, `ui/offercard.js`), the lawyer on the Busted prompt.
 - Done 2026-12-30: feature 5, the next goal in the pause menu head (`core/nextgoal.js`); feature 2, the seven day
   gift (`core/gift.js`, `systems/gift.js`, `ui/giftscreen.js`, section in `docs/ADS.md`).
-- Next: 3 slower mid economy plus weekly special, house ads on billboards, 4 seasons. Picture changes (pause menu
+- Done 2026-12-30 (commits after 6c713d89, PM asked for these apart from features 1, 2, 5): feature 3, car prices
+  (`carPrice`, `CAR_TOP`), weekly special (`core/special.js`); `docs/ECONOMY.md` "The long middle".
+- Next: house ads on billboards, 4 seasons. Picture changes (pause menu
   head and Gift tile) go to D through the release owner's combined baseline proposal, not a baseline PR from here.
 
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)

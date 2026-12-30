@@ -3,7 +3,7 @@
 // one line where a session pauses: the cheapest car on sale that is not
 // owned yet, how many points are still missing, and the garage count.
 // Pure: runs in node tests.
-import { PRICES, balance, owns, carKey, STARTER_CARS } from './wallet.js';
+import { priceOf, balance, owns, carKey, STARTER_CARS } from './wallet.js';
 import { CAR_IDS, EARNED_CARS } from './shopstock.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
 
@@ -30,7 +30,7 @@ export function nextGoal(w, total = 0, out = { owned: 0, of: 0, next: null, text
   for (const id of CAR_IDS) { // cheapest first
     const key = carKey(id);
     if (w && owns(w, key)) continue;
-    const price = PRICES[key];
+    const price = priceOf(key); // the weekly special's price when it is this car
     out.next = { id, name: label(id), price, short: Math.max(0, price - bal) };
     break;
   }

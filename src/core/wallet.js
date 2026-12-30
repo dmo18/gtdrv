@@ -192,7 +192,21 @@ export const weaponKey = (id) => 'weapon-' + id;
 export const carKey = (id) => 'car-' + id;
 export const outfitKey = (id) => 'outfit-' + id;
 /** The price of a key, or 0 for a free or unknown one. */
-export const priceOf = (key) => (typeof key === 'string' && own(PRICES, key) ? PRICES[key] : 0);
+// The weekly special (core/special.js; D 2026-12-30): one car on sale is SPECIAL_OFF cheaper for a
+// week. The system that knows the date sets it (systems/special.js); with none set every price is its
+// list price. PRICES itself never changes, so the street locks and the sort order stay as they are.
+export const SPECIAL_OFF = 0.25;
+let special = '';
+/** Put a car on special ('' or anything that is not a priced car: no special). Returns the key now on special. */
+export function setSpecial(key) {
+  special = typeof key === 'string' && key.startsWith('car-') && own(PRICES, key) && PRICES[key] > 0 && !FREE.includes(key) ? key : '';
+  return special;
+}
+export const specialKey = () => special;
+/** The list price of a key, whatever is on special. */
+export const listPrice = (key) => (typeof key === 'string' && own(PRICES, key) ? PRICES[key] : 0);
+/** What a key costs now: its list price, or the special's. */
+export const priceOf = (key) => (key === special && special ? Math.round(PRICES[key] * (1 - SPECIAL_OFF) / 100) * 100 : listPrice(key));
 export const isFree = (key) => FREE.includes(key);
 /** A key the wallet can hold as owned: a priced one or a story one. */
 export const ownable = (key) => typeof key === 'string' && (own(PRICES, key) || GRANT_ONLY.includes(key));
@@ -325,7 +339,7 @@ export function buy(w, total, key) {
   if (owns(w, key)) return BUY_OWNED;
   if (!own(PRICES, key)) return BUY_UNKNOWN;
   if (w.owned.length >= MAX_OWNED) return BUY_FULL;
-  if (!spend(w, total, PRICES[key])) return BUY_POOR;
+  if (!spend(w, total, priceOf(key))) return BUY_POOR;
   w.owned.push(key);
   return BUY_OK;
 }

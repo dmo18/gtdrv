@@ -17,7 +17,7 @@ import { ADVENTURE_DEFS } from '../world/adventures.js';
 import { storyGift } from './story.js';
 import { dressedLook } from './charlook.js';
 import {
-  PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
+  PRICES, priceOf, specialKey, SPECIAL_OFF, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
   UNLISTED,
 } from './wallet.js';
 
@@ -303,11 +303,13 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
       message = g && g.hint ? g.hint : cur.name + ': ' + cur.lock;
     } else if (cur.poor) {
       action.label = cars ? 'Need ' + fmt(cur.short) + ' more' : 'Buy';
-      message = cars ? fmt(cur.short) + ' more points for the ' + cur.name : 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
+      message = cars ? (specialKey() === carKey(cur.id) ? 'Weekly special, ' + Math.round(SPECIAL_OFF * 100) + '% off. ' : '') + fmt(cur.short) + ' more points for the ' + cur.name : 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
     } else {
       action.label = 'Buy ' + fmt(cur.price);
       action.enabled = true;
       message = cur.name + paintName + ' for ' + fmt(cur.price) + ' points';
+      // The weekly special (core/special.js): said where the price is.
+      if (cars && specialKey() === carKey(cur.id)) message = 'Weekly special, ' + Math.round(SPECIAL_OFF * 100) + '% off: ' + message;
     }
     // A car the story hands over: said before anyone pays for it (buying it early stays possible).
     const gift = cars && !cur.owned && cur.status !== ST_LOCKED ? storyGift(carKey(cur.id)) : '';
