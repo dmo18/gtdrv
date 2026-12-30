@@ -91,13 +91,41 @@ export function speedTestMs(now = () => performance.now()) {
 }
 export const SLOW_CODE_MS = 8;
 
+// The same loop as speedTestMs in WebAssembly (135 bytes, written by hand:
+// one function, one page of memory, the result equal to the JavaScript
+// loop's to the last bit). WebAssembly is compiled even where a browser's
+// security mode runs JavaScript uncompiled, so the pair tells the two cases
+// apart on any phone: a slow processor is slow in both, uncompiled
+// JavaScript is many times slower than its WebAssembly twin (lab, Chromium
+// with the optimizer off: 18.6 ms against 0.9; with it on 1.3 against 0.9).
+const SPEED_WASM = [0,97,115,109,1,0,0,0,1,5,1,96,0,1,124,3,2,1,0,5,3,1,0,1,7,5,1,1,114,0,0,10,102,1,100,2,3,127,2,124,3,64,65,0,33,1,3,64,32,1,65,3,116,33,2,32,2,32,2,43,3,0,68,0,0,0,0,0,0,224,63,162,32,1,32,0,106,184,159,160,32,3,68,149,214,38,232,11,46,17,62,162,160,34,4,57,3,0,32,3,32,4,160,33,3,32,1,65,1,106,34,1,65,128,32,73,13,0,11,32,0,65,1,106,34,0,65,60,73,13,0,11,32,3,11];
+/** Best of five runs of the WebAssembly twin (ms); -1 when it cannot be compiled here (no WebAssembly, or blocked). */
+export function wasmSpeedTestMs(now = () => performance.now()) {
+  try {
+    const run = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array(SPEED_WASM))).exports.r;
+    let best = Infinity;
+    for (let r = 0; r < 5; r++) {
+      const t = now();
+      run();
+      best = Math.min(best, now() - t);
+    }
+    return best;
+  } catch {
+    return -1;
+  }
+}
+
 function cpuNote() {
   if (typeof navigator === 'undefined' || typeof performance === 'undefined') return '';
   const ms = speedTestMs();
   const parts = [`speed test ${ms.toFixed(1)} ms`];
   if (navigator.hardwareConcurrency) parts.push(`${navigator.hardwareConcurrency} cores`);
   if (navigator.deviceMemory) parts.push(`${navigator.deviceMemory} GB`);
-  parts.push(typeof WebAssembly === 'undefined' ? 'no WebAssembly' : 'WebAssembly');
+  if (typeof WebAssembly === 'undefined') parts.push('no WebAssembly');
+  else {
+    const w = wasmSpeedTestMs();
+    parts.push(w < 0 ? 'WebAssembly blocked' : `in WebAssembly ${w.toFixed(1)} ms`);
+  }
   if (ms > SLOW_CODE_MS) parts.push('SLOW CODE: the browser is not compiling JavaScript (a security mode, or a very slow device)');
   return parts.join(', ');
 }

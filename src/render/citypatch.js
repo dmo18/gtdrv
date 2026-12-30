@@ -57,6 +57,12 @@ export const GROUND = { asphalt: 1, paving: 2, sand: 3, paint: 4, grass: 5 };
 export function sharpWanted(search) {
   return /[?&]look=sharp(&|$)/.test(String(search || ''));
 }
+// The lawn and lot ground (covermat.js) keeps the normal game's shader: with
+// the two photographs added it did not draw on D's phone (0.58.114: the sea
+// color showed where the lawns were). It takes no photograph anyway.
+export function sharpCode(key, on) {
+  return !!on && key !== 'rw-city|cover';
+}
 const SHARP = typeof location !== 'undefined' && sharpWanted(location.search);
 export const SHARP_U = { tRwRoad: { value: null }, tRwPlaster: { value: null }, uRwSharpOn: { value: 0 } };
 function loadSharp() {
@@ -592,11 +598,12 @@ const DETAIL_FADE = `
 function compileCity(mat, shader) {
   const ud = mat.userData;
   Object.assign(shader.uniforms, CITY_U);
+  const sharp = sharpCode(ud.rwCityKey, SHARP);
   shader.uniforms.uRwFx = ud.rwFx;
   shader.uniforms.uRwWetOn = ud.rwWetOn;
   shader.uniforms.uRwGround = ud.rwGround;
   shader.uniforms.uRwFadeFar = ud.rwFadeFar;
-  if (SHARP) {
+  if (sharp) {
     Object.assign(shader.uniforms, SHARP_U);
     shader.uniforms.uRwSharp = ud.rwSharp;
   }
@@ -604,11 +611,11 @@ function compileCity(mat, shader) {
     .replace('#include <common>', '#include <common>' + VERT_HEAD)
     .replace('#include <project_vertex>', '#include <project_vertex>' + VERT_BODY);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>' + FRAG_HEAD + (SHARP ? SHARP_HEAD : ''))
-    .replace('#include <color_fragment>', '#include <color_fragment>' + FAR_COLOR + GRASS_COLOR + FACADE_COLOR + GROUND_COLOR + (SHARP ? SHARP_COLOR : ''))
+    .replace('#include <common>', '#include <common>' + FRAG_HEAD + (sharp ? SHARP_HEAD : ''))
+    .replace('#include <color_fragment>', '#include <color_fragment>' + FAR_COLOR + GRASS_COLOR + FACADE_COLOR + GROUND_COLOR + (sharp ? SHARP_COLOR : ''))
     .replace('#include <alphatest_fragment>', DETAIL_FADE + '#include <alphatest_fragment>')
-    .replace('#include <roughnessmap_fragment>', WET_ROUGHNESS + (SHARP ? SHARP_ROUGH : ''))
-    .replace('#include <normal_fragment_maps>', WET_NORMAL + (SHARP ? SHARP_NORMAL : ''))
+    .replace('#include <roughnessmap_fragment>', WET_ROUGHNESS + (sharp ? SHARP_ROUGH : ''))
+    .replace('#include <normal_fragment_maps>', WET_NORMAL + (sharp ? SHARP_NORMAL : ''))
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif ( uRwFx.x > 0.5 ) totalEmissiveRadiance *= rwFarLit;')
     .replace('#include <lights_fragment_end>', LAMP_LIGHT + GLASS_LIGHT);
   if (ud.rwCityExtra) ud.rwCityExtra(shader);

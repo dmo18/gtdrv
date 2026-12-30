@@ -335,6 +335,12 @@ test('the report carries the processor line, and the speed test marks a browser 
   let t = 0;
   assert.equal(speedTestMs(() => (t += 3)), 3, 'best of five, on the clock it is given');
   assert.ok(speedTestMs() < SLOW_CODE_MS, 'a compiling runtime is well under the mark');
+  // The WebAssembly twin: the same sum to the last bit, and timed the same way.
+  const { wasmSpeedTestMs } = await import('../src/ui/feedback.js');
+  let u = 0;
+  assert.equal(wasmSpeedTestMs(() => (u += 2)), 2, 'best of five, on the clock it is given');
+  const w = wasmSpeedTestMs();
+  assert.ok(w >= 0 && w < SLOW_CODE_MS, `compiled here (${w})`);
   const rec = createFlightRecorder();
   drive(rec, 120, 1000 / 60, 13.4);
   const text = formatReport(rec, { ua: 'test', cpu: 'speed test 14.8 ms, 8 cores, SLOW CODE' });
