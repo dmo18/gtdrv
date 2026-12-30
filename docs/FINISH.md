@@ -181,6 +181,11 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 22:03 UTC: A1 plan: a steady 40 is the first milestone on D's
+  phones (no picture change), 60 stays the goal and the "Done when". Physics
+  is about 0.8 ms a step and is not ported to WebAssembly. 60 needs about 8 ms
+  a frame less; measured levers give 3 to 5, so it is not promised. PR 496's
+  split report decides the next step.
 - 2026-12-30 21:54 UTC: **D: "You need to design a game that works on every
   phone."** Players are never asked to change a setting; D's two phones are the
   performance target. **A1 is the top item on this list.** The WebAssembly move
