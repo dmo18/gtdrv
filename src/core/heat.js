@@ -34,6 +34,47 @@ export const BAIL_POINTS = 150;
 export const REPRIEVE = 12;
 export const ESCAPE_REWARD_PER_LEVEL = 500; // score points (MISSIONS.md)
 
+// The stop (finish list F6, owner 2026-12-30: "they don't really come after
+// you, interact with you ... it also needs to not kill the fun because the
+// cops are always after you"). Measured before: a ram at 30 mph cleared its
+// own star in 25 s with a cruiser near 5 percent of the time, running raised
+// nothing, and a stop was a silent toast.
+//   The first star is a pull-over call. Stop and the player picks on a card
+//   (ui/bustprompt.js): stay (a warning the first time in RECORD_S s, after
+//   that a ticket of TICKET_POINTS), talk (TALK_CHANCE it costs nothing, else
+//   the ticket, doubled on a repeat) or drive off (a pursuit: FLEE_TO stars).
+//   Running: FLEE_TIME s on the move after the call makes one star
+//   FLEE_TO. Running alone never goes higher; that takes ramming or violence.
+//   Not always after you: for LULL s after any chase ends, and in the quiet
+//   opening (facts.quiet), bumps, scares and speeding raise nothing.
+// TICKET_POINTS: set by the economy thread 2026-12-30 (warning, 75, 150 = bail).
+export const TICKET_POINTS = 75;
+export const RECORD_S = 300;
+export const TALK_CHANCE = [0.7, 0.35]; // first stop, repeat stop
+export const FLEE_TIME = 12, FLEE_TO = 2;
+export const FLEE_SPEED = 5, FLEE_FOOT = 3; // m/s: faster than this after the pull-over call is running
+export const LULL = 45;
+/** Is the player running from the police? contact: a unit has had the player in sight this chase (the pull-over call was made). */
+export const isFleeing = (speed, inCar, contact) => !!contact && Math.abs(speed || 0) > (inCar ? FLEE_SPEED : FLEE_FOOT);
+export const STOP_STAY = 'stay', STOP_TALK = 'talk', STOP_RUN = 'run';
+const DEAL = { fine: 0, ok: true, line: '' };
+/**
+ * What a stop costs. choice: STOP_STAY or STOP_TALK; repeat: stopped before
+ * within RECORD_S s; roll: 0..1 from the seeded dice; money: spendable points.
+ * Never more than the player has. Returns a shared { fine, ok, line }.
+ */
+export function stopDeal(choice, repeat, roll, money, out = DEAL) {
+  const talk = choice === STOP_TALK;
+  out.ok = talk ? roll < TALK_CHANCE[repeat ? 1 : 0] : true;
+  let fine = talk ? (out.ok ? 0 : TICKET_POINTS * (repeat ? 2 : 1)) : repeat ? TICKET_POINTS : 0;
+  fine = Math.max(0, Math.min(fine, Number.isFinite(money) ? Math.floor(money) : 0));
+  out.fine = fine;
+  out.line = talk
+    ? out.ok ? 'The officer buys it. Off you go!' : fine > 0 ? `Nice try. Ticket: ${fine} points.` : 'Nice try. Off with a warning.'
+    : fine > 0 ? `Ticket: ${fine} points. Stars cleared.` : 'Pulled over! Off with a warning.';
+  return out;
+}
+
 // What each level brings.
 //   units, swat, military: ground units of each kind on the chase
 //   block: roadblocks of two cars ahead, one every blockEvery seconds at
@@ -136,6 +177,10 @@ export function createHeat() {
     chase: 0, // seconds since the stars came on
     reprieve: 0, // seconds left in which the bust meter cannot fill ("keep fighting")
     escapedLevel: 0, // level of the last escape (for the reward)
+    flee: 0, // seconds running with a unit on the player (FLEE_TIME: a pursuit)
+    ran: false, // this chase became a pursuit by running or driving off from a stop
+    lull: 0, // seconds left in which minor offences raise nothing (after a chase; not cleared by resetHeat)
+    record: 0, // seconds left in which a stop is a repeat (not cleared by resetHeat)
   };
 }
 
@@ -150,6 +195,8 @@ export function resetHeat(heat, grace = 0) {
   heat.bust = 0;
   heat.chase = 0;
   heat.reprieve = 0;
+  heat.flee = 0;
+  heat.ran = false;
   return heat;
 }
 
@@ -158,7 +205,9 @@ export function resetHeat(heat, grace = 0) {
 // facts: { speeding, crashedTraffic, passedCop, startledPed, seenByPolice, inCar,
 //          atSea, airborne, enabled, violence (heat points this step),
 //          spotted (only the helicopter sees the player), hiding (stopped,
-//          out of every unit's sight) }
+//          out of every unit's sight), quiet (the quiet opening),
+//          fleeing (isFleeing: on the move with a unit on the player) }
+// Also returns 'fled' when running turned the first star into a pursuit.
 export function updateHeat(heat, dt, facts) {
   if (!facts || facts.enabled === false) {
     resetHeat(heat);
@@ -169,7 +218,16 @@ export function updateHeat(heat, dt, facts) {
   const away = !!(facts.atSea || facts.airborne);
   const seen = !!facts.seenByPolice && !away;
 
+  if (heat.lull > 0) heat.lull = Math.max(0, heat.lull - dt);
+  if (heat.record > 0) heat.record = Math.max(0, heat.record - dt);
+  // Left alone: just after a chase, and in the quiet opening, minor offences raise nothing.
+  const minor = !(heat.level === 0 && (heat.lull > 0 || facts.quiet));
   let add = 0;
+  if (!minor) {
+    heat.speedTime = 0;
+    if (facts.violence > 0 && Number.isFinite(facts.violence)) add += facts.violence;
+    return stepLevel(heat, dt, facts, add, away, seen);
+  }
   if (facts.crashedTraffic) add += RAM_POINTS;
   // Blowing past a patrol car at heavy speed, close by: as plain to the
   // officer as a ram (the slow clock below is for speeding seen from afar).
@@ -183,6 +241,10 @@ export function updateHeat(heat, dt, facts) {
   } else {
     heat.speedTime = Math.max(0, heat.speedTime - dt * 0.5);
   }
+  return stepLevel(heat, dt, facts, add, away, seen);
+}
+
+function stepLevel(heat, dt, facts, add, away, seen) {
   // Pending points fade only after a calm spell.
   if (add > 0) {
     heat.points = Math.min(heat.points + add, heat.level >= MAX_HEAT ? 1 : 1.5);
@@ -200,6 +262,21 @@ export function updateHeat(heat, dt, facts) {
     return 'up';
   }
   if (heat.level >= MAX_HEAT && heat.points > 1) heat.points = 1;
+
+  // Running from the first star: a pursuit (never higher by running alone).
+  if (heat.level > 0 && heat.level < FLEE_TO && heat.level < heat.ceiling) {
+    if (facts.fleeing && !away) heat.flee += dt;
+    else heat.flee = Math.max(0, heat.flee - dt * 0.5);
+    if (heat.flee >= FLEE_TIME) {
+      heat.flee = 0;
+      heat.ran = true;
+      heat.level = FLEE_TO;
+      heat.grace = STEP_GRACE[heat.level];
+      heat.unseen = 0;
+      heat.cooldown = 0;
+      return 'fled';
+    }
+  } else heat.flee = 0;
 
   if (heat.level > 0) {
     heat.chase += dt;

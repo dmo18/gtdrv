@@ -1,0 +1,207 @@
+// The stop (finish list F6, owner 2026-12-30: the police "don't really come
+// after you, interact with you ... it also needs to not kill the fun because
+// the cops are always after you"). core/heat.js "The stop": the first star is
+// a pull-over with a choice (stay, talk, drive off), running makes it a
+// pursuit of two stars and no more, and the player is left alone for a while
+// after a chase and in the quiet opening.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateCity } from '../src/world/citygen.js';
+import { createCollisionWorld } from '../src/world/collision.js';
+import { createVehicle } from '../src/entities/vehicle.js';
+import { createRng } from '../src/core/rng.js';
+import { createEvents } from '../src/core/events.js';
+import { defaultWallet, balance, spend } from '../src/core/wallet.js';
+import {
+  createHeat, updateHeat, resetHeat, stopDeal, isFleeing, TICKET_POINTS, BAIL_POINTS, TALK_CHANCE, FLEE_TIME, FLEE_TO,
+  FLEE_SPEED, FLEE_FOOT, LULL, RECORD_S, REPRIEVE, BUST_TIME, STOP_STAY, STOP_TALK, STOP_RUN,
+} from '../src/core/heat.js';
+import { createPolice } from '../src/systems/police.js';
+import { stopSpec } from '../src/ui/bustprompt.js';
+
+const DT = 1 / 60;
+const run = (heat, seconds, facts) => {
+  const out = [];
+  for (let i = 0; i < Math.round(seconds / DT); i++) { const r = updateHeat(heat, DT, facts); if (r) out.push(r); }
+  return out;
+};
+
+test('running: FLEE_TIME s on the move with a unit on the player turns one star into a pursuit, and running alone goes no higher', () => {
+  const heat = createHeat();
+  assert.deepEqual(run(heat, DT, { crashedTraffic: true, inCar: true, seenByPolice: true }), ['up']);
+  assert.equal(heat.level, 1);
+  assert.deepEqual(run(heat, FLEE_TIME - 0.5, { inCar: true, seenByPolice: true, fleeing: true }), [], 'not yet');
+  assert.deepEqual(run(heat, 1, { inCar: true, seenByPolice: true, fleeing: true }), ['fled']);
+  assert.equal(heat.level, FLEE_TO);
+  assert.equal(heat.ran, true);
+  assert.deepEqual(run(heat, 120, { inCar: true, seenByPolice: true, fleeing: true }), [], 'two minutes of running: still two stars');
+  assert.equal(heat.level, FLEE_TO);
+});
+
+test('running: stopping in time is no pursuit, an event ceiling holds it, and there is none at no stars', () => {
+  const heat = createHeat();
+  run(heat, DT, { crashedTraffic: true, seenByPolice: true });
+  run(heat, FLEE_TIME - 2, { seenByPolice: true, fleeing: true });
+  assert.deepEqual(run(heat, 2 * FLEE_TIME, { seenByPolice: true, fleeing: false }), [], 'pulled over: the clock runs back');
+  assert.deepEqual(run(heat, FLEE_TIME - 2, { seenByPolice: true, fleeing: true }), []);
+  assert.equal(heat.level, 1);
+  const capped = createHeat();
+  run(capped, DT, { crashedTraffic: true, seenByPolice: true });
+  capped.ceiling = 1;
+  assert.deepEqual(run(capped, 60, { seenByPolice: true, fleeing: true }), []);
+  assert.equal(capped.level, 1);
+  const clean = createHeat();
+  assert.deepEqual(run(clean, 60, { fleeing: true }), []);
+  assert.equal(clean.level, 0);
+  assert.equal(isFleeing(FLEE_SPEED + 1, true, true), true);
+  assert.equal(isFleeing(FLEE_SPEED - 1, true, true), false, 'slowing down is not running');
+  assert.equal(isFleeing(FLEE_FOOT + 1, false, true), true);
+  assert.equal(isFleeing(30, true, false), false, 'no unit has found the player yet: nothing to run from');
+});
+
+test('left alone: for LULL s after a chase, and in the quiet opening, bumps, scares and speeding raise nothing; violence still does', () => {
+  for (const mode of ['lull', 'quiet']) {
+    const heat = createHeat();
+    const base = { inCar: true, seenByPolice: true, quiet: mode === 'quiet' };
+    if (mode === 'lull') heat.lull = LULL;
+    assert.deepEqual(run(heat, LULL - 1, { ...base, crashedTraffic: true, startledPed: true, passedCop: true, speeding: 20 }), [], mode);
+    assert.equal(heat.level, 0, mode);
+    assert.equal(heat.points, 0, mode + ': nothing pending either');
+    assert.deepEqual(run(heat, DT, { ...base, violence: 1 }), ['up'], mode + ': a shot is still a star');
+    resetHeat(heat);
+    if (mode === 'lull') {
+      assert.ok(heat.lull > 0, 'resetHeat keeps the lull');
+      run(heat, 2, base);
+      assert.equal(heat.lull, 0);
+      assert.deepEqual(run(heat, DT, { ...base, crashedTraffic: true }), ['up'], 'after the lull a ram is a star again');
+    }
+  }
+});
+
+test('the deal: a warning first, the ticket on a repeat, double for a failed talk (never more than bail, never more than the player has)', () => {
+  assert.equal(stopDeal(STOP_STAY, false, 0.5, 1000).fine, 0);
+  assert.equal(stopDeal(STOP_STAY, true, 0.5, 1000).fine, TICKET_POINTS);
+  let d = stopDeal(STOP_TALK, false, TALK_CHANCE[0] - 0.01, 1000);
+  assert.equal(d.ok, true);
+  assert.equal(d.fine, 0);
+  d = stopDeal(STOP_TALK, false, TALK_CHANCE[0] + 0.01, 1000);
+  assert.equal(d.ok, false);
+  assert.equal(d.fine, TICKET_POINTS);
+  d = stopDeal(STOP_TALK, true, TALK_CHANCE[1] + 0.01, 1000);
+  assert.equal(d.fine, 2 * TICKET_POINTS);
+  assert.ok(d.fine <= BAIL_POINTS, 'a ticket is never worse than an arrest');
+  assert.equal(stopDeal(STOP_TALK, true, 0.99, 20).fine, 20, 'capped at the balance');
+  assert.equal(stopDeal(STOP_STAY, true, 0, 0).fine, 0, 'no points: a warning, nobody is stranded');
+  assert.equal(stopDeal(STOP_STAY, true, 0, NaN).fine, 0);
+  assert.match(stopDeal(STOP_STAY, true, 0, 0).line, /warning/);
+});
+
+test('the card: three answers by touch, with what staying costs', () => {
+  const a = stopSpec(0, 2500, false), b = stopSpec(TICKET_POINTS, 2500, true);
+  assert.deepEqual(a.buttons.map((x) => x.choice), [STOP_STAY, STOP_TALK, STOP_RUN]);
+  assert.equal(a.buttons[0].sub, 'A warning this time');
+  assert.ok(b.buttons[0].sub.includes(String(TICKET_POINTS)));
+  assert.equal(a.buttons[2].label, 'Drive off');
+  assert.equal(b.buttons[2].label, 'Run for it');
+  for (const x of [...a.buttons, ...b.buttons]) assert.ok(!x.disabled, 'no dead button');
+});
+
+// --- the police system ---
+const city = generateCity();
+const collision = createCollisionWorld();
+function fakeGame(points = 1000) {
+  const vehicles = [], toasts = [];
+  const wallet = Object.assign(defaultWallet(), { grant: points });
+  const game = {
+    city, collision, rng: createRng(3), events: createEvents(), vehicles, time: 0, toasts,
+    progress: { money: 0, settings: { police: true }, wallet },
+    hud: { toast: (t) => toasts.push(t) },
+    addVehicle(v) { vehicles.push(v); return v; },
+    removeVehicle(v) { const i = vehicles.indexOf(v); if (i >= 0) vehicles.splice(i, 1); v.removed = true; },
+  };
+  game.wallet = { get balance() { return balance(wallet, 0); }, spendPoints: (p) => spend(wallet, 0, p) };
+  const car = createVehicle('sedan', city.spawn.x, city.spawn.z, 0);
+  car.driver = 'player';
+  vehicles.push(car);
+  game.player = { x: car.x, z: car.z, y: 0, heading: 0, mode: 'car', vehicle: car, walker: null, wanted: 0 };
+  return game;
+}
+// Wanted at `level`, stopped, a police car held 5 m beside until the stop is settled. Returns the level after.
+function pullOver(game, sys, level) {
+  const pv = game.player.vehicle;
+  const hold = () => { sys.heat.level = level; sys.heat.unseen = 0; sys.heat.points = 0; sys.heat.grace = 99; sys.heat.lull = 0; };
+  for (let k = 0; k < 60 * 60; k++) {
+    hold();
+    sys.heat.bust = 0;
+    sys.heat.chase = 99;
+    game.time += DT;
+    sys.fixedUpdate(DT);
+    if (sys.cars.some((v) => v.role === 'chase')) break;
+  }
+  const cops = sys.cars.filter((v) => v.role === 'chase').slice(0, 1);
+  assert.equal(cops.length, 1, 'a police car on the chase');
+  const x0 = pv.x, z0 = pv.z, t0 = sys.lastStop.time;
+  for (let k = 1; k <= Math.round((BUST_TIME + 1) / DT); k++) {
+    cops[0].x = x0; cops[0].z = z0 + 5;
+    for (const c of cops) { c.vx = c.vz = 0; c.speed = 0; }
+    pv.speed = 0;
+    game.time += DT;
+    sys.fixedUpdate(DT);
+    if (sys.lastStop.time !== t0) return sys.heat.level;
+  }
+  return -1;
+}
+
+test('system: staying put is a warning the first time and the ticket inside RECORD_S s; then the player is left alone for LULL s', () => {
+  const game = fakeGame(1000);
+  const sys = createPolice(game);
+  const kinds = [];
+  game.events.on('busted', (k) => kinds.push(k));
+  assert.equal(pullOver(game, sys, 1), 0);
+  assert.equal(game.wallet.balance, 1000, 'a warning is free');
+  assert.equal(sys.lastStop.choice, STOP_STAY);
+  assert.equal(sys.lastStop.repeat, false);
+  assert.ok(game.toasts.some((x) => x.startsWith('Pulled over!')));
+  assert.equal(sys.heat.lull, LULL);
+  assert.ok(sys.heat.record > RECORD_S - 1);
+  assert.equal(pullOver(game, sys, 2), 0);
+  assert.equal(sys.lastStop.repeat, true);
+  assert.equal(sys.lastStop.fine, TICKET_POINTS);
+  assert.equal(game.wallet.balance, 1000 - TICKET_POINTS, 'the ticket comes from spendable points');
+  assert.deepEqual(kinds, ['warning', 'warning'], 'a stop keeps the flow run and moves nobody');
+  // Left alone: a ram right after the stop raises nothing.
+  game.events.emit('vehicleCrash', game.player.vehicle, { traffic: true, x: 0, z: 0, vx: 0, vz: 0 }, 9);
+  for (let k = 0; k < 120; k++) { game.time += DT; sys.fixedUpdate(DT); }
+  assert.equal(sys.heat.level, 0);
+});
+
+test('system: driving off from the stop is a pursuit: two stars, the meter held off for REPRIEVE s, nothing paid', () => {
+  const game = fakeGame(1000);
+  const sys = createPolice(game);
+  sys.autoStop = STOP_RUN;
+  const stops = [];
+  game.events.on('policeStop', (s) => stops.push(s.choice));
+  assert.equal(pullOver(game, sys, 1), FLEE_TO);
+  assert.equal(sys.heat.reprieve, REPRIEVE);
+  assert.equal(sys.heat.ran, true);
+  assert.equal(game.wallet.balance, 1000);
+  assert.deepEqual(stops, [STOP_RUN]);
+  assert.equal(sys.heat.lull, 0, 'the chase goes on');
+});
+
+test('system: talking never costs more than the player has, and an answer nobody asked for is refused', () => {
+  const game = fakeGame(30);
+  const sys = createPolice(game);
+  assert.equal(sys.chooseStop(STOP_STAY), false, 'no stop open');
+  sys.autoStop = STOP_TALK;
+  sys.heat.record = RECORD_S; // a repeat: the ticket is on the table
+  let paid = 0;
+  for (let n = 0; n < 6 && game.wallet.balance > 0; n++) {
+    const before = game.wallet.balance;
+    assert.equal(pullOver(game, sys, 1), 0);
+    paid += before - game.wallet.balance;
+    assert.ok(game.wallet.balance >= 0);
+    assert.equal(sys.lastStop.fine, before - game.wallet.balance);
+  }
+  assert.ok(paid <= 30);
+});

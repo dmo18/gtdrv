@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-30 10:05 UTC, release record 0.58.116 by the integration owner,
+**Last updated:** 2026-12-30 16:20 UTC, police rework entry by thread "Make police chases fun"; release record 0.58.116 (10:05 UTC) by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -15,6 +15,25 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
+
+## Police rework, finish list F6 (thread "Make police chases fun", 2026-12-30 16:20 UTC)
+- Branch `claude/project-thread-qdlnyo`, base 0.58.116. D 15:24 UTC: the police are an afterthought, do not come
+  after you or interact, need a rework of how they come, deal and escalate, without being always after you.
+- Measured before (`scripts/chase-crimes.mjs --crimes=ram`): one cruiser within 60 m 5 percent of the wanted time,
+  the star gone by itself in 25 s with the 500 point reward; running raised nothing; a stop was a toast.
+- Done (rules in `src/core/heat.js` "The stop"; `systems/police.js`; card `ui/bustprompt.js createStopPrompt`):
+  the first contact at one star is a pull-over call; stopped, the player picks stay (warning, or the 75 point
+  ticket on a repeat inside 5 min), talk (70 or 35 percent free, else the ticket, doubled on a repeat, never
+  more than the balance) or drive off (two stars, 12 s reprieve); 12 s on the move after the call makes it two
+  stars and running alone goes no higher; 45 s left alone after any chase and in the quiet opening minute
+  (minor offences only, violence still counts); no escape reward when no unit ever saw the player.
+  Ticket price 75 from the economy thread (not D's own number). No new units, meshes or caps.
+- After: the same ram is a call, two stars at 20 s, boxed in and pulled over at 72 s. Proofs:
+  `test/police-pullover.test.js`, `scripts/stop-card.mjs` (card at phone size). Lint, test:ci, smoke pass.
+  Not played on a phone. Automation answers 'stay' (`police.autoStop`).
+- Open: a cruiser stands about 5 s behind a parked car on one-lane streets (10th Street, Ocean Drive) before it
+  pulls out (`scanAhead` and the pass rule in `chaseStep`); not touched here. The sound thread may voice
+  the events `policeStop`, `policeFled`, `stopChoice`.
 
 ## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
 - Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome
