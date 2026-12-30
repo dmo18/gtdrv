@@ -141,6 +141,7 @@ budget raised.
 | F3 | Drivers act alive: honk, brake, pull out, pull over, park | traffic audit and collision checks green; each seen in a recorded drive |
 | F4 | The street sounds inhabited: voices, horns, passing cars, beach, music from places | Audio Lab green, no new dropouts, volume controls apply |
 | F5 | South Beach detail where the first drive goes: street life and props | visual comparisons reviewed; D approves changed reference pictures |
+| F6 | Police that deal with you: notice, approach, chase, confront, arrest, escalate in clear steps; the player can stop, pay, talk, run and escape | each step seen in a recorded drive; no chase in the opening, cool-downs hold in a simulated long drive; police react only to what the player does; rule tests and traffic audit green |
 
 ## After launch (frozen until A, B and C are done, unless D says otherwise)
 
@@ -178,6 +179,9 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 15:24 UTC: **D: police are "mostly an afterthought"; rework how
+  they come to you, deal with you and escalate, without killing the fun by
+  always being after you.** Item F6.
 - 2026-12-30 15:11 UTC: A1 update. Stage 1 (PR 482) measured 0.45 ms a
   picture in the lab, not the 2 to 3 estimated. Stage 2 is now an own draw loop
   in slices (street tiles, then cars and people, then shadows), after PR 482 is
