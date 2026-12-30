@@ -183,6 +183,15 @@ model is in; not measured on a phone.
   with and without the change (wall clock). Not seen on a phone. No version change.
 
 
+## Streets that sound lived in (2026-12-30, D: "a ghost town")
+
+- Branch `claude/project-thread-0sd1rq`, from 0.58.116. Touches `src/systems/audio.js`,
+  `src/audio/streetlife.js`, `test/audio-life.test.js`, docs/AUDIO.md. Walkers speak near a slow player in
+  their own voice, shout back at the horn and cheer a stunt. No new sound memory. Reads
+  `game.peds.slots` and the `stunt` event; the "Make South Beach feel alive" thread owns people and
+  traffic and was asked to emit events for new behaviours that should be heard.
+- Next candidates, not started: music from bars and cafes, walkers' footsteps.
+
 ## Sound that holds when frames run late (A8, 2026-12-30)
 
 - Branch `claude/project-thread-0sd1rq`, from 0.58.114. Touches `src/systems/audio.js`, two lines in

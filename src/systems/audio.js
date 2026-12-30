@@ -29,7 +29,7 @@ import { createTankRig } from '../audio/tankrig.js'; // tank (task 32)
 import { createWander } from '../audio/wander.js';
 import { createSurf } from '../audio/surfwaves.js';
 import { createCombo, comboSemis, semisRate } from '../audio/combo.js';
-import { pickYell, blocksCar, crowdLevel } from '../audio/streetlife.js';
+import { pickYell, blocksCar, crowdLevel, HORN_ANSWER_R, TALK_R, TALK_SPEED, cheerVoices, newSay, sayPlan, talkGap, voiceRate } from '../audio/streetlife.js';
 import { safetyCurve, bassCurve, BASS_HELPER } from '../audio/master.js';
 
 const HEARING = 70; // meters for crash sounds
@@ -935,6 +935,7 @@ export function createAudio(game) {
   function updateHorn(c, now) {
     const want = !!(c && (c.kind === 'car' || c.kind === 'boat') && game.input && game.input.held && game.input.held('horn'));
     if (want && !horn) {
+      hornAnswer(now);
       const id = c.spec && c.spec.id;
       const h = hashId(id);
       const deep = c.kind === 'boat' || id === 'truck' || id === 'van' || !!(c.spec && c.spec.service); // the fire truck's air horn: hornB is 155 and 196 Hz
@@ -1292,19 +1293,79 @@ export function createAudio(game) {
   // ---- people within earshot (the murmur bed) ----
   let peopleNear = 0;
   const PEOPLE_R2 = 26 * 26;
+  // the nearest of them (slot number and place), for the one who speaks
+  const nearP = { i: -1, x: 0, z: 0, d2: Infinity, i2: -1, x2: 0, z2: 0, d22: Infinity };
   function countPeople(x, z) {
     const sl = game.peds && game.peds.slots;
     let n = 0;
+    nearP.i = nearP.i2 = -1;
+    nearP.d2 = nearP.d22 = Infinity;
     if (sl) {
       for (let i = 0; i < sl.length; i++) {
         const pd = sl[i].ped;
         if (!pd || !pd.active || pd.state === 'fleeing') continue;
         const dx = fin(pd.x) - x;
         const dz = fin(pd.z) - z;
-        if (dx * dx + dz * dz < PEOPLE_R2) n++;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < PEOPLE_R2) n++;
+        if (d2 < nearP.d2) {
+          nearP.i2 = nearP.i; nearP.x2 = nearP.x; nearP.z2 = nearP.z; nearP.d22 = nearP.d2;
+          nearP.i = i; nearP.x = pd.x; nearP.z = pd.z; nearP.d2 = d2;
+        } else if (d2 < nearP.d22) {
+          nearP.i2 = i; nearP.x2 = pd.x; nearP.z2 = pd.z; nearP.d22 = d2;
+        }
       }
     }
     return n;
+  }
+  // ---- people speak, answer the horn and cheer (audio/streetlife.js) ----
+  // A walker near a slow or standing player says a word or two in a voice
+  // of their own, from where they stand; a second one sometimes answers.
+  let talkT = 6;
+  let hornYellT = 0;
+  const say = newSay();
+  const life = { said: 0, answered: 0, cheered: 0 };
+  function speak(i, x, z, now, level, lp, delay) {
+    spatial(x, z, 30);
+    if (sp.gain < 0.02) return false;
+    sayPlan(rng, say);
+    const vr = voiceRate(i);
+    return voices.play(bus.world, clamp(level * (0.3 + 1.4 * sp.gain), 0, 0.5), sp.pan, (v, t) => {
+      for (let k = 0; k < say.n; k++) if (buf(say.name[k])) v.add(say.name[k], t + delay + say.at[k], say.level[k], vr * say.rate[k]);
+    }, lp);
+  }
+  function updateTalk(now, speed, alt) {
+    if (now < talkT) return;
+    if (nearP.i < 0 || nearP.d2 > TALK_R * TALK_R || speed > TALK_SPEED || alt > 0.05 || lowPriority()) {
+      talkT = now + 0.5;
+      return;
+    }
+    talkT = now + talkGap(rng, peopleNear);
+    // spoken, not shouted: quiet and without the top of the voice
+    if (speak(nearP.i, nearP.x, nearP.z, now, 0.34, 2300, 0)) life.said++;
+    if (nearP.i2 >= 0 && nearP.d22 < TALK_R * TALK_R && rng.next() < 0.4) speak(nearP.i2, nearP.x2, nearP.z2, now, 0.3, 2300, 0.55 + 0.3 * rng.next());
+  }
+  // Someone shouts back when the horn sounds near them.
+  function hornAnswer(now) {
+    if (!ready || now < hornYellT || nearP.i < 0 || nearP.d2 > HORN_ANSWER_R * HORN_ANSWER_R || lowPriority()) return;
+    hornYellT = now + 3 + 2 * rng.next();
+    spatial(nearP.x, nearP.z, 40);
+    const name = pickYell(rng, lastYell, 0);
+    if (sp.gain < 0.02 || !buf(name)) return;
+    lastYell = name;
+    const vr = voiceRate(nearP.i);
+    if (voices.play(bus.effects, clamp(0.2 + 1.2 * sp.gain, 0, 0.8), sp.pan, (v, t) => v.add(name, t + 0.3 + 0.25 * rng.next(), 1, vr), distanceLowpass(sp.d, 70))) life.answered++;
+  }
+  // People who saw a stunt cheer it: a few high, rising voices, not together.
+  function cheer(medal) {
+    const n = cheerVoices(peopleNear, medal);
+    if (!n || !buf('yellB') || lowPriority()) return;
+    spatial(nearP.x, nearP.z, 60);
+    if (sp.gain < 0.02) return;
+    const pan = sp.pan;
+    if (voices.play(bus.effects, clamp(0.25 + 1.1 * sp.gain, 0, 0.8), pan, (v, t) => {
+      for (let k = 0; k < n; k++) v.add('yellB', t + 0.25 + 0.14 * k + 0.1 * rng.next(), 1 - 0.12 * k, 1.3 + 0.35 * rng.next());
+    }, distanceLowpass(sp.d, 70))) life.cheered++;
   }
 
   function probePlace() {
@@ -1388,6 +1449,7 @@ export function createAudio(game) {
     // number of people within 26 m, heard on foot and from a slow car.
     const cw = crowdWander.step(1 / 30);
     level(amb.crowd, 0.2 * crowdLevel(peopleNear) * (1 - alt) * (c ? 0.5 * (1 - clamp(speed / 22, 0, 1)) : 1) * (1 + 0.25 * cw), now, 0.7);
+    updateTalk(now, speed, alt);
     if (amb.crowd.srcs[0]) set(amb.crowd.srcs[0].playbackRate, 1 + 0.07 * cw, now, 0.5);
     if (amb.crowd.srcs[1]) set(amb.crowd.srcs[1].playbackRate, 0.93 - 0.06 * cw, now, 0.5);
     const harbor = place.district === 'docks' ? 0.22 : sd < -20 ? 0.14 * (1 - alt) : 0;
@@ -1620,6 +1682,7 @@ export function createAudio(game) {
     if (!e || !e.player || !e.ok || !(e.points > 0)) return;
     const n = e.medal === 'gold' ? 5 : e.medal === 'silver' ? 4 : e.medal === 'bronze' ? 3 : 0;
     if (n) dingRun(e.medal === 'gold' ? 5 : 3, n, 0.075, 0.6, false, 0.16);
+    if (ready) cheer(e.medal);
   }
   // ---- people shout (src/audio/streetlife.js) ----
   let yellT = 0;
@@ -2684,6 +2747,7 @@ export function createAudio(game) {
         renderErrors: perf.errors,
         renderError: perf.lastError,
         waves: wavesOn,
+        life, // people heard: said, answered (the horn), cheered
         peopleNear,
         caps: { voices: MAX_VOICES, raw: MAX_RAW, spots: MAX_SPOTS },
         sampleRate: ctx ? ctx.sampleRate : 0,

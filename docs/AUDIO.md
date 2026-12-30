@@ -803,3 +803,24 @@ Three changes, so the sound does not depend on the frame rate fix alone:
 The report's `audio:` line says `slow code` and `lighter sound` when they
 apply, and `asked 100 ms`. Not yet confirmed on a phone: the next report
 from the second phone shows whether the count falls.
+
+## People who speak, answer and cheer (0.58.116, D: "a ghost town all by yourself")
+
+Before, walkers only made a murmur as a crowd and shouted when startled.
+Now (`src/audio/streetlife.js`, `updateTalk`, `hornAnswer`, `cheer` in
+systems/audio.js), with no new sound memory:
+- **They speak.** The nearest walker within 14 m of a player who stands or
+  moves under 27 mph says one to three short sounds from where they stand
+  (the three shouts, a third as loud and without their top: a word or two,
+  not a shout), in a voice of their own (`voiceRate`, a fixed pitch per
+  walker). About every 3 s in a busy spot, every 7 s by one person; four
+  times in ten a second walker answers half a second later.
+- **They answer the horn.** A horn sounded within 22 m gets a shout back
+  from the nearest walker after about 0.4 s, at most every 3 to 5 s.
+- **They cheer.** A stunt with points done within earshot gets two to four
+  high voices, one after the other, more for a better medal.
+Real-game run (Chromium, standing by walkers in a car and on foot, three
+horn taps, a gold stunt): said 5, answered 3 of 3, cheered 1, 0 update
+errors. `audio.debug.life` counts them. The voices are the same synthetic,
+wordless ones; levels are first settings by numbers, not heard on a phone
+by anyone yet. Not made: music from bars and cafes, footsteps of walkers.

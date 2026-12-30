@@ -114,3 +114,39 @@ test('the new sounds: in the bank, voices pitched like voices, the wash in step 
   const ding = f('ding', 300, 1500);
   assert.ok(Math.abs(ding / 659.3 - 1) < 0.03, `the reward note is E5 (${ding.toFixed(0)} Hz)`);
 });
+
+// People who speak, answer and cheer (0.58.116, D: "a ghost town").
+test('street life: every walker has their own voice, the same each time', async () => {
+  const { voiceRate } = await import('../src/audio/streetlife.js');
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) {
+    const r = voiceRate(i);
+    assert.ok(r >= 0.78 && r <= 1.3, `voice ${i} ${r}`);
+    assert.equal(voiceRate(i), r);
+    seen.add(r.toFixed(2));
+  }
+  assert.ok(seen.size > 20, `40 walkers, ${seen.size} different voices`);
+});
+
+test('street life: more is said where more people are, and a word or two at a time', async () => {
+  const { talkGap, sayPlan, newSay, cheerVoices } = await import('../src/audio/streetlife.js');
+  const { createRng } = await import('../src/core/rng.js');
+  const rng = createRng(7);
+  const mean = (people) => { let s = 0; for (let k = 0; k < 400; k++) s += talkGap(rng, people); return s / 400; };
+  const alone = mean(1), busy = mean(8);
+  assert.ok(alone > 6 && alone < 8, `alone ${alone}`);
+  assert.ok(busy > 2 && busy < 3.2, `busy ${busy}`);
+  const out = newSay();
+  for (let k = 0; k < 200; k++) {
+    sayPlan(rng, out);
+    assert.ok(out.n >= 1 && out.n <= 3);
+    for (let j = 1; j < out.n; j++) {
+      assert.notEqual(out.name[j], out.name[j - 1], 'no sound twice running');
+      assert.ok(out.at[j] - out.at[j - 1] >= 0.2);
+    }
+  }
+  assert.equal(cheerVoices(0, 'gold'), 0, 'nobody there, nobody cheers');
+  assert.equal(cheerVoices(1, 'gold'), 1);
+  assert.equal(cheerVoices(9, 'gold'), 4);
+  assert.equal(cheerVoices(9, 'bronze'), 2);
+});
