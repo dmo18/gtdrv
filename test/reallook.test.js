@@ -68,9 +68,9 @@ test('the sharp look is only on when the page asks for it', () => {
   assert.equal(sharpWanted(''), false);
 });
 
-test('the lawn ground keeps the normal shader under the sharp look', () => {
+test('lawns and windowed walls keep the normal shader under the sharp look', () => {
   assert.equal(sharpCode('rw-city|cover', true), false);
   assert.equal(sharpCode('rw-city', true), true);
-  assert.equal(sharpCode('rw-city|win', true), true);
+  assert.equal(sharpCode('rw-city|win', true), false);
   assert.equal(sharpCode('rw-city', false), false);
 });

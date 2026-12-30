@@ -230,8 +230,26 @@ const plainUpdate = THREE.Object3D.prototype.updateMatrixWorld;
 export function updateShownOnly(force) {
   walkShown(this, force);
 }
+// A thing that has not moved keeps its matrix: updateMatrix composes it
+// again and marks the world matrix stale, which recomputes the whole subtree
+// under it (a census of a street view, High: 204 shown objects update
+// themselves, 166 of them stand still: parked cars and their parts, marker
+// slots, props). The local matrix depends only on position, quaternion and
+// scale, so the last composed values are kept on the object and compared.
+// The result is the same matrices as before, bit for bit. (Nothing in the
+// game writes an auto-updated object's matrix by hand.)
+function movedSince(o) {
+  const p = o.position, q = o.quaternion, s = o.scale;
+  if (o._mpx === p.x && o._mpy === p.y && o._mpz === p.z &&
+    o._mqx === q.x && o._mqy === q.y && o._mqz === q.z && o._mqw === q.w &&
+    o._msx === s.x && o._msy === s.y && o._msz === s.z) return false;
+  o._mpx = p.x; o._mpy = p.y; o._mpz = p.z;
+  o._mqx = q.x; o._mqy = q.y; o._mqz = q.z; o._mqw = q.w;
+  o._msx = s.x; o._msy = s.y; o._msz = s.z;
+  return true;
+}
 function walkShown(o, force) {
-  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixAutoUpdate && movedSince(o)) o.updateMatrix();
   if (o.matrixWorldNeedsUpdate || force) {
     if (o.matrixWorldAutoUpdate === true) {
       if (o.parent === null) o.matrixWorld.copy(o.matrix);

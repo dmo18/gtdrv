@@ -270,6 +270,8 @@ function weightOf(dr, ea, fa, eb, fb, walk) {
   if (dr.arterial && !isArterial(e)) return 0;
   let w = turnType(dr.city, ea, fa, eb, fb) === STRAIGHT ? (dr.steady ? 60 : 1.7) : 1;
   if (e.causeway) w *= CAUSEWAY_WEIGHT;
+  // Busy main roads, calm side streets (streetShare below).
+  if (!dr.steady) w *= streetShare(e);
   // A street that only ends (0.13.5): through traffic does not drive into
   // a cul-de-sac; a road to the crop edge is taken now and then.
   // (With the walking-street rule a road that ends in one ends: roadEndAhead.)
@@ -1437,6 +1439,55 @@ export const BIKE_SHARE = { beach: 0.1, downtown: 0.07, midtown: 0.07, residenti
 export const BIKE_MAX = 3;
 
 const SPAWN_MIN = 90, SPAWN_MAX = 220;
+// Busy main roads, calm side streets (D 2026-12-30: "busier on bigger
+// streets... on smaller streets it should be less busy so you don't keep
+// hitting things"). The same number of cars alive (the tier's cap), put where
+// the player meets them: a driver choosing its way on takes a main road
+// MAIN_PULL times as readily as an ordinary street and a small street
+// SMALL_PULL times; a new car appears on a main road before a side street
+// (SPAWN_MAIN, SPAWN_SMALL on the spawn score, beside `ahead`).
+// A collector (the map's tertiary roads: Ocean Drive, West Avenue) sits
+// between the two (COLLECTOR_PULL, SPAWN_COLLECTOR).
+export const MAIN_PULL = 3, COLLECTOR_PULL = 2, SMALL_PULL = 0.35;
+export const SPAWN_MAIN = 1.2, SPAWN_COLLECTOR = 0.8, SPAWN_SMALL = -1.2;
+// And down the player's own street: LINE_TRIES of a spawn's eight tries look
+// LINE_NEAR to LINE_FAR m straight ahead (past the distance cars are drawn
+// to, core/viewcheck.js VIEW_FAR_M), for a street within LINE_SIDE m that
+// runs the player's way; LINE_ONCOMING of those cars come toward the player.
+export const LINE_TRIES = 3, LINE_NEAR = 184, LINE_FAR = 216, LINE_SIDE = 22, LINE_PARALLEL = 0.9, LINE_ONCOMING = 0.65;
+export const SPAWN_LINE = 2.5;
+// The share of those tries kept on a main road, a collector, an ordinary street, a small street.
+export const LINE_SHARE = [1, 0.8, 0.25, 0.06];
+const SMALL_CLS = new Set(['living_street', 'unclassified', 'service']);
+const isCollector = (e) => e.cls === 'tertiary' || e.cls === 'tertiary_link';
+/** A small street: a lane, a living street, a one-lane one-way side street. */
+export function isSmallStreet(e) {
+  return !!e && !isArterial(e) && !isCollector(e) && (SMALL_CLS.has(e.cls) || (e.lanesF || 0) + (e.lanesB || 0) <= 1);
+}
+/** How readily through traffic takes edge e, an ordinary street being 1. */
+export function streetShare(e) {
+  return isArterial(e) ? MAIN_PULL : isCollector(e) ? COLLECTOR_PULL : isSmallStreet(e) ? SMALL_PULL : 1;
+}
+// A car the player has driven past is gone once BEHIND_M behind and out of
+// the picture (not DESPAWN m: at 30 mph that kept half the cap behind the
+// player for twenty seconds), so its place is taken by one ahead.
+export const BEHIND_M = 130, BEHIND_SPEED = 5, BEHIND_COS = 0.3;
+// Drivers answer the player (D 2026-12-30: "the way the NPCs act and
+// interact"): one held up behind the player's car for HONK_WAIT s sounds the
+// horn ('blocked'), and one that has to brake for it at speed, within
+// HONK_CLOSE_M, does at once ('close'). Each driver again after 4 to 8 s,
+// the street as a whole HONK_GAP s apart. The system only says so:
+// events 'carHonk' (vehicle, kind); the sound is src/systems/audio.js's.
+export const HONK_WAIT = 1.6, HONK_NEAR_M = 30, HONK_CLOSE_M = 6, HONK_CLOSE_SPEED = 6, HONK_GAP = 0.7;
+/**
+ * Does this driver honk now? `wait` s held up behind the player's car, `gap` m
+ * to it, at `speed` m/s; 0 no, 1 blocked, 2 a close call. Pure.
+ */
+export function honkKind(behindPlayer, wait, gap, speed) {
+  if (!behindPlayer) return 0;
+  if (gap < HONK_CLOSE_M && speed > HONK_CLOSE_SPEED) return 2;
+  return wait > HONK_WAIT ? 1 : 0;
+}
 // On foot (owner 2026-12-20: "when you exit your car you have to go a mile
 // running trying to find another car"): new cars come in a nearer ring and
 // cars far behind go sooner, so the live traffic stays round a walker, and
@@ -1466,6 +1517,7 @@ export function createTraffic(game, { max = 14 } = {}) {
   const makeWay = createMakeWay();
   const ctx = { time: 0, vehicles: game.vehicles, sirens, makeWay: null, walker: null };
   let nearTimer = 0, spawnTimer = 0;
+  let honkGate = 0, honks = 0;
   const warmQ = new Float64Array(WARM_LINES * 4);
   let warmN = 0, warmHead = 0;
   const warmStats = { queued: 0, filled: 0, unknown: 0 };
@@ -1578,6 +1630,28 @@ export function createTraffic(game, { max = 14 } = {}) {
     }
   }
 
+  // The driving street that runs along the player's line `ahead` m on: the
+  // edge nearest that point and within LINE_SIDE m of it that points the
+  // player's way (either direction), or null. Its distance from node a along
+  // the edge goes into LINE_T.
+  let LINE_T = 0;
+  const lineIds = [];
+  function lineEdge(px, pz, fx, fz, ahead) {
+    if (!city.edgesNear) return null;
+    const x = px + fx * ahead, z = pz + fz * ahead;
+    const ids = city.edgesNear(x, z, LINE_SIDE, lineIds);
+    let best = null, bd = LINE_SIDE, bi = Infinity;
+    for (let j = 0; j < ids.length; j++) {
+      const e = city.edges[ids[j]];
+      if (e.ped || Math.abs(e.ux * fx + e.uz * fz) < LINE_PARALLEL || pedIsland(e)) continue;
+      const a = city.nodes[e.a];
+      const t = clamp((x - a.x) * e.ux + (z - a.z) * e.uz, 0, e.length);
+      const d = Math.hypot(a.x + e.ux * t - x, a.z + e.uz * t - z);
+      if (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && e.id < bi)) { bd = d; bi = e.id; best = e; LINE_T = t; }
+    }
+    return best;
+  }
+
   function trySpawn() {
     if (!near.length) return;
     const p = game.player, rng = game.rng;
@@ -1592,17 +1666,23 @@ export function createTraffic(game, { max = 14 } = {}) {
       fz = Math.sin(p.heading || 0);
     }
     let best = -Infinity, be = -1, bf = -1, bd = 0, bl = 0;
-    const quiet = quietLeft(game) > 0;
+    const quiet = quietLeft(game) > 0, foot = onFoot();
     for (let k = 0; k < 8; k++) {
-      const e = city.edges[near[rng.int(0, near.length - 1)]];
+      // The first tries look down the player's own street, past where cars
+      // are drawn (LINE_TRIES); the rest anywhere round the player.
+      let onLine = k < LINE_TRIES && !quiet && !foot ? lineEdge(p.x, p.z, fx, fz, rng.range(LINE_NEAR, LINE_FAR)) : null;
+      // Fewer of them the smaller the street (LINE_SHARE).
+      if (onLine && rng.next() >= (isArterial(onLine) ? LINE_SHARE[0] : isCollector(onLine) ? LINE_SHARE[1] : isSmallStreet(onLine) ? LINE_SHARE[3] : LINE_SHARE[2])) onLine = null;
+      const e = onLine || city.edges[near[rng.int(0, near.length - 1)]];
       if (e.causeway && CAUSEWAY_WEIGHT <= 0) continue;
-      let from = e.oneway ? e.a : rng.next() < 0.5 ? e.a : e.b;
+      // Down the line, more come toward the player than drive away.
+      let from = e.oneway ? e.a : onLine ? (rng.next() < LINE_ONCOMING === (e.ux * fx + e.uz * fz < 0) ? e.a : e.b) : rng.next() < 0.5 ? e.a : e.b;
       // Leaving a cul-de-sac, not driving into it.
       if (!e.oneway && roadEndAhead(city, e.id, from) === 1 && roadEndAhead(city, e.id, otherEnd(e, from)) !== 1) from = otherEnd(e, from);
       const to = otherEnd(e, from);
       const d0 = extAt(city.nodes[from], e) + 12, d1 = e.length - extAt(city.nodes[to], e) - 22;
       if (d1 <= d0) continue;
-      const d = rng.range(d0, d1);
+      const d = onLine ? clamp(from === e.a ? LINE_T : e.length - LINE_T, d0, d1) : rng.range(d0, d1);
       const lane = rng.int(0, lanesFrom(e, from) - 1);
       lanePoint(city, e, from, d, lane, LP);
       const qx = LP.x, qz = LP.z;
@@ -1630,7 +1710,7 @@ export function createTraffic(game, { max = 14 } = {}) {
       const pic = inView(game, qx, qz, 3);
       const hidden = pic && col && col.lineClear ? !lineSeen(col, lastView().x, lastView().z, qx, qz) : !pic;
       if (pic && !hidden) continue;
-      const score = ahead + (pic ? 1.5 : 0) + rng.next() * 0.2;
+      const score = ahead + (pic ? 1.5 : 0) + rng.next() * 0.2 + (isArterial(e) ? SPAWN_MAIN : isSmallStreet(e) ? SPAWN_SMALL : isCollector(e) ? SPAWN_COLLECTOR : 0) + (onLine ? SPAWN_LINE : 0);
       if (score > best) {
         best = score;
         be = e.id; bf = from; bd = d; bl = lane;
@@ -1946,6 +2026,8 @@ export function createTraffic(game, { max = 14 } = {}) {
     get warmed() {
       return warmer.done;
     },
+    /** Horn answers to the player so far (events 'carHonk'). */
+    get honks() { return honks; },
     get count() {
       return cars.length;
     },
@@ -1971,6 +2053,10 @@ export function createTraffic(game, { max = 14 } = {}) {
         ctx.makeWay = makeWayList;
       }
       const idle = city.shoreDist(p.x, p.z) < -120 || (p.y || 0) > 150;
+      // The way the player drives, when driving (for BEHIND_M).
+      const pv = p.vehicle;
+      const pvs = pv ? Math.hypot(pv.vx || 0, pv.vz || 0) : 0;
+      const goFx = pvs > BEHIND_SPEED ? pv.vx / pvs : 0, goFz = pvs > BEHIND_SPEED ? pv.vz / pvs : 0;
       for (let i = wrecks.length - 1; i >= 0; i--) {
         const v = wrecks[i];
         if (v.removed || v.driver) {
@@ -2017,8 +2103,9 @@ export function createTraffic(game, { max = 14 } = {}) {
         // ring, 0.13.5): one that has stood behind another car for
         // JAM_WAIT s goes, once out of the player's sight.
         const jammed = dr.waitTime > JAM_WAIT && d > JAM_NEAR;
+        const behind = d > BEHIND_M && !dr.steady && !v.onCall && (v.x - p.x) * goFx + (v.z - p.z) * goFz < -BEHIND_COS * d;
         // Only where nobody sees it go (core/viewcheck.js).
-        if ((d > despawnR() || ((dr.stuck || dr.dead || v.wrecked) && d > OUT_OF_VIEW) || jammed) && !seenNow(v.x, v.z)) {
+        if ((d > despawnR() || ((dr.stuck || dr.dead || v.wrecked) && d > OUT_OF_VIEW) || jammed || behind) && !seenNow(v.x, v.z)) {
           game.removeVehicle(v);
           release(v);
           cars.splice(i, 1);
@@ -2036,6 +2123,16 @@ export function createTraffic(game, { max = 14 } = {}) {
           continue;
         }
         driveStep(dr, v, dt, ctx);
+        // The horn, for the player's car in the way.
+        if (pv && dr.obsVeh === pv && d < HONK_NEAR_M && game.time >= honkGate && game.time >= (dr.honkAt || 0)) {
+          const k = honkKind(true, dr.waitTime, dr.obsGap, Math.abs(v.speed));
+          if (k) {
+            dr.honkAt = game.time + 4 + (dr.id % 5);
+            honkGate = game.time + HONK_GAP;
+            honks++;
+            if (game.events && game.events.emit) game.events.emit('carHonk', v, k === 2 ? 'close' : 'blocked');
+          }
+        }
       }
       if (idle) return;
       stepWarm(game.collision);

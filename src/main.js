@@ -9,6 +9,7 @@ import { registerServiceWorker } from './pwa.js';
 import { createTitle } from './ui/title.js';
 import { pickMap, devMapAccess, loadMapCity, MAP_CHOICE_KEY, DEV_MAPS_KEY } from './world/maps.js';
 import { migrateMapChoice, loadProgress, saveProgress } from './core/save.js';
+import { testModeOn, profileStorage } from './core/testmode.js';
 import { takeTravelNote, arrivalReady, carsNear } from './core/travel.js';
 import { bootQuality, applyStartTier, softwareRenderer, NORMAL } from './core/qualitybench.js';
 import { startTileWorker } from './render/tilefetch.js';
@@ -327,6 +328,9 @@ const HOLD_TITLE_TOUR = true;
 // settled before anything of the game is shown (pwa.js watchForUpdate).
 const update = registerServiceWorker();
 
+// The storage of the profile being played, for the looks at the save made before the game exists.
+const bootStore = () => (testModeOn(window.localStorage) ? profileStorage(window.localStorage) : window.localStorage);
+
 async function startUp() {
   title.setProgress('Loading the map', 1);
   // Asked now, read when the title would show: did Android make this screen again?
@@ -335,12 +339,15 @@ async function startUp() {
   // city loads and builds (render/texload.js); Low caps them at half size.
   let lowBoot = false;
   try {
-    const p0 = loadProgress(window.localStorage);
+    // The profile's own keys (core/testmode.js): the testing profile must
+    // never read or write the normal save, not even for this early look.
+    const store0 = bootStore();
+    const p0 = loadProgress(store0);
     const st0 = p0.settings;
     // Every start is on High unless the player picked a level (owner
     // 2026-12-25): stored before anything is built, so this very start and
     // the whole opening are drawn on it.
-    if (applyStartTier(st0, startDevice())) saveProgress(window.localStorage, p0);
+    if (applyStartTier(st0, startDevice())) saveProgress(store0, p0);
     lowBoot = bootQuality(st0, startDevice()) < NORMAL;
   } catch {
     /* blocked storage: the default */
@@ -367,7 +374,7 @@ async function startUp() {
   // shader program less, and a cheaper pixel) and makes the far crowd from
   // coarser spheres: decided before any car or person is made.
   try {
-    const st = loadProgress(window.localStorage).settings;
+    const st = loadProgress(bootStore()).settings;
     const low = bootQuality(st, startDevice()) < NORMAL;
     setPaintQuality(!low);
     // Low: the big pictures (the sign atlas) uploaded at half size.

@@ -24,7 +24,7 @@ for (const [id, district, finish] of [['vesper', 'beach', 4], ['outlaw', 'midtow
   });
 }
 
-for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender body on player detail and uses a reduction of the same body on Low', async () => {
+for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender body for the player on every tier and uses a reduction of the same body for a parked one on Low', async () => {
   const { loadAuthored, authoredParts } = await import('../src/render/authored.js');
   const { updateVehicleMesh, setHeroDetail, labEntry } = await import('../src/render/vehiclemesh.js');
   const car = createVehicle(id, 0, 0);
@@ -53,6 +53,10 @@ for (const id of ['vesper','outlaw','solstice']) test(id + ' loads the Blender b
   } finally {
     setHeroDetail(false);
   }
+  // Low: the car the player drives keeps the Blender body (D 2026-12-30); once left, it is the reduction.
+  updateVehicleMesh(mesh, car);
+  assert.ok(ud.body.geometry === body);
+  car.driver = null;
   updateVehicleMesh(mesh, car);
   const reduced = labEntry(car.spec);
   assert.ok(reduced && reduced.model === model);
