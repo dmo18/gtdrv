@@ -52,6 +52,10 @@ import { nativeAds } from './core/nativeads.js';
 import { createNeedOffers } from './systems/needoffers.js';
 import { createGift } from './systems/gift.js';
 import { createSpecial } from './systems/special.js';
+import { createHouseSignSystem } from './systems/housesign.js';
+import { createHouseSign } from './render/housesign.js';
+import { storeBuild } from './core/storebuild.js';
+import { validDay } from './core/daily.js';
 import { registerGiftScreen } from './ui/giftscreen.js';
 import { chooseAds, createSampleAds, sampleAdsOn } from './ui/sampleads.js';
 import { createAmmo } from './systems/ammo.js';
@@ -799,9 +803,16 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // stand-in player on test builds (ui/sampleads.js; never in the store build).
   if (!game.testMode) game.ads = chooseAds(nativeAds(), createSampleAds(typeof document !== 'undefined' ? document : null, () => sampleAdsOn(storage, typeof location !== 'undefined' ? location.search : '')));
   game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills
+  // ?day=yyyymmdd fixes the calendar day the gift, the weekly special and the video limits read (tests and
+  // the picture harness, whose scenes must not change with the date). Web test builds only.
+  if (typeof location !== 'undefined' && !storeBuild()) {
+    const dm = /[?&]day=(\d{8})(?:&|$)/.exec(location.search || '');
+    if (dm && validDay(+dm[1])) { const fixedDay = +dm[1]; game.adDay = () => fixedDay; }
+  }
   game.needOffers = game.addSystem(createNeedOffers(game)); // videos at the moment of need: after the fuel it reads
   game.gift = game.addSystem(createGift(game)); // the seven day gift: taken in the pause menu, never over play
   game.special = createSpecial(game); // the weekly special: one car a quarter off, Monday to Sunday
+  game.houseSign = game.addSystem(createHouseSignSystem(game, { createSign: createHouseSign })); // the game's own ad board over Coral Motors
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
   game.addSystem(createAmmo(game)); // game.ammo: the player's ammo reserves (core/ammo.js), after the wallet
   game.addSystem(createCodes(game)); // game.codes: promo, place and developer codes (core/promo.js), after the wallet, fuel and ammo it gives to

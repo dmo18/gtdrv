@@ -99,3 +99,7 @@ Encrypted in transit: yes. Optional: yes, only when the player asks for a video.
 ## The seven day gift (D 2026-12-30)
 
 `core/gift.js`, `systems/gift.js`, `ui/giftscreen.js`. One gift per calendar day played, taken in the pause menu (Gift tile, You column): 300, 400, 500, 650, 800, 1,000, then 1,500 points and the Seven Day shirt (`outfit-sevenday`, grant only: never priced, never a video unlock, never a promo reward). A missed day pauses the ladder, it never starts over; after day seven it goes around again. One optional video (placement `daily-gift`, once a day, claim `gift-<day>`) adds the day's points again, only from the earned callback. Gifts are spendable points, never lifetime score. The testing profile gets none.
+
+## The game's own ad board (D 2026-12-30)
+
+Not paid advertising: `core/housead.js`, `systems/housesign.js`, `render/housesign.js`. One board on the roof edge of Coral Motors (beside the fin, two readable faces, one draw call, no collision needed) takes turns every 8 s of game time between the weekly special (`core/special.js`) and the waiting gift, and redraws only when its words change. Real ad network billboards wait until after launch (D agreed). `?day=yyyymmdd` (web test builds only) fixes the calendar day the gift, the special and the video limits read; the picture harness uses it so scenes do not change with the date.

@@ -35,7 +35,9 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   gift (`core/gift.js`, `systems/gift.js`, `ui/giftscreen.js`, section in `docs/ADS.md`).
 - Done 2026-12-30 (commits after 6c713d89, PM asked for these apart from features 1, 2, 5): feature 3, car prices
   (`carPrice`, `CAR_TOP`), weekly special (`core/special.js`); `docs/ECONOMY.md` "The long middle".
-- Next: house ads on billboards, 4 seasons. Picture changes (pause menu
+- Done 2026-12-30: the game's own ad board over Coral Motors (`core/housead.js`); `?day=` hook, used by
+  `scripts/visual-regress/capture.mjs`. Known and not from here: the shop name signs are cut by a front's center fin.
+- Next: 4 seasons. Picture changes (pause menu
   head and Gift tile) go to D through the release owner's combined baseline proposal, not a baseline PR from here.
 
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
