@@ -182,6 +182,12 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   Judge mix changes with it, not with buffer tables alone.
 
 ## 8. Gameplay and progression
+- [decision] Car damage stays and is repaired for points (D 2026-12-30; `src/core/wear.js`,
+  `src/systems/repair.js`, not released until D approves the prices): damage is saved per owned model
+  (`progress.wear`), so Respawn, a new delivery, a garage, a reload or another car of the model never mends
+  it; cars not owned, lent cars and story missions are not billed. Power falls up to a quarter, never a stop.
+  Pause > Repair: 400 to 1,200 points for a full repair by the car's price, first repair free, optional
+  `repair` video, free patch-up to half when the player cannot pay.
 - [decision] One shared fuel reserve for owned and stolen cars; emergency fuel
   recovery; offline refills always available. Free starter cars.
 - [decision] Points (D 2026-12-29 review): the only currency, no real money.

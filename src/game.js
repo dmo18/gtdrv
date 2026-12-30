@@ -32,7 +32,7 @@ import { createRng, angleDiff } from './core/rng.js';
 import { createVehicle, stepVehicle, collideVehicles, sweepVehicles, VEHICLE_SPECS, STUCK_ROAD_T } from './entities/vehicle.js';
 import { trackedMaterialCount, materialCensus } from './render/vehiclemats.js';
 import { scratchPooledBytes } from './render/meshbuilder.js';
-import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel, vehicleModelsPending } from './render/vehiclemesh.js';
+import { createVehicleMesh, updateVehicleMesh, releaseVehicleMesh, clearVehicleHits, showVehicleWear, setVehicleLights, FLEET_L2_M, prebuildBody, requestVehicleModel, vehicleModelsPending } from './render/vehiclemesh.js';
 import { createChaseCamera } from './render/chasecam.js';
 import { createTitleCam, titlePose } from './render/titlecam.js';
 import { createTouchControls } from './ui/touch.js';
@@ -47,6 +47,7 @@ import { createFleet } from './systems/fleet.js';
 import { createEconomy } from './systems/economy.js';
 import { testModeOn, profileStorage, unlimitedMoneyOn } from './core/testmode.js';
 import { createFuel, registerFuelScreen } from './systems/fuel.js';
+import { createRepair, registerRepairScreen } from './systems/repair.js'; // car damage that stays and its repair (core/wear.js)
 import { createCodes } from './systems/codes.js';
 import { nativeAds } from './core/nativeads.js';
 import { createAmmo } from './systems/ammo.js';
@@ -336,7 +337,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // How each kind of craft is simulated and drawn. Boats and aircraft
     // register themselves here.
     kinds: {
-      car: { step: stepVehicle, createMesh: createVehicleMesh, updateMesh: updateVehicleMesh, releaseMesh: releaseVehicleMesh },
+      car: { step: stepVehicle, createMesh: createVehicleMesh, updateMesh: updateVehicleMesh, releaseMesh: releaseVehicleMesh, clearDamage: clearVehicleHits, showWear: showVehicleWear },
       boat: { step: stepBoat, createMesh: createBoatMesh, updateMesh: updateBoatMesh },
       plane: { step: stepAircraft, createMesh: createAircraftMesh, updateMesh: updateAircraftMesh },
       heli: { step: stepAircraft, createMesh: createAircraftMesh, updateMesh: updateAircraftMesh },
@@ -792,6 +793,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.wallet = game.addSystem(createWallet(game, uiRoot)); // SB:D3 (after score: the HUD balance of the same step)
   if (!game.testMode) game.ads = nativeAds(); // optional videos: only an app built with them ever offers one (docs/ADS.md)
   game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills
+  game.addSystem(createRepair(game)); // game.repair: after the wallet that pays and the fuel system that steps the video cooldowns
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
   game.addSystem(createAmmo(game)); // game.ammo: the player's ammo reserves (core/ammo.js), after the wallet
   game.addSystem(createCodes(game)); // game.codes: promo, place and developer codes (core/promo.js), after the wallet, fuel and ammo it gives to
@@ -1034,6 +1036,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
+  registerRepairScreen(game);
   registerOfferScreens(game); // Ammo and Bonus (optional videos only where a provider is available)
 
   // --- Simulation step. ---

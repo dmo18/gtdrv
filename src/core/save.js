@@ -27,6 +27,7 @@
 // version 1 to 3 loads with a new wallet: the starting grant once, nothing
 // spent, nothing owned. Score, medals and everything else carry over.
 import { defaultFuel, sanitizeFuel } from './fuel.js';
+import { defaultWear, sanitizeWear } from './wear.js';
 import { defaultAmmo, sanitizeAmmo, AMMO_IDS, AMMO_MAX } from './ammo.js';
 import { defaultAds, sanitizeAds } from './rewarded.js';
 import { defaultTestDrives, sanitizeTestDrives } from './loaner.js';
@@ -80,6 +81,7 @@ export function defaultProgress() {
     wallet: defaultWallet(), // { grant, spent, owned }: balance = grant + score.total - spent
     // The shared fuel reserve (core/fuel.js). Added without a new version: saves that lack it load full.
     fuel: defaultFuel(),
+    wear: defaultWear(),
     // Promo codes already used (core/promo.js). Added without a new version: saves that lack it have used none.
     promo: defaultPromo(),
     // Ammo reserves (core/ammo.js) and the rewarded video record (core/rewarded.js).
@@ -262,6 +264,7 @@ export function sanitizeProgress(raw) {
     if (own(raw, 'ammo')) p.ammo = sanitizeAmmo(raw.ammo);
     else for (const id of AMMO_IDS) if (p.wallet.owned.includes('weapon-' + id)) p.ammo[id] = AMMO_MAX[id];
     if (own(raw, 'fuel')) p.fuel = sanitizeFuel(raw.fuel);
+    if (own(raw, 'wear')) p.wear = sanitizeWear(raw.wear); // a save from before damage stayed: every car whole
     if (own(raw, 'promo')) p.promo = sanitizePromo(raw.promo);
     if (own(raw, 'ads')) p.ads = sanitizeAds(raw.ads, VIDEO_KEYS);
     if (own(raw, 'testdrive')) p.testdrive = sanitizeTestDrives(raw.testdrive);

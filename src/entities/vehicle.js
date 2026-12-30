@@ -13,6 +13,7 @@
 //   `suspension` 0..1 extra wheel travel after an impact (decays).
 // - `slip` 0..1 tire squeal / skid amount, `abs` true while ABS works.
 import { LIMP_SPEED } from '../core/fuel.js';
+import { powerShare, POWER_FROM } from '../core/wear.js';
 import { clamp, angleDiff } from '../core/rng.js';
 import { stepBoost, CAR_BOOST } from './boost.js';
 import { SERVICE_SPECS } from './servicevehicles.js'; // V1 service vehicles, merged below the reward cars
@@ -1339,8 +1340,9 @@ export function stepVehicle(v, controls, dt, world) {
     driveF *= (1 + (ARCADE_PUNCH.force - 1) * punch) * (1 - hold);
     if (reversing) driveF *= -0.8;
     if (v.shiftT > 0) driveF *= quickShift ? QUICK_SHIFT_DRIVE : 0.2; // torque dip while the clutch is out
-    // Badly dented (under 30 percent): 15 percent less power (2.3 item 2).
-    if (v.health < s.health * 0.3) driveF *= 0.85;
+    // Damage costs power (core/wear.js powerShare): none above 60 percent
+    // health, then falling to a quarter less at 15 percent. Never a stop.
+    if (v.health < s.health * POWER_FROM) driveF *= powerShare(v.health / s.health);
     // Wading: the water takes most of the drive away (followGround stops
     // the car going deeper than BOG_DEPTH; it can still back out).
     if (v.wade > 0) driveF *= 1 - 0.7 * v.wade;

@@ -426,6 +426,7 @@ const STEER_CHOICES = [
 ];
 // Small line icons (24 by 24, 2 px stroke), static markup only.
 const ICON = {
+  repair: '<path d="M14.7 6.3a4 4 0 0 0 5 5l-9.4 9.4a2.1 2.1 0 0 1-3-3l9.4-9.4a4 4 0 0 0-5-5l2.6 2.6-1.6 1.6z"/>',
   fuel: '<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M7 8h6"/><path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
   ammo: '<rect x="5" y="9" width="4" height="12" rx="1"/><rect x="15" y="9" width="4" height="12" rx="1"/><path d="M5 9l2-5 2 5M15 9l2-5 2 5M11 21V12h2v9"/>',
   bonus: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
@@ -790,6 +791,7 @@ export function createMenu(root, game, economy) {
     if (game.city && game.city.region && game.session && game.session.travelTo && canChooseMap(currentMap(), true)) tile('travel', 'Travel', 'Other areas', () => go('travel'));
     // The first two belong to Miami (the classic island has no garages or adventures).
     if (game.fuel && screens.has('fuel')) tile('fuel', 'Fuel', game.testMode ? 'Unlimited' : game.fuel.percent + (v2 ? '%' : ' percent'), () => go('fuel'));
+    if (game.repair && screens.has('repair') && game.repair.hasCar) tile('repair', 'Repair', game.repair.condition + (v2 ? '%' : ' percent'), () => go('repair'));
     // Ammo and the optional job bonus (ui/offers.js): Ammo once a gun that uses it is owned, Bonus only while a video can double the last job.
     if (game.ammo && screens.has('ammo') && ownedGuns(game, gunsTmp).length) tile('ammo', 'Ammo', game.testMode ? 'Unlimited' : ammoSub(), () => go('ammo'));
     if (screens.has('bonus') && bonusOffered(game)) tile('bonus', 'Bonus', '+' + num(game.bonus.points) + ' pts', () => go('bonus'));
