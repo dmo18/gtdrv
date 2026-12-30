@@ -299,8 +299,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] 2026-12-29: D's phone runs JavaScript without the optimizer in Chrome and Edge (report
   `processor:` line: speed test 12.5 ms; lab `--js-flags="--no-opt --no-maglev"` 11.4 ms; normal 1 to
   2 ms). Lab in that mode, High: 2.6 ms a step, 13.5 ms of draw JavaScript a frame, mostly fixed per
-  frame, so Low barely helps. D 2026-12-29: never ask the player to change a browser or phone
-  setting; the game must run well as the device is.
+  frame, so Low barely helps. Likely cause (D 2026-12-30): Android Advanced Protection is on.
+- [decision] D 2026-12-29, again 2026-12-30 21:54 UTC: the game must run well on every phone as
+  it is set up. Never ask or suggest that a player change a phone, browser or security setting.
+  D's two phones count as ordinary phones and are the performance target (steady 60).
 - [decision] Picture rate picker (`src/core/pacepick.js`, wired in `graphics.js`, `game.js` getPace):
   frames late for the main thread pace the loop to the next even rate of the screen (40 at 120 Hz,
   30 at 60 Hz, then 30) and `adaptres` takes that as its budget (`setBudget`); 60 returns when the
