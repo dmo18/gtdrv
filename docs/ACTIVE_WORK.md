@@ -189,7 +189,7 @@ model is in; not measured on a phone.
   `src/audio/streetlife.js`, `test/audio-life.test.js`, docs/AUDIO.md. Walkers speak near a slow player in
   their own voice, shout back at the horn and cheer a stunt. No new sound memory. Reads
   `game.peds.slots` and the `stunt` event; the "Make South Beach feel alive" thread owns people and
-  traffic and was asked to emit events for new behaviours that should be heard.
+  traffic and was asked to emit events for new behaviors that should be heard.
 - Music from the nearest cafe, bar or hotel terrace on Ocean Drive (`city.fronts`), a second radio player on
   the world bus. Next candidates, not started: venues off Ocean Drive, walkers' footsteps.
 
