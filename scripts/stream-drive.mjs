@@ -264,6 +264,11 @@ await page.evaluate(([path, FAST, TIER, GL_EVERY, RAIL, REVERSE, SPIN]) => {
       const before = probe.tiles, build0 = stream.stats.buildMs;
       drawK++;
       g.draw(1, 1 / 60);
+      // Draw calls and triangles of the pictures really drawn (every GL_EVERY-th).
+      if (drawK % GL_EVERY === 0 && g.renderer && g.renderer.info) {
+        (S.calls || (S.calls = [])).push(g.renderer.info.render.calls);
+        (S.tris || (S.tris = [])).push(g.renderer.info.render.triangles);
+      }
       const sm = probe.tiles - before;
       S.streamMs.push(+sm.toFixed(2));
       {
@@ -402,6 +407,9 @@ const report = {
   stream: { meanMs: +(sum(S.streamMs) / frames).toFixed(2), p95: pct(S.streamMs, 0.95), p99: pct(S.streamMs, 0.99), worst: Math.max(...S.streamMs), over4: S.streamMs.filter((x) => x > 4).length, over8: S.streamMs.filter((x) => x > 8).length, over16: S.streamMs.filter((x) => x > 16).length, worstSliceByKind: worstSlice, frames: S.frames8, over8By: S.over8By, slowFrames: S.slowStream },
   step: { meanMs: +(sum(S.stepMs) / frames).toFixed(2), p95: pct(S.stepMs, 0.95), p99: pct(S.stepMs, 0.99), worst: Math.max(...S.stepMs), over8: S.stepMs.filter((x) => x > 8).length, over12BySystem: S.slowSteps, slowest: S.slowList.sort((a, b) => b.ms - a.ms).slice(0, 12) },
   programs: { made: S.progMade || {}, released: S.progGone || 0, first: S.progList || [] }, gc, alloc, rail: RAIL, cpu: CPU, reverseEvery: REVERSE, turns: S.turns || 0, lookSpin: SPIN, capped: S.capped || 0, bareUnderCar: S.bare, bareAhead60m: S.bareAhead, frames,
+  // The pictures drawn: draw calls and triangles (three.js's counters after each real draw).
+  drawn: S.calls && S.calls.length ? { samples: S.calls.length, callsMean: +(sum(S.calls) / S.calls.length).toFixed(1), callsP95: pct(S.calls, 0.95), callsMax: Math.max(...S.calls),
+    trianglesMean: Math.round(sum(S.tris) / S.tris.length), trianglesP95: pct(S.tris, 0.95), trianglesMax: Math.max(...S.tris) } : null,
   invisibleExposure: S.exposure, hits: S.hits, hitsByKind: S.hitsSeen, hitsInvisible: S.hitsInvisible.length, hitsInvisibleList: S.hitsInvisible.slice(0, 30), pageErrors: errors.slice(0, 20),
 };
 const jo = arg('--json');
