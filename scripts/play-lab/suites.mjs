@@ -329,9 +329,17 @@ export const CHECKS = {
   },
 
   async 'driven 80 m/s run stays on finished, shown tiles'({ page }) {
-    return inPage(page, () => {
+    return inPage(page, async () => {
       const g = window.__rw, s = g.cityMesh.userData.stream;
       g.loop.stop();
+      // One picture per browser frame, as the game's loop draws (each picture here is 2 steps' worth
+      // of travel, under the loop's cap of 3). See nextFrame in firstMinute.
+      const nextFrame = () => new Promise((res) => {
+        let done = false;
+        const go = () => { if (!done) { done = true; res(); } };
+        requestAnimationFrame(go);
+        setTimeout(go, 250);
+      });
       const v = g.player.vehicle;
       const b = g.city.bounds;
       // Along the longest east-west line through the spawn that stays in the map.
@@ -341,7 +349,7 @@ export const CHECKS = {
       v.x = v.px = x0;
       v.z = v.pz = z;
       const built0 = s.stats.built, ms0 = s.stats.buildMs || 0, drawn0 = g.drawn || 0;
-      for (let i = 0; i < 90; i++) g.draw(1, 1 / 30);
+      for (let i = 0; i < 90; i++) { g.draw(1, 1 / 30); await nextFrame(); }
       // Why a run fails on a slow emulator: the start tile's state after settling and the build effort.
       const t0 = s.tiles[s.tileOf(v.x, v.z)];
       const settle = { tile: t0 ? { group: !!t0.group, shown: !!t0.shown } : null, built: s.stats.built - built0,
@@ -356,6 +364,7 @@ export const CHECKS = {
         v.speed = v.vx = 80;
         v.vz = 0;
         g.draw(1, 1 / 30);
+        await nextFrame();
         frames++;
         if (s.stats.hold) held++;
         const t = s.tiles[s.tileOf(v.x, v.z)];
@@ -986,11 +995,19 @@ async function firstMinute() {
   let edge = best, toB = Math.cos(v.heading) * edge.ux + Math.sin(v.heading) * edge.uz >= 0;
   let prev = 0, stopSteps = 0, lastHit = -1000, hitSparks = 0;
   const cam = g.camera;
-  // (A zero-delay turn of the event loop: a message, not a clamped timer.)
-  const turnCh = new MessageChannel();
-  let turnDone = null;
-  turnCh.port1.onmessage = () => { const d = turnDone; turnDone = null; if (d) d(); };
-  const breathe = () => new Promise((res) => { turnDone = res; turnCh.port2.postMessage(0); });
+  // The game's own rhythm: its loop shows one picture per screen refresh
+  // and at most MAX_STEPS = 3 steps in it (src/core/loop.js). So the drive
+  // waits for the browser's next frame after each picture (bounded: a
+  // hidden page must not hang the run). The tile streamer's worker hands
+  // its tiles over in a message and works while the picture is on its way
+  // to the screen; a drive that never returns to the browser gets neither.
+  const nextFrame = () => new Promise((res) => {
+    let done = false;
+    const go = () => { if (!done) { done = true; res(); } };
+    requestAnimationFrame(go);
+    setTimeout(go, 250);
+  });
+  const STEPS_PER_PICTURE = 3; // src/core/loop.js MAX_STEPS
   for (let i = 0; i < 3600; i++) {
     const A = c.nodes[toB ? edge.a : edge.b], B = c.nodes[toB ? edge.b : edge.a];
     const ux = (B.x - A.x) / (edge.length || 1), uz = (B.z - A.z) / (edge.length || 1);
@@ -1021,17 +1038,13 @@ async function firstMinute() {
     src.brake = sp > 18 ? 1 : 0;
     const px = v.x, pz = v.z;
     g.step(1 / 60);
-    if (i % 4 === 0) {
-      g.draw(1, 1 / 15);
+    // A picture every 3 steps (it was every 4: a third further per picture
+    // than the game's loop can show). Without the return to the browser
+    // the web lab, page clock 10 times fast, met 139 gaps; with it 0.
+    if (i % STEPS_PER_PICTURE === 0) {
+      g.draw(1, STEPS_PER_PICTURE / 60);
       out.frames++;
-      // Back to the browser after each picture, as the game's own loop does.
-      // The street builder's worker hands its tiles over in a message; in a
-      // drive that never returns, none can arrive, and the main thread alone
-      // (a slice of real time per picture) falls behind on a slow emulator:
-      // 3 gaps on runs where this drive took 76 s or more, 0.58.113 to
-      // 0.58.115. Reproduced in the web lab with the page clock 10 times
-      // fast: 139 gaps without this, 0 with it.
-      await breathe();
+      await nextFrame();
     }
     const moved = Math.hypot(v.x - px, v.z - pz);
     out.driven += moved;
@@ -1055,7 +1068,7 @@ async function firstMinute() {
     if (prev > 8 && (prev - sp) / prev > 0.4 && !L.nearAny(v.x, v.z, (v.spec.length || 4.5) / 2 + 3) &&
       !L.nearDynamic(v)) out.invisible.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z) });
     for (const b of W.boxes || []) if (b.tag !== 'lot' && v.x > b.x0 + 0.5 && v.x < b.x1 - 0.5 && v.z > b.z0 + 0.5 && v.z < b.z1 - 0.5 && (b.h === undefined || b.h > 1.5)) { if (out.inside.length < 5) out.inside.push({ t: +(i / 60).toFixed(1), x: Math.round(v.x), z: Math.round(v.z), tag: b.tag || '' }); break; }
-    if (i % 4 === 0) {
+    if (i % STEPS_PER_PICTURE === 0) {
       const s = g.cityMesh.userData.stream, t = s.tiles[s.tileOf(v.x, v.z)];
       if (!t || !t.group || !t.shown) out.gaps++;
       const cd = Math.hypot(cam.position.x - v.x, cam.position.z - v.z);
