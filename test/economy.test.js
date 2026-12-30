@@ -62,7 +62,11 @@ test('economy: prices follow the measured rates; casual play affords fuel withou
   // A tank lasts within the approved pilot window at the measured hard-driving pace, a bit longer cruising.
   assert.ok(FULL_RANGE_M / MEASURED.spiritedMetersPerMin >= 15 && tankMin <= 23);
   // Video unlocks: advanced cars and looks, each also sold for points.
-  for (const k of VIDEO_KEYS) assert.ok(PRICES[k] > 0 && VIDEO_UNLOCK[k] >= 1 && VIDEO_UNLOCK[k] <= 12, k);
+  // A video stands for 3,000 points up to 15,000 and for 5,000 above (D 2026-12-30, the long middle): the dearest car is 27.
+  for (const k of VIDEO_KEYS) assert.ok(PRICES[k] > 0 && VIDEO_UNLOCK[k] >= 1 && VIDEO_UNLOCK[k] <= 27, k);
+  assert.equal(VIDEO_UNLOCK['car-sports'], 27);
+  assert.equal(VIDEO_UNLOCK['outfit-beach'], 1);
+  for (const k of VIDEO_KEYS) for (const j of VIDEO_KEYS) if (PRICES[k] < PRICES[j]) assert.ok(VIDEO_UNLOCK[k] <= VIDEO_UNLOCK[j], k + ' ' + j);
   // The three achievement cars: no price, no video, not ownable through the wallet (owner decision).
   for (const k of REWARD_CAR_KEYS) assert.ok(!(k in PRICES) && !(k in VIDEO_UNLOCK) && !ownable(k), k);
   // Unlisted cars stay out of the showroom list until the showroom and the owner add them.

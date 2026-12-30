@@ -8,7 +8,7 @@
 // car system and traffic mark them `streetCar`): a car a mission, a job, a
 // garage, the showroom or the saved session hands the player is never
 // locked, so nothing a player already has is taken away.
-import { PRICES, POINTS_PER_MINUTE, priceOf, carKey, owns, isFree } from './wallet.js';
+import { PRICES, carPrice, priceOf, carKey, owns, isFree } from './wallet.js';
 import { isRewardCarKey } from './rewardcars.js';
 
 // The line: a car priced at 80 minutes of play or more (Merlin, Harbor
@@ -17,7 +17,7 @@ import { isRewardCarKey } from './rewardcars.js';
 // (the Keyrunner since it became the starter) is never premium, whatever
 // its list price.
 export const PREMIUM_MINUTES = 80;
-export const PREMIUM_PRICE = PREMIUM_MINUTES * POINTS_PER_MINUTE;
+export const PREMIUM_PRICE = carPrice(PREMIUM_MINUTES); // the price of an 80 minute car (core/wallet.js carPrice)
 
 export const isPremiumCar = (specId) => {
   const key = carKey(specId);

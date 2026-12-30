@@ -28,6 +28,12 @@ export const LIMITS = {
   nitro: { perDay: 6, cooldown: 120 },
   // A showroom test drive (core/loaner.js): the first of each model is free, points always work too.
   'test-drive': { perDay: 6, cooldown: 0 },
+  // Videos at the moment of need (D 2026-12-30; systems/needoffers.js, systems/police.js):
+  // the half of a run a wreck took, and the stars cleared when cornered instead of paying.
+  'save-run': { perDay: 5, cooldown: 0 },
+  lawyer: { perDay: 3, cooldown: 0 },
+  // The seven day gift (core/gift.js): one video doubles the day's gift, once a day.
+  'daily-gift': { perDay: 1, cooldown: 0 },
 };
 export const PLACEMENTS = Object.keys(LIMITS);
 export const MAX_CLAIMS = 32; // one-time reward ids remembered (the newest)

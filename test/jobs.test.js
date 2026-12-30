@@ -510,3 +510,58 @@ test('system: the valet guest car moves along when its spot is taken, and the jo
   assert.equal(sys.active, null);
   assert.equal(sys.car, null);
 });
+
+test('double it: the result card offers one video for the job just paid, once, with the game held still', async () => {
+  const { createWallet } = await import('../src/systems/wallet.js');
+  const { trackBonus } = await import('../src/ui/offers.js');
+  const { createFakeAds, AD_REWARDED, AD_CANCELED, AD_OFF } = await import('../src/core/rewarded.js');
+  const run = async (script) => {
+    const { game } = fakeGame();
+    game.progress.wallet.grant = 0;
+    game.score = { add: (n) => { game.progress.score.total += n; return n; } };
+    game.wallet = createWallet(game, null);
+    game.ads = createFakeAds(script);
+    game.adDay = () => 20261230;
+    trackBonus(game);
+    const sys = createJobs(game);
+    const t = byId.taxi;
+    put(game, t.start.x, t.start.z);
+    tick(sys, 2);
+    sys.acceptOffer();
+    tick(sys, 120);
+    put(game, t.stages[0].x, t.stages[0].z);
+    tick(sys, 2);
+    put(game, t.stages[1].x, t.stages[1].z);
+    tick(sys, 2);
+    return { game, sys, pay: sys.lastResult.pay };
+  };
+  const a = await run([AD_REWARDED]);
+  assert.equal(a.game.wallet.balance, a.pay);
+  assert.equal(a.sys.doubleOffer(), a.pay, 'offered on the card');
+  let pausedDuring = null;
+  const show = a.game.ads.show;
+  a.game.ads.show = (p) => { pausedDuring = a.game.paused; return show(p); };
+  assert.equal(await a.sys.doubleIt(), AD_REWARDED);
+  assert.equal(pausedDuring, true, 'nothing moves under a video');
+  assert.equal(!!a.game.paused, false, 'and play goes on after it');
+  assert.equal(a.game.wallet.balance, a.pay * 2, 'the same again, spendable');
+  assert.equal(a.game.progress.score.total, a.pay, 'the lifetime score is what play earned');
+  assert.equal(a.sys.doubleOffer(), 0, 'once per job');
+  assert.equal(await a.sys.doubleIt(), AD_OFF);
+  assert.equal(a.game.wallet.balance, a.pay * 2);
+  // Closed early: nothing given, and it can be tried again.
+  const b = await run([AD_CANCELED, AD_REWARDED]);
+  assert.equal(await b.sys.doubleIt(), AD_CANCELED);
+  assert.equal(b.game.wallet.balance, b.pay);
+  assert.equal(b.sys.doubleOffer(), b.pay);
+  // Wanted, the testing profile or no provider: no offer.
+  const c = await run([AD_REWARDED]);
+  c.game.player.wanted = 2;
+  assert.equal(c.sys.doubleOffer(), 0);
+  c.game.player.wanted = 0;
+  c.game.testMode = true;
+  assert.equal(c.sys.doubleOffer(), 0);
+  c.game.testMode = false;
+  c.game.ads = null;
+  assert.equal(c.sys.doubleOffer(), 0);
+});

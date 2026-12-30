@@ -10,6 +10,7 @@ import { VEHICLE_SPECS as SPECS } from '../src/entities/vehicle.js';
 import {
   START_POINTS, LEGACY_GRANT, STARTER_CARS, MAX_OWNED, PRICES, FREE, JOB_PAY, POINTS_PER_MINUTE, defaultWallet, sanitizeWallet, balance, canAfford, earn, spend, owns, buy,
   priceOf, weaponKey, carKey, BUY_OK, BUY_OWNED, BUY_UNKNOWN, BUY_POOR,
+  carPrice, CAR_TOP,
 } from '../src/core/wallet.js';
 import { createScore } from '../src/systems/score.js';
 import { createWallet } from '../src/systems/wallet.js';
@@ -107,11 +108,17 @@ test('wallet: every weapon and every sold car has a price by the rule', () => {
     else assert.ok(WEAPON_IDS.includes(k.slice(7)), k + ' is not a weapon');
   }
   const values = all.map((k) => PRICES[k]);
-  // cheapest: 5 minutes of the measured price rate; dearest car: 2 hours (rounded to 100)
+  // cheapest: 5 minutes of the measured price rate; cars up to 30 minutes cost their minutes, then the
+  // factor grows evenly to CAR_TOP at 2 hours (D 2026-12-30, the long middle): the dearest car is 135,000.
   const min = (m) => Math.round(m * POINTS_PER_MINUTE / 100) * 100;
   assert.equal(Math.min(...values), min(5));
-  assert.equal(Math.max(...values), min(120));
-  assert.equal(PRICES['car-sports'], min(120));
+  assert.equal(carPrice(20), min(20));
+  assert.equal(carPrice(30), min(30));
+  assert.equal(PRICES['car-compact'], 5000, 'the first car stays where it was');
+  assert.equal(carPrice(120), min(120) * CAR_TOP);
+  assert.equal(Math.max(...values), 135000);
+  assert.equal(PRICES['car-sports'], 135000);
+  for (let m = 20; m < 120; m += 5) assert.ok(carPrice(m + 5) > carPrice(m), 'a dearer class never costs less: ' + m);
   // job pay is fixed (the measured rate depends on it)
   assert.deepEqual(JOB_PAY, { min: 900, max: 1800 });
   // the most a wallet can hold buys everything (the testing profile, core/testmode.js)

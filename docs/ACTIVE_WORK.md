@@ -51,6 +51,25 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   welcome-only wallet, Points help entry (ui/menu.js). Lint, unit tests, smoke, economy sim pass. Details:
   `docs/ECONOMY.md` last section. No ads, billing, prices or version touched. Project manager thread told.
 
+## Come-back and video features (thread "Fix points and rewards system", D 2026-12-30 04:51 UTC)
+- Branch `claude/project-thread-ywoamf`, PR 462. D: build the stand-in video player, then (PM order) 1 videos at the
+  moment of need, 5 next-goal prompts, 2 seven day gift ladder, 3 slower mid economy plus weekly special, house ads on
+  billboards, 4 four week seasons. No expiry, no streak resets, no forced ads. Real billboard ads wait (D agreed).
+- Done: live ads mode switched off (`-PpalmjackedAds=live`, needs D's AdMob ids, `docs/ADS.md`); stand-in player
+  `src/ui/sampleads.js` (web test builds only, not the store build). Pictures: project files `video-ads/`.
+- Done 2026-12-30: feature 1, videos at the moment of need (table in `docs/ADS.md`): Double it on the job card,
+  Save your run and Free fill up cards (`systems/needoffers.js`, `ui/offercard.js`), the lawyer on the Busted prompt.
+- Done 2026-12-30: feature 5, the next goal in the pause menu head (`core/nextgoal.js`); feature 2, the seven day
+  gift (`core/gift.js`, `systems/gift.js`, `ui/giftscreen.js`, section in `docs/ADS.md`).
+- Done 2026-12-30 (commits after 6c713d89, PM asked for these apart from features 1, 2, 5): feature 3, car prices
+  (`carPrice`, `CAR_TOP`), weekly special (`core/special.js`); `docs/ECONOMY.md` "The long middle".
+- Done 2026-12-30: the game's own ad board over Coral Motors (`core/housead.js`); `?day=` hook, used by
+  `scripts/visual-regress/capture.mjs`. Known and not from here: the shop name signs are cut by a front's center fin.
+- Done 2026-12-30: feature 4, four week seasons (`core/season.js`, season paints in `core/custom.js`), one Rewards
+  tile in the pause hub for gift and season. All five of D's items and the board are built; waiting on checks, D's
+  picture approval (pause menu) through the release owner, and D's try on the test site. Picture changes (pause menu
+  head and Gift tile) go to D through the release owner's combined baseline proposal, not a baseline PR from here.
+
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
 - Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are
   hard-surface modeling, procedural architecture, traffic simulation, wet-surface shading, dynamic lights (six

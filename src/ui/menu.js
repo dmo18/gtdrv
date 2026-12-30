@@ -17,7 +17,7 @@ import { MAP_CHOICE_KEY } from '../world/maps.js';
 // The loop's screens (docs/LOOP.md sections c, d, f): Records, Daily, Customize.
 import { loopOf, medalCounts, boardRows, closestMedals, bestFlow, totalDistance, REGION_SLUGS, REGION_NAMES, wantedText } from '../core/records.js';
 import { valueText, TEMPLATE_INFO, nextMedal, cap } from '../core/streetevents.js';
-import { PAINTS, STORY_PAINTS, BRAND_PAINTS, FINISHES, WHEELS, TINTS, DECALS, lockText, lookFinish } from '../core/custom.js';
+import { PAINTS, STORY_PAINTS, BRAND_PAINTS, SEASON_PAINTS, SEASON_BASE, FINISHES, WHEELS, TINTS, DECALS, lockText, lookFinish } from '../core/custom.js';
 import { TEXT_SIZES } from '../core/access.js';
 import { DEFAULT_HUD_SIZE } from '../core/hudsize.js';
 import { VEHICLE_SPECS } from '../entities/vehicle.js';
@@ -25,8 +25,13 @@ import { ensureUiTokens, uiIcon, STORE_ICON } from './tokens.js';
 import { storeRows, TOKENS } from '../core/uikit.js';
 import { renderFeedback, createMarkButton } from './feedback.js';
 import { ownedGuns, bonusOffered } from './offers.js';
+import { menuPic } from './menupics.js';
+import { giftSub, pic } from './giftscreen.js';
+import { seasonSub } from './seasonscreen.js';
 import { hubColumns } from '../core/menuhub.js';
 import { videosOn } from '../systems/adctx.js';
+import { nextGoal } from '../core/nextgoal.js';
+const GOAL = { owned: 0, of: 0, next: null, text: '' };
 
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -99,6 +104,14 @@ const CSS = `
 .rw-menu-head::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: var(--ui-deco-rule); opacity: 0.8; pointer-events: none; }
 .rw-menu-title { margin: 0; font-size: var(--ui-t-title); font-weight: 700; letter-spacing: 0.02em; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-menu-version { font-size: 16px; opacity: 0.8; }
+.rw-menu-goal { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--ui-dim); white-space: nowrap; margin-right: 4px; }
+.rw-menu-goal svg { width: 20px; height: 20px; flex: 0 0 auto; fill: none; stroke: #5ee6e0; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-menu-goal b { color: #fff; font-weight: 700; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.rw-goal-bar { flex: 0 0 74px; height: 9px; border-radius: 5px; background: rgba(160,140,255,0.25); overflow: hidden; }
+.rw-goal-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd34d, #5ee6e0); border-radius: 5px; }
+.rw-goal-bar.rw-goal-full i { background: #5ee6e0; }
+.rw-goal-count { display: flex; align-items: center; gap: 4px; padding-left: 8px; border-left: 1px solid rgba(160,140,255,0.3); }
+@media (max-width: 700px) { .rw-menu-goal { display: none !important; } }
 .rw-menu-points {
   flex: 0 0 auto; font-size: 16px; font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap;
   padding: 4px 12px; margin-right: 4px; border-radius: 999px; background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line);
@@ -215,6 +228,10 @@ const CSS = `
 .rw-menu-confirmrow > span { flex: 1 1 auto; font-size: 16px; line-height: 1.35; }
 .rw-menu-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
 .rw-menu-stat { padding: 5px 10px; border-radius: var(--ui-r-card); background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line); min-height: 56px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.rw-menu-stat:has(.rw-st-art) { flex-direction: row; align-items: center; justify-content: flex-start; gap: 9px; }
+.rw-st-art { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; display: flex !important; align-items: center; justify-content: center; background: rgba(94,230,224,0.13); color: #5ee6e0; }
+.rw-st-art svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-st-words { min-width: 0; display: block; }
 .rw-menu-stat b { display: block; font-size: 20px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
 .rw-menu-stat span { display: block; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; } /* wraps: a cut label hid what the number counts (ui-sweep) */
 @media (max-width: 700px) { .rw-menu-stat { padding: 5px 8px; } .rw-menu-stat b { font-size: 18px; } }
@@ -284,6 +301,20 @@ const CSS = `
 .rw-lp-card { display: flex; align-items: center; gap: 12px; min-height: 68px; margin: 0 0 8px; padding: 8px 8px 8px 16px; border-radius: var(--ui-r-card); background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line); }
 .rw-lp-card[data-done="true"] { box-shadow: inset 0 0 0 2px var(--ui-good); }
 .rw-lp-card > div { flex: 1 1 auto; min-width: 0; }
+.rw-dy-top { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 15px; color: var(--ui-dim); }
+.rw-dy-pips { display: flex; gap: 6px; } .rw-dy-pips i { width: 26px; height: 10px; border-radius: 5px; background: rgba(160,140,255,0.25); }
+.rw-dy-pips i.rw-dy-on { background: #5ee6e0; }
+.rw-dy-count { font-weight: 700; color: #fff; }
+.rw-dy-days { margin-left: auto; display: flex; align-items: center; gap: 6px; color: #ffe08a; border: 1.5px solid rgba(255,211,77,0.45); border-radius: 999px; padding: 3px 12px; }
+.rw-dy-days svg, .rw-dy-art svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rw-dy-days svg { width: 17px; height: 17px; }
+.rw-dy-art { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-left: -6px; }
+.rw-dy-art svg { width: 26px; height: 26px; }
+.rw-dy-g0 { background: rgba(94,230,224,0.16); color: #5ee6e0; } .rw-dy-g1 { background: rgba(255,211,77,0.16); color: #ffd34d; } .rw-dy-g2 { background: rgba(255,94,91,0.18); color: #ff7a6e; }
+.rw-lp-card[data-done="true"] .rw-dy-art { background: rgba(94,230,224,0.16); color: #5ee6e0; }
+.rw-dy-sub { display: flex; align-items: center; gap: 6px; }
+.rw-dy-sub i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; } .rw-dy-sub i + * { margin-right: 8px; }
+.rw-dy-sub em { font-style: normal; margin-left: 8px; color: #5ee6e0; }
 .rw-lp-card b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rw-lp-card span { font-size: 16px; color: var(--rw-dim); }
 .rw-lp-card .rw-menu-btn { flex: 0 0 auto; min-width: 88px; }
@@ -414,6 +445,122 @@ html[data-rw-contrast="high"] .rw-menu-switch[role="switch"]::before { box-shado
 .rw-hub2 .rw-menu-tile[data-role="quitmission"] { box-shadow: inset 0 0 0 1px rgba(255,107,107,0.5); }
 @media (max-width: 700px) { .rw-hub2 .rw-menu-tile { padding: 0 8px; column-gap: 8px; } .rw-hub2 .rw-menu-tile b { font-size: 15px; letter-spacing: 0; } .rw-hub2 .rw-menu-tile span { font-size: 14px; } .rw-menu-headbtn > span { display: none; } }
 @media (max-height: 380px) { .rw-hub2.rw-menu-hub { gap: 6px; padding-top: 8px; } .rw-hub2 .rw-menu-primary { height: 48px; } .rw-hub2-col { gap: 4px; } }
+/* The color cards (D 2026-12-30: "more like the color cards but graphical with actual visuals and icons"):
+   three colored panels, each a grid of picture tiles: a full color drawing (ui/menupics.js), one name, a
+   yellow count badge. Buttons have a lit top edge and a solid lower edge, and sink when pressed. */
+.rw-hub2 .rw-hub2-cols { gap: 12px; align-items: stretch; }
+.rw-hub2 .rw-hub2-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-content: start; border-radius: 22px; padding: 8px 10px 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 5px 0 rgba(8,4,24,0.7); }
+.rw-hub2 .rw-hub2-col[data-col="play"] { background: linear-gradient(170deg, #ff8a5b, #e8457a); }
+.rw-hub2 .rw-hub2-col[data-col="shop"] { background: linear-gradient(170deg, #25d6c6, #1b8fc4); }
+.rw-hub2 .rw-hub2-col[data-col="you"] { background: linear-gradient(170deg, #9f76ff, #5c3fd6); }
+.rw-hub2 .rw-hub2-label { grid-column: 1 / -1; margin: 0 0 -2px 6px; font-size: 14px; letter-spacing: 0.16em; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+.rw-hub2 .rw-menu-tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 94px; padding: 6px 4px 7px;
+  border-radius: 16px; background: rgba(22,9,50,0.8); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 4px 0 rgba(0,0,0,0.38); }
+.rw-hub2 .rw-menu-tile:active { background: rgba(22,9,50,0.8); transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 1px 0 rgba(0,0,0,0.38); }
+.rw-hub2 .rw-menu-tile svg.rw-pic { width: 54px; height: 54px; stroke: none; fill: none; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.35)); }
+.rw-hub2 .rw-menu-tile svg:not(.rw-pic) { width: 34px; height: 34px; color: #fff; stroke-width: 1.8; }
+.rw-hub2 .rw-menu-tile b { font-size: 15px; font-weight: 700; letter-spacing: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rw-hub2 .rw-menu-tile span { position: absolute; top: -5px; right: -4px; font-size: 13px; font-weight: 800; line-height: 1; color: #2a1250; background: #ffd34d; border-radius: 999px; padding: 4px 8px;
+  box-shadow: 0 2px 0 rgba(0,0,0,0.3); white-space: nowrap; max-width: none; overflow: visible; }
+.rw-hub2 .rw-menu-tile[data-new="true"]::after { display: none; }
+.rw-hub2 .rw-menu-tile[data-key="true"] { background: rgba(22,9,50,0.8); }
+.rw-hub2 .rw-menu-tile[data-new="true"] span { background: #fff; }
+.rw-menu-headbtn > span { display: none; }
+.rw-menu-btn.rw-menu-headbtn { width: 48px; padding: 0; justify-content: center; border-radius: 50%; background: linear-gradient(180deg, #3a2a78, #2a1c5c); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 4px 0 rgba(8,4,24,0.8); }
+.rw-menu-btn.rw-menu-headbtn::before { display: none; }
+.rw-hub2 .rw-menu-tile[data-role="quitmission"] { box-shadow: inset 0 0 0 2px rgba(255,107,107,0.8), 0 4px 0 rgba(0,0,0,0.38); }
+.rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile { min-height: 58px; gap: 1px; padding: 3px 2px 4px; }
+.rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile svg.rw-pic { width: 30px; height: 30px; }
+.rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile b { font-size: 13px; }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { height: 58px; border-radius: 20px; font-size: 23px; box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), 0 5px 0 #5b3fc0; }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), 0 2px 0 #5b3fc0; }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam { border-radius: 20px; background: linear-gradient(180deg, #3a2a78, #2a1c5c); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 5px 0 rgba(8,4,24,0.8); font-weight: 700; }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 2px 0 rgba(8,4,24,0.8); }
+@media (max-width: 700px) { .rw-hub2 .rw-hub2-cols { gap: 8px; } .rw-hub2 .rw-hub2-col { padding: 6px 7px 9px; gap: 7px; } .rw-hub2 .rw-menu-tile { padding-left: 1px; padding-right: 1px; } .rw-hub2 .rw-menu-tile b { font-size: 12px; } .rw-hub2 .rw-menu-tile span { font-size: 12px; padding: 3px 6px; } }
+/* short phones: the picture sits beside the name so both rows of every card still fit */
+@media (max-height: 400px) {
+  .rw-hub2 .rw-menu-tile { min-height: 78px; gap: 1px; padding: 4px; }
+  .rw-hub2 .rw-menu-tile svg.rw-pic { width: 44px; height: 44px; }
+  .rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { height: 50px; }
+  .rw-hub2 .rw-hub2-col { gap: 6px; padding: 5px 8px 9px; }
+}
+@media (max-height: 340px) {
+  .rw-hub2 .rw-menu-tile { min-height: 54px; }
+  .rw-hub2 .rw-menu-tile svg.rw-pic { width: 30px; height: 30px; }
+  .rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { height: 48px; font-size: 20px; }
+  .rw-hub2 .rw-hub2-label { font-size: 12px; }
+}
+@media (max-height: 400px) { .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile { min-height: 48px; } .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile svg.rw-pic { width: 24px; height: 24px; } .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile b { font-size: 12px; } }
+/* The same look on every screen behind a tile: a head in its card's color with its picture, and buttons with a
+   lit top edge and a solid lower edge that sink when pressed. Shadows only: no row changes its size. */
+.rw-menu-v2[data-section] .rw-menu-head { border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 0 rgba(8,4,24,0.7); }
+.rw-menu-v2[data-section] .rw-menu-head::after { display: none; }
+.rw-menu-v2[data-section="play"] .rw-menu-head { background: linear-gradient(170deg, #ff8a5b, #e8457a); }
+.rw-menu-v2[data-section="shop"] .rw-menu-head { background: linear-gradient(170deg, #25d6c6, #1b8fc4); }
+.rw-menu-v2[data-section="you"] .rw-menu-head { background: linear-gradient(170deg, #9f76ff, #5c3fd6); }
+.rw-menu-v2[data-section] .rw-menu-title { color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+.rw-menu-see .rw-menu-title svg.rw-pic { display: none; }
+.rw-menu-v2 .rw-menu-title svg.rw-pic { display: inline-block; vertical-align: -9px; margin-right: 8px; width: 34px; height: 34px; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3)); }
+.rw-menu-v2[data-section] .rw-menu-head > .rw-menu-headback { background: rgba(22,9,50,0.8); box-shadow: inset 0 1px 0 rgba(255,255,255,0.2), 0 3px 0 rgba(0,0,0,0.38); }
+.rw-menu-v2[data-section] .rw-menu-head > .rw-menu-headback::before { display: none; }
+.rw-menu-v2[data-section] .rw-menu-headback svg { color: #fff; }
+.rw-menu-v2[data-section] .rw-menu-points { background: #ffd34d; color: #2a1250; font-weight: 800; box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
+.rw-menu svg.rw-pic { stroke: none !important; fill: none !important; }
+.rw-menu .rw-menu-body > :not(.rw-hub2) svg.rw-pic { width: 38px; height: 38px; filter: drop-shadow(0 2px 0 rgba(0,0,0,0.3)); }
+.rw-menu .rw-menu-body .rw-gift-day svg.rw-pic.rw-pic, .rw-menu .rw-menu-body .rw-season-step svg.rw-pic.rw-pic { width: 40px; height: 40px; }
+.rw-menu-v2[data-section] .rw-menu-body { padding-top: 8px; }
+.rw-menu .rw-menu-body > :not(.rw-hub2) .rw-menu-btn svg.rw-pic { width: 24px; height: 24px; margin-right: 8px; vertical-align: -6px; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:not(.rw-menu-tile):not(.rw-menu-primary):not(.rw-menu-danger) { box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 4px 0 rgba(8,4,24,0.75); background: linear-gradient(180deg, #3a2a78, #2a1c5c); font-weight: 700; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn.rw-menu-primary { box-shadow: inset 0 2px 0 rgba(255,255,255,0.55), 0 4px 0 #5b3fc0; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn.rw-menu-danger { background: var(--ui-bad); box-shadow: inset 0 1px 0 rgba(255,255,255,0.3), 0 4px 0 #8f2433; }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:not(.rw-menu-tile):active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 1px 0 rgba(8,4,24,0.75); }
+/* 3D and glow (D 2026-12-30: "missing the 3d effects and glow. remember.. TIKTOK generation"): every card and
+   tile is a raised glossy block with a thick colored lower edge, a shine across its top and a neon glow in its
+   own color; pictures glow; badges glow; Resume and anything ready to collect pulse (opacity only). */
+.rw-hub2 .rw-hub2-col { position: relative; border: 2px solid rgba(255,255,255,0.55); padding-bottom: 12px; }
+.rw-hub2 .rw-hub2-col::before { content: ""; position: absolute; left: 6px; right: 6px; top: 4px; height: 38%; border-radius: 18px 18px 60% 60% / 18px 18px 22px 22px; background: linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0)); pointer-events: none; }
+.rw-hub2 .rw-hub2-col > * { position: relative; }
+.rw-hub2 .rw-hub2-col[data-col="play"] { background: linear-gradient(170deg, #ffa25f, #ff4f7e 70%, #e0348f); box-shadow: 0 7px 0 #a01c53, 0 0 26px rgba(255,92,120,0.75), 0 16px 26px rgba(0,0,0,0.5); }
+.rw-hub2 .rw-hub2-col[data-col="shop"] { background: linear-gradient(170deg, #4ff2d6, #19b7d8 70%, #1a86e0); box-shadow: 0 7px 0 #0f5a94, 0 0 26px rgba(47,214,220,0.75), 0 16px 26px rgba(0,0,0,0.5); }
+.rw-hub2 .rw-hub2-col[data-col="you"] { background: linear-gradient(170deg, #c08bff, #7a52ff 70%, #5a2fe6); box-shadow: 0 7px 0 #3a1a9c, 0 0 26px rgba(150,110,255,0.8), 0 16px 26px rgba(0,0,0,0.5); }
+.rw-hub2 .rw-hub2-label { font-size: 15px; font-weight: 800; text-shadow: 0 2px 0 rgba(0,0,0,0.3), 0 0 12px rgba(255,255,255,0.75); }
+.rw-hub2 .rw-menu-tile { overflow: visible; border: 1.5px solid rgba(255,255,255,0.28); background: radial-gradient(circle at 50% 36%, rgba(255,255,255,0.2), rgba(255,255,255,0) 58%), linear-gradient(180deg, #3b1d78, #170a3a);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -8px 12px rgba(0,0,0,0.35), 0 5px 0 #0c0424, 0 9px 12px rgba(0,0,0,0.45); }
+.rw-hub2 .rw-menu-tile[data-key="true"] { background: radial-gradient(circle at 50% 36%, rgba(255,255,255,0.2), rgba(255,255,255,0) 58%), linear-gradient(180deg, #3b1d78, #170a3a); }
+.rw-hub2 .rw-menu-tile::before { content: ""; position: absolute; left: 5px; right: 5px; top: 3px; height: 42%; border-radius: 12px 12px 50% 50% / 12px 12px 14px 14px; background: linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0)); pointer-events: none; }
+.rw-hub2 .rw-menu-tile:active { transform: translateY(4px); background: radial-gradient(circle at 50% 36%, rgba(255,255,255,0.28), rgba(255,255,255,0) 58%), linear-gradient(180deg, #3b1d78, #170a3a);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -8px 12px rgba(0,0,0,0.35), 0 1px 0 #0c0424, 0 2px 4px rgba(0,0,0,0.45); }
+.rw-hub2 [data-col="play"] .rw-menu-tile svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.45)) drop-shadow(0 0 9px rgba(255,150,110,0.95)); }
+.rw-hub2 [data-col="shop"] .rw-menu-tile svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.45)) drop-shadow(0 0 9px rgba(80,235,225,0.95)); }
+.rw-hub2 [data-col="you"] .rw-menu-tile svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.45)) drop-shadow(0 0 9px rgba(190,150,255,0.95)); }
+.rw-hub2 .rw-menu-tile b { text-shadow: 0 2px 0 rgba(0,0,0,0.45); }
+.rw-hub2 .rw-menu-tile span { z-index: 1; background: linear-gradient(180deg, #fff3a6, #ffc62e); border: 1.5px solid #fff; box-shadow: 0 3px 0 #b3720a, 0 0 12px rgba(255,211,77,0.95); }
+.rw-hub2 .rw-menu-tile[data-new="true"] span { background: linear-gradient(180deg, #ffffff, #ffe9f2); box-shadow: 0 3px 0 #c2417a, 0 0 14px rgba(255,120,190,1); }
+.rw-hub2 .rw-menu-tile[data-new="true"]::after { content: ""; display: block; position: absolute; inset: -3px; top: -3px; right: -3px; width: auto; height: auto; border-radius: 18px; background: none; border: 2px solid #fff; box-shadow: 0 0 16px 3px rgba(255,255,255,0.9), inset 0 0 14px rgba(255,255,255,0.5); pointer-events: none; animation: rw-glow 1.1s ease-in-out infinite alternate; }
+@keyframes rw-glow { from { opacity: 0.25; } to { opacity: 1; } }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary { position: relative; border: 2px solid rgba(255,255,255,0.85); text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+  box-shadow: inset 0 4px 0 rgba(255,255,255,0.6), inset 0 -10px 14px rgba(60,20,140,0.28), 0 7px 0 #4a2fb0, 0 0 28px rgba(140,220,255,0.8), 0 16px 24px rgba(0,0,0,0.45); }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary:active { transform: translateY(5px); box-shadow: inset 0 4px 0 rgba(255,255,255,0.6), inset 0 -10px 14px rgba(60,20,140,0.28), 0 2px 0 #4a2fb0, 0 0 18px rgba(140,220,255,0.8); }
+.rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary::after { content: ""; position: absolute; inset: -5px; border-radius: 24px; box-shadow: 0 0 26px 6px rgba(255,160,230,0.85); pointer-events: none; animation: rw-glow 1.4s ease-in-out infinite alternate; }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam { border: 2px solid rgba(255,255,255,0.3); background: linear-gradient(180deg, #5a3fc0, #2a1a70); box-shadow: inset 0 3px 0 rgba(255,255,255,0.3), inset 0 -8px 12px rgba(0,0,0,0.3), 0 7px 0 #150a44, 0 0 18px rgba(120,100,255,0.6); }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam:active { transform: translateY(5px); box-shadow: inset 0 3px 0 rgba(255,255,255,0.3), inset 0 -8px 12px rgba(0,0,0,0.3), 0 2px 0 #150a44, 0 0 12px rgba(120,100,255,0.6); }
+.rw-hub2 .rw-menu-hubrow > .rw-menu-cam svg { color: #7ff5ee; filter: drop-shadow(0 0 6px rgba(94,230,224,0.95)); }
+.rw-menu-btn.rw-menu-headbtn { border: 2px solid rgba(255,255,255,0.3); background: linear-gradient(180deg, #5a3fc0, #2a1a70); box-shadow: inset 0 3px 0 rgba(255,255,255,0.3), 0 4px 0 #150a44, 0 0 14px rgba(120,100,255,0.6); }
+.rw-menu-headbtn svg { filter: drop-shadow(0 0 6px rgba(94,230,224,0.95)); }
+.rw-menu-v2 .rw-menu-title { text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+.rw-menu-v2 .rw-menu-points { box-shadow: 0 0 14px rgba(255,211,77,0.55), inset 0 0 0 1.5px rgba(255,211,77,0.7); }
+.rw-menu-v2[data-section] .rw-menu-points { background: linear-gradient(180deg, #fff3a6, #ffc62e); border: 1.5px solid #fff; box-shadow: 0 3px 0 #b3720a, 0 0 12px rgba(255,211,77,0.95); }
+.rw-menu-v2[data-section] .rw-menu-head { border: 2px solid rgba(255,255,255,0.5); }
+.rw-menu-v2[data-section="play"] .rw-menu-head { background: linear-gradient(170deg, #ffa25f, #ff4f7e 70%, #e0348f); box-shadow: inset 0 3px 0 rgba(255,255,255,0.4), 0 5px 0 #a01c53, 0 0 22px rgba(255,92,120,0.7); }
+.rw-menu-v2[data-section="shop"] .rw-menu-head { background: linear-gradient(170deg, #4ff2d6, #19b7d8 70%, #1a86e0); box-shadow: inset 0 3px 0 rgba(255,255,255,0.4), 0 5px 0 #0f5a94, 0 0 22px rgba(47,214,220,0.7); }
+.rw-menu-v2[data-section="you"] .rw-menu-head { background: linear-gradient(170deg, #c08bff, #7a52ff 70%, #5a2fe6); box-shadow: inset 0 3px 0 rgba(255,255,255,0.4), 0 5px 0 #3a1a9c, 0 0 22px rgba(150,110,255,0.75); }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:not(.rw-menu-tile):not(.rw-menu-primary):not(.rw-menu-danger) { border: 1.5px solid rgba(255,255,255,0.28); background: linear-gradient(180deg, #5a3fc0, #2a1a70); box-shadow: inset 0 3px 0 rgba(255,255,255,0.28), 0 5px 0 #150a44, 0 0 14px rgba(120,100,255,0.5); }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn.rw-menu-primary { border: 2px solid rgba(255,255,255,0.85); box-shadow: inset 0 3px 0 rgba(255,255,255,0.6), 0 5px 0 #4a2fb0, 0 0 20px rgba(140,220,255,0.8); }
+.rw-menu .rw-menu-body > :not(.rw-hub2) svg.rw-pic { filter: drop-shadow(0 3px 0 rgba(0,0,0,0.4)) drop-shadow(0 0 8px rgba(255,255,255,0.6)); }
+@media (max-width: 620px) { .rw-hub2 .rw-menu-tile b, .rw-hub2 .rw-hub2-col[data-many="true"] .rw-menu-tile b { font-size: 11px; letter-spacing: -0.01em; } .rw-hub2 .rw-menu-tile { padding-left: 0; padding-right: 0; border-width: 1px; } }
+@media (prefers-reduced-motion: reduce) { .rw-hub2 .rw-menu-tile[data-new="true"]::after, .rw-menu-hub.rw-hub2 .rw-menu-btn.rw-menu-primary::after { animation: none; } }
+.rw-menu-v2 .rw-menu-body .rw-menu-btn:disabled { border-color: transparent; box-shadow: inset 0 0 0 1px var(--rw-line); background: var(--rw-fill); transform: none; }
 `;
 
 const TABS = [['resume', 'Resume'], ['stats', 'Stats'], ['settings', 'Settings'], ['help', 'Help']];
@@ -428,6 +575,7 @@ const STEER_CHOICES = [
 const ICON = {
   fuel: '<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M7 8h6"/><path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/>',
   ammo: '<rect x="5" y="9" width="4" height="12" rx="1"/><rect x="15" y="9" width="4" height="12" rx="1"/><path d="M5 9l2-5 2 5M15 9l2-5 2 5M11 21V12h2v9"/>',
+  gift: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   bonus: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 13h18M12 8c-2-4-6-4-6-1s6 1 6 1 6 2 6-1-4-3-6 1"/>',
   resume: '<path d="M8 5.5v13l10.5-6.5z"/>',
   stats: '<path d="M5 20v-8M12 20V4M19 20v-5"/>',
@@ -452,6 +600,9 @@ const ICON = {
   quitmission: '<path d="M6 6l12 12M18 6L6 18"/>',
   back: '<path d="M15 5l-7 7 7 7"/>',
 };
+// Which color card a screen belongs to (core/menuhub.js columns), and the picture in its head when its id has none.
+const SCREEN_CARD = { daily: 'play', adventures: 'play', records: 'play', lastresult: 'play', stores: 'shop', customize: 'shop', garages: 'shop', travel: 'shop', gift: 'you', season: 'you', bonus: 'you', fuel: 'you', ammo: 'you', stats: 'you' };
+const SCREEN_PIC = { season: 'records', lastresult: 'records', travel: 'adventures' };
 const icon = (name) => (ICON[name] ? '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>' : '');
 const h = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -481,6 +632,22 @@ function button(text, cls, onClick, label) {
   return b;
 }
 const num = (n) => Math.round(n).toLocaleString('en-US');
+// A number tile with a small picture of what it counts (D 2026-12-30: pictures, not only words).
+const STAT_PICS = [[/point|score|session|banked/i, 'coin'], [/medal|gold/i, 'star'], [/jump|air|flight/i, 'jump'], [/drift|combo|multiplier|flow/i, 'flow'],
+  [/speed/i, 'gauge'], [/near miss/i, 'target'], [/smash/i, 'burst'], [/vehicle|race/i, 'car'], [/distance|explored|area/i, 'pin']];
+function statTile(v, label) {
+  const s = h('div', 'rw-menu-stat');
+  const hit = STAT_PICS.find((q) => q[0].test(label));
+  if (hit) {
+    const art = h('span', 'rw-st-art');
+    art.setAttribute('aria-hidden', 'true');
+    art.innerHTML = pic(hit[1]);
+    const words = h('span', 'rw-st-words');
+    words.append(h('b', '', v), h('span', 'rw-menu-dim', label));
+    s.append(art, words);
+  } else s.append(h('b', '', v), h('span', 'rw-menu-dim', label));
+  return s;
+}
 const isFlag = (k) => k.startsWith('seen_') || k.startsWith('hint_');
 
 export function createMenu(root, game, economy) {
@@ -547,7 +714,25 @@ export function createMenu(root, game, economy) {
     b.addEventListener('click', () => go(id));
     hubHead.appendChild(b);
   }
-  head.append(headBack, title, groupBar, accessBtn, pointsEl, hubHead);
+  // The next goal, on the top screen only (core/nextgoal.js): what the player is saving toward.
+  // The next goal as a picture, not a sentence (D 2026-12-30: "way too texty"): a car, its name, a bar that
+  // fills toward its price, then the garage count. The sentence stays as the spoken label.
+  const goalEl = h('span', 'rw-menu-goal');
+  goalEl.dataset.role = 'next-goal';
+  goalEl.setAttribute('role', 'img');
+  const goalCar = h('span', '');
+  goalCar.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3l2.5-4.5h10L19 11l2 1v3h-2"/><path d="M9 15h6"/><circle cx="7" cy="15.5" r="2"/><circle cx="17" cy="15.5" r="2"/></svg>';
+  goalCar.style.display = 'flex';
+  const goalName = h('b', '');
+  const goalBar = h('span', 'rw-goal-bar'), goalFill = h('i', '');
+  goalBar.appendChild(goalFill);
+  const goalPts = h('span', '');
+  const goalCount = h('span', 'rw-goal-count');
+  goalCount.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICON.garages + '</svg>';
+  const goalNum = h('span', '');
+  goalCount.appendChild(goalNum);
+  goalEl.append(goalCar, goalName, goalBar, goalPts, goalCount);
+  head.append(headBack, title, goalEl, groupBar, accessBtn, pointsEl, hubHead);
   const body = h('div', 'rw-menu-body');
   body.tabIndex = -1;
   main.append(head, body);
@@ -759,9 +944,9 @@ export function createMenu(root, game, economy) {
       const b = button('', 'rw-menu-tile', fn, name + (sub ? ', ' + sub : ''));
       b.dataset.role = role;
       if (key) b.dataset.key = 'true';
-      b.innerHTML = icon(role);
-      // Reworked hub: one-line rows, so a long status stays in the spoken label only.
-      b.append(h('b', '', name), h('span', '', v2 && sub && sub.length > 12 ? '' : sub));
+      b.innerHTML = (v2 && menuPic(role === 'shop' ? 'weapons' : role)) || icon(role);
+      // Reworked hub: a picture, one name and a short count badge; a long status stays in the spoken label only.
+      b.append(h('b', '', name), h('span', '', v2 && sub && sub.length > 12 ? '' : v2 && sub ? sub.replace(/ ready$| pts$/, '') : sub));
       if (v2) hubTmp.set(role, b);
       else tiles.appendChild(b);
       return b;
@@ -772,7 +957,7 @@ export function createMenu(root, game, economy) {
     // (systems/phone.js, the Jobs panel). The menu closes and the panel opens over the game.
     if (game.phone && game.phone.open) {
       const nj = game.phone.jobs ? game.phone.jobs().length : 0;
-      tile('jobs', 'Jobs', nj ? nj + ' nearby' : 'Contacts and odd jobs', () => { close(); game.phone.open(); }, true);
+      tile('jobs', 'Jobs', nj ? nj + (v2 ? '' : ' nearby') : 'Contacts and odd jobs', () => { close(); game.phone.open(); }, true);
     }
     // The last story result in full (QA report 0.48.2): while driving it was only the compact medal.
     const lr = game.story && game.story.lastResult;
@@ -792,6 +977,16 @@ export function createMenu(root, game, economy) {
     if (game.fuel && screens.has('fuel')) tile('fuel', 'Fuel', game.testMode ? 'Unlimited' : game.fuel.percent + (v2 ? '%' : ' percent'), () => go('fuel'));
     // Ammo and the optional job bonus (ui/offers.js): Ammo once a gun that uses it is owned, Bonus only while a video can double the last job.
     if (game.ammo && screens.has('ammo') && ownedGuns(game, gunsTmp).length) tile('ammo', 'Ammo', game.testMode ? 'Unlimited' : ammoSub(), () => go('ammo'));
+    // Rewards: one tile for the seven day gift (systems/gift.js) and the four week season (systems/season.js),
+    // so the hub keeps its four rows. It opens the gift while one waits or a video can double today's, else the season.
+    if (!game.testMode) {
+      const giftNow = screens.has('gift') && !!game.gift && (game.gift.ready || game.gift.doubleOffer() > 0);
+      const seasonOn = screens.has('season') && !!game.season && game.season.on;
+      if (giftNow || seasonOn) {
+        const gt = tile('gift', 'Rewards', giftNow ? giftSub(game.gift) : (v2 ? '' : 'Season ') + seasonSub(game.season).replace(/ /g, ''), () => go(giftNow ? 'gift' : 'season'), true);
+        if (giftNow && game.gift.ready) gt.dataset.new = 'true';
+      }
+    }
     if (screens.has('bonus') && bonusOffered(game)) tile('bonus', 'Bonus', '+' + num(game.bonus.points) + ' pts', () => go('bonus'));
     if (miami && ex && ex.garagesTotal > 0 && screens.has('garages')) tile('garages', 'Garages', ex.garagesFound + ' / ' + ex.garagesTotal, () => go('garages'));
     if (miami && ex && ex.adventuresTotal > 0 && screens.has('adventures')) tile('adventures', 'Adventures', ex.adventuresDone + ' / ' + ex.adventuresTotal, () => go('adventures'));
@@ -822,6 +1017,7 @@ export function createMenu(root, game, economy) {
       for (const c of hubColumns(hubTmp.keys(), hubCols)) {
         const col = h('section', 'rw-hub2-col');
         col.dataset.col = c.id;
+        if (c.ids.length > 4) col.dataset.many = 'true';
         col.appendChild(h('h3', 'rw-hub2-label', c.label));
         for (const id of c.ids) col.appendChild(hubTmp.get(id));
         cols.appendChild(col);
@@ -895,11 +1091,7 @@ export function createMenu(root, game, economy) {
     const sc = p.score;
     const live = game.score;
     const stats = h('div', 'rw-menu-stats');
-    const add = (v, label) => {
-      const s = h('div', 'rw-menu-stat');
-      s.append(h('b', '', v), h('span', 'rw-menu-dim', label));
-      stats.appendChild(s);
-    };
+    const add = (v, label) => { stats.appendChild(statTile(v, label)); };
     // Points is the one spendable balance (the HUD number); the lifetime score keeps its own line.
     if (game.wallet) add(num(game.wallet.balance), 'Points');
     add(num(live ? live.total : sc.total), 'Score earned');
@@ -1279,11 +1471,7 @@ export function createMenu(root, game, economy) {
     const here = se ? se.slug : '';
     const stats = h('div', 'rw-menu-stats');
     stats.dataset.role = 'records-stats';
-    const add = (v, label) => {
-      const s = h('div', 'rw-menu-stat');
-      s.append(h('b', '', v), h('span', 'rw-menu-dim', label));
-      stats.appendChild(s);
-    };
+    const add = (v, label) => { stats.appendChild(statTile(v, label)); };
     const mc = medalCounts(L), mh = medalCounts(L, here);
     add(num(L.flow[here] || 0), 'Best Flow run, this map');
     add(num(bestFlow(L)), 'Best Flow run, all maps');
@@ -1378,10 +1566,18 @@ export function createMenu(root, game, economy) {
     if (d && d.refresh) d.refresh();
     if (!d || !d.picks.length) { body.appendChild(h('p', 'rw-menu-dim', 'No daily events on this map.')); return; }
     const st = d.state;
-    const top = h('p', '', 'Three events a day, each with a twist. Days played: ' + st.streak + '.');
+    // Three pips for today's three and a calendar badge for the days played (D 2026-12-30: pictures, not sentences).
+    const top = h('div', 'rw-dy-top');
     top.dataset.role = 'daily-streak';
+    top.setAttribute('aria-label', 'Three events a day, each with a twist. Days played: ' + st.streak + '.');
+    const pips = h('span', 'rw-dy-pips');
+    for (let i = 0; i < 3; i++) { const pp = h('i', st.done[i] ? 'rw-dy-on' : ''); pips.appendChild(pp); }
+    const days = h('span', 'rw-dy-days');
+    days.innerHTML = pic('calendar');
+    days.appendChild(document.createTextNode(st.streak + (st.streak === 1 ? ' day' : ' days')));
+    top.append(pips, h('span', 'rw-dy-count', st.done.filter(Boolean).length + ' / 3'), days);
     body.appendChild(top);
-    const msg = h('p', 'rw-menu-dim', 'A missed day costs nothing.');
+    const msg = h('p', 'rw-menu-dim', '');
     msg.dataset.role = 'daily-msg';
     const L = loopOf(game.progress);
     for (const p of d.picks) {
@@ -1390,8 +1586,15 @@ export function createMenu(root, game, economy) {
       card.dataset.done = String(!!st.done[p.slot]);
       const text = h('div');
       const r = L.events[p.ev.id] || null;
-      text.append(h('b', '', p.group + ': ' + TEMPLATE_INFO[p.ev.tpl].title + ' ' + p.twist.text),
-        h('span', '', cap(p.ev.name) + '. Bronze ' + valueText(p.ev.tpl, p.ev.targets.bronze) + ', gold ' + valueText(p.ev.tpl, p.ev.targets.gold) + (r && r.m ? '. Yours: ' + r.m : '') + '.'));
+      // A round picture per kind (easy, skill, mayhem), then the two targets as medal dots.
+      const art = h('span', 'rw-dy-art rw-dy-g' + p.slot);
+      art.innerHTML = pic(st.done[p.slot] ? 'check' : ['gauge', 'target', 'burst'][p.slot] || 'star');
+      card.appendChild(art);
+      const sub = h('span', 'rw-dy-sub');
+      sub.setAttribute('aria-label', cap(p.ev.name) + '. Bronze ' + valueText(p.ev.tpl, p.ev.targets.bronze) + ', gold ' + valueText(p.ev.tpl, p.ev.targets.gold) + (r && r.m ? '. Yours: ' + r.m : '') + '.');
+      sub.append(h('i', 'rw-lp-bronze'), valueText(p.ev.tpl, p.ev.targets.bronze), h('i', 'rw-lp-gold'), valueText(p.ev.tpl, p.ev.targets.gold));
+      if (r && r.m) sub.append(h('em', '', 'You: ' + r.m));
+      text.append(h('b', '', TEMPLATE_INFO[p.ev.tpl].title + ' ' + p.twist.text), sub);
       const b = button(st.done[p.slot] ? 'Again' : 'Go', st.done[p.slot] ? '' : 'rw-menu-primary', () => {
         const why = d.go(p.slot);
         if (why) msg.textContent = why; else close();
@@ -1440,7 +1643,7 @@ export function createMenu(root, game, economy) {
       body.appendChild(row);
     };
     // The story's paints (DESIGN_PLAY.md 3.3) show once handed over; their index follows the free ones, then the brand paints.
-    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null)), BRAND_PAINTS), true);
+    group('Paint', 'paint', [['Stock', 0]].concat(PAINTS, STORY_PAINTS.map((p, j) => (C.open('paint', PAINTS.length + j) ? p : null)), BRAND_PAINTS, SEASON_PAINTS.map((p, j) => (C.open('paint', SEASON_BASE + j) ? p : null))), true);
     group('Finish', 'finish', FINISHES, false);
     group('Wheels', 'wheels', WHEELS, false);
     group('Window tint', 'tint', TINTS, false);
@@ -1546,6 +1749,11 @@ export function createMenu(root, game, economy) {
     accessBtn.style.display = inSettings ? '' : 'none';
     title.style.display = inSettings ? 'none' : '';
     title.textContent = active === 'customize' && game.player && game.player.vehicle && game.player.vehicle.spec ? 'Customize: ' + game.player.vehicle.spec.label : sc.title;
+    // The color card look carries into every screen: its head takes its card's color and shows its picture.
+    const sect = v2 && active !== 'resume' && !inSettings ? SCREEN_CARD[active] || '' : '';
+    if (sect) el.dataset.section = sect; else delete el.dataset.section;
+    const tp = sect ? menuPic(SCREEN_PIC[active] || active) : '';
+    if (tp) title.insertAdjacentHTML('afterbegin', tp);
     // Customize steps aside (the car shows while its look changes) and keeps a Done button in its head.
     const see = active === 'customize';
     el.classList.toggle('rw-menu-see', see);
@@ -1559,6 +1767,22 @@ export function createMenu(root, game, economy) {
     back.dataset.mode = atTop ? 'resume' : 'back';
     backWord.textContent = atTop ? 'Play' : 'Back';
     // The same balance the HUD shows (systems/wallet.js); without a wallet, the lifetime score.
+    const goalOn = isTop(active) && !parents.has(active) && !inSettings && !game.testMode && !!game.progress && !!game.progress.wallet;
+    goalEl.style.display = goalOn ? '' : 'none';
+    if (goalOn) {
+      const gl = nextGoal(game.progress.wallet, game.progress.score ? game.progress.score.total : 0, GOAL);
+      const nx = gl.next;
+      goalEl.setAttribute('aria-label', gl.text);
+      goalCar.style.display = goalName.style.display = goalBar.style.display = goalPts.style.display = nx ? '' : 'none';
+      if (nx) {
+        goalCar.style.display = 'flex';
+        goalName.textContent = nx.name;
+        goalFill.style.width = Math.round(Math.min(1, nx.price > 0 ? (nx.price - nx.short) / nx.price : 1) * 100) + '%';
+        goalBar.classList.toggle('rw-goal-full', !(nx.short > 0));
+        goalPts.textContent = nx.short > 0 ? num(nx.price - nx.short) + ' / ' + num(nx.price) : 'Ready';
+      }
+      goalNum.textContent = gl.owned + ' / ' + gl.of;
+    }
     pointsEl.style.display = inSettings ? 'none' : '';
     pointsEl.textContent = num(game.wallet ? game.wallet.balance : game.score ? game.score.total : game.progress.score.total) + ' pts';
     if (screenOf(active) === BUILTIN[active]) sc.render();
