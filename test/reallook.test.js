@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { realLookWanted, wetWanted, groundLod, nextLevel, levelWanted, cappedRatio, REAL_RATIO, LEVELS } from '../src/render/reallook.js';
-import { sharpWanted } from '../src/render/citypatch.js';
+import { sharpWanted, sharpCode } from '../src/render/citypatch.js';
 
 test('the real look is off unless the address asks for it', () => {
   assert.equal(realLookWanted(''), false);
@@ -66,4 +66,11 @@ test('the sharp look is only on when the page asks for it', () => {
   assert.equal(sharpWanted('?autostart&look=sharp&wet=1'), true);
   assert.equal(sharpWanted('?look=real'), false);
   assert.equal(sharpWanted(''), false);
+});
+
+test('the lawn ground keeps the normal shader under the sharp look', () => {
+  assert.equal(sharpCode('rw-city|cover', true), false);
+  assert.equal(sharpCode('rw-city', true), true);
+  assert.equal(sharpCode('rw-city|win', true), true);
+  assert.equal(sharpCode('rw-city', false), false);
 });
