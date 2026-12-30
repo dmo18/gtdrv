@@ -28,7 +28,8 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   scaled by `LINE_SHARE`, `BEHIND_M` 130 recycle behind a driven car. `peds.js` `AHEAD_W`, `BEHIND_W`,
   `RECYCLE_BEHIND` 70. Now: Collins 5.0 cars in sight, Ocean Drive 4.8, Low Collins 3.1, small street
   (Pennsylvania Avenue) 2.2; people on Ocean Drive Low 1.8 to 4.4. Tests `traffic-busy`, `peds-ahead`.
-- Not changed: the quiet first minute (`core/quietstart.js`, no moving car for 50 s; D asked for it). Not seen
+- The quiet first minute (`core/quietstart.js`): the hold with no moving car is 15 s, was 50 s (project manager's
+  reading of D 14:27 UTC, calm not empty; separate commit, revert it alone if D disagrees). The other rules hold. Not seen
   on a phone. Open for the smoothness thread: more of the same cars and people are in the picture at once, so
   drawn calls while driving on Low need its measurement. Sound thread reads `game.peds.slots`: shape unchanged.
 - Next in this thread: behavior (F2, F3): people reacting to the player, cars honking and pulling out.
