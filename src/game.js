@@ -50,6 +50,8 @@ import { createFuel, registerFuelScreen } from './systems/fuel.js';
 import { createCodes } from './systems/codes.js';
 import { nativeAds } from './core/nativeads.js';
 import { createNeedOffers } from './systems/needoffers.js';
+import { createGift } from './systems/gift.js';
+import { registerGiftScreen } from './ui/giftscreen.js';
 import { chooseAds, createSampleAds, sampleAdsOn } from './ui/sampleads.js';
 import { createAmmo } from './systems/ammo.js';
 import { registerOfferScreens } from './ui/offers.js';
@@ -797,6 +799,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   if (!game.testMode) game.ads = chooseAds(nativeAds(), createSampleAds(typeof document !== 'undefined' ? document : null, () => sampleAdsOn(storage, typeof location !== 'undefined' ? location.search : '')));
   game.addSystem(createFuel(game)); // game.fuel: the shared reserve (core/fuel.js), after the wallet that pays refills
   game.needOffers = game.addSystem(createNeedOffers(game)); // videos at the moment of need: after the fuel it reads
+  game.gift = game.addSystem(createGift(game)); // the seven day gift: taken in the pause menu, never over play
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
   game.addSystem(createAmmo(game)); // game.ammo: the player's ammo reserves (core/ammo.js), after the wallet
   game.addSystem(createCodes(game)); // game.codes: promo, place and developer codes (core/promo.js), after the wallet, fuel and ammo it gives to
@@ -1039,6 +1042,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.menu = createMenu(uiRoot, game, game.economy);
   registerExploreScreens(game);
   registerFuelScreen(game);
+  registerGiftScreen(game, game.menu); // the seven day gift (systems/gift.js)
   registerOfferScreens(game); // Ammo and Bonus (optional videos only where a provider is available)
 
   // --- Simulation step. ---

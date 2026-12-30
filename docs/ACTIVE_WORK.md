@@ -31,7 +31,10 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   `src/ui/sampleads.js` (web test builds only, not the store build). Pictures: project files `video-ads/`.
 - Done 2026-12-30: feature 1, videos at the moment of need (table in `docs/ADS.md`): Double it on the job card,
   Save your run and Free fill up cards (`systems/needoffers.js`, `ui/offercard.js`), the lawyer on the Busted prompt.
-- Next: 5 next-goal prompts, then 2, 3, house billboards, 4.
+- Done 2026-12-30: feature 5, the next goal in the pause menu head (`core/nextgoal.js`); feature 2, the seven day
+  gift (`core/gift.js`, `systems/gift.js`, `ui/giftscreen.js`, section in `docs/ADS.md`).
+- Next: 3 slower mid economy plus weekly special, house ads on billboards, 4 seasons. Picture changes (pause menu
+  head and Gift tile) go to D through the release owner's combined baseline proposal, not a baseline PR from here.
 
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
 - Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are

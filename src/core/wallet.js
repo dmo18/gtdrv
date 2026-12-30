@@ -170,6 +170,7 @@ export const FREE = ['weapon-wrench', 'outfit-street', ...STARTER_CARS];
 export const GRANT_ONLY = [
   'outfit-bowling', 'outfit-valet', 'outfit-stunt', 'outfit-gold', 'outfit-press', 'outfit-aviator',
   'outfit-mostwanted', // the 3 star trophy (core/sidejobs.js TROPHIES)
+  'outfit-sevenday', // the seven day gift's exclusive (core/gift.js GIFT_KEY)
 ];
 
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
