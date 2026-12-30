@@ -27,6 +27,8 @@ import { renderFeedback, createMarkButton } from './feedback.js';
 import { ownedGuns, bonusOffered } from './offers.js';
 import { hubColumns } from '../core/menuhub.js';
 import { videosOn } from '../systems/adctx.js';
+import { nextGoal } from '../core/nextgoal.js';
+const GOAL = { owned: 0, of: 0, next: null, text: '' };
 
 const STYLE_ID = 'rw-menu-style';
 const CREDIT = 'Map data (c) OpenStreetMap contributors, ODbL';
@@ -99,6 +101,8 @@ const CSS = `
 .rw-menu-head::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: var(--ui-deco-rule); opacity: 0.8; pointer-events: none; }
 .rw-menu-title { margin: 0; font-size: var(--ui-t-title); font-weight: 700; letter-spacing: 0.02em; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-menu-version { font-size: 16px; opacity: 0.8; }
+.rw-menu-goal { flex: 0 1 auto; min-width: 0; font-size: 16px; font-weight: 500; color: var(--ui-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 4px; }
+@media (max-width: 700px) { .rw-menu-goal { display: none !important; } }
 .rw-menu-points {
   flex: 0 0 auto; font-size: 16px; font-weight: 700; color: #ffc49e; font-variant-numeric: tabular-nums; white-space: nowrap;
   padding: 4px 12px; margin-right: 4px; border-radius: 999px; background: var(--rw-fill); box-shadow: inset 0 0 0 1px var(--rw-line);
@@ -547,7 +551,10 @@ export function createMenu(root, game, economy) {
     b.addEventListener('click', () => go(id));
     hubHead.appendChild(b);
   }
-  head.append(headBack, title, groupBar, accessBtn, pointsEl, hubHead);
+  // The next goal, on the top screen only (core/nextgoal.js): what the player is saving toward.
+  const goalEl = h('span', 'rw-menu-goal');
+  goalEl.dataset.role = 'next-goal';
+  head.append(headBack, title, goalEl, groupBar, accessBtn, pointsEl, hubHead);
   const body = h('div', 'rw-menu-body');
   body.tabIndex = -1;
   main.append(head, body);
@@ -1559,6 +1566,9 @@ export function createMenu(root, game, economy) {
     back.dataset.mode = atTop ? 'resume' : 'back';
     backWord.textContent = atTop ? 'Play' : 'Back';
     // The same balance the HUD shows (systems/wallet.js); without a wallet, the lifetime score.
+    const goalOn = isTop(active) && !parents.has(active) && !inSettings && !game.testMode && !!game.progress && !!game.progress.wallet;
+    goalEl.style.display = goalOn ? '' : 'none';
+    if (goalOn) goalEl.textContent = nextGoal(game.progress.wallet, game.progress.score ? game.progress.score.total : 0, GOAL).text;
     pointsEl.style.display = inSettings ? 'none' : '';
     pointsEl.textContent = num(game.wallet ? game.wallet.balance : game.score ? game.score.total : game.progress.score.total) + ' pts';
     if (screenOf(active) === BUILTIN[active]) sc.render();
