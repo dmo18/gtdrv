@@ -27,6 +27,7 @@ import { STARTER_SPEC, starterPaint } from '../core/wallet.js';
 import { clearAroundCar, clearLaneAhead, START_SAFE_M } from '../core/spawnclear.js';
 import { QUIET_S, QUIET_CLEAR_M, QUIET_PARKED_M } from '../core/quietstart.js';
 import { saveProgress } from '../core/save.js';
+import { LOAN_OPENING, LOAN_TEST } from '../core/loaner.js';
 import {
   buildSession, garageAdd, garageRemove, savable, craftRecord, kindOfSpec, specOf,
   sanitizeGarage, selectMapSession, GARAGE_MAX, SAFE_ALT,
@@ -62,6 +63,7 @@ export function createSession(game, storage) {
   let restoring = false;
   const SPOT = { x: 0, z: 0, ok: true };
   const POSE = { x: 0, z: 0, heading: 0 };
+  const STAND = { mode: 'foot', x: 0, z: 0, heading: 0 }; // where a car that is not saved stands
 
   function loadGarage(list) {
     garage.length = 0;
@@ -83,12 +85,28 @@ export function createSession(game, storage) {
       e.heading = v.heading;
       e.health = Math.max(0.05, Math.min(1, v.health / v.spec.health));
     }
-    const craft = p.vehicle && savable(p.vehicle) ? p.vehicle : null;
-    // A mission's car is not saved, but the player stands where it is (a mission's boat or aircraft: back at the start).
-    const wrecked = !!(p.vehicle && !craft) && !(p.vehicle.storyCraft && p.vehicle.kind === 'car' && !p.vehicle.wrecked);
+    const v = p.vehicle;
+    const craft = v && savable(v) ? v : null;
+    // A mission's or a loaned car is not saved, but the player stands where it is (a mission's boat or
+    // aircraft: back at the start). D 2026-12-30: the opening is driven in a loaned car and saved no
+    // place at all, so a reload offered no Continue.
+    const stand = !!(v && !craft) && (v.storyCraft || v.loan) && v.kind === 'car' && !v.wrecked && !v.removed;
+    const wrecked = !!(v && !craft) && !stand;
     // SB:D2 a save made inside a shop stores the street door.
-    const at = game.interiors && game.interiors.streetPlace ? game.interiors.streetPlace(p) : p;
+    let at = game.interiors && game.interiors.streetPlace ? game.interiors.streetPlace(p) : p;
+    if (stand) {
+      STAND.x = v.x;
+      STAND.z = v.z;
+      STAND.heading = v.heading;
+      at = STAND;
+    }
     const s = buildSession(wrecked ? null : at, craft, garage, mapId);
+    // Which loan the car was (systems/loaner.js resume): Continue lends the opening's car again for
+    // its last minute; any other loan leaves the player's own car beside them.
+    if (stand && v.loan && !v.loanDone && s.mode === 'foot') {
+      const l = game.loaner && game.loaner.car === v ? game.loaner.loan : null;
+      s.loan = l && l.kind === LOAN_TEST ? LOAN_TEST : LOAN_OPENING;
+    }
     game.progress.session = s;
     return s;
   }
@@ -222,6 +240,8 @@ export function createSession(game, storage) {
       if (s.mode === 'foot') {
         dropStarter();
         placePlayerOnFoot(s.x, s.z, s.heading);
+        // The place was saved in a loaned car: the loan picks up, or the player's own car is right there.
+        if (s.loan && game.loaner && game.loaner.resume) game.loaner.resume(s.loan, s.x, s.z, s.heading);
       } else if (s.craft) {
         const c = s.craft;
         const kind = kindOfSpec(c.spec);
