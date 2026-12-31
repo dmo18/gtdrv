@@ -49,6 +49,9 @@ jobs:
       - name: Menus and gameplay screens
         if: ${{ !inputs.sizes || contains(inputs.sizes, matrix.size) }}
         run: node scripts/ui-sweep.mjs --sizes ${{ matrix.size }}
+      - name: One tap on PAUSE shows the pause menu, with the processor slowed
+        if: ${{ always() && matrix.size == '915x412' && (!inputs.sizes || contains(inputs.sizes, matrix.size)) }}
+        run: node scripts/pause-tap-test.mjs
       - name: Coral Motors
         if: ${{ always() && (!inputs.sizes || contains(inputs.sizes, matrix.size)) }}
         run: node scripts/showroom-shots.mjs --sizes ${{ matrix.size }}

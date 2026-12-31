@@ -31,6 +31,7 @@ import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
 import { CLS, shellPaint, paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
+import { brakeLit } from '../core/brakelight.js';
 
 import { specEntry, hasEntry, modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry, withTire } from './carentry.js';
 export { modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry };
@@ -1155,7 +1156,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
     ud.hitDirty = false;
     applyDamage(ud, v);
   }
-  ud.brakeOn = (v.brake || 0) > 0.1 || !!v.handbrake;
+  ud.brakeOn = brakeLit(v);
   ud.reverseOn = (v.speed || 0) < -0.4 && !!(v.driver || v.controls);
   applyLamps(ud, time);
 }

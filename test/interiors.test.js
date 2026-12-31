@@ -470,3 +470,25 @@ test('system: the wardrobe screen tries on, buys with points or an optional vide
   assert.deepEqual(back.wallet.body, { skin: 'tone4', hair: 'teal', style: 'afro', build: 'athletic' });
   assert.equal(back.ads.unlock['outfit-varsity'], 2);
 });
+
+test('system: the room light holds steady when the Low setting folds sky light into it every frame (the fitting room went white)', () => {
+  const g = fake(), it = g.interiors;
+  const col = () => ({ r: 0, g: 0, b: 0, setRGB(r, gg, b) { this.r = r; this.g = gg; this.b = b; } });
+  const hemi = { intensity: 0.35, color: col(), groundColor: col() };
+  g.lights = { hemi };
+  const pl = it.places.find((x) => x.id === 'clothing');
+  put(g, pl.door.x + 0.5, pl.door.z);
+  it.fixedUpdate();
+  it.use();
+  assert.equal(it.inside, 'clothing');
+  // render/graphics.js lowEnvFrame: own strength + the map's light, taken afresh whenever the light was touched
+  let seen = [];
+  for (let f = 0; f < 300; f++) {
+    hemi.intensity += 0.75;
+    hemi.color.setRGB(0.7, 0.8, 0.9);
+    it.render(0, 1 / 60);
+    seen.push(hemi.intensity);
+  }
+  assert.ok(Math.max(...seen) < 3, 'strength stayed bounded, got up to ' + Math.max(...seen));
+  assert.equal(seen[299], seen[0], 'the same light on frame 300 as on frame 1');
+});

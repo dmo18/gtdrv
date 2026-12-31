@@ -15,6 +15,7 @@ import { offerFor } from '../core/offers.js';
 import { topUpWallet } from '../core/testmode.js';
 import { createRewardLedger, watchForReward, AD_OFF } from '../core/rewarded.js';
 import { adOpts, adsOf } from './adctx.js';
+import { guardCarriedTaps } from '../core/tapguard.js';
 
 // A doubled reward pays at most this (a job tops out at 1800).
 export const DOUBLE_MAX = 5000;
@@ -31,6 +32,8 @@ const CSS = `
   padding: calc(4px + var(--ui-st)) calc(8px + var(--ui-sr)) calc(4px + var(--ui-sb)) calc(8px + var(--ui-sl));
   background: rgba(4, 6, 10, 0.6); pointer-events: auto; touch-action: none; }
 .rw-shop.rw-shop-open { display: flex; }
+/* opened from the pause menu: the menu's words must not show through and around the sheet */
+.rw-menu.rw-menu-open ~ .rw-shop, .rw-shop:has(~ .rw-menu.rw-menu-open) { background: rgba(8, 5, 20, 0.94); }
 @media (prefers-reduced-motion: no-preference) { html:not([data-rw-calm="on"]) .rw-shop.rw-shop-open > .rw-shop-box { animation: rw-ui-pop-in var(--ui-open) var(--ui-ease); } }
 .rw-shop-box { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: var(--ui-s2); padding: var(--ui-s2) var(--ui-s3) var(--ui-s3); }
 .rw-shop-head { flex: none; padding-left: var(--ui-s1); }
@@ -154,7 +157,7 @@ export function createWallet(game, uiRoot) {
   }
 
   // ---- the buy panel (DOM, optional) ----
-  let panel = null, balEl = null, msgEl = null, picked = '', open = false, shownBal = -1, pausedHere = false;
+  let panel = null, balEl = null, msgEl = null, picked = '', open = false, shownBal = -1, pausedHere = false, freshOpen = null;
   const items = {};
   function paint() {
     if (!panel) return;
@@ -218,6 +221,7 @@ export function createWallet(game, uiRoot) {
     style.textContent = CSS;
     document.head.appendChild(style);
     panel = mk('div', 'rw-shop', uiRoot);
+    freshOpen = guardCarriedTaps(panel); // the tap that opens the sheet must not also press on it
     panel.setAttribute('role', 'dialog');
     panel.setAttribute('aria-label', 'Buy weapons');
     const box = mk('div', 'rw-shop-box rw-ui-sheet', panel);
@@ -257,6 +261,7 @@ export function createWallet(game, uiRoot) {
       game.paused = true;
       pausedHere = true;
     }
+    if (!open && freshOpen) freshOpen();
     open = true;
     panel.classList.add('rw-shop-open');
     paint();

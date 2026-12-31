@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 import { markerLook } from '../core/access.js';
+import { tubeFade } from '../core/markerfade.js';
 
 export const MARKER_COLORS = {
   street: 0xe2733a, // rust orange
@@ -212,6 +213,9 @@ function iconParts(type, mat) {
     // A parcel with a strap.
     add(g.box, 1.8, 1.4, 1.8, 0, 0, 0);
     add(g.box, 1.86, 1.46, 0.3, 0, 0, 0).userData.strap = true;
+    // A second strap across the first: from the front the parcel was one
+    // blank square in the sky (detail review 2026-12-30).
+    add(g.box, 0.3, 1.46, 1.86, 0, 0, 0).userData.strap = true;
   }
   return icon;
 }
@@ -300,7 +304,7 @@ export function createMarkers(scene, opts = {}) {
     icon.scale.setScalar(2);
     grp.add(icon);
     root.add(grp);
-    starts.push({ grp, icon, color: new THREE.Color(), radius: 1, near: true, glow: 0.55, type: null, phase: i * 1.7, baseY: 0 });
+    starts.push({ grp, icon, color: new THREE.Color(), radius: 1, near: true, glow: 0.55, fade: 1, type: null, phase: i * 1.7, baseY: 0 });
   }
   // (Under the starts' groups, which only hold where each one is.) The icons
   // are solid: they write depth and go before everything see-through.
@@ -493,12 +497,13 @@ export function createMarkers(scene, opts = {}) {
       if (cameraPos) {
         const dx = s.grp.position.x - cameraPos.x, dz = s.grp.position.z - cameraPos.z;
         s.near = dx * dx + dz * dz < START_SHOW_DIST * START_SHOW_DIST;
+        s.fade = tubeFade(Math.sqrt(dx * dx + dz * dz), s.radius);
       }
       if (!s.grp.visible) continue;
       const t = time + s.phase;
       s.icon.rotation.y = t * 0.9;
       s.icon.position.y = 9 + Math.sin(t * 1.6) * 0.5;
-      s.glow = 0.42 + 0.12 * Math.sin(t * 2.2);
+      s.glow = (0.42 + 0.12 * Math.sin(t * 2.2)) * s.fade;
       if (s.type === 'boat') s.grp.position.y = s.baseY + Math.sin(t * 1.3) * 0.12;
     }
     anyStart();

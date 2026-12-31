@@ -16,6 +16,48 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 22:55 UTC)
+- Branch `claude/project-thread-e1a702`, PR 499, base the release branch at 0.58.118; rebase on the live head once 0.58.118 is out.
+- Method: play in headless Chromium at phone size and judge pictures and frame sequences. Trap: a free camera re-render
+  shows the distance levels, glows and culling chosen for the game's real camera (bikes without wheels, one-sided glows).
+  Judge only through the game camera (move the player, then `g.draw`). Test shortcuts that skip missions also fake overlaps.
+- Fixed in PR 499: brake lights, road glow and braking marks stayed on through a reverse (`core/brakelight.js`, all readers);
+  start pillars washed the screen green or gold when near (`core/markerfade.js`, `markers.js`); parcel icon second strap;
+  radio caption two lines (`radiostrip.js`). Tests `brakelight`, `markerfade`.
+- Open: brake calipers turn with the wheels (in the wheel part: `scripts/blender/kestrel.py` 718, `blender-kit/kit.py` 315,
+  `coupe.py` 708; lab wheels carry 24 vertices of color 0.55,0.02,0.01). Changes production models: needs a side by side
+  and D's yes. Getting in and out is an instant swap (D asked 5A or 5B). The sea stops a car from 128 mph in one step.
+  D's phone log shows 100 degrees a second at 30 to 40 mph on full lock: not reproduced. The 22.7 g "hardest turn" is the
+  one-frame 3 degree nudge of a collision counted as turning (`core/steertrace.js`).
+- Also in PR 499 (22:55 UTC): one tap on PAUSE showed Help, not the pause menu (the lift's click landed on the head button
+  under PAUSE): `core/tapguard.js`, `ui/menu.js`. Radio strip hidden while the minimap is grown. `scripts/menu-test.mjs`
+  stops at line 463 (`[data-role="map"]`) on the release base too.
+- PR 499's `compare` is red on purpose for street-day, street-sunset, street-night, hud-drive: the scenes pin the car on
+  `brake: 1`, which is reverse gear, so its brake lights are now dark. Needs `mode: propose` after the rebase.
+- Covered through the game camera with no new fault: dinghy, helicopter, Low day and night, the pause pages, every
+  on-screen control tapped once (only PAUSE pressed two things). Passed on: getting in and out to "Animate getting in and
+  out" (D: build it now); no police car in sight in the opening chase at low speed to "Make police chases fun".
+- Small ones seen, not fixed: the Customize title wraps under its header; the Weapons sheet lets hub text show round it;
+  the map hint pill sits on a place label. Not covered: seaplane, jet ski, on-foot combat, interiors of stores, long drives.
+  Pictures: project files `detail-review/`.
+
+Third pass (2026-12-30 23:55 UTC, same PR 499):
+- Slow phone rule: test touches with the CPU throttled (CDP `Emulation.setCPUThrottlingRate`). A busy main
+  thread makes Chrome send touchstart not cancelable, so the lift's click lands on whatever opened under the
+  finger. `scripts/pause-tap-test.mjs` (in the UI sweep, 915x412) fails before 2b0873d8. `guardCarriedTaps`
+  (core/tapguard.js) now also guards the wardrobe, the store sheet and the weapons sheet (ENTER at the clothing
+  counter picked the outfit under the finger).
+- Low graphics: inside the clothing and gear stores the sky light grew every frame (graphics.js lowEnvFrame
+  folds the map light in and took the store's color write for a fresh sky) until the room was white. The store
+  now sets its strength each frame; test in test/interiors.test.js fails on the old code.
+- D's phone log, turning: explained, not a reporting error. The player's Arcade car (controls.steerShape) turns
+  about 100 deg/s at full wheel at 30 to 40 mph and peaks near 130 to 140 at 65 mph; AI and bench cars without
+  steerShape turn 20 to 50. At 65 mph the peak doubles between 65 and 70 percent of the wheel (45 to 92 deg/s,
+  starting car), where Corner hold lets the tires go. Not changed: handling is D's approved tuning. The report's
+  "hardest turn g" is yaw rate x speed, so it overstates while the car rotates faster than its path bends.
+- Seen, not fixed: with the opening mission's hint up, "Hold GAS. Floor it!" lies over the store's own hint
+  inside a store; ENTER shows a car icon at a store counter.
+
 ## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-30 16:20 UTC)
 - Branch `claude/project-thread-q33gpl`. D is pointing palmjacked.com at a Cloudways PHP app (Hybrid stack).
   Cloudways only pulls files, so `.github/workflows/cloudways-branch.yml` rebuilds the published commit after
