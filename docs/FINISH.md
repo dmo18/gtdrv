@@ -181,6 +181,10 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-31 18:11 UTC: **D: "I mean, plan ads and just go with it."** The
+  first public release is planned with real ads; the ads work (code, consent,
+  forms, privacy text, release workflow) is now part of it, and AdMob setup is
+  near the top of D's list. A live build still needs D's AdMob ids and yes.
 - 2026-12-31 17:53 UTC: **D: real ads in the first release** ("B and we'll
   setup addmob before or after release"), C5. If AdMob is ready before the
   public release, that build carries real ads; if not, it ships without videos
