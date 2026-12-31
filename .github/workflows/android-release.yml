@@ -25,6 +25,14 @@ on:
         required: false
         type: boolean
         default: false
+      ads:
+        description: "Ads in the bundle. off: no ad library at all (default). sample: Google's sample ads only, for Play test tracks; it can never carry the owner's ids. Real ads are not offered here."
+        required: false
+        type: choice
+        options:
+          - 'off'
+          - sample
+        default: 'off'
 permissions:
   contents: read
 concurrency:
@@ -57,6 +65,16 @@ jobs:
           for v in KS KSP KA KP; do
             if [ -z "${!v}" ]; then echo "A required secret is missing (see the comment at the top of this file)"; exit 1; fi
           done
+      # Only 'off' and 'sample' may be built here. Real ads (palmjackedAds=live) need the owner's
+      # explicit yes and their own ids; this workflow does not build them (docs/ADS.md).
+      - name: Check the ads choice
+        env:
+          ADS: ${{ inputs.ads }}
+        run: |
+          case "${ADS:-off}" in
+            off|sample) echo "PALMJACKED_ADS=${ADS:-off}" >> "$GITHUB_ENV" ;;
+            *) echo "::error::ads must be 'off' or 'sample', not '${ADS}'"; exit 1 ;;
+          esac
       - run: npm ci
       - run: npm run lint
       - run: npm test
@@ -94,14 +112,14 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/proof.jks" -storepass "$PW" -keypass "$PW" -alias proof \
             -keyalg RSA -keysize 2048 -validity 2 -dname "CN=Palmjacked proof run, O=throwaway"
           export PALMJACKED_KEYSTORE_FILE="$RUNNER_TEMP/proof.jks" PALMJACKED_KEYSTORE_PASSWORD="$PW" PALMJACKED_KEY_ALIAS=proof PALMJACKED_KEY_PASSWORD="$PW"
-          ./gradlew bundleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon "-PpalmjackedAds=${PALMJACKED_ADS}"
           rm -f "$RUNNER_TEMP/proof.jks"
           AAB=app/build/outputs/bundle/release/app-release.aab
           test -s "$AAB"
           jarsigner -verify "$AAB" | tee "$RUNNER_TEMP/verify.txt"
           grep -q "jar verified" "$RUNNER_TEMP/verify.txt"
           unzip -p "$AAB" base/assets/public/game.js | cmp - ../../build/web/game.js
-          ! unzip -p "$AAB" base/manifest/AndroidManifest.xml | strings | grep -q "android.permission.INTERNET"
+          bash ../../scripts/android-release-ads-check.sh "$AAB" "${PALMJACKED_ADS}"
           {
             echo "### Android release bundle: proof run"
             echo "Signed with a throwaway key made in this job; the key and the bundle are deleted with the runner. Nothing was uploaded."
@@ -109,6 +127,7 @@ jobs:
             echo "- bundle size: $(stat -c %s "$AAB") bytes"
             echo "- signature: $(grep 'jar verified' "$RUNNER_TEMP/verify.txt")"
             echo "- the game inside the bundle is the store build (no developer code, tools or testing profile)"
+            echo "- ads: ${PALMJACKED_ADS} (off: no ad library and no internet permission; sample: Google's sample ads only)"
           } >> "$GITHUB_STEP_SUMMARY"
           rm -f "$AAB"
       - name: Build the signed bundle
@@ -124,12 +143,21 @@ jobs:
         run: |
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           export PALMJACKED_KEYSTORE_FILE="$RUNNER_TEMP/upload.jks"
-          ./gradlew bundleRelease --no-daemon
+          ./gradlew bundleRelease --no-daemon "-PpalmjackedAds=${PALMJACKED_ADS}"
           rm -f "$RUNNER_TEMP/upload.jks"
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          test -s "$AAB"
+          bash ../../scripts/android-release-ads-check.sh "$AAB" "${PALMJACKED_ADS}"
+          {
+            echo "### Android release bundle"
+            echo "- versionCode ${PALMJACKED_VERSION_CODE}, versionName ${PALMJACKED_VERSION_NAME}"
+            echo "- ads: ${PALMJACKED_ADS} (off: no ad library and no internet permission; sample: Google's sample ads only, for test tracks)"
+            if [ "${PALMJACKED_ADS}" = sample ]; then echo "- download: artifact palmjacked-release-aab-sample-ads"; else echo "- download: artifact palmjacked-release-aab"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4.6.2
         if: ${{ !inputs.proof }}
         with:
-          name: palmjacked-release-aab
+          name: ${{ inputs.ads == 'sample' && 'palmjacked-release-aab-sample-ads' || 'palmjacked-release-aab' }}
           path: android/native/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
