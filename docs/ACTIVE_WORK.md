@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-30 20:05 UTC, release record 0.58.118 by the integration owner,
+**Last updated:** 2026-12-31 02:40 UTC, release record 0.58.119 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -15,6 +15,48 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
+
+## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 22:55 UTC)
+- Branch `claude/project-thread-e1a702`, PR 499, base the release branch at 0.58.118; rebase on the live head once 0.58.118 is out.
+- Method: play in headless Chromium at phone size and judge pictures and frame sequences. Trap: a free camera re-render
+  shows the distance levels, glows and culling chosen for the game's real camera (bikes without wheels, one-sided glows).
+  Judge only through the game camera (move the player, then `g.draw`). Test shortcuts that skip missions also fake overlaps.
+- Fixed in PR 499: brake lights, road glow and braking marks stayed on through a reverse (`core/brakelight.js`, all readers);
+  start pillars washed the screen green or gold when near (`core/markerfade.js`, `markers.js`); parcel icon second strap;
+  radio caption two lines (`radiostrip.js`). Tests `brakelight`, `markerfade`.
+- Open: brake calipers turn with the wheels (in the wheel part: `scripts/blender/kestrel.py` 718, `blender-kit/kit.py` 315,
+  `coupe.py` 708; lab wheels carry 24 vertices of color 0.55,0.02,0.01). Changes production models: needs a side by side
+  and D's yes. Getting in and out is an instant swap (D asked 5A or 5B). The sea stops a car from 128 mph in one step.
+  D's phone log shows 100 degrees a second at 30 to 40 mph on full lock: not reproduced. The 22.7 g "hardest turn" is the
+  one-frame 3 degree nudge of a collision counted as turning (`core/steertrace.js`).
+- Also in PR 499 (22:55 UTC): one tap on PAUSE showed Help, not the pause menu (the lift's click landed on the head button
+  under PAUSE): `core/tapguard.js`, `ui/menu.js`. Radio strip hidden while the minimap is grown. `scripts/menu-test.mjs`
+  stops at line 463 (`[data-role="map"]`) on the release base too.
+- PR 499's `compare` is red on purpose for street-day, street-sunset, street-night, hud-drive: the scenes pin the car on
+  `brake: 1`, which is reverse gear, so its brake lights are now dark. Needs `mode: propose` after the rebase.
+- Covered through the game camera with no new fault: dinghy, helicopter, Low day and night, the pause pages, every
+  on-screen control tapped once (only PAUSE pressed two things). Passed on: getting in and out to "Animate getting in and
+  out" (D: build it now); no police car in sight in the opening chase at low speed to "Make police chases fun".
+- Small ones seen, not fixed: the Customize title wraps under its header; the Weapons sheet lets hub text show round it;
+  the map hint pill sits on a place label. Not covered: seaplane, jet ski, on-foot combat, interiors of stores, long drives.
+  Pictures: project files `detail-review/`.
+
+Third pass (2026-12-30 23:55 UTC, same PR 499):
+- Slow phone rule: test touches with the CPU throttled (CDP `Emulation.setCPUThrottlingRate`). A busy main
+  thread makes Chrome send touchstart not cancelable, so the lift's click lands on whatever opened under the
+  finger. `scripts/pause-tap-test.mjs` (in the UI sweep, 915x412) fails before 2b0873d8. `guardCarriedTaps`
+  (core/tapguard.js) now also guards the wardrobe, the store sheet and the weapons sheet (ENTER at the clothing
+  counter picked the outfit under the finger).
+- Low graphics: inside the clothing and gear stores the sky light grew every frame (graphics.js lowEnvFrame
+  folds the map light in and took the store's color write for a fresh sky) until the room was white. The store
+  now sets its strength each frame; test in test/interiors.test.js fails on the old code.
+- D's phone log, turning: explained, not a reporting error. The player's Arcade car (controls.steerShape) turns
+  about 100 deg/s at full wheel at 30 to 40 mph and peaks near 130 to 140 at 65 mph; AI and bench cars without
+  steerShape turn 20 to 50. At 65 mph the peak doubles between 65 and 70 percent of the wheel (45 to 92 deg/s,
+  starting car), where Corner hold lets the tires go. Not changed: handling is D's approved tuning. The report's
+  "hardest turn g" is yaw rate x speed, so it overstates while the car rotates faster than its path bends.
+- Seen, not fixed: with the opening mission's hint up, "Hold GAS. Floor it!" lies over the store's own hint
+  inside a store; ENTER shows a car icon at a store counter.
 
 ## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-31 15:45 UTC)
 - Live and automatic: palmjacked.com serves the published release (0.58.118, commit 094bd495, verified
@@ -45,6 +87,24 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   on a phone. Open for the smoothness thread: more of the same cars and people are in the picture at once, so
   drawn calls while driving on Low need its measurement. Sound thread reads `game.peds.slots`: shape unchanged.
 - Next in this thread: behavior (F2, F3): people reacting to the player, cars honking and pulling out.
+
+## Car damage and paid repairs (thread "Add car damage and paid repairs", 2026-12-30 22:45 UTC)
+- Branch `claude/project-thread-6612ws`, base 0.58.117. D: "Your car needs to get damaged, so you have to pay to
+  repair it". New `src/core/wear.js`, `src/systems/repair.js`, `test/wear.test.js`; small edits in
+  `entities/vehicle.js` (power by damage, was one step under 30 percent), `render/vehiclemesh.js` (clear and
+  show dents), `game.js`, `core/save.js` (`progress.wear`), `ui/menu.js`, `core/menuhub.js`, `scripts/econ-sim.mjs`
+  (repairs and a careless driver type).
+- Proof: lint, `npm test` (3,033 pass), smoke, economy sim 12 seeds x 60 h with no violations. Careless driver
+  pays 17 percent of earnings for repairs, a player who never watches a video 4 percent; the wishlist takes
+  11.8 hours for that player (was 11.3 without repairs). Pictures: project files `car-damage/`.
+- D chose "Make repairs dearer" on the card 23:15 UTC: 800 to 2,400 points (was 400 to 1,200). Open: the points
+  thread's PR 462 touches `core/wallet.js`, `rewarded.js` and the pause menu (expect a small merge; repair prices
+  read the car prices, so they follow 462). Not seen on a phone. Repair is a pause menu screen, not yet a place
+  on the map. Version untouched: the release owner publishes.
+- 23:05 UTC, same PR: a badly damaged car is scraped all over (`render/vehiclemats.js`, the damage branch only,
+  no new material or draw call) and its tail shows the kept damage; the Garage screen offers Repair for the car
+  driven in (`ui/explore.js`, not yet seen in a run). Visual regression decides on the shader change. After PR 462:
+  read `listPrice` in `systems/repair.js` so the weekly special does not lower repair prices (economy thread).
 
 ## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
 - Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome
@@ -173,7 +233,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2026-12-30 20:01 UTC) | **0.58.117**, Android code 283, `7b5fa205`, release PR 484: the player's own car keeps its full model on every tier (D approved four Low pictures 16:32 UTC, baselines PR 489), 481 (sharp look walls), 483 (living streets; baselines PR 490 holds hud-drive Normal, D approved 15:20 UTC, and High, same change, D asked on a card 20:05 UTC), 482 (matrix walk), testing profile isolation in main.js, refuel button 44 px, showroom story reward line. 63 checks green, compare re-run once after each baseline PR; Android run 52810747727 all six profiles 0 gaps (titles 45 to 99 s); Low spots worst 110k of 120k triangles, 125 of 130 calls. The UI sweep is dispatched with every release since this one. **In checks: 0.58.118, code 284**: PR 462 at 508033a (new pause menu, gift, seasons, weekly special, stand-in video player; D's yes 16:47 UTC) and PR 480 at 739d290 (street voices, venue music), plus D's 20:22 and 20:29 UTC reports: PR 494 at 6a700a4 (boot guard: a blocked foreign script no longer hides Start and Continue; Continue offered in a loaned or mission car; scripts/continue-check.mjs in smoke), PR 497 at 61dadce (seated driver 1.5 ft too high since 482's scene walk in 0.58.117), PR 495 at f77de29 (drawn wheel spin capped per picture so rims are seen turning). Waiting: PR 496 (report timing split). Next: PR 486 at 52b001c (police rework) alone. Then: nearby cars on a lowered game, F5 birds (draft in /mnt/project-files/f5-birds/). Before: **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that  |
+| Live (verified 2026-12-31 02:31 UTC) | **0.58.118**, Android code 284, `094bd495`, release PR 493: 462 (new pause menu, gift, seasons, weekly special, stand-in video player; D's yes 2026-12-30 16:47 UTC), 480 (street voices), 494 (Start and Continue guard), 497 (driver seat), 495 (rim spin), PAUSE tap guard; baselines PR 502 (menu-pause) and PR 503 (low/on-foot, D's yes 2026-12-31 02:06 UTC). In checks: **0.58.119**, code 285, one combined head: 496, 499 (5b4cc4a7), 500, 501, 504 (occupant audit), 486 (police rework, 7636a496). Before that: 0.58.117, code 283, `7b5fa205`, release PR 484: the player's own car keeps its full model on every tier (D approved four Low pictures 16:32 UTC, baselines PR 489), 481 (sharp look walls), 483 (living streets; baselines PR 490 holds hud-drive Normal, D approved 15:20 UTC, and High, same change, D asked on a card 20:05 UTC), 482 (matrix walk), testing profile isolation in main.js, refuel button 44 px, showroom story reward line. 63 checks green, compare re-run once after each baseline PR; Android run 52810747727 all six profiles 0 gaps (titles 45 to 99 s); Low spots worst 110k of 120k triangles, 125 of 130 calls. The UI sweep is dispatched with every release since this one. **In checks: 0.58.118, code 284**: PR 462 at 508033a (new pause menu, gift, seasons, weekly special, stand-in video player; D's yes 16:47 UTC) and PR 480 at 739d290 (street voices, venue music), plus D's 20:22 and 20:29 UTC reports: PR 494 at 6a700a4 (boot guard: a blocked foreign script no longer hides Start and Continue; Continue offered in a loaned or mission car; scripts/continue-check.mjs in smoke), PR 497 at 61dadce (seated driver 1.5 ft too high since 482's scene walk in 0.58.117), PR 495 at f77de29 (drawn wheel spin capped per picture so rims are seen turning). Waiting: PR 496 (report timing split). Next: PR 486 at 52b001c (police rework) alone. Then: nearby cars on a lowered game, F5 birds (draft in /mnt/project-files/f5-birds/). Before: **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that  |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |

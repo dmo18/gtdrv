@@ -4,6 +4,7 @@
 // picture. A mesh handed to boxCull() is also tested by its own box, for every
 // camera (the view, the mirror, the sun). Its vertices are in world space.
 import * as THREE from 'three';
+import { cullWasm } from './cullwasm.js';
 
 const bySphere = THREE.Frustum.prototype.intersectsObject;
 THREE.Frustum.prototype.intersectsObject = function (o) {
@@ -191,6 +192,15 @@ export function* sortCells(pos, idx, out, parts, bb, over) {
 }
 
 const view = new THREE.Frustum(), viewM = new THREE.Matrix4(), BOX = new THREE.Box3(), AT = new THREE.Vector3();
+// The view of the picture being drawn: worked out once a camera and picture
+// (renderer.info.render.frame), not once a mesh. vFrame -1: not kept.
+let vCam = null, vFrame = -1;
+// Which frustum's planes the WebAssembly test holds (cullwasm.js), and the test it was given to.
+let wView = null, wApi = null;
+function onCellGeoDispose() {
+  const m = this.rwCell;
+  if (m) m.dropW();
+}
 /** A mesh drawn from the first to the last of its runs (sortCells) in the picture: one draw as before. */
 export class CellMesh extends THREE.Mesh {
   constructor(geometry, material, runs) {
@@ -198,24 +208,74 @@ export class CellMesh extends THREE.Mesh {
     this.isCellMesh = true;
     this.runs = runs;
     this.moves = false; // its vertices are in world space; true: at its own place
+    // The runs as the WebAssembly test holds them (cullwasm.js): where, how
+    // many, which array they were copied from; wOld: copy them again.
+    this.wAt = -1;
+    this.wN = 0;
+    this.wRuns = null;
+    this.wOld = true;
+    this.wApi = null;
+    geometry.rwCell = this;
+    geometry.addEventListener('dispose', onCellGeoDispose);
     this.share(0, geometry.index.count);
   }
 
-  /** The part of the index drawn at this quality (meshbuilder.js setTierRange). */
+  /** The part of the index drawn at this quality (meshbuilder.js setTierRange). Call it after changing the runs in place too. */
   share(start, count) {
     this.from = start;
     this.to = start + count;
+    this.wOld = true;
   }
 
   /** The runs' boxes `d` m wider on the ground, `up` m higher and lower (a shader moves the vertices out). */
   grow(d, up = 0) {
     const r = this.runs;
     for (let i = 0; i < r.length; i += 8) { r[i + 2] -= d; r[i + 3] -= up; r[i + 4] -= d; r[i + 5] += d; r[i + 6] += up; r[i + 7] += d; }
+    this.wOld = true;
   }
 
-  /** Whether any drawn run is in `frustum`; the index range of those that are goes in this.a, this.b. */
-  seen(frustum) {
-    const r = this.runs;
+  /** Gives the WebAssembly copy of the runs back. */
+  dropW() {
+    if (this.wAt >= 0 && this.wApi) this.wApi.release(this.wAt, this.wN * 8);
+    this.wAt = -1;
+    this.wN = 0;
+    this.wRuns = null;
+    this.wOld = true;
+  }
+
+  /**
+   * Whether any drawn run is in `frustum`; the index range of those that are goes in this.a, this.b.
+   * held: the WebAssembly test already holds this frustum's planes (range, below).
+   */
+  seen(frustum, held = false) {
+    const r = this.runs, W = cullWasm();
+    if (W !== null && r.length >= 8) {
+      const n = (r.length / 8) | 0;
+      if (this.wOld || this.wRuns !== r || this.wN !== n || this.wApi !== W) {
+        if (this.wN !== n || this.wApi !== W) {
+          this.dropW();
+          this.wAt = W.alloc(n * 8);
+          this.wN = n;
+          this.wApi = W;
+        }
+        W.f64().set(r.length === n * 8 ? r : r.slice(0, n * 8), this.wAt);
+        this.wRuns = r;
+        this.wOld = false;
+      }
+      if (!held || wView !== frustum || wApi !== W) {
+        W.view(frustum);
+        wView = held ? frustum : null;
+        wApi = W;
+      }
+      const e = this.moves ? this.matrixWorld.elements : null;
+      if (W.seen(this.wAt, n, this.from, this.to, e ? e[12] : 0, e ? e[13] : 0, e ? e[14] : 0)) {
+        this.a = W.a();
+        this.b = W.b();
+        return true;
+      }
+      this.a = this.b = -1;
+      return false;
+    }
     this.a = this.b = -1;
     for (let i = 0; i < r.length; i += 8) {
       if (r[i] < this.from || r[i] >= this.to) continue;
@@ -230,17 +290,23 @@ export class CellMesh extends THREE.Mesh {
   }
 
   onBeforeShadow(renderer, object, camera, shadowCamera) {
-    this.range(shadowCamera);
+    this.range(shadowCamera, -1);
   }
 
   onBeforeRender(renderer, scene, camera) {
-    this.range(camera);
+    this.range(camera, renderer && renderer.info ? renderer.info.render.frame : -1);
   }
 
-  range(camera) {
-    viewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    view.setFromProjectionMatrix(viewM, camera.coordinateSystem, camera.reversedDepth);
-    if (this.seen(view)) this.geometry.setDrawRange(this.a, this.b - this.a);
+  /** frame: the picture's number when the view may be kept for the meshes that follow, else -1. */
+  range(camera, frame = -1) {
+    if (frame < 0 || camera !== vCam || frame !== vFrame) {
+      viewM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      view.setFromProjectionMatrix(viewM, camera.coordinateSystem, camera.reversedDepth);
+      vCam = frame < 0 ? null : camera;
+      vFrame = frame;
+      wView = null; // (the same Frustum object, other planes)
+    }
+    if (this.seen(view, true)) this.geometry.setDrawRange(this.a, this.b - this.a);
     else this.geometry.setDrawRange(this.from, this.to - this.from);
   }
 }

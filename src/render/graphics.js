@@ -790,20 +790,86 @@ export function createGraphics(game) {
     const t0 = game.frameStartMs;
     lastWork = typeof t0 === 'number' && t0 >= 0 ? Math.max(0, performance.now() - t0) / 1000 : -1;
   }
+  // ---- where a draw's time goes (the feedback report) ----
+  // The shadow pass is timed inside three.js's render by wrapping the shadow
+  // map's own render (two clock reads, only on a timed frame). The GPU's
+  // time comes from a timer query where the browser has one: asked without
+  // waiting (the answer is read some frames later), never read back with a stall.
+  const split = { on: false, shadow: 0, t0: 0, t1: 0 };
+  {
+    const sm = renderer.shadowMap, smRender = sm && sm.render;
+    if (typeof smRender === 'function') {
+      sm.render = function (lights, sc, cam) {
+        if (!split.on) return smRender.call(this, lights, sc, cam);
+        const t = performance.now();
+        smRender.call(this, lights, sc, cam);
+        split.shadow += performance.now() - t;
+      };
+    }
+  }
+  const gpuT = { ext: undefined, q: null, open: false, wait: null };
+  function gpuBegin(fl) {
+    const gl = renderer.getContext();
+    if (gpuT.ext === undefined) {
+      gpuT.ext = gl.createQuery ? gl.getExtension('EXT_disjoint_timer_query_webgl2') : null;
+      fl.gpuTime(gpuT.ext ? 'timer' : 'unknown', -1);
+    }
+    const ext = gpuT.ext;
+    if (!ext || gpuT.open) return;
+    if (gpuT.wait) {
+      // The last one's answer, if it is there (never waited for).
+      if (!gl.getQueryParameter(gpuT.wait, gl.QUERY_RESULT_AVAILABLE)) return;
+      const bad = gl.getParameter(ext.GPU_DISJOINT_EXT);
+      if (!bad) fl.gpuTime('timer', gl.getQueryParameter(gpuT.wait, gl.QUERY_RESULT) / 1e6);
+      gl.deleteQuery(gpuT.wait);
+      gpuT.wait = null;
+    }
+    gpuT.q = gl.createQuery();
+    if (!gpuT.q) return;
+    gl.beginQuery(ext.TIME_ELAPSED_EXT, gpuT.q);
+    gpuT.open = true;
+  }
+  function splitEnd(fl) {
+    const t2 = performance.now();
+    if (gpuT.open) {
+      renderer.getContext().endQuery(gpuT.ext.TIME_ELAPSED_EXT);
+      gpuT.open = false;
+      gpuT.wait = gpuT.q;
+      gpuT.q = null;
+    }
+    fl.drawSplit(split.shadow, Math.max(0, split.t1 - split.t0 - split.shadow), t2 - split.t1);
+  }
   function renderFrame() {
     noteWork();
     if (ctx.lost) return;
     // The real-look test switch (reallook.js, ?look=real) takes the frame
     // into its own passes; the bloom below is then its own.
     const real = realLook.begin();
+    // (One drawn frame in four, core/flightprobe.js: where this draw's
+    // JavaScript time goes, and the GPU's own time where the browser can say.)
+    const fl = game.flight, timed = !!fl && fl.sampling === true && !!fl.drawSplit;
+    if (timed) {
+      split.shadow = 0;
+      split.on = true;
+      gpuBegin(fl);
+      split.t0 = performance.now();
+    }
     renderer.render(scene, camera);
+    if (timed) {
+      split.on = false;
+      split.t1 = performance.now();
+    }
     sys.calls = renderer.info.render.calls;
     sys.triangles = renderer.info.render.triangles;
     if (real) {
       realLook.end();
+      if (timed) splitEnd(fl);
       return;
     }
-    if (!bloom.on) return;
+    if (!bloom.on) {
+      if (timed) splitEnd(fl);
+      return;
+    }
     const sky = game.daynight && game.daynight.sky;
     const lit = sky ? sky.lit : 0;
     renderer.copyFramebufferToTexture(bloom.fb);
@@ -825,6 +891,7 @@ export function createGraphics(game) {
     drawPass(addMat, null);
     renderer.autoClear = ac;
     renderer.shadowMap.autoUpdate = sm;
+    if (timed) splitEnd(fl);
   }
   game.resizeHooks.push(() => {
     if (bloom.on) sizeBloom();

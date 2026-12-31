@@ -1,6 +1,6 @@
 {
   "name": "palmjacked",
-  "version": "0.58.118",
+  "version": "0.58.119",
   "private": true,
   "type": "module",
   "description": "Palmjacked: an original open-world driving, boating and flying playground for mobile browsers",
@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "presmoke": "node --test --test-name-pattern=\"collision during a distance|stopping against a parked\" test/vehicle-continuity.test.js test/parkedfield.test.js",
     "smoke": "node scripts/smoke.mjs",
+    "occupants": "node scripts/occupant-audit.mjs",
     "caraudit": "node scripts/caraudit.mjs",
     "longdrive": "node scripts/longdrive.mjs --mesh",
     "perf:scenarios": "node scripts/perf-scenarios.mjs",

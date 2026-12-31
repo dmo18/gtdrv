@@ -1,0 +1,26 @@
+{
+  "item": "stop-card",
+  "pass": true,
+  "ms": 24441,
+  "shotRetries": 0,
+  "map": "south-beach",
+  "size": [
+    780,
+    360
+  ],
+  "quick": false,
+  "numbers": {
+    "cardAfterS": 5.283333333333333,
+    "buttons": 3,
+    "smallestButtonPx": 64,
+    "starsAfterDriveOff": 2,
+    "secondCardAfterS": 3.466666666666667,
+    "starsAfterStay": 0,
+    "leftAloneS": 45
+  },
+  "pictures": [
+    "docs/preview/seen-stop-card-pulled-over-card.png"
+  ],
+  "problems": [],
+  "pageErrors": []
+}

@@ -2,6 +2,8 @@
 // police off, go to jail (the old reset), or keep fighting. A small panel
 // over the paused game, the travel prompt's look. Made only when there is a
 // document; text goes through textContent.
+// The Pulled over prompt (1 and 2 stars, core/heat.js "The stop") is the same
+// panel with its own three answers: stay, talk, drive off.
 const CSS = `
 .rw-bp { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 72; box-sizing: border-box; width: min(600px, calc(100vw - 32px));
   padding: 14px 14px 14px; border-radius: 18px; background: rgba(15,19,26,0.95); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12), 0 16px 40px rgba(0,0,0,0.5);
@@ -32,8 +34,8 @@ function button(doc, cls, role, label, sub) {
   return b;
 }
 
-// onChoose(choice): 'pay' | 'jail' | 'fight' | 'video' (the lawyer: one optional video clears the stars, offered only when show() is told so).
-export function createBustPrompt(doc, onChoose) {
+// A three-button panel. spec(...args) returns { label, title, text, buttons: [{ cls, role, choice, label, sub, disabled }] }.
+function createPanel(doc, onChoose, promptRole, spec) {
   if (!doc || !doc.createElement || !doc.body) return null;
   let el = null;
   const pick = (c) => {
@@ -44,8 +46,7 @@ export function createBustPrompt(doc, onChoose) {
   };
   return {
     isOpen: () => !!el,
-    // bail: points it costs; money: the player's balance.
-    show(bail, money, video = false, note = '') {
+    show(...args) {
       if (el) return;
       if (!doc.getElementById('rw-bp-style')) {
         const st = doc.createElement('style');
@@ -53,31 +54,23 @@ export function createBustPrompt(doc, onChoose) {
         st.textContent = CSS;
         doc.head.appendChild(st);
       }
-      const can = money >= bail;
+      const sp = spec(...args);
       el = doc.createElement('div');
       el.className = 'rw-bp';
-      el.dataset.role = 'bust-prompt';
+      el.dataset.role = promptRole;
       el.setAttribute('role', 'dialog');
-      el.setAttribute('aria-label', 'Busted');
+      el.setAttribute('aria-label', sp.label);
       const h = doc.createElement('h2');
-      h.textContent = 'BUSTED!';
+      h.textContent = sp.title;
       const p = doc.createElement('p');
-      p.textContent = 'The police have you cornered. You have ' + Math.max(0, Math.floor(money)) + ' points.';
+      p.textContent = sp.text;
       const row = doc.createElement('div');
-      const pay = button(doc, 'rw-bp-pay', 'bust-pay', 'Pay ' + bail + ' points', can ? 'Stars cleared, carry on' : 'Not enough points');
-      pay.disabled = !can;
-      const jail = button(doc, 'rw-bp-jail', 'bust-jail', 'Go to jail', 'Free, but you start over');
-      const fight = button(doc, 'rw-bp-fight', 'bust-fight', 'Keep fighting', 'Stars stay, break free');
-      pay.addEventListener('click', () => { if (!pay.disabled) pick('pay'); });
-      jail.addEventListener('click', () => pick('jail'));
-      fight.addEventListener('click', () => pick('fight'));
-      row.append(pay, jail, fight);
-      if (video) {
-        const law = button(doc, 'rw-bp-law', 'bust-video', 'Call a lawyer', 'Video: stars cleared free');
-        law.addEventListener('click', () => pick('video'));
-        row.insertBefore(law, jail);
+      for (const b of sp.buttons) {
+        const btn = button(doc, b.cls, b.role, b.label, b.sub);
+        btn.disabled = !!b.disabled;
+        btn.addEventListener('click', () => { if (!btn.disabled) pick(b.choice); });
+        row.appendChild(btn);
       }
-      if (note) p.textContent = note;
       el.append(h, p, row);
       doc.body.appendChild(el);
     },
@@ -87,4 +80,42 @@ export function createBustPrompt(doc, onChoose) {
       el = null;
     },
   };
+}
+
+// onChoose(choice): 'pay' | 'jail' | 'fight' | 'video' (the lawyer: one optional video clears the stars, offered only when show() is told so).
+// show(bail, money, video = false, note = ''): points it costs; the player's balance; offer the lawyer; a line in place of the usual one.
+export function createBustPrompt(doc, onChoose) {
+  return createPanel(doc, onChoose, 'bust-prompt', (bail, money, video = false, note = '') => {
+    const can = money >= bail;
+    const buttons = [
+      { cls: 'rw-bp-pay', role: 'bust-pay', choice: 'pay', label: 'Pay ' + bail + ' points', sub: can ? 'Stars cleared, carry on' : 'Not enough points', disabled: !can },
+      { cls: 'rw-bp-jail', role: 'bust-jail', choice: 'jail', label: 'Go to jail', sub: 'Free, but you start over' },
+      { cls: 'rw-bp-fight', role: 'bust-fight', choice: 'fight', label: 'Keep fighting', sub: 'Stars stay, break free' },
+    ];
+    if (video) buttons.splice(1, 0, { cls: 'rw-bp-law', role: 'bust-video', choice: 'video', label: 'Call a lawyer', sub: 'Video: stars cleared free' });
+    return {
+      label: 'Busted', title: 'BUSTED!',
+      text: note || 'The police have you cornered. You have ' + Math.max(0, Math.floor(money)) + ' points.',
+      buttons,
+    };
+  });
+}
+
+// The lines of the Pulled over prompt (pure: tested in node). fine: what
+// staying costs now (0: a warning); onFoot: stopped on foot.
+export function stopSpec(fine, money, onFoot) {
+  return {
+    label: 'Pulled over', title: 'PULLED OVER',
+    text: 'The police want a word. You have ' + Math.max(0, Math.floor(money)) + ' points.',
+    buttons: [
+      { cls: 'rw-bp-pay', role: 'stop-stay', choice: 'stay', label: fine > 0 ? 'Take the ticket' : 'Stay put', sub: fine > 0 ? fine + ' points, stars cleared' : 'A warning this time' },
+      { cls: 'rw-bp-jail', role: 'stop-talk', choice: 'talk', label: 'Talk your way out', sub: fine > 0 ? 'Free if it works, double if not' : 'Free if it works, a ticket if not' },
+      { cls: 'rw-bp-fight', role: 'stop-run', choice: 'run', label: onFoot ? 'Run for it' : 'Drive off', sub: 'They give chase' },
+    ],
+  };
+}
+
+// onChoose(choice): 'stay' | 'talk' | 'run'. show(fine, money, onFoot).
+export function createStopPrompt(doc, onChoose) {
+  return createPanel(doc, onChoose, 'stop-prompt', stopSpec);
 }

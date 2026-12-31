@@ -31,6 +31,10 @@ export function selectSuites(spec) {
 function installHelpers() {
   if (window.__lab) return;
   const g = window.__rw;
+  // The Pulled over card pauses the game until a button is pressed (systems/police.js). Desktop automation
+  // answers it by itself (navigator.webdriver); an Android WebView does not report that, so a star earned
+  // in a check froze every later one. Give the lab the same automatic answer on both.
+  if (g.police && 'autoStop' in g.police && !g.police.autoStop) g.police.autoStop = 'stay';
   const lab = {
     // Keys go through the game's own keyboard listener (core/input.js), as a player's would.
     key(code, down) {

@@ -885,7 +885,11 @@ export function createInteriors(game, uiRoot, opts = {}) {
       const hemi = game.lights && game.lights.hemi;
       if (inside.id === 'showroom' && marks.show) showroomLight();
       else if (hemi) {
-        if (hemi.intensity < INSIDE_HEMI) hemi.intensity = INSIDE_HEMI;
+        // Set, not only raised: the Low setting folds the sky map's light into this light each frame
+        // (render/graphics.js lowEnvFrame) and takes the color change below for a fresh sky, so a value
+        // left standing grew every frame until the room and the outfits were white. The sky's own value
+        // is always under INSIDE_HEMI (daynight's hemiIntensity x the graphics light scale).
+        hemi.intensity = INSIDE_HEMI;
         hemi.color.setRGB(1, 0.97, 0.9);
         hemi.groundColor.setRGB(0.5, 0.47, 0.42);
       }

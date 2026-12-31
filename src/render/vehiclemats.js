@@ -206,6 +206,9 @@ if (rwC < 0.5) {
   float h0 = smoothstep(0.35, 0.9, dot(qd, uHit0.xyz)) * smoothstep(0.15, 0.65, dot(vObjN, uHit0.xyz)) * uHit0.w;
   float h1 = smoothstep(0.35, 0.9, dot(qd, uHit1.xyz)) * smoothstep(0.15, 0.65, dot(vObjN, uHit1.xyz)) * uHit1.w;
   float hit = clamp(h0 + h1, 0.0, 1.0);
+  // A badly damaged car is scraped all over, not only where it was last
+  // struck (D 2026-12-30: damage the driver can see from the chase camera).
+  hit = max(hit, smoothstep(0.3, 0.85, wear) * 0.8);
   float scuff = smoothstep(0.42, 0.62, n1 * 0.7 + n2 * 0.45 + hit * 0.55 - 0.25) * hit;
   float metal = smoothstep(0.75, 0.95, n2) * scuff;
   rwCol = mix(rwCol, vec3(0.055, 0.05, 0.048), scuff * (rwC < 3.5 ? 0.55 : 0.3));

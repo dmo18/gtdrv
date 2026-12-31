@@ -41,6 +41,88 @@ export function seatPoint(eye, roofY, out) {
   return out;
 }
 
+// The seat checked against the body itself (occupant audit 2026-12-30): the
+// cockpit eye is fitted to a cabin measured on the center line, and on three
+// authored bodies the figure came through (the Stockman's cab is shorter than
+// its stand-in's, the Ironbark's roof is lower over the seat than at the
+// middle, the Larkfield has a hood where the stand-in had a flat front).
+// Sample points of the seated figure's head and shoulders, from its origin
+// (m: back, up, to the side): each needs body or glass over it.
+const FIT_PTS = [
+  -0.33, 1.22, -0.09, -0.33, 1.22, 0.09, // back of the head (measured on the seated figure, hair included)
+  -0.22, 1.34, -0.08, -0.22, 1.34, 0.08, // crown
+  -0.08, 1.24, -0.08, -0.08, 1.24, 0.08, // brow
+  -0.3, 0.98, -0.19, -0.3, 0.98, 0.19, // shoulders against the seat back
+  0.4, 0.92, -0.16, 0.4, 0.92, 0.16, // hands on the wheel
+];
+export const FIT_CLEAR = 0.03; // the crown under the roof's outer surface
+export const FIT_DROP = 0.3; // sink at most this far (the hips go into the cushion)
+export const FIT_REACH = 1.2; // slide along the car at most this far
+const FIT_STEP = 0.05;
+const FIT_SINK_COST = 2.5;
+
+/**
+ * Move a seat point so the head and shoulders are under the roof (pure).
+ * `over(x, y, z)` the outer surface (the highest body or glass) over a
+ * point, or null when nothing is over it. Tries the seat itself, then steps
+ * along the car; at each place the seat sinks until every point is FIT_CLEAR
+ * under the surface over it, and the place that moves the figure least wins
+ * (a sink counts FIT_SINK_COST times a slide). A seat that already fits is
+ * returned untouched. Returns `seat` (changed in place); unchanged when
+ * nothing fits.
+ */
+export function fitUnderRoof(seat, over) {
+  let bestCost = Infinity, bestDx = 0, bestDrop = 0;
+  for (let i = 0; i <= 2 * FIT_REACH / FIT_STEP; i++) {
+    const dx = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * FIT_STEP; // 0, +step, -step, +2 step, ...
+    if (Math.abs(dx) >= bestCost) break; // no nearer place is left
+    let drop = 0, ok = true;
+    for (let k = 0; k < FIT_PTS.length && ok; k += 3) {
+      const y = seat.y + FIT_PTS[k + 1];
+      const c = over(seat.x + dx + FIT_PTS[k], y - FIT_DROP, seat.z + FIT_PTS[k + 2]);
+      if (c == null) ok = false;
+      else if (y > c) drop = Math.max(drop, y - c + FIT_CLEAR);
+    }
+    if (!ok || drop > FIT_DROP) continue;
+    // Sinking shows more than sliding: a low seat puts the eyes at the door line.
+    const cost = Math.abs(dx) + FIT_SINK_COST * drop;
+    if (cost < bestCost) { bestCost = cost; bestDx = dx; bestDrop = drop; }
+  }
+  if (bestCost === Infinity) return seat;
+  seat.x += bestDx;
+  seat.y -= bestDrop;
+  return seat;
+}
+
+// The highest surface of these geometries over a point, from the triangles in a band along the seat.
+function roofOver(geos, z0) {
+  const tris = [];
+  for (const geo of geos) {
+    if (!geo || !geo.attributes || !geo.attributes.position) continue;
+    const a = geo.attributes.position, idx = geo.index, n = idx ? idx.count : a.count;
+    for (let t = 0; t + 2 < n; t += 3) {
+      const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
+      const za = a.getZ(i0), zb = a.getZ(i1), zc = a.getZ(i2);
+      if (Math.max(za, zb, zc) < z0 - 0.25 || Math.min(za, zb, zc) > z0 + 0.25) continue;
+      tris.push(a.getX(i0), a.getY(i0), za, a.getX(i1), a.getY(i1), zb, a.getX(i2), a.getY(i2), zc);
+    }
+  }
+  return (x, y, z) => {
+    let best = null;
+    for (let t = 0; t < tris.length; t += 9) {
+      const x0 = tris[t], z0t = tris[t + 2], x1 = tris[t + 3], z1 = tris[t + 5], x2 = tris[t + 6], z2 = tris[t + 8];
+      const d = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0t - z2);
+      if (d === 0) continue;
+      const u = ((z1 - z2) * (x - x2) + (x2 - x1) * (z - z2)) / d;
+      const w = ((z2 - z0t) * (x - x2) + (x0 - x2) * (z - z2)) / d;
+      if (u < 0 || w < 0 || u + w > 1) continue;
+      const h = u * tris[t + 1] + w * tris[t + 4] + (1 - u - w) * tris[t + 7];
+      if (h >= y && (best === null || h > best)) best = h;
+    }
+    return best;
+  };
+}
+
 // The driver's seat point of a car (car local, cached per spec and body).
 export function seatFor(v) {
   const ud = v.mesh.userData;
@@ -56,6 +138,7 @@ export function seatFor(v) {
     const open = !!styleFor(spec).open;
     s = seatPoint(eye, open ? null : cab.at(eye.x).roofY, { x: 0, y: 0, z: 0 });
     if (open) s.y += SEAT_OPEN_LIFT;
+    else if (geo.body) fitUnderRoof(s, roofOver([geo.body, geo.glass], s.z));
     seats.set(key, s);
   }
   return s;
@@ -235,6 +318,73 @@ export function poseOnBike(P, spec, steer) {
   P.head.rotation.y = -steer * 0.2;
 }
 
+// Getting in (core/boarding.js): the clip pose of the bones is kept, the
+// seated pose (hands on the wheel or the bars) is laid over it by `k`.
+const KEEP_BONES = ['body', 'torso', 'head', 'legL', 'legR', 'kneeL', 'kneeR', 'armL', 'armR', 'elbowL', 'elbowR'];
+const KEEP = new Float32Array(KEEP_BONES.length * 6);
+function keepBones(P) {
+  for (let i = 0; i < KEEP_BONES.length; i++) {
+    const b = P[KEEP_BONES[i]], o = i * 6;
+    KEEP[o] = b.rotation.x; KEEP[o + 1] = b.rotation.y; KEEP[o + 2] = b.rotation.z;
+    KEEP[o + 3] = b.position.x; KEEP[o + 4] = b.position.y; KEEP[o + 5] = b.position.z;
+  }
+}
+function mixKept(P, k) {
+  const q = 1 - k;
+  for (let i = 0; i < KEEP_BONES.length; i++) {
+    const b = P[KEEP_BONES[i]], o = i * 6;
+    b.rotation.set(KEEP[o] * q + b.rotation.x * k, KEEP[o + 1] * q + b.rotation.y * k, KEEP[o + 2] * q + b.rotation.z * k);
+    b.position.set(KEEP[o + 3] * q + b.position.x * k, KEEP[o + 4] * q + b.position.y * k, KEEP[o + 5] * q + b.position.z * k);
+  }
+}
+
+/**
+ * Where the player sits in craft `v` for getting in and out (core/boarding.js),
+ * craft frame, into `out`: x, y, z; `fig` the seated figure is drawn there
+ * (a car, a bike, a boat); `door` a car body with doors; `sit` 1 seated, 0 standing.
+ * Aircraft and tanks draw no figure of the player: the point is inside the cabin.
+ */
+export function boardSeat(v, out) {
+  out.fig = false;
+  out.door = false;
+  out.sit = 1;
+  out.x = 0;
+  out.y = ((v && v.spec && v.spec.height) || 1.6) * 0.3;
+  out.z = 0;
+  if (!v || !v.mesh) return out;
+  if (v.kind === 'boat') {
+    const h = boatHelm(v.spec);
+    out.x = h.x; out.y = h.y; out.z = h.z;
+    out.fig = true;
+    out.sit = h.stand ? 0 : 1;
+    return out;
+  }
+  const ud = v.mesh.userData;
+  if (v.kind === 'car' && ud && ud.rig) {
+    const bike = !!(v.spec && v.spec.body === 'bike');
+    if (bike) bikeSeat(v.spec, out);
+    else {
+      const s = seatFor(v);
+      out.x = s.x; out.y = s.y; out.z = s.z;
+    }
+    out.fig = true;
+    out.door = !bike;
+    return out;
+  }
+  if (v.spec && v.spec.length) out.x = v.spec.length * 0.12; // a cockpit sits ahead of the middle
+  return out;
+}
+
+// On their feet at a helm: hands forward on the wheel.
+function standPose(P, steer) {
+  armRoots(P);
+  P.armL.rotation.z = 0.85 + steer * 0.2;
+  P.armR.rotation.z = 0.85 - steer * 0.2;
+  P.elbowL.rotation.z = 0.7;
+  P.elbowR.rotation.z = 0.7;
+  P.head.rotation.y = -steer * 0.25;
+}
+
 export function createSeatDriver(palette) {
   const holder = new THREE.Group();
   holder.name = 'seat-driver';
@@ -246,8 +396,9 @@ export function createSeatDriver(palette) {
   const P = mesh.userData.person;
   P.anim.sit = 1; // seated from the first frame, no ease in from standing
   addHelmet(mesh, 1); // white, worn on a motorcycle only
-  let rig = null, open = false, stand = false;
+  let rig = null, open = false, stand = false, moved = false;
   const SEAT = { x: 0, y: 0, z: 0 };
+  const AT = { x: 0, y: 0, z: 0 }; // where the seated figure belongs on the rig
 
   function detach() {
     if (rig) rig.remove(holder);
@@ -262,7 +413,9 @@ export function createSeatDriver(palette) {
     // `low` the Low tier: under a roof the figure is the coarse body (seen
     // through the glass from the chase camera; 3.6k triangles near), as the
     // traffic drivers on Low (occupants.js). Open cars and bikes keep it near.
-    update(v, eyeLevel, low = false) {
+    // `bp` while the player is getting in (a pose of core/boarding.js, else null): the
+    // figure is on its way from the street to the seat, turned `yaw` from the craft's way.
+    update(v, eyeLevel, low = false, bp = null, yaw = 0) {
       const ud = v && v.kind === 'car' && v.mesh && v.mesh.userData;
       const boat = !!(v && v.kind === 'boat' && v.mesh);
       const want = boat ? v.mesh : ud && ud.rig ? ud.rig : null;
@@ -272,7 +425,10 @@ export function createSeatDriver(palette) {
         detach();
         if (want) {
           const s = helm || (bike ? bikeSeat(v.spec, SEAT) : seatFor(v));
+          AT.x = s.x; AT.y = s.y; AT.z = s.z;
           holder.position.set(s.x, s.y, s.z);
+          holder.rotation.y = 0;
+          moved = false;
           want.add(holder);
           rig = want;
           open = bike || boat || !!styleFor(v.spec).open;
@@ -286,21 +442,52 @@ export function createSeatDriver(palette) {
       // Off at eye level (the cockpit kit) and in a burnt-out shell.
       holder.visible = !eyeLevel && !v.wrecked;
       if (!holder.visible) return;
-      setPersonCheap(mesh, low && !open);
+      if (bp) {
+        // On the way in: out on the street the near body, the walker's own clips.
+        moved = true;
+        holder.position.set(bp.x, bp.y, bp.z);
+        holder.rotation.y = -yaw;
+        w.act = bp.run ? 'idle' : stand ? 'idle' : 'sit';
+        w.moving = bp.run > 0;
+        w.speed = bp.run ? 6 : 0;
+        if (bp.run) w.stride = (w.stride + 0.45) % (Math.PI * 2);
+        P.anim.sit = bp.sit;
+        P.anim.getin = bp.crouch;
+        if (!bp.run) P.anim.move = Math.min(P.anim.move, 1 - bp.w);
+        P.helmet.visible = bike && !boat && bp.w > 0.55; // on as the leg swings over
+      } else if (moved) {
+        moved = false;
+        P.helmet.visible = bike && !boat;
+        holder.position.set(AT.x, AT.y, AT.z);
+        holder.rotation.y = 0;
+        w.act = stand ? 'idle' : 'sit';
+        w.moving = false;
+        w.speed = 0;
+        P.anim.sit = stand ? 0 : 1;
+        P.anim.getin = 0;
+        P.anim.move = 0;
+      }
+      setPersonCheap(mesh, low && !open && !bp);
       updatePersonMesh(mesh, w, 1);
       const steer = Math.max(-1, Math.min(1, v.steer || 0));
+      if (bp) {
+        if (bp.hands <= 0) return;
+        keepBones(P);
+        if (bike) poseOnBike(P, v.spec, steer);
+        else if (stand) standPose(P, steer);
+        else {
+          poseAtWheel(P, steer);
+          if (boat) P.body.position.y = -0.35;
+        }
+        mixKept(P, bp.hands);
+        return;
+      }
       if (bike) {
         poseOnBike(P, v.spec, steer);
         return;
       }
       if (stand) {
-        // On their feet at the helm: hands forward on the wheel.
-        armRoots(P);
-        P.armL.rotation.z = 0.85 + steer * 0.2;
-        P.armR.rotation.z = 0.85 - steer * 0.2;
-        P.elbowL.rotation.z = 0.7;
-        P.elbowR.rotation.z = 0.7;
-        P.head.rotation.y = -steer * 0.25;
+        standPose(P, steer);
         return;
       }
       // Hands up on the wheel: upper arms forward, forearms bent toward the rim;

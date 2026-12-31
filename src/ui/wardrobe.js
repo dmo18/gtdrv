@@ -1,5 +1,6 @@
 import { ensureUiTokens, backButton } from './tokens.js';
 import { LOADING } from '../systems/adctx.js';
+import { guardCarriedTaps } from '../core/tapguard.js';
 // The wardrobe screen of the clothing shop (owner request 2026-12-22:
 // change and skin the character). A sheet on the right half of the screen,
 // so the player's own body stands in view on the left and changes as the
@@ -69,6 +70,7 @@ export function createWardrobePanel(uiRoot, handlers) {
   style.textContent = CSS;
   document.head.appendChild(style);
   const panel = mk('div', 'rw-ward', uiRoot);
+  const freshOpen = guardCarriedTaps(panel); // ENTER at the counter must not also pick the outfit under the finger
   panel.setAttribute('role', 'dialog');
   panel.dataset.role = 'wardrobe';
   const box = mk('div', 'rw-ward-box rw-ui-sheet', panel);
@@ -159,6 +161,7 @@ export function createWardrobePanel(uiRoot, handlers) {
         vidBtn.setAttribute('aria-label', 'Watch an optional video: ' + view.video.have + ' of ' + view.video.need + ' open this look for free');
       }
       vidBtn.disabled = false;
+      if (!open) freshOpen();
       open = true;
       panel.classList.add('rw-ward-open');
       uiRoot.classList.add('rw-wardrobe-on');
