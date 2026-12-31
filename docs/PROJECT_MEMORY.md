@@ -190,6 +190,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `repair` video, free patch-up to half when the player cannot pay.
 - [decision] One shared fuel reserve for owned and stolen cars; emergency fuel
   recovery; offline refills always available. Free starter cars.
+- [fact] Police (F6, 2026-12-30): `src/core/heat.js` "The stop". One star is a pull-over with a card (stay,
+  talk, drive off; ticket 75 points on a repeat); running makes two stars, more needs ramming or violence;
+  45 s left alone after a chase and in the quiet opening; arrest with bail only from four stars (D 2026-12-18).
 - [decision] Points (D 2026-12-29 review): the only currency, no real money.
   A new game starts with 2,500 welcome points (`START_POINTS`, spendable only,
   new saves only). Banked points never expire; an unbanked Flow run loses a

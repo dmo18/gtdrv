@@ -346,7 +346,7 @@ function pageSetup() {
       }
       if (S.trace && k % 60 === 0) {
         const cop = bc && bc.cop, E = cop && city.edges[cop.e];
-        S.trace.push(`${(k / 60).toFixed(0)} L${lv} d${best.toFixed(0)} unseen${P.heat.unseen.toFixed(1)} pv${g.player.vehicle ? g.player.vehicle.speed.toFixed(1) : '-'}` +
+        S.trace.push(`${(k / 60).toFixed(0)} L${lv} d${best.toFixed(0)} unseen${P.heat.unseen.toFixed(1)} flee${(P.heat.flee || 0).toFixed(1)} pv${g.player.vehicle ? g.player.vehicle.speed.toFixed(1) : '-'}` +
           (bc ? ` ${bc.role} sp${bc.speed.toFixed(1)} st${cop ? cop.state : '-'} ${E ? E.name + (E.oneway ? '(1w)' : '') : ''} gap${cop && Number.isFinite(cop.obsGap) ? cop.obsGap.toFixed(0) : '-'} vt${cop ? cop.targetSpeed.toFixed(1) : '-'} meet${cop ? +cop.meet : '-'} prog${(bc.progT || 0).toFixed(1)}` +
           (cop && cop.obsCar ? ` ob:${cop.obsCar === g.player.vehicle ? 'player' : cop.obsCar.police ? 'police:' + cop.obsCar.role : cop.obsCar.parked ? 'parked' : cop.obsCar.traffic ? 'traffic' : 'other'} obsp${(cop.obsCar.speed || 0).toFixed(1)} obm${cop.obsCar.ai ? cop.obsCar.ai.mode + '/' + (cop.obsCar.ai.yieldT !== undefined ? cop.obsCar.ai.yieldT : '') : ''} lanes${E ? E.lanesF + '/' + E.lanesB : ''}` : '') : ''));
       }

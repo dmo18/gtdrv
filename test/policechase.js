@@ -168,6 +168,7 @@ export function runChase({ region = 'miami-downtown', level = 1, seconds = 180, 
     h.level = level;
     h.unseen = 0;
     h.points = 0;
+    h.flee = 0; // held at one level: the driver here never stops, and running would make one star two (core/heat.js "The stop")
     h.bust = 0;
     h.grace = 99;
     driveStep(dr, car, DT, dctx);
