@@ -278,6 +278,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`): title pacing, paint, glass, pops; detail in
   ENGINEERING_NOTES.
 
+- [fact] Occupant audit (`npm run occupants`, `scripts/occupant-audit.mjs`, job `occupants` in `pages.yml`, blocks
+  publishing; 2026-12-30): the player seated in every car spec through Play on Low, Normal and High, three states,
+  measured from the figure as the renderer skinned it (never a forced matrix update). Cause it was written for: the
+  scene walk kept stale bone matrices after an outfit rebind (0.58.117, fixed in `markers.js`). Its `KNOWN` list is
+  for open faults only and fails the run when a listed car passes; `seatdriver.js fitUnderRoof` fits seats to the body.
 - [fact] Visual regression (`scripts/visual-regress/`, `visual-regress.yml`,
   `docs/VISUAL_REGRESSION.md`, 2026-12-20, D's spec 15A): ImageMagick (pinned
   in `imagemagick.json`, runner ubuntu-24.04) compares 19 deterministic scenes
