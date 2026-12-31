@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { regionCity } from './regionfixture.js';
 import { COVER, coverAt } from '../src/world/cover.js';
 import { dressLot } from '../src/world/lots.js';
-import { eachStreetProp, PROP_SOLIDS, SOFT_FENCE, SOFT_H, SOFT_Y } from '../src/world/propsolid.js';
+import { eachStreetProp, PROP_SOLIDS, SOFT_FENCE, SOFT_H, SOFT_Y, curbSolid } from '../src/world/propsolid.js';
 import { createWalker, stepWalker } from '../src/entities/onfoot.js';
 import { createVehicle, stepVehicle } from '../src/entities/vehicle.js';
 import { createCollisionWorld, fillCollision, addLotSolids } from '../src/world/collision.js';
@@ -103,7 +103,7 @@ test('lifeguard towers stand on the sand, about 22 m from the water, 200 m apart
   for (let k = 1; k < towers.length; k++) assert.ok(towers[k].z - towers[k - 1].z >= 199, 'towers 200 m apart or more');
 });
 
-test('no soft prop has a collision shape anywhere on South Beach; a yard fence there stops no one', () => {
+test('no soft plant has a collision shape anywhere on South Beach (a planter box has its curb); a yard fence there stops no one', () => {
   const col = createCollisionWorld();
   let soft = 0, fences = 0, made = 0, siteFences = 0;
   const feats = [], shapes = [];
@@ -113,9 +113,15 @@ test('no soft prop has a collision shape anywhere on South Beach; a yard fence t
     // (The fixture builds a margin round the slice: the rule holds in the box.)
     if (!inStripBox((lot.x0 + lot.x1) / 2, (lot.z0 + lot.z1) / 2)) continue;
     dressLot(city, lot, feats);
-    const plants = feats.filter((f) => PROP_SOLIDS[f.kind].mode === 'soft');
+    // (D 2026-12-31: a bed in its concrete curb, a planter box, is solid as tall as the curb;
+    // every other plant stays soft. test/planter-box.test.js.)
+    const softOnes = feats.filter((f) => PROP_SOLIDS[f.kind].mode === 'soft');
+    const plants = softOnes.filter((f) => !curbSolid(PROP_SOLIDS[f.kind], f)), boxed = softOnes.filter((f) => curbSolid(PROP_SOLIDS[f.kind], f));
     soft += plants.length;
     made += addLotSolids(col, plants, plants.length, []);
+    shapes.length = 0;
+    assert.equal(addLotSolids(col, boxed, boxed.length, shapes), boxed.length, 'one shape a planter box');
+    for (const sh of shapes) assert.ok(sh.h > 0.3 && sh.h <= 0.5, `a planter box's shape is its curb (${sh.h})`);
     for (const f of feats) {
       if (f.kind !== 'fence' && f.kind !== 'gate') continue;
       if (lot.type === 'works' || lot.type === 'site') { siteFences++; continue; }

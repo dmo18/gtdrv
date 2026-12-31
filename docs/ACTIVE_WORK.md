@@ -28,14 +28,18 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   it had just shoved awake (0.56 m for 0.6 s): NOT fixed, next to look at (`systems/parked.js` shoveStatic).
 - Lifeguard tower ramp had no shape (propsolid.js `more`, both shape makers).
 - New `scripts/floor-audit.mjs` (Stream audit job `floors`), record `scripts/floor-audit.baseline.json`: 5,555 open
-  patches at the start. 5,003 are plant tops (soft by D's rule of 2026-12-04). Open and worth a look, with places:
+  patches at the start; 5,003 were planter and plant tops. Open and worth a look, with places:
   `body tile/mesh` 194 (parking decks at 3714,-3542 and 3835,-34; a planter box a car stands in at 3657,-1712),
   `body tile/facade-shopfront` 1 (3641,-1679), `body mesh` 9 (rocks at 3375,-1242; Ocean Dr 4949..4960,-80..-135),
   `tile/mesh` 269 (0.15 m slabs where the ground says 0). Stunt ramps and the far beach are known false alarms.
 - Wall audit: building fronts all stop a car. Its other "open" rows are thin boards that do stop a car (probe 0.6 m
   behind the face misses a thin solid).
-- For D to decide (asked in the thread): planters, hedges and yard fences are soft or break by D's own earlier
-  rule; "you can go through walls" may mean those. Not changed without D's answer.
+- D 2026-12-31 20:17 UTC, on the card: "Planters and yard walls solid" (hedges stay soft, light fences still
+  break). Done: a bed in its 45 cm concrete curb is solid as tall as the curb for a car and a walker
+  (`propsolid.js curbSolid`, both shape makers; `test/planter-box.test.js`). Lawn beds, hedges, shrubs unchanged.
+  Yard walls (`wall`) and street-front court walls were solid already. Still open by that choice: a walker passes a
+  South Beach yard rail fence (`soft`), which D's option kept as a light fence.
+- Audit record after the planters: floors 1,770 (was 5,301), bodies 254. Judged on those two sums.
 
 ## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
 - Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a

@@ -171,6 +171,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   carries, a drawn thing at car height is solid; record in
   `scripts/floor-audit.baseline.json`, only ever lowered). Car against car is
   the drawn box with 0.7 m corners (`vehicle.js BODY_ROUND`), not a capsule.
+- [decision] D 2026-12-31: planter boxes (a bed in a concrete curb) and yard walls are solid for cars and
+  people; hedges, shrubs and lawn beds stay soft (rule of 2026-12-04), light fences still break (`propsolid.js`).
 - [fact] Smoke's 80 m/s street check counts work, not time, and starts each drive cold: the same numbers on
   every machine, little headroom (detail in ENGINEERING_NOTES).
 
