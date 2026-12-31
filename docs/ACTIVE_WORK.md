@@ -16,19 +16,26 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
-## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
-- Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a
-  seen move: `src/core/boarding.js` (timeline), `render/seatdriver.js update(..., bp, yaw)`, `render/cardoor.js`
-  (a door cut from the closed shell's own skin, drawn only during the move), a 0.4 s camera blend in `game.js`.
-- D 2026-12-31 16:02 UTC, on the clip: "Looks like shit". Right on the evidence: the door is a flap under a closed
-  window, the opening a flat black patch, the body passes through the glass. A door drawn over a closed shell
-  cannot make a real opening; a real door needs door parts in the car models (D's yes, promotion rule).
-- Off for players: `game.boardSeen` (src/game.js) is false unless the URL has `?boarding=1` (lab and review only).
-  A press of ENTER or EXIT cuts as it did in 0.58.118. Nothing may turn it on until D approves the look.
-- Kept from PR 501 because they are right either way: a motorcycle plays no door latch or slam, and the door
-  sound on the way out plays at the press (`systems/audio.js` onEnter, onExit).
-- Waiting on D: a decision card in the thread (real doors in the models, recommended; polish the overlay; or drop
-  it). Do not start model changes before D answers. Silence is never approval (docs/OWNER_COMMUNICATION.md).
+## Getting in and out: REAL DOORS, Kestrel pilot waiting on D (thread "Animate getting in and out", 2026-12-31 19:25 UTC)
+- D 2026-12-31: rejected the overlay door ("Looks like shit"), chose "Build real doors", then on the pilot chose
+  "Dress the inside first" and reported the character passing through the open door. Both are done in the
+  branch; D has NOT approved the Kestrel yet. Silence is never approval (docs/OWNER_COMMUNICATION.md).
+- Branch `claude/project-thread-vxqjga` (restarted from live 0.58.120). Builder: `scripts/blender-kit/coupe.py`
+  design key `'door'` (Kestrel only; Redtail and Marlow rebuild byte-identical): `Skin.cut_door` cuts the door
+  out of the built skin without re-triangulating, adds rim, inner trim, jamb, sill, fixed trim; door trim blocks in
+  `main`. Parts `doorL/R`, `doorGlassL/R` + `model.doors` hinge lines (`scripts/pack-model.mjs`), joined onto the
+  end of the body index and into the glass at load (`render/authored.js joinDoors`): a shut door costs nothing.
+- Game: `render/realdoor.js` (shared-buffer geometries, only during the move, no new program; Low stays 48 of 48),
+  `game.js` holds the left car's full body until the door shuts (`v.doorHeld`, read in `vehiclemesh.js` beside
+  `ud.own`), `core/boarding.js setVia` leads the figure round the open door.
+- NOT done on purpose: `src/render/models/kestrel.gen.js` is still production. The candidate (local bpy 5.3.1) and
+  D's pictures are in project files `enter-exit-animation/real-doors/`. Replacing the model needs D's yes on the
+  before and after, then one Coupe Lab dispatch for the authoritative build (release owner allowed one).
+- Still off for players: `game.boardSeen` is false unless `?boarding=1`. Turn on only for cars with real doors,
+  after D approves. `render/cardoor.js` (the rejected overlay) remains only as the fallback under the flag.
+- Next: Redtail and Marlow (same builder, add the `'door'` key), then the Asset Lab cars (D's starter Keyrunner
+  is a closed painted shell from another pipeline and needs its own door and cabin work).
+- Kept from PR 501: a motorcycle plays no door latch or slam; the exit door sound plays at the press.
 
 ## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 22:55 UTC)
 - Branch `claude/project-thread-e1a702`, PR 499, base the release branch at 0.58.118; rebase on the live head once 0.58.118 is out.

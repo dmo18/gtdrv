@@ -425,9 +425,10 @@ detail, start time and window glass, car shadows).
 - Body kits: anything fitted to a car body must skip its contact shadow and refit per geometry
   (`src/render/kitfit.js`; ENGINEERING_NOTES).
 
-- Getting in and out (D 2026-12-30 wanted it animated; D 2026-12-31 rejected the first look): the move is
-  built (`core/boarding.js`, `render/cardoor.js`) but OFF for players (`game.boardSeen`, `?boarding=1` in the
-  lab). A door drawn over the closed shell cannot look real; real doors need door parts in the models.
+- Getting in and out (D 2026-12-31: overlay door rejected, "Build real doors"): cars get a real door from their
+  builder (`coupe.py` key `'door'`, parts `doorL/R` + panes, joined at load, swung by `render/realdoor.js` at no
+  steady cost). The move (`core/boarding.js`) stays OFF for players (`game.boardSeen`, `?boarding=1`) until D
+  approves each car's before and after. The open door is solid to the player (setVia).
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
