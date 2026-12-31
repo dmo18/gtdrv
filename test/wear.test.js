@@ -7,7 +7,7 @@ import {
 } from '../src/core/wear.js';
 import { createFakeAds, AD_REWARDED, AD_CANCELED, LIMITS } from '../src/core/rewarded.js';
 import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
-import { PRICES, MEASURED, balance } from '../src/core/wallet.js';
+import { PRICES, MEASURED, balance, setSpecial, listPrice } from '../src/core/wallet.js';
 import { refillPrice } from '../src/core/fuel.js';
 import { createEvents } from '../src/core/events.js';
 import { createScore } from '../src/systems/score.js';
@@ -240,4 +240,21 @@ test('repair: the optional video gives the same repair, within its limits; the t
   assert.equal(c.health, c.spec.health);
   assert.equal(Object.keys(t.progress.wear.cars).length, 0);
   assert.ok(VEHICLE_SPECS.sedan.health > 0);
+});
+
+test('repair: the weekly special does not make that car\'s repairs cheaper', () => {
+  const g = fakeGame({ points: 50000 });
+  g.progress.wallet.owned.push('car-muscle');
+  const a = car('muscle');
+  enter(g, a);
+  damageVehicle(a, a.spec.health * 0.5, 'crash');
+  step(g);
+  const before = g.repair.view().price;
+  assert.equal(setSpecial('car-muscle'), 'car-muscle');
+  try {
+    assert.equal(g.repair.view().price, before);
+    assert.equal(before, repairPrice(0.5, listPrice('car-muscle')));
+  } finally {
+    setSpecial('');
+  }
 });

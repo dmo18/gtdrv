@@ -12,7 +12,7 @@
 // The logic runs in node tests: the menu screen is registered only when a
 // menu exists.
 import { defaultWear, wearOf, setWear, stepWear, crossedWarn, conditionPercent, repairPrice, patchReady, MAX_WEAR, FINE_BELOW, PATCH_TO, PATCH_COOLDOWN_S } from '../core/wear.js';
-import { carKey, priceOf } from '../core/wallet.js';
+import { carKey, listPrice } from '../core/wallet.js';
 import { createNoAds, createRewardLedger, watchForReward, AD_REWARDED, AD_CANCELED, AD_OFF, AD_BUSY, AD_LIMIT } from '../core/rewarded.js';
 import { adOpts, adLeft, videosOn, videoWait, LOADING } from './adctx.js';
 
@@ -79,7 +79,8 @@ export function createRepair(game) {
     if ((game.police && game.police.stars > 0) || (p && p.wanted > 0)) return 'wanted';
     return '';
   }
-  const priceNow = (v) => (game.testMode || !v ? 0 : repairPrice(damageOf(v), priceOf(carKey(v.spec.id))));
+  // The list price: the weekly special does not make that car's repairs cheaper.
+  const priceNow = (v) => (game.testMode || !v ? 0 : repairPrice(damageOf(v), listPrice(carKey(v.spec.id))));
   const freeLeft = () => { const w = rec(); return w ? w.free : 0; };
 
   function repairWithPoints() {
