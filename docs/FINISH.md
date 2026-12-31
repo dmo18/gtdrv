@@ -181,6 +181,13 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-31 19:22 UTC check-in: live 0.58.120 (code 286). Released but not
+  yet seen by D in a drive, so not done: E0 to E5 (0.58.118), F1 busy streets
+  (0.58.117), F4 voices and music (0.58.118), F6 police and car damage (0.58.120;
+  the getting in and out move D rejected is switched off). 0.58.121 (PR 517) in
+  checks: brake calipers, fewer far draws, palmjacked.com share link, sample-ads
+  build mode (off by default). Low boot is at 48 of 48 shader programs: nothing
+  may add one. Open for D: AdMob account, Play account steps (Play setup thread).
 - 2026-12-31 18:11 UTC: **D: "I mean, plan ads and just go with it."** The
   first public release is planned with real ads; the ads work (code, consent,
   forms, privacy text, release workflow) is now part of it, and AdMob setup is
