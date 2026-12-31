@@ -354,3 +354,38 @@ test('the report says which picture rate the game chose', () => {
   assert.match(formatReport(rec, { tier: 'High', ratio: 2.25, fps: 40, mode: 'car' }), /tier High drawn at 2\.25x, paced at 40 a second, in car/);
   assert.doesNotMatch(formatReport(rec, { tier: 'High', ratio: 2.25, fps: 0 }), /paced/);
 });
+
+// Coordinator 2026-12-30: the lab draws a street picture in about 6 ms of
+// uncompiled JavaScript where the owner's phones report 14 to 21 ms of
+// drawing, so the report must say where the phone's draw goes, and call
+// what the browser cannot time unknown instead of guessing.
+test('flight probe: the final draw split, and GPU time only where the browser can time it', () => {
+  let clock = 0;
+  const game = { systems: [], player: { x: 0, z: 0, heading: 0 }, quality: 1, vehicles: [] };
+  const run = (gpu) => {
+    const probe = createFlightProbe(game, { now: () => clock, sampleEvery: 1 });
+    probe.frame(1 / 60);
+    for (let i = 0; i < 10; i++) {
+      probe.drawSplit(1.5, 6, 0.5);
+      probe.whole(1, 9);
+      if (gpu) gpu(probe, i);
+      clock += 16;
+      probe.frame(1 / 60);
+    }
+    return probe.report({ version: 't' });
+  };
+  // No timer: the number is not made up.
+  let text = run((p, i) => { if (i === 0) p.gpuTime('unknown', -1); });
+  assert.match(text, /\nof the final draw, JavaScript time \(ms a frame\): shadow pass 1\.5, picture 6\.0, final effects 0\.5; GPU time: unknown \(this browser has no GPU timer\)\n/);
+  assert.match(text, /\noutside the game's JavaScript: [\d.]+ ms a frame \(browser, graphics driver, GPU and the wait for the screen together; the browser cannot split these\)\n/);
+  // A timer with readings: their average, and how many.
+  text = run((p, i) => p.gpuTime('timer', i < 4 ? 8 : -1));
+  assert.match(text, /GPU time: 8\.0 ms a draw \(GPU timer, 4 draws\)\n/);
+  // A timer that never answered is still unknown.
+  text = run((p) => p.gpuTime('timer', -1));
+  assert.match(text, /GPU time: unknown \(GPU timer present, no reading yet\)\n/);
+  // Never asked at all (no graphics module): no split lines.
+  const probe = createFlightProbe(game, { now: () => clock, sampleEvery: 1 });
+  probe.frame(1 / 60); probe.whole(1, 5); clock += 16; probe.frame(1 / 60);
+  assert.doesNotMatch(probe.report({ version: 't' }), /of the final draw/);
+});

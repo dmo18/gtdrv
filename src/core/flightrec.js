@@ -347,6 +347,13 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
     const q = info.parts;
     L.push(`average frame since start: ${q.ms.toFixed(1)} ms, own work ${q.work.toFixed(1)} ms; largest parts (ms a frame): ${q.top.map((x) => `${x[0]} ${x[1].toFixed(1)}`).join(', ')}`);
     if (q.steps > 0 || q.draw > 0) L.push(`of a frame: steps ${q.steps.toFixed(1)} ms, drawing ${q.draw.toFixed(1)} ms, all named parts ${q.parts.toFixed(1)} ms, in no part ${Math.max(0, q.steps + q.draw - q.parts).toFixed(1)} ms`);
+    // Where the final draw goes. Only what the browser can time is given as a number.
+    if (q.split) {
+      const d = q.split;
+      const g = d.gpu === 'timer' ? (d.gpuN > 0 ? `${d.gpuMs.toFixed(1)} ms a draw (GPU timer, ${d.gpuN} draws)` : 'unknown (GPU timer present, no reading yet)') : 'unknown (this browser has no GPU timer)';
+      L.push(`of the final draw, JavaScript time (ms a frame): shadow pass ${d.shadows.toFixed(1)}, picture ${d.picture.toFixed(1)}, final effects ${d.effects.toFixed(1)}; GPU time: ${g}`);
+      L.push(`outside the game's JavaScript: ${Math.max(0, q.ms - q.work).toFixed(1)} ms a frame (browser, graphics driver, GPU and the wait for the screen together; the browser cannot split these)`);
+    }
   }
   if (info.slowsys) {
     const q = info.slowsys;
