@@ -321,6 +321,7 @@ export function createFlightProbe(game, opts = {}) {
           playMs: game.playTapMs >= 0 ? game.playTapMs : -1,
           shadersMs: gr && gr.warmAt > 0 ? gr.warmAt : 0,
           programs: game.renderer && game.renderer.info && game.renderer.info.programs ? game.renderer.info.programs.length : 0,
+          boot: typeof window !== 'undefined' && window.__rwBoot ? window.__rwBoot : null, // main.js: the start's parts
         },
       });
       const st = formatSteer(steer, game.input ? game.input.wheelRead : null);

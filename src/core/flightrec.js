@@ -319,6 +319,14 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
     if (ld.playMs >= 0) line += `, Play took ${r0(ld.playMs)} ms`;
     if (ld.programs > 0) line += `, ${ld.programs} programs`;
     L.push(line);
+    // The start's parts (main.js): our own code by stage, and the waits, which are not our code running.
+    if (ld.boot && ld.boot.stages) {
+      const bt = ld.boot, st = Object.entries(bt.stages).filter((x) => x[1] >= 50).map((x) => `${x[0]} ${r1(x[1] / 1000)}`);
+      let own = 0;
+      for (const k in bt.stages) own += bt.stages[k];
+      const named = bt.scriptMs + bt.cityMs + own + bt.waitMs + bt.modelsMs + bt.firstDrawMs;
+      L.push(`load parts (s): script began at ${r1(bt.scriptMs / 1000)}, map ${r1(bt.cityMs / 1000)}, ${st.join(', ')}, waits between stages ${r1(bt.waitMs / 1000)}, waiting for car models ${r1(bt.modelsMs / 1000)}, first picture ${r1(bt.firstDrawMs / 1000)}, the rest ${r1(Math.max(0, ld.titleMs - named) / 1000)}`);
+    }
   }
   if (info.audio) {
     // the output buffer and the underruns heard as stutter (-1: the browser does not count them)

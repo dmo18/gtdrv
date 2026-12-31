@@ -365,7 +365,13 @@ async function startUp() {
   // The city is one long task, and the texture worker's first canvas needs
   // the main thread for a moment (render/texworker.js): that comes first,
   // so the two run side by side. Never more than a short wait.
+  // Where the start's time goes, for the feedback report (core/flightrec.js
+  // "load parts"): when the script began, the map's load, each build stage's
+  // own time, the waits between them, the models' wait, the first picture.
+  const boot = (window.__rwBoot = { scriptMs: Math.round(performance.now()), cityMs: 0, stages: {}, waitMs: 0, modelsMs: 0, firstDrawMs: 0 });
+  const bootT = performance.now();
   const city = await loadCity(baseTextures && Promise.race([baseTextures.ready, new Promise((r) => setTimeout(r, 1500))]));
+  boot.cityMs = Math.round(performance.now() - bootT);
   // A newer version is taken here, behind the loading bar, or not until the
   // next launch: the built scene is never thrown away in front of the player.
   await update.beforeShow(() => title.setProgress('Getting the new version', 30));
@@ -400,8 +406,13 @@ async function startUp() {
     baseTextures,
   });
   let sliceStart = performance.now();
+  let stageT = sliceStart, stageName = 'Preparing';
   let step = steps.next();
   while (!step.done) {
+    // (The time up to this yield belongs to the stage that was running.)
+    const tY = performance.now();
+    boot.stages[stageName] = (boot.stages[stageName] || 0) + (tY - stageT);
+    stageName = step.value.label;
     title.setProgress(step.value.label, step.value.pct);
     // Coalesce cheap setup stages without holding the UI through a long task.
     if (step.value.wait) await step.value.wait;
@@ -409,8 +420,11 @@ async function startUp() {
       await yieldToBrowser();
       sliceStart = performance.now();
     }
+    stageT = performance.now();
+    boot.waitMs += stageT - tY;
     step = steps.next();
   }
+  boot.stages[stageName] = (boot.stages[stageName] || 0) + (performance.now() - stageT);
   const game = step.value;
   window.__rw = game;
   title.setProgress('Starting', 95);
@@ -441,7 +455,10 @@ async function startUp() {
   // would share this thread and the start would wait for both.
   preloadFleetModels(VEHICLE_SPECS);
   window.__rwModelWaitMs = Math.round(performance.now() - waitFrom);
+  boot.modelsMs = window.__rwModelWaitMs;
+  const drawT = performance.now();
   game.draw(1, 0);
+  boot.firstDrawMs = Math.round(performance.now() - drawT);
   title.endProgress();
   // The Blender-built car models (render/authored.js) load after the first frame.
   // Generated boats, aircraft and bikes (empty until promoted; render/craftmodels.js).
