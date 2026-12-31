@@ -147,3 +147,30 @@ test('the door skin: outward painted triangles of one side, cut straight at the 
   assert.ok(Math.abs(s.hx - 0.7) < 1e-6 && Math.abs(s.hz - 0.9) < 1e-6, 'hinge at the front edge, on the skin');
   assert.equal(doorSkin(attrs, I, -1, 3, 4, 0.8, 0.5).count, 0, 'nothing there: no door');
 });
+
+// D 2026-12-31: "he is going through the door?" The open door is a solid leaf from its hinge.
+test('boarding: the way to and from the seat never passes through the open door', () => {
+  const halfW = 0.97, sx = -0.2, sy = 0.4, sz = -0.36;
+  const hx = sx + BOARD.LEAF_AHEAD, c = Math.cos(BOARD.DOOR_OPEN), s = Math.sin(BOARD.DOOR_OPEN);
+  const pose = makeBoardPose();
+  // Distance from a point to the fully open leaf on the driver's side (z < 0).
+  const toLeaf = (x, z) => {
+    const ax = hx, az = -halfW, bx = hx - BOARD.LEAF_LEN * c, bz = -(halfW + BOARD.LEAF_LEN * s);
+    const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (BOARD.LEAF_LEN * BOARD.LEAF_LEN)));
+    return Math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az));
+  };
+  for (const [ox, oz] of [[2.2, -1.6], [1.6, -2.4], [1.2, -1.3], [0.9, -3], [-1.5, -1.6], [-0.3, -2.5], [2.5, -1.1]]) {
+    for (const plan of ['in', 'out']) {
+      const B = createBoarding();
+      const ok = plan === 'in' ? planEnter(B, {}, ox, oz, 0, sx, sy, sz, halfW, true) : planExit(B, {}, ox, oz, sx, sy, sz, halfW, 2.2, true);
+      assert.ok(ok);
+      let min = Infinity;
+      for (let t = 0; t <= B.fd; t += 1 / 240) {
+        boardingPose(B, t, pose);
+        // Outside the car only: inside the opening the figure is past the door.
+        if (pose.z < -halfW - 0.05 && pose.door > 0.5) min = Math.min(min, toLeaf(pose.x, pose.z));
+      }
+      assert.ok(min > 0.2, `${plan} from ${ox}, ${oz}: ${min.toFixed(2)} m from the open door`);
+    }
+  }
+});

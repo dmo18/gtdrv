@@ -90,6 +90,7 @@ export function loadAuthored(specId = null) {
       const under = tintGlassOverShellParts(s.value);
       do await nextTask();
       while (!under.next().done);
+      joinDoors(s.value, m.HEAD); // last: nothing after this may reorder the body or the glass
       cache.set(id, s.value);
       version++;
     }).catch(() => cache.delete(id));
@@ -113,6 +114,70 @@ function* bytesOf(b64) {
     for (let i = 0; i < s.length; i++) u[o++] = s.charCodeAt(i);
   }
   return u;
+}
+
+// ---- real doors (D 2026-12-31: "Build real doors") ------------------------------------
+// A model may carry each front door as its own parts (scripts/pack-model.mjs
+// DOOR_PARTS). They are joined onto the end of the body and of the glass here, so
+// a shut door is still part of the one body draw and the one glass draw: nothing is
+// added to a picture. The body keeps where each door sits in its index
+// (`body.userData.doors`), so that for the half second of getting in or out the
+// player's car can draw the body without that range and the door on its hinge
+// (render/realdoor.js).
+const JOIN_ATTRS = ['position', 'normal', 'color', 'aCls', 'uv'];
+
+/**
+ * Append geometry `add` to `base` (both with JOIN_ATTRS and an index). `base` keeps
+ * its identity and its own triangles first, in their order.
+ * Returns { start, count }: where the added triangles sit in the index.
+ */
+export function appendGeometry(base, add) {
+  const nb = base.attributes.position.count, na = add.attributes.position.count;
+  for (const name of JOIN_ATTRS) {
+    const a = base.attributes[name], b = add.attributes[name];
+    const out = new Float32Array((nb + na) * a.itemSize);
+    out.set(a.array, 0);
+    if (b) out.set(b.array, nb * a.itemSize);
+    base.setAttribute(name, new THREE.BufferAttribute(out, a.itemSize));
+  }
+  const ib = base.index.array, ia = add.index.array, start = ib.length;
+  const idx = nb + na > 65535 ? new Uint32Array(start + ia.length) : new Uint16Array(start + ia.length);
+  idx.set(ib, 0);
+  for (let i = 0; i < ia.length; i++) idx[start + i] = ia[i] + nb;
+  base.setIndex(new THREE.BufferAttribute(idx, 1));
+  base.computeBoundingSphere();
+  base.computeBoundingBox();
+  return { start, count: ia.length };
+}
+
+/**
+ * Join a decoded model's door parts onto its body and glass. Writes
+ * `parts.body.userData.doors`: [{ side (-1 the driver's, 1 the right), start, count
+ * (the door in the body's index), glassStart, glassCount (its pane in the glass's
+ * index, 0 when it has none), hx, hz (the hinge line, car frame) }]. The door parts
+ * are removed from `parts`: the rest of the game sees body, glass, lamps and wheel
+ * as before. A model without door parts is returned untouched.
+ */
+export function joinDoors(parts, head) {
+  const H = (head && head.doors) || null;
+  const doors = [];
+  for (const [side, key, gkey, tag] of [[-1, 'doorL', 'doorGlassL', 'L'], [1, 'doorR', 'doorGlassR', 'R']]) {
+    const d = parts[key], dg = parts[gkey];
+    delete parts[key];
+    delete parts[gkey];
+    if (d && parts.body && H && H[tag]) {
+      const r = appendGeometry(parts.body, d);
+      const gr = dg && parts.glass ? appendGeometry(parts.glass, dg) : null;
+      doors.push({ side, start: r.start, count: r.count, glassStart: gr ? gr.start : 0, glassCount: gr ? gr.count : 0, hx: H[tag][0], hz: H[tag][1] });
+    }
+    if (d) d.dispose();
+    if (dg) dg.dispose();
+  }
+  if (doors.length) {
+    parts.body.userData.doors = doors;
+    if (parts.glass) parts.glass.userData.doors = doors; // the same list: the panes' ranges are in the glass's index
+  }
+  return parts;
 }
 
 /** Decode a packed model (scripts/pack-model.mjs) into BufferGeometries. */
@@ -162,8 +227,10 @@ function* decodeParts(head, data) {
       : new Uint16Array(buf.slice(bytes.byteOffset + p.x, bytes.byteOffset + p.x + p.i * 2));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     // Negative U encodes a clear screen's opacity. Zero keeps stock glass.
-    if (name === 'glass' && p.opacity > 0 && p.opacity <= 1) {
-      for (let i = 0; i < n; i++) g.attributes.uv.setX(i, -p.opacity);
+    // A door's pane (real doors, below) is the same glass as the rest.
+    const op = name === 'glass' ? p.opacity : name === 'doorGlassL' || name === 'doorGlassR' ? head.parts.glass && head.parts.glass.opacity : 0;
+    if (op > 0 && op <= 1) {
+      for (let i = 0; i < n; i++) g.attributes.uv.setX(i, -op);
     }
     if (name === 'lamps') lampCells(g);
     g.computeBoundingSphere();
@@ -544,5 +611,6 @@ export function withShadow(glass, procGlass) {
   for (let i = 0; i < keep.length; i++) I[gi.length + i] = remap.get(keep[i]);
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1));
   g.computeBoundingSphere();
+  if (glass.userData.doors) g.userData.doors = glass.userData.doors; // the glass's own triangles come first, so the panes' ranges hold
   return g;
 }

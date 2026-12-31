@@ -35,6 +35,9 @@ export const BOARD = Object.freeze({
   DOOR_GAP: 0.42, // m outside the body side
   DOOR_T: 0.12, // the door's swing, each way
   DOOR_OPEN: 1.05, // rad, fully open
+  DOOR_BACK: 0.3, // the door spot is this far behind the seat point: outside the swing of the door
+  LEAF_AHEAD: 1.1, LEAF_LEN: 1.2, LEAF_CLEAR: 0.45, LEAF_FRONT: 0.2, // the open door as an obstacle: hinge ahead of the seat, length, room kept round its end (m)
+  RUN_VIA_S: 0.5, // at most this long on foot when the way leads round the open door
   HOP: 0.16, // m: the arc of a hop on
   CLIMB: 0.6, // m: the arc over a hood or a trunk
   FAR: 6, // m: further than this is a rescue, not a step (swam to shore)
@@ -47,7 +50,7 @@ export function createBoarding() {
   return {
     mode: BOARD_NONE, t: 0, dur: 0, fd: 0, uA: 0, // fd: the figure's own part of dur (the door shuts after it)
     car: null, fig: false, // fig: the seated figure of the craft is the one shown (else the walker's own body)
-    door: false, cross: false, side: -1, arc: 0, sit: 1,
+    door: false, cross: false, via: false, wx: 0, wz: 0, la: 0, lb: 0, side: -1, arc: 0, sit: 1,
     pre: false, // the door already stands open (a carjack pulled it open)
     ox: 0, oy: 0, oz: 0, dx: 0, dz: 0, sx: 0, sy: 0, sz: 0, // oy: the ground outside, craft frame (a dock over a boat's waterline)
     yaw: 0, // the figure's heading outside, relative to the craft
@@ -55,10 +58,33 @@ export function createBoarding() {
 }
 
 function setDoor(B, halfW) {
-  // Level with the seat, a little ahead of it (the legs go in first).
-  B.dx = B.sx + 0.05;
+  // Beside the seat, far enough back that the door swings open past the figure, not through it.
+  B.dx = B.sx - BOARD.DOOR_BACK;
   B.dz = B.side * (halfW + BOARD.DOOR_GAP);
   B.cross = B.side * B.sz < -0.1;
+  B.via = false;
+}
+
+/**
+ * The open door is solid (D 2026-12-31: "he is going through the door?"). It
+ * hangs from its front edge, LEAF_AHEAD ahead of the seat, and stands out
+ * LEAF_LEN at DOOR_OPEN. A spot `ox, oz` on the far side of that leaf from the
+ * door spot is reached around the leaf's free end, never through it: sets
+ * B.via and the corner B.wx, B.wz. Returns the length of the way on foot.
+ */
+function setVia(B, halfW, ox, oz) {
+  const hx = B.sx + BOARD.LEAF_AHEAD, c = Math.cos(BOARD.DOOR_OPEN), sn = Math.sin(BOARD.DOOR_OPEN), L = BOARD.LEAF_LEN;
+  const out = B.side * oz - halfW; // how far out from the car's side the spot is
+  // Which side of the line from the hinge through the leaf's free end (the door spot's side is positive).
+  const side = -L * c * out - L * sn * (ox - hx);
+  B.via = side < 0 && out > -0.2;
+  if (!B.via) return Math.hypot(B.dx - ox, B.dz - oz);
+  // The corner: past the leaf's free end and a little to its front, clear of it on both legs.
+  B.wx = hx - (L + BOARD.LEAF_CLEAR) * c + BOARD.LEAF_FRONT * sn;
+  B.wz = B.side * (halfW + (L + BOARD.LEAF_CLEAR) * sn + BOARD.LEAF_FRONT * c);
+  B.la = Math.hypot(B.wx - ox, B.wz - oz);
+  B.lb = Math.hypot(B.dx - B.wx, B.dz - B.wz);
+  return B.la + B.lb;
 }
 
 /**
@@ -85,13 +111,14 @@ export function planEnter(B, car, ox, oz, yaw, sx, sy, sz, halfW, door, sit = 1)
     // The door on the player's side; from behind or ahead of the car, the seat's own.
     B.side = Math.abs(oz) > halfW * 0.6 ? (oz < 0 ? -1 : 1) : sz > 0.1 ? 1 : -1;
     setDoor(B, halfW);
-    const run = Math.min(BOARD.RUN_MAX_S, Math.hypot(B.dx - ox, B.dz - oz) / BOARD.RUN);
+    const way = setVia(B, halfW, ox, oz);
+    const run = Math.min(B.via ? BOARD.RUN_VIA_S : BOARD.RUN_MAX_S, way / BOARD.RUN);
     const seat = BOARD.IN_S + (B.cross ? BOARD.CROSS_S : 0);
     B.fd = run + seat;
     B.dur = B.fd + BOARD.DOOR_T * 0.8; // seated, then the door shuts
     B.uA = run / B.fd;
     B.arc = 0;
-    B.yaw = Math.atan2(B.dz - oz, B.dx - ox);
+    B.yaw = B.via ? Math.atan2(B.wz - oz, B.wx - ox) : Math.atan2(B.dz - oz, B.dx - ox);
   } else {
     B.side = oz < 0 ? -1 : 1;
     B.dur = B.fd = Math.max(BOARD.OVER_MIN_S, Math.min(BOARD.OVER_MAX_S, 0.26 + far / BOARD.RUN));
@@ -125,8 +152,10 @@ export function planExit(B, car, ox, oz, sx, sy, sz, halfW, halfL, door, sit = 1
   B.door = !!door && Math.abs(oz) > halfW && Math.abs(ox) < halfL;
   if (B.door) {
     setDoor(B, halfW);
-    B.dur = B.fd = BOARD.OUT_S + BOARD.OUT_WALK_S + (B.cross ? BOARD.CROSS_S : 0);
-    B.uA = BOARD.OUT_WALK_S / B.dur;
+    const way = setVia(B, halfW, ox, oz); // an exit spot ahead of the open door: round its end
+    const walk = B.via ? Math.min(BOARD.RUN_VIA_S, way / BOARD.RUN) : BOARD.OUT_WALK_S;
+    B.dur = B.fd = BOARD.OUT_S + walk + (B.cross ? BOARD.CROSS_S : 0);
+    B.uA = walk / B.dur;
     B.arc = 0;
   } else {
     B.dur = B.fd = door ? BOARD.OVER_MAX_S : 0.42;
@@ -159,7 +188,7 @@ export function stopBoarding(B) {
 
 /** A pose record for boardingPose. */
 export function makeBoardPose() {
-  return { x: 0, y: 0, z: 0, face: 0, sit: 0, crouch: 0, hands: 0, run: 0, door: 0, side: -1, w: 0 };
+  return { x: 0, y: 0, z: 0, face: 0, sit: 0, crouch: 0, hands: 0, run: 0, door: 0, side: -1, w: 0, yaw: 0 };
 }
 
 /**
@@ -178,6 +207,7 @@ export function boardingPose(B, t, out) {
   const w = B.mode === BOARD_OUT ? 1 - u : u;
   out.w = w;
   out.side = B.side;
+  out.yaw = B.yaw; // the way the figure faces on foot, craft frame
   if (!B.door) {
     const e = w * w * (3 - 2 * w);
     out.x = B.ox + (B.sx - B.ox) * e;
@@ -193,8 +223,20 @@ export function boardingPose(B, t, out) {
   }
   if (w < B.uA) {
     const a = w / B.uA;
-    out.x = B.ox + (B.dx - B.ox) * a;
-    out.z = B.oz + (B.dz - B.oz) * a;
+    if (B.via) { // around the open door's free end
+      const k = B.la / (B.la + B.lb);
+      if (a < k) {
+        out.x = B.ox + (B.wx - B.ox) * (a / k);
+        out.z = B.oz + (B.wz - B.oz) * (a / k);
+      } else {
+        out.x = B.wx + (B.dx - B.wx) * ((a - k) / (1 - k));
+        out.z = B.wz + (B.dz - B.wz) * ((a - k) / (1 - k));
+        if (B.mode === BOARD_IN) out.yaw = Math.atan2(B.dz - B.wz, B.dx - B.wx); // round the corner, toward the seat
+      }
+    } else {
+      out.x = B.ox + (B.dx - B.ox) * a;
+      out.z = B.oz + (B.dz - B.oz) * a;
+    }
     out.y = B.oy;
     out.face = 0.5 * sstep(0.5, 1, a);
     out.sit = 0;
@@ -217,7 +259,7 @@ export function boardingPose(B, t, out) {
   // The door swings open ahead of the figure and shuts behind it.
   const T = BOARD.DOOR_T;
   if (B.mode === BOARD_IN) {
-    const at = Math.max(0, B.uA * B.fd - T);
+    const at = B.via ? 0 : Math.max(0, B.uA * B.fd - T); // walked round, the door is open from the start
     out.door = (B.pre ? 1 : sstep(at, at + T, t)) * (1 - sstep(B.dur - T, B.dur, t));
   } else {
     out.door = sstep(0, T, t) * (1 - sstep(B.dur - T, B.dur, t));

@@ -133,6 +133,7 @@ import { outfitLook, CAR_IDS } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
 import { createSeatDriver, boardSeat } from './render/seatdriver.js';
 import { createCarDoor } from './render/cardoor.js';
+import { createRealDoor } from './render/realdoor.js';
 import { BOARD, BOARD_IN, BOARD_OUT, createBoarding, makeBoardPose, planEnter, planExit, moveOutside, stepBoarding, stopBoarding, boardingPose } from './core/boarding.js';
 import { createOccupants } from './render/occupants.js';
 // Police helicopter pilots and the fighter's shock ring (task 33).
@@ -580,6 +581,16 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.boarding = board;
   const carDoor = createCarDoor();
   game.carDoor = carDoor;
+  const realDoor = createRealDoor(); // a car built with real doors swings its own (render/realdoor.js)
+  game.realDoor = realDoor;
+  // The car the player is getting out of keeps its full body, the one with the door, until
+  // the door is shut again (render/vehiclemesh.js reads v.doorHeld beside "driven by the player").
+  let doorCar = null;
+  const holdDoorCar = (c) => {
+    if (doorCar && doorCar !== c) doorCar.doorHeld = false;
+    doorCar = c;
+    if (c) c.doorHeld = true;
+  };
   // Off for players (D 2026-12-31, on the clip: the look is rejected: a flap under a closed
   // window, a flat black opening, the body through the glass). The press cuts as it did
   // before. `?boarding=1` turns the seen move on for the lab and for showing D the next
@@ -606,6 +617,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     p.vehicle = v;
     game.setPlayerMode(v.kind);
     stopBoarding(board);
+    holdDoorCar(null);
     if (from && v.spec) {
       boardSeat(v, BSEAT);
       const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = w.x - v.x, dz = w.z - v.z;
@@ -744,11 +756,13 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     p.vehicle = null;
     game.setPlayerMode('foot');
     stopBoarding(board);
+    holdDoorCar(null);
     if (seen && game.boardSeen && v.mesh && v.spec) {
       boardSeat(v, BSEAT);
       const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = w.x - v.x, dz = w.z - v.z;
       if (planExit(board, v, dx * c + dz * s, dz * c - dx * s, BSEAT.x, BSEAT.y, BSEAT.z, v.spec.width / 2, v.spec.length / 2, BSEAT.door, BSEAT.sit)) {
         board.oy = -v.mesh.position.y;
+        if (board.door) holdDoorCar(v);
         boardCam();
       }
     }
@@ -1321,6 +1335,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       const bc = board.car, bw = p.walker;
       if (!bc || bc.removed || !bc.mesh || (board.mode === BOARD_IN ? p.vehicle !== bc : !!p.vehicle || (bw.life && bw.life !== 'ok'))) stopBoarding(board);
       else if (stepBoarding(board, dt) && !p.vehicle) heroLand(personMesh.userData.person.anim, 0.3);
+      if (!board.mode && doorCar) holdDoorCar(null);
     }
     if (p.vehicle) {
       p.x = p.vehicle.x;
@@ -1605,7 +1620,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     let bp = null, byaw = 0;
     if (p.vehicle && board.mode === BOARD_IN && board.car === p.vehicle) {
       boardingPose(board, board.t + alpha * BOARD_STEP, boardPose);
-      byaw = board.yaw * (1 - boardPose.face);
+      byaw = boardPose.yaw * (1 - boardPose.face);
       if (board.fig) bp = boardPose;
       else if (!chase.isFirstPerson() && boardPose.w < 0.85) {
         // No figure of the player is drawn in this craft (an aircraft, a tank): the
@@ -1639,16 +1654,20 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     seatDriver.update(p.vehicle, chase.isFirstPerson(), cityMesh.userData.tier === 0, bp, byaw);
     if (board.mode && board.door) {
       if (!p.vehicle) boardingPose(board, board.t + alpha * BOARD_STEP, boardPose); // at eye level the foot branch did not ask
-      carDoor.show(board.car, board.sx, boardPose.side, boardPose.door);
+      if (realDoor.show(board.car, boardPose.side, boardPose.door)) { if (carDoor.shown) carDoor.hide(); }
+      else carDoor.show(board.car, board.sx, boardPose.side, boardPose.door);
     } else {
       // A carjack pulls the driver's door open before anybody moves through it (systems/carjack.js).
       const jk = game.carjack && game.carjack.jack, jc = jk && jk.doorSide ? jk.car : null;
       if (game.boardSeen && jc && jc.doorOpen > 0 && jc.kind === 'car' && jc.mesh && !(jc.spec && jc.spec.body === 'bike')) {
         jackDoor = Math.min(1, jackDoor + dt / BOARD.DOOR_T);
-        carDoor.show(jc, boardSeat(jc, BSEAT).x, jk.doorSide, jackDoor * jackDoor * (3 - 2 * jackDoor));
+        const jo = jackDoor * jackDoor * (3 - 2 * jackDoor);
+        if (realDoor.show(jc, jk.doorSide, jo)) { if (carDoor.shown) carDoor.hide(); }
+        else carDoor.show(jc, boardSeat(jc, BSEAT).x, jk.doorSide, jo);
       } else {
         jackDoor = 0;
         if (carDoor.shown) carDoor.hide();
+        if (realDoor.shown) realDoor.hide();
       }
     }
     occupants.update(camera);
