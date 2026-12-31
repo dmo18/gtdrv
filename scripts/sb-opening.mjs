@@ -144,6 +144,8 @@ try {
   await prod.waitForFunction(() => window.__rw && window.__rw.city, null, { timeout: 120000 });
   const prodMap = await prod.evaluate(() => window.__rw.city.mapId);
   check(prodMap === 'south-beach', 'a ?map= link to an unfinished map plays South Beach on a production origin', prodMap);
+  // The page may still be fetching its own files: a route callback cut off by the close threw outside this try and ended the run with every check passed.
+  await prodCtx.unrouteAll({ behavior: 'ignoreErrors' });
   await prodCtx.close();
 } catch (e) {
   check(false, 'opening run', e.message);

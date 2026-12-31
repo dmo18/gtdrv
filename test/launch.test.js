@@ -151,3 +151,49 @@ test('the HTML shell carries the same messages, a retry button and a matching CS
   assert.match(script, /25000/);
   assert.ok(!/[–—]/.test(html));
 });
+
+// --- The shell's boot guard and scripts that are not the game's (D 2026-12-30:
+// a host added its analytics script, the security policy refused it, and the
+// guard hid Start and Continue as if the download had failed) ---
+function bootShell() {
+  const html = readFileSync(new URL('../src/index.html', import.meta.url), 'utf8');
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const el = (hidden) => ({ hidden, textContent: '', onclick: null });
+  const els = { bootmsg: el(false), bootbar: el(false), play: el(false), continue: el(false), bootretry: el(true) };
+  const handlers = {};
+  const win = { addEventListener: (name, fn) => { handlers[name] = fn; } };
+  const doc = { hidden: false, getElementById: (id) => els[id] || null };
+  const loc = { href: 'https://game.example/play/', origin: 'https://game.example', reload() {} };
+  new Function('window', 'document', 'location', 'setTimeout', 'clearTimeout', script)(win, doc, loc, () => 0, () => {});
+  return { els, win, error: (src) => handlers.error({ target: { tagName: 'SCRIPT', src } }) };
+}
+test('a blocked script from another site leaves Start and Continue shown', () => {
+  const { els, error } = bootShell();
+  error('https://static.analytics.example/beacon.min.js');
+  assert.equal(els.play.hidden, false);
+  assert.equal(els.continue.hidden, false);
+  assert.equal(els.bootretry.hidden, true);
+  assert.equal(els.bootmsg.textContent, '');
+});
+test('a failed script of the game itself still shows the retry', () => {
+  const { els, error } = bootShell();
+  error('https://game.example/play/chunk-ABC.js');
+  assert.equal(els.play.hidden, true);
+  assert.equal(els.continue.hidden, true);
+  assert.equal(els.bootretry.hidden, false);
+  assert.match(els.bootmsg.textContent, /did not finish downloading/);
+});
+test('when loading goes on after a failure, Start and a shown Continue come back', () => {
+  const a = bootShell();
+  a.error('game.js');
+  a.win.__rwTick();
+  assert.equal(a.els.play.hidden, false);
+  assert.equal(a.els.continue.hidden, false);
+  assert.equal(a.els.bootretry.hidden, true);
+  const b = bootShell();
+  b.els.continue.hidden = true; // no saved game: Continue was never offered
+  b.error('game.js');
+  b.win.__rwOk();
+  assert.equal(b.els.play.hidden, false);
+  assert.equal(b.els.continue.hidden, true);
+});

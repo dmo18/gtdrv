@@ -23,6 +23,8 @@ export function createCustom(game) {
     const p = game.progress;
     const st = p && p.story;
     if (st && Array.isArray(st.granted) && st.granted.includes(id)) return true;
+    // A season's paint (core/season.js) sits in the season record.
+    if (typeof id === 'string' && id.startsWith('season-paint-')) return !!(p && p.season && Array.isArray(p.season.paints) && p.season.paints.includes(+id.slice(13)));
     // A look bought with points (core/custom.js LOOK_BUY) sits in the wallet.
     return !!(p && p.wallet && Array.isArray(p.wallet.owned) && p.wallet.owned.includes(id));
   };

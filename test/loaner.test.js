@@ -41,6 +41,7 @@ test('test drive offers: free first, then a video or points, never for owned or 
   assert.equal(testOffer(td, 'compact', f).mode, TEST_FREE); // each model has its own free one
   assert.equal(testPrice(5000), 300);
   assert.equal(testPrice(0), 0);
+  assert.equal(testPrice(120000), 1500, 'the dearest car: capped');
   assert.equal(testButton({ mode: '', price: 0 }, 'Kestrel'), null);
   assert.equal(testButton({ mode: TEST_POINTS, price: 900 }, 'Kestrel').label, 'Test drive 900 pts');
   assert.match(testButton({ mode: TEST_VIDEO, price: 900 }, 'Kestrel').say, /optional video/);
@@ -284,9 +285,9 @@ test('test drives: the first is free, then points, and the player own car is bro
   assert.equal(sys.done, null);
   assert.equal(sys.takeBack(), false);
   // The second one costs points: refused without them, charged once with them.
-  assert.deepEqual({ ...sys.offer('sports') }, { mode: TEST_POINTS, price: 900 });
+  assert.deepEqual({ ...sys.offer('sports') }, { mode: TEST_POINTS, price: 1500 }); // 3% of the price, never above 1,500 (TEST_PRICE_MAX)
   assert.equal(await sys.pay('sports'), TEST_POOR);
-  game.wallet.points = 1000;
+  game.wallet.points = 1600;
   assert.equal(await sys.pay('sports'), TEST_OK);
   assert.equal(game.wallet.points, 100);
   // Paid but no room at the door: kept, not charged again.
@@ -344,4 +345,117 @@ test('test drives for a video: granted once per completed video, nothing for a c
 
 test('every car on sale has a specification to lend', () => {
   for (const id of CAR_IDS) assert.ok(VEHICLE_SPECS[id], id);
+});
+
+// ---- Continue after a reload in a loaned car (D 2026-12-30: no Continue during the opening) ----
+test('Continue in the opening car: lent again where it stood for a last minute, never kept, never twice', () => {
+  const game = fakeGame();
+  const sys = createLoaner(game);
+  // The page was reloaded: the player stands where the saved place put them.
+  game.player.x = game.player.walker.x = 40;
+  game.player.z = game.player.walker.z = -12;
+  const car = sys.resume(LOAN_OPENING, 40, -12, 1.2);
+  assert.ok(car);
+  assert.equal(game.player.vehicle, car);
+  assert.equal(car.spec.id, LOANER_SPEC);
+  assert.equal(car.loan, true);
+  assert.equal([car.x, car.z, car.heading].join(), '40,-12,1.2');
+  assert.equal(savable(car), false);
+  assert.equal(sys.loan.kind, LOAN_OPENING);
+  assert.equal(sys.left, OPENING_AFTER_S);
+  assert.equal(game.vehicles.filter((v) => v.loan).length, 1);
+  assert.equal(sys.resume(LOAN_OPENING, 40, -12, 1.2), null); // already in it: no second car
+  // The car behind the title was the opening's; Continue takes it off the map and the loan moves to the saved place.
+  game.player.vehicle = null;
+  car.driver = null;
+  assert.equal(sys.resume(LOAN_OPENING, 40, -12, 1.2), null); // that car still stands: nothing new
+  game.removeVehicle(car);
+  const again = sys.resume(LOAN_OPENING, 44, -12, 1.2);
+  assert.ok(again && again !== car && again.loan);
+  assert.equal(game.player.vehicle, again);
+  assert.equal(sys.left, OPENING_AFTER_S);
+  assert.equal(game.vehicles.filter((v) => v.loan).length, 1);
+  // The minute runs out at a standstill: handed back, the player's own car beside them, lent once.
+  again.speed = 0;
+  run(game, sys, OPENING_AFTER_S + DUE_MAX_S + 2);
+  assert.equal(game.player.vehicle, null);
+  assert.equal(again.loanDone, true);
+  assert.equal(game.progress.testdrive.opened, true);
+  assert.equal(game.garage.length, 1);
+  assert.equal(game.garage[0].vehicle.spec.id, STARTER_SPEC);
+  assert.equal(game.tryEnterVehicle(again), false);
+});
+
+test('Continue after the loan was handed back, or after a test drive: no loaned car, the own car right there', () => {
+  for (const kind of [LOAN_OPENING, LOAN_TEST]) {
+    const game = fakeGame();
+    const sys = createLoaner(game);
+    game.progress.testdrive.opened = true; // the opening's car went back before
+    const own = sys.resume(kind, 5, 5, 0);
+    assert.ok(own, kind);
+    assert.ok(!own.loan);
+    assert.equal(own.spec.id, STARTER_SPEC);
+    assert.equal(game.player.vehicle, null); // standing, the car beside them
+    assert.ok(Math.hypot(own.x - 5, own.z - 5) < 25);
+    assert.equal(game.vehicles.filter((v) => v.loan).length, 0);
+    assert.equal(sys.loan.phase, PH_NONE);
+    assert.equal(game.garage.length, 1);
+  }
+  // A test drive is never lent again, even if the opening's car never went back.
+  const game = fakeGame();
+  const sys = createLoaner(game);
+  const own = sys.resume(LOAN_TEST, 5, 5, 0);
+  assert.ok(own && !own.loan);
+  assert.equal(game.vehicles.filter((v) => v.loan).length, 0);
+});
+
+test('a place saved in a loaned or a mission car is the spot it stands on, and older saves still read', async () => {
+  const { createSession } = await import('../src/systems/session.js');
+  const { sanitizeSession } = await import('../src/core/garage.js');
+  const { placeValid } = await import('../src/core/startplace.js');
+  const data = {};
+  const store = { getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); }, removeItem: (k) => { delete data[k]; } };
+  const mk = () => {
+    const game = fakeGame({ city: { map: 'island', nodes: [], spawn: { x: 0, z: 0, heading: 0 } }, collision: null });
+    game.player.mode = 'car';
+    createSession(game, store);
+    return game;
+  };
+  // The opening's car.
+  let game = mk();
+  let sys = createLoaner(game);
+  sit(game);
+  assert.equal(sys.opening(), true);
+  let car = game.player.vehicle;
+  car.x = 33; car.z = -7; car.heading = 0.25;
+  let s = game.snapshotSession();
+  assert.equal(s.mode, 'foot');
+  assert.equal([s.x, s.z, s.heading, s.loan].join(), '33,-7,0.25,opening');
+  assert.equal(s.craft, null);
+  assert.equal(s.garage.length, 0); // the loaned car is in no list
+  assert.equal(placeValid(s, 'island', null), true); // Continue is offered
+  // Through the save file and back.
+  assert.equal(sanitizeSession(JSON.parse(JSON.stringify(s))).loan, 'opening');
+  // A test drive.
+  game = mk();
+  sys = createLoaner(game);
+  car = sys.begin('sports', 0xff0000, 12, 14, 0);
+  assert.ok(car);
+  s = game.snapshotSession();
+  assert.equal([s.mode, s.x, s.z, s.loan].join(), 'foot,12,14,test');
+  // A mission's car: the spot, no loan.
+  game = mk();
+  const v = sit(game);
+  v.starter = false;
+  v.storyCraft = true;
+  s = game.snapshotSession();
+  assert.equal(s.mode, 'foot');
+  assert.equal(s.loan, undefined);
+  // A wrecked loaned car and a mission's aircraft: back at the start, as before.
+  v.wrecked = true;
+  assert.equal(game.snapshotSession().mode, 'start');
+  // Older saves and hostile values.
+  assert.equal(sanitizeSession({ map: 'island', mode: 'foot', x: 1, z: 2, heading: 0 }).loan, undefined);
+  assert.equal(sanitizeSession({ map: 'island', mode: 'foot', x: 1, z: 2, heading: 0, loan: 'forever' }).loan, undefined);
+  assert.equal(sanitizeSession({ map: 'island', mode: 'start', loan: 'opening' }).loan, undefined);
 });

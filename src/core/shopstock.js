@@ -17,7 +17,7 @@ import { ADVENTURE_DEFS } from '../world/adventures.js';
 import { storyGift } from './story.js';
 import { dressedLook } from './charlook.js';
 import {
-  PRICES, priceOf, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
+  PRICES, priceOf, specialKey, SPECIAL_OFF, carKey, outfitKey, weaponKey, isFree, owns, buy, balance, BUY_OK, BUY_OWNED, BUY_POOR,
   UNLISTED,
 } from './wallet.js';
 
@@ -132,6 +132,8 @@ export const STORY_OUTFITS = [
   { id: 'aviator', name: 'Aviator', look: { shirt: 0x6a4428, trousers: 0x3a3f2e, outfit: 'jacket', inner: 0xe8e2d0, hairStyle: 'cap', hat: 0x6a4428 } },
   // The 3 star trophy (DESIGN_PLAY.md 3.4, core/sidejobs.js TROPHIES): handed over at the first 3 star escape.
   { id: 'mostwanted', name: 'Five Star shirt', look: { shirt: 0xd8262e, trousers: 0x1b1d24, outfit: 'tee' } },
+  // The seven day gift's exclusive (core/gift.js GIFT_KEY): handed over on day seven, never sold.
+  { id: 'sevenday', name: 'Seven Day shirt', look: { shirt: 0x19c3c0, trousers: 0x3a2466, outfit: 'tee' } },
 ];
 export const ALL_OUTFITS = OUTFITS.concat(STORY_OUTFITS);
 const OUTFIT_BY_ID = Object.fromEntries(ALL_OUTFITS.map((o) => [o.id, o]));
@@ -301,11 +303,13 @@ export function panelView(shopId, w, total, sel = '', paint = 0, finish = 0, off
       message = g && g.hint ? g.hint : cur.name + ': ' + cur.lock;
     } else if (cur.poor) {
       action.label = cars ? 'Need ' + fmt(cur.short) + ' more' : 'Buy';
-      message = cars ? fmt(cur.short) + ' more points for the ' + cur.name : 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
+      message = cars ? (specialKey() === carKey(cur.id) ? 'Weekly special, ' + Math.round(SPECIAL_OFF * 100) + '% off. ' : '') + fmt(cur.short) + ' more points for the ' + cur.name : 'Not enough points for ' + cur.name + ' (' + fmt(cur.price) + ')';
     } else {
       action.label = 'Buy ' + fmt(cur.price);
       action.enabled = true;
       message = cur.name + paintName + ' for ' + fmt(cur.price) + ' points';
+      // The weekly special (core/special.js): said where the price is.
+      if (cars && specialKey() === carKey(cur.id)) message = 'Weekly special, ' + Math.round(SPECIAL_OFF * 100) + '% off: ' + message;
     }
     // A car the story hands over: said before anyone pays for it (buying it early stays possible).
     const gift = cars && !cur.owned && cur.status !== ST_LOCKED ? storyGift(carKey(cur.id)) : '';

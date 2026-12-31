@@ -72,6 +72,8 @@ becomes blocking the day it first passes.
 
 ## A. A build D accepts on the phone (blocks everything else)
 
+Top priority: A1, on every phone as it is set up (D 2026-12-30).
+
 | # | Item | Done when | State, owner |
 |---|---|---|---|
 | A1 | Smooth on D's phone | a 20 minute South Beach drive report from D's phone on the release: no fall to Low, no freeze over 250 ms, steady 60 frames a second | **failed on 0.58.108** (13 minutes played): at Low (second step down) by the first flag at 3.5 minutes and to the end; 54 frames a second on average; worst freezes 250 ms twice at the start and once near the dock (5181, 17). PR 439 did not hold. Phone thread |
@@ -179,6 +181,24 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-30 22:03 UTC: A1 plan: a steady 40 is the first milestone on D's
+  phones (no picture change), 60 stays the goal and the "Done when". Physics
+  is about 0.8 ms a step and is not ported to WebAssembly. 60 needs about 8 ms
+  a frame less; measured levers give 3 to 5, so it is not promised. PR 496's
+  split report decides the next step.
+- 2026-12-30 21:54 UTC: **D: "You need to design a game that works on every
+  phone."** Players are never asked to change a setting; D's two phones are the
+  performance target. **A1 is the top item on this list.** The WebAssembly move
+  is not put off until after launch: slice 1 ships, then vehicle physics and
+  contacts, then people and traffic, with a plan to a steady 60 from smoothness.
+- 2026-12-30 21:45 UTC: A1 speed work. Stage 2 (own draw list) gained under
+  1.3 ms in two designs and is dropped; stage 3 (still shadows, ceiling 1.2 ms)
+  and merging draws are not built. Stage 4 (WebAssembly) starts with one small
+  slice: D's 0.58.117 report shows it about 7 times faster on that phone, which
+  has Android Advanced Protection on (D: "It is on"), the likely reason it runs
+  JavaScript uncompiled. D is not asked to turn it off. Same report: 0 sound
+  cutouts on D's first phone; second phone unconfirmed. No drive is requested
+  until the report splits draw time.
 - 2026-12-30 19:22 UTC check-in: live 0.58.116. 0.58.117 (PR 484: busy
   streets, full own-car model, stage 1 speed, sweep fixes) has 60 checks green,
   2 running. Then 462 with 480, then 486 (police) alone. F1 to F6 not done until

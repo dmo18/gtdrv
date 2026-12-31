@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile } from 'node:fs/promises';
 import { graphicsRun } from './play-lab/graphics.mjs';
 import { buildGame, serve } from './build.mjs';
+import { continueCheck } from './continue-check.mjs';
 import { TIERS } from '../src/core/tiers.js';
 
 // A screenshot waits for the next drawn frame. A frame of the whole city
@@ -185,6 +186,8 @@ try {
     check(lowView.q < 1 && lowView.calls <= L.calls && lowView.tris <= L.triangles && lowView.programs <= L.programs,
       `Low boot keeps to the Low budget (quality ${lowView.q}: ${lowView.calls} of ${L.calls} calls, ${Math.round(lowView.tris / 1000)}k of ${L.triangles / 1000}k triangles, ${lowView.programs} of ${L.programs} programs)`);
   }
+  // Continue after a real reload, during the opening and after it (scripts/continue-check.mjs).
+  await continueCheck(page, `http://127.0.0.1:${port}/`, check);
   const external = requests.filter((u) => !u.startsWith(`http://127.0.0.1:${port}/`) && !u.startsWith('data:') && !u.startsWith('blob:'));
   check(external.length === 0, `no outside network requests (${external.length})`);
   check(errors.length === 0, `no page errors (${errors.length})`);

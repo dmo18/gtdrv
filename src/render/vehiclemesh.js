@@ -14,6 +14,8 @@
 import * as THREE from 'three';
 import { angleDiff } from '../core/rng.js';
 import { shownY } from '../core/camfollow.js';
+import { spinCap, drawnSpinStep } from '../core/wheelspin.js';
+const SPIN_TURN = Math.PI * 2;
 import { paintCode } from '../core/custom.js';
 import { buildCar, buildWheel, wheelLayout, wheelStyle, isFleetModel } from './carbody.js';
 
@@ -1106,8 +1108,19 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   rig.updateMatrix();
 
   // Wheels: spin, steer, and follow part of the body's travel.
+  // The drawn spin never passes a share of a spoke gap per picture, or the rim
+  // stands still or runs backward under its turning tire (core/wheelspin.js).
   const steer = v.steerAngle != null ? v.steerAngle : (v.steer || 0) * (v.spec.steerMax || 0.6);
-  writeWheels(ud, steer, v.wheelSpin || 0, roll, pitch, v.wheelDy || null);
+  const spinNow = v.wheelSpin || 0;
+  if (ud.spinCap === undefined) {
+    const ws = ud.fleet || ud.bike || hasAuthored(modelKey(v.spec)) ? null : wheelStyle(v.spec);
+    ud.spinCap = spinCap(ws ? (ws.kind === 'twin' ? ws.spokes * 2 : ws.spokes) : 0);
+    ud.spinSim = spinNow;
+    ud.spinDrawn = spinNow;
+  }
+  ud.spinDrawn = (ud.spinDrawn + drawnSpinStep(angleDiff(spinNow, ud.spinSim), v.speed || 0, ud.anchors.wr || 0.33, ud.spinCap)) % SPIN_TURN;
+  ud.spinSim = spinNow;
+  writeWheels(ud, steer, ud.spinDrawn, roll, pitch, v.wheelDy || null);
 
   // Distance LOD (also driven by game.js through head.visible, and by
   // graphics.js through lodDist: the quality tier's own, nearer limit).

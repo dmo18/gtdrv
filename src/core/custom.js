@@ -41,6 +41,12 @@ export const STORY_PAINTS = [['Varga Special', 0xc4361c, 'look-varga'], ['Tide g
 // story paints (PAINTS.length + STORY_PAINTS.length + j), so saves stay valid.
 export const BRAND_PAINTS = [['Coral', 0xff5e5b], ['Turquoise', 0x19c3c0], ['Deep purple', 0x2b1550], ['Seafoam', 0x8fd9c0], ['Sunset gold', 0xffb238]];
 export const BRAND_BASE = PAINTS.length + STORY_PAINTS.length;
+// Season paints (core/season.js; D 2026-12-30): the last prize of a four week season's free track, one per
+// season, never sold. Their look index follows the brand paints (SEASON_BASE + j), so saves stay valid.
+export const SEASON_PAINTS = [['Flamingo', 0xff7fa8], ['Lagoon', 0x0fa3b1], ['Mango', 0xff9f1c], ['Orchid', 0xb565d8], ['Key lime', 0xc8e64a], ['Midnight surf', 0x14305c]];
+export const SEASON_BASE = BRAND_BASE + BRAND_PAINTS.length;
+/** The id `has()` is asked for season paint j (systems/custom.js answers from progress.season.paints). */
+export const seasonPaintId = (j) => 'season-paint-' + j;
 // Medal locked options a story reward also opens: { key: { index: reward id } }.
 export const STORY_OPENS = { finish: { 5: 'look-chrome' }, wheels: { 5: 'look-goldwheels' } };
 export const LOOK_KEYS = ['paint', 'finish', 'wheels', 'tint', 'decal'];
@@ -55,7 +61,7 @@ export function lookOfKey(k) {
   const i = +parts[2];
   return parts.length === 3 && Object.hasOwn(LOOK_BUY, parts[1]) && LOOK_BUY[parts[1]].includes(i) ? [parts[1], i] : null;
 }
-const SIZE = { paint: BRAND_BASE + BRAND_PAINTS.length, finish: FINISHES.length, wheels: WHEELS.length, tint: TINTS.length, decal: DECALS.length };
+const SIZE = { paint: SEASON_BASE + SEASON_PAINTS.length, finish: FINISHES.length, wheels: WHEELS.length, tint: TINTS.length, decal: DECALS.length };
 export const LOOK_SIZE = SIZE;
 export const MAX_LOOKS = 40; // vehicle classes with a saved look
 
@@ -72,6 +78,7 @@ export function unlocked(key, i, medals = 0, golds = 0, has = null) {
     || (Object.hasOwn(LOOK_BUY, key) && LOOK_BUY[key].includes(i) && has(lookKey(key, i))));
   if (key === 'finish') return !!FINISHES[i] && ((medals >= FINISHES[i][5] && golds >= FINISHES[i][6]) || !!story);
   if (key === 'wheels') return !!WHEELS[i] && (medals >= WHEELS[i][2] || !!story);
+  if (key === 'paint' && i >= SEASON_BASE) return i < SIZE.paint && !!has && !!has(seasonPaintId(i - SEASON_BASE));
   if (key === 'paint' && i >= BRAND_BASE) return i < SIZE.paint;
   if (key === 'paint' && i >= PAINTS.length) return !!has && !!has(STORY_PAINTS[i - PAINTS.length][2]);
   return i >= (key === 'paint' ? -1 : 0) && i < SIZE[key];
@@ -82,8 +89,8 @@ export function paintRgb(i) {
   const p = PAINT_LIST[i];
   return p ? p[1] : -1;
 }
-/** Every paint option in look-index order: [name, color] (free, story, brand). */
-export const PAINT_LIST = Object.freeze([...PAINTS, ...STORY_PAINTS.map((p) => [p[0], p[1]]), ...BRAND_PAINTS]);
+/** Every paint option in look-index order: [name, color] (free, story, brand, season). */
+export const PAINT_LIST = Object.freeze([...PAINTS, ...STORY_PAINTS.map((p) => [p[0], p[1]]), ...BRAND_PAINTS, ...SEASON_PAINTS]);
 /** The name of paint option `i`, 'Stock' for -1 or a bad index. */
 export function paintName(i) {
   const p = Number.isInteger(i) ? PAINT_LIST[i] : null;

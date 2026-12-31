@@ -43,6 +43,8 @@ import {
   isFleeing, stopDeal, STOP_STAY, STOP_TALK, STOP_RUN, FLEE_TO, LULL, RECORD_S,
 } from '../core/heat.js';
 import { createBustPrompt, createStopPrompt } from '../ui/bustprompt.js';
+import { videosOn, adLeft, adOpts } from './adctx.js';
+import { createRewardLedger, watchForReward, AD_CANCELED } from '../core/rewarded.js';
 import { findRespawnSpot, HOME_NEAR } from '../core/respawn.js';
 
 // --- Heat rules (the ladder itself: src/core/heat.js). ---
@@ -1532,7 +1534,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   // The Busted prompt: open while the player chooses (the game is paused).
   // Without a document (node tests), or with `autoBust` set, the choice is
   // made at once: automation would otherwise sit paused behind the panel.
-  let bustOpen = false, bustPaused = false;
+  let bustOpen = false, bustPaused = false, lawyerBusy = false;
   const bustPrompt = typeof document !== 'undefined' ? createBustPrompt(document, (c) => chooseBust(c)) : null;
   // The Pulled over prompt (1 and 2 stars, core/heat.js "The stop"): the same pause; automation stays put.
   let stopOpen = false, stopPaused = false;
@@ -2244,7 +2246,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     const auto = sys.autoBust;
     if (!auto && bustPrompt) {
       const wal = game.wallet;
-      bustPrompt.show(BAIL_POINTS, wal ? wal.balance : 0);
+      bustPrompt.show(BAIL_POINTS, wal ? wal.balance : 0, lawyerOffered());
       if (bustPrompt.isOpen()) {
         bustOpen = true;
         bustPaused = !game.paused;
@@ -2256,10 +2258,50 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     bustOpen = true;
     if (!chooseBust(auto || 'jail')) chooseBust('jail'); // can't pay: jail
   }
+  // The lawyer (D 2026-12-30: a video at the moment of need): one optional video clears the
+  // stars like a payoff, without the points. The game is already held still by the prompt.
+  const LAW = { left: 0, waitS: 0 };
+  const lawyerOffered = () => videosOn(game) && adLeft(game, 'lawyer', LAW).left > 0;
+  function callLawyer() {
+    if (!bustOpen || lawyerBusy || !lawyerOffered()) return false;
+    lawyerBusy = true;
+    if (bustPrompt && bustPrompt.isOpen()) bustPrompt.hide();
+    const ledger = game.adLedger || (game.adLedger = createRewardLedger());
+    let won = false;
+    watchForReward(ledger, game.ads, 'lawyer', () => { won = true; }, !!game.testMode, adOpts(game)).then((r) => {
+      lawyerBusy = false;
+      if (!bustOpen) return; // settled another way meanwhile
+      if (won) {
+        bustOpen = false;
+        if (bustPaused) game.paused = false;
+        bustPaused = false;
+        walkFree();
+        return;
+      }
+      // Closed early or no video: the same choice again, nothing given, nothing charged.
+      const wal = game.wallet;
+      if (bustPrompt) bustPrompt.show(BAIL_POINTS, wal ? wal.balance : 0, lawyerOffered(), r === AD_CANCELED ? 'Video closed early: nothing given. Your call.' : 'No video right now. Your call.');
+      if (!bustPrompt || !bustPrompt.isOpen()) chooseBust('jail');
+    });
+    return true;
+  }
+  // The stars clear at no charge (the lawyer's video).
+  function walkFree() {
+    const level = heat.level;
+    resetHeat(heat, 6);
+    endChase();
+    if (game.hud && game.hud.toast) game.hud.toast('Your lawyer got you off. Stars cleared.', 3, 'police');
+    noteBust(level, 0, false, false, 'pay');
+    if (ev && ev.emit) {
+      ev.emit('policeBusted', lastBust);
+      ev.emit('progress');
+    }
+  }
   // The player's pick. Returns true when it was taken.
   function chooseBust(choice) {
     if (!bustOpen) return false;
     if (choice === 'pay' && !(game.wallet && canPayBail(game.wallet.balance))) return false;
+    if (choice === 'video') return callLawyer();
     if (choice !== 'pay' && choice !== 'jail' && choice !== 'fight') return false;
     bustOpen = false;
     if (bustPrompt && bustPrompt.isOpen()) bustPrompt.hide();

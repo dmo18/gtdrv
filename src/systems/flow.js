@@ -127,6 +127,7 @@ export function createFlowSystem(game) {
       nmChain = 0;
     } else if (kind === 'wipe') {
       if (a > 0) callout('Wrecked: half the run lost  -' + num(a), 1.6);
+      if (a > 0 && events) events.emit('flowWiped', a); // systems/needoffers.js may offer it back
       sound('fail');
       if (h && h.flowPop) h.flowPop('crash', 1);
       nmChain = 0;

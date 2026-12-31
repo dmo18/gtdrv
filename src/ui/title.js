@@ -17,6 +17,8 @@
 // the pause menu shows the same content on its About screen.
 import { fillMapPicker, switchMap } from './mappicker.js';
 import { ensureUiTokens } from './tokens.js';
+import { storeBuild } from '../core/storebuild.js';
+import { sampleAdsOn, setSampleAds } from './sampleads.js';
 import { nativeAds } from '../core/nativeads.js';
 import { mapName, pickerCurrent, canChooseMap } from '../core/travel.js';
 import { requestFullReset } from '../core/reset.js';
@@ -44,10 +46,10 @@ export function fillAbout(doc, parent, opts = {}) {
   const ver = add('p', 'rw-about-p', 'Version ' + (opts.version || 'dev'), 'about-version');
   add('div', 'rw-about-h', 'Credits');
   add('p', 'rw-about-p', 'Palmjacked is an original game: its names, characters and art are its own. It is drawn with three.js (MIT license).', 'about-credits');
-  // An app built with test ads (docs/ADS.md) says so; every other build has no ads at all.
+  // An app built with ads says so (a test build names itself one); every other build has no ads at all.
   const ads = opts.ads && opts.ads.present ? opts.ads : null;
   add('p', 'rw-about-p', ads
-    ? 'Palmjacked is free and plays offline. This test version can show an optional video for a reward, only when you ask for one, and sells nothing for real money: everything can be earned by playing.'
+    ? 'Palmjacked is free and plays offline. ' + (ads.id === 'admob-test' ? 'This test version' : 'This app') + ' can show an optional video for a reward, only when you ask for one, and sells nothing for real money: everything can be earned by playing.'
     : 'Palmjacked is free and plays offline. This version shows no ads and sells nothing for real money: cars, weapons and outfits cost points you earn by playing.', 'about-offline');
   add('div', 'rw-about-h', 'Map');
   add('p', 'rw-about-p', MAP_CREDIT, 'about-map');
@@ -70,6 +72,21 @@ export function fillAbout(doc, parent, opts = {}) {
   a.target = '_blank';
   a.rel = 'noopener';
   const storage = opts.storage !== undefined ? opts.storage : store('localStorage');
+  // The stand-in video player (ui/sampleads.js): test builds only, never where real videos play.
+  if (!ads && !storeBuild() && storage) {
+    const row = add('div', 'rw-about-resetrow', undefined, 'about-sample-row');
+    const txt = doc.createElement('span');
+    txt.textContent = 'Sample videos (test): a stand-in panel plays where a real video would. Nothing is sent anywhere.';
+    const sb = doc.createElement('button');
+    sb.type = 'button';
+    sb.className = 'rw-about-reset';
+    sb.dataset.role = 'about-sample-toggle';
+    const label = () => { sb.textContent = 'Sample videos: ' + (sampleAdsOn(storage, '') ? 'On' : 'Off'); };
+    label();
+    sb.addEventListener('click', () => { setSampleAds(storage, !sampleAdsOn(storage, '')); label(); });
+    row.appendChild(txt);
+    row.appendChild(sb);
+  }
   const revealDev = addHiddenReset(doc, parent, add, opts.onReset || fullResetAndReload, storage, opts.onUnlimitedMoney);
   addCodeBox(doc, parent, add, ver, opts, storage, revealDev);
 }

@@ -17,6 +17,8 @@ const CSS = `
 .rw-bp .rw-bp-pay:disabled { background: rgba(255,255,255,0.06); color: rgba(243,245,248,0.45); cursor: default; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
 .rw-bp .rw-bp-jail { background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); color: #f3f5f8; }
 .rw-bp .rw-bp-fight { background: linear-gradient(180deg, #3fd6cf, #1bb5ae); color: #06221f; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+@media (max-width: 700px) { .rw-bp button { font-size: 15px; padding: 6px 4px; } }
+.rw-bp .rw-bp-law { background: linear-gradient(180deg, #ffe072, #ffd23f); color: #1a1330; box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); }
 .rw-bp button:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }
 `;
 
@@ -80,18 +82,21 @@ function createPanel(doc, onChoose, promptRole, spec) {
   };
 }
 
-// onChoose(choice): 'pay' | 'jail' | 'fight'. show(bail, money): points it costs; the player's balance.
+// onChoose(choice): 'pay' | 'jail' | 'fight' | 'video' (the lawyer: one optional video clears the stars, offered only when show() is told so).
+// show(bail, money, video = false, note = ''): points it costs; the player's balance; offer the lawyer; a line in place of the usual one.
 export function createBustPrompt(doc, onChoose) {
-  return createPanel(doc, onChoose, 'bust-prompt', (bail, money) => {
+  return createPanel(doc, onChoose, 'bust-prompt', (bail, money, video = false, note = '') => {
     const can = money >= bail;
+    const buttons = [
+      { cls: 'rw-bp-pay', role: 'bust-pay', choice: 'pay', label: 'Pay ' + bail + ' points', sub: can ? 'Stars cleared, carry on' : 'Not enough points', disabled: !can },
+      { cls: 'rw-bp-jail', role: 'bust-jail', choice: 'jail', label: 'Go to jail', sub: 'Free, but you start over' },
+      { cls: 'rw-bp-fight', role: 'bust-fight', choice: 'fight', label: 'Keep fighting', sub: 'Stars stay, break free' },
+    ];
+    if (video) buttons.splice(1, 0, { cls: 'rw-bp-law', role: 'bust-video', choice: 'video', label: 'Call a lawyer', sub: 'Video: stars cleared free' });
     return {
       label: 'Busted', title: 'BUSTED!',
-      text: 'The police have you cornered. You have ' + Math.max(0, Math.floor(money)) + ' points.',
-      buttons: [
-        { cls: 'rw-bp-pay', role: 'bust-pay', choice: 'pay', label: 'Pay ' + bail + ' points', sub: can ? 'Stars cleared, carry on' : 'Not enough points', disabled: !can },
-        { cls: 'rw-bp-jail', role: 'bust-jail', choice: 'jail', label: 'Go to jail', sub: 'Free, but you start over' },
-        { cls: 'rw-bp-fight', role: 'bust-fight', choice: 'fight', label: 'Keep fighting', sub: 'Stars stay, break free' },
-      ],
+      text: note || 'The police have you cornered. You have ' + Math.max(0, Math.floor(money)) + ' points.',
+      buttons,
     };
   });
 }

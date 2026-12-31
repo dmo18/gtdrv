@@ -120,6 +120,8 @@ export function sanitizeSession(raw) {
     s.x = x;
     s.z = z;
     s.heading = heading;
+    // The place was saved in a loaned car (systems/session.js snapshot). Absent in older saves.
+    if (has(raw, 'loan') && (raw.loan === 'opening' || raw.loan === 'test')) s.loan = raw.loan;
     return s;
   }
   const c = sanitizeCraft(has(raw, 'craft') ? raw.craft : null);

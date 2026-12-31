@@ -32,15 +32,12 @@ import com.google.android.ump.UserMessagingPlatform;
  *  - show: play it, answering "rewarded" only after the SDK's own
  *    earned-reward callback, "canceled" when closed early, else "failed";
  *  - cancel: the player went back to driving, so no form may open any more.
- * Only Google's public sample ids are here. Live ids need the owner's
- * explicit approval and a reviewed change (docs/ADS.md).
+ * The ids come from the build (app/build.gradle): Google's samples in a test
+ * build, the owner's in a live one. None of the owner's are in the repository.
  */
 @CapacitorPlugin(name = "RewardedAds")
 public class RewardedAdsPlugin extends Plugin {
 
-    // https://developers.google.com/admob/android/test-ads
-    private static final String APP_ID = "ca-app-pub-3940256099942544~3347511713";
-    private static final String UNIT_ID = "ca-app-pub-3940256099942544/5224354917";
     private static final String TAG = "RewardedAds";
     private static final long CONSENT_MS = 15_000;
     private static final long LOAD_MS = 30_000; // the first load of a session is the slow one; the player can leave any time
@@ -81,7 +78,7 @@ public class RewardedAdsPlugin extends Plugin {
     public void status(PluginCall call) {
         main.post(() -> {
             JSObject r = new JSObject();
-            r.put("mode", "test");
+            r.put("mode", getContext().getString(R.string.ads_mode));
             r.put("privacyOptions", privacyOptionsRequired());
             call.resolve(r);
         });
@@ -135,7 +132,7 @@ public class RewardedAdsPlugin extends Plugin {
     private void askConsent() {
         final int mine = ++step;
         main.postDelayed(() -> { if (mine == step) finishPrepare("failed"); }, CONSENT_MS);
-        ConsentRequestParameters params = new ConsentRequestParameters.Builder().setAdMobAppId(APP_ID).build();
+        ConsentRequestParameters params = new ConsentRequestParameters.Builder().setAdMobAppId(getContext().getString(R.string.ads_app_id)).build();
         consent().requestConsentInfoUpdate(getActivity(), params, () -> main.post(() -> {
             if (mine != step) return;
             if (consent().getConsentStatus() != ConsentInformation.ConsentStatus.REQUIRED) {
@@ -186,10 +183,10 @@ public class RewardedAdsPlugin extends Plugin {
                             RequestConfiguration.PublisherPrivacyPersonalizationState.DISABLED)
                         .setCoarseLocationCollectionEnabled(false)
                         .build();
-                    MobileAds.initialize(app, new InitializationConfig.Builder(APP_ID)
+                    MobileAds.initialize(app, new InitializationConfig.Builder(app.getString(R.string.ads_app_id))
                         .setRequestConfiguration(rc).disableSdkCrashReporting().build());
                 }
-                RewardedAd.load(new AdRequest.Builder(UNIT_ID).build(), new AdLoadCallback<RewardedAd>() {
+                RewardedAd.load(new AdRequest.Builder(app.getString(R.string.ads_unit_id)).build(), new AdLoadCallback<RewardedAd>() {
                     @Override
                     public void onAdLoaded(@NonNull RewardedAd loaded) {
                         main.post(() -> loaded(loaded));

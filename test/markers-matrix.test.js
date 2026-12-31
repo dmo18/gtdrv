@@ -106,3 +106,25 @@ test('a thing that stands still keeps its matrices, and follows the frame it or 
   scene.updateMatrixWorld();
   assert.deepEqual(car.matrixWorld.elements, car2.matrixWorld.elements);
 });
+
+test('a part composed by other code and then put back is composed again (the driver through the roof, 0.58.117)', () => {
+  const scene = new THREE.Scene();
+  scene.updateMatrixWorld = updateShownOnly;
+  const figure = new THREE.Group(), hips = new THREE.Bone(), head = new THREE.Bone();
+  scene.add(figure);
+  figure.add(hips);
+  hips.add(head);
+  head.position.y = 0.6;
+  // Seated: the hips dropped.
+  hips.position.y = -0.45;
+  scene.updateMatrixWorld();
+  assert.ok(Math.abs(pos(head).y - 0.15) < 1e-9);
+  // Bound again in the rest pose (dressPerson): three.js's own walk composes the bones standing.
+  hips.position.y = 0;
+  figure.updateMatrixWorld(true);
+  assert.ok(Math.abs(pos(head).y - 0.6) < 1e-9);
+  // Seated again, the very values of the last scene walk: the head must come down.
+  hips.position.y = -0.45;
+  scene.updateMatrixWorld();
+  assert.ok(Math.abs(pos(head).y - 0.15) < 1e-9, 'the bones follow the pose, not the rest matrix');
+});

@@ -20,9 +20,22 @@ def sign = { String envName, String propName ->
 }
 // Optional rewarded videos (docs/ADS.md). Off unless asked for: the default app
 // has no ad library and no ad permissions. "test" is Google's sample ads.
-// There is no live mode: that needs the owner's approval and a reviewed change.
+// "live" shows real ads: it takes the owner's AdMob ids at build time (none
+// are in the repository) and is built only on the owner's explicit yes.
 def adsMode = findProperty('palmjackedAds') ?: 'off'
-if (!(adsMode in ['off', 'test'])) throw new GradleException("palmjackedAds must be 'off' or 'test', not '${adsMode}'")
+if (!(adsMode in ['off', 'test', 'live'])) throw new GradleException("palmjackedAds must be 'off', 'test' or 'live', not '${adsMode}'")
+// Google's public sample ids (developers.google.com/admob/android/test-ads).
+def SAMPLE = 'ca-app-pub-3940256099942544'
+def adsAppId = SAMPLE + '~3347511713'
+def adsUnitId = SAMPLE + '/5224354917'
+if (adsMode == 'live') {
+    adsAppId = System.getenv('PALMJACKED_ADMOB_APP_ID') ?: ''
+    adsUnitId = System.getenv('PALMJACKED_ADMOB_UNIT_ID') ?: ''
+    if (!(adsAppId ==~ /ca-app-pub-\d{16}~\d{10}/) || !(adsUnitId ==~ /ca-app-pub-\d{16}\/\d{10}/)
+            || adsAppId.startsWith(SAMPLE) || adsUnitId.startsWith(SAMPLE)) {
+        throw new GradleException('palmjackedAds=live needs your own PALMJACKED_ADMOB_APP_ID and PALMJACKED_ADMOB_UNIT_ID (docs/ADS.md)')
+    }
+}
 def storePath = sign('PALMJACKED_KEYSTORE_FILE', 'storeFile')
 
 android {
@@ -35,6 +48,11 @@ android {
         versionCode Integer.parseInt(System.getenv('PALMJACKED_VERSION_CODE') ?: versionProps.getProperty('VERSION_CODE'))
         versionName System.getenv('PALMJACKED_VERSION_NAME') ?: versionProps.getProperty('VERSION_NAME')
         resValue 'string', 'game_services_project_id', System.getenv('PALMJACKED_PLAY_GAMES_ID') ?: playGames.getProperty('PROJECT_ID', '').trim()
+        if (adsMode != 'off') {
+            resValue 'string', 'ads_mode', adsMode
+            resValue 'string', 'ads_app_id', adsAppId
+            resValue 'string', 'ads_unit_id', adsUnitId
+        }
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -43,9 +61,10 @@ android {
         }
     }
     sourceSets {
-        main.java.srcDirs += "src/ads${adsMode}/java"
-        if (adsMode == 'test') {
-            debug.manifest.srcFile 'src/adstest/AndroidManifest.xml'
+        main.java.srcDirs += adsMode == 'off' ? 'src/adsoff/java' : 'src/adson/java'
+        if (adsMode != 'off') {
+            debug.manifest.srcFile 'src/adson/AndroidManifest.xml'
+            release.manifest.srcFile 'src/adson/AndroidManifest.xml'
         }
     }
     signingConfigs {
@@ -91,7 +110,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation "com.google.android.gms:play-services-games-v2:$playGamesVersion"
-    if (adsMode == 'test') {
+    if (adsMode != 'off') {
         implementation 'com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk:1.7.0'
         implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
     }

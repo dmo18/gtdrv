@@ -195,6 +195,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   points (`src/core/wallet.js`). Refunds and migration grants are idempotent.
   Economy sims cover casual, frequent, returning, no-ads, reward-using and
   high-progression players (`docs/ECONOMY.md`).
+- [decision] Coming back (D 2026-12-30, "Build 1 to 5", not live until released): videos at the moment of need,
+  a seven day gift that never resets, cars above the entry class dearer (`carPrice`, full garage about 30 h of
+  typical play), a weekly special, four week seasons with a free track, the next goal in the pause menu, the game's
+  own ad board over Coral Motors. No expiry, no streak resets, no forced ads. `docs/ADS.md`, `docs/ECONOMY.md`.
 - [decision] Sunchaser, Tidewinder and Night Heron are earned by achievement
   only (`src/core/rewardcars.js`): never points, purchases or videos. Show
   locked previews and progress.
@@ -302,8 +306,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] 2026-12-29: D's phone runs JavaScript without the optimizer in Chrome and Edge (report
   `processor:` line: speed test 12.5 ms; lab `--js-flags="--no-opt --no-maglev"` 11.4 ms; normal 1 to
   2 ms). Lab in that mode, High: 2.6 ms a step, 13.5 ms of draw JavaScript a frame, mostly fixed per
-  frame, so Low barely helps. D 2026-12-29: never ask the player to change a browser or phone
-  setting; the game must run well as the device is.
+  frame, so Low barely helps. Likely cause (D 2026-12-30): Android Advanced Protection is on.
+- [decision] D 2026-12-29, again 2026-12-30 21:54 UTC: the game must run well on every phone as
+  it is set up. Never ask or suggest that a player change a phone, browser or security setting.
+  D's two phones count as ordinary phones and are the performance target (steady 60).
 - [decision] Picture rate picker (`src/core/pacepick.js`, wired in `graphics.js`, `game.js` getPace):
   frames late for the main thread pace the loop to the next even rate of the screen (40 at 120 Hz,
   30 at 60 Hz, then 30) and `adaptres` takes that as its budget (`setBudget`); 60 returns when the

@@ -1,6 +1,6 @@
 // The Android side of the optional rewarded videos: a provider for
 // core/rewarded.js over the app's RewardedAds plugin (android/native,
-// src/adstest). Only an app built with test ads has the plugin (docs/ADS.md);
+// src/adson). Only an app built with ads has the plugin (docs/ADS.md);
 // in a browser and in the default app available() stays false forever.
 //
 // Nothing is asked of the ad service until the player taps a video button.
@@ -15,13 +15,14 @@ const PLUGIN = 'RewardedAds';
 
 export function createNativeAds(win = typeof window !== 'undefined' ? window : null) {
   const cap = nativeBridge(win);
-  let present = false, privacy = false;
+  let present = false, privacy = false, mode = '';
   let waiting = null; // the resolve of a show() whose video is still loading
   const call = (method) => cap.nativePromise(PLUGIN, method, {});
   const online = () => !(win && win.navigator && win.navigator.onLine === false);
 
   const ready = !cap ? Promise.resolve(false) : Promise.resolve().then(() => call('status')).then((s) => {
-    present = !!s && s.mode === 'test'; // the only mode there is: anything else stays off
+    mode = !!s && (s.mode === 'test' || s.mode === 'live') ? s.mode : ''; // anything else stays off
+    present = mode !== '';
     privacy = present && !!s.privacyOptions;
     return present;
   }).catch(() => false); // an app without the plugin
@@ -35,7 +36,7 @@ export function createNativeAds(win = typeof window !== 'undefined' ? window : n
   }
 
   return {
-    id: 'admob-test',
+    get id() { return mode === 'live' ? 'admob' : 'admob-test'; },
     /** Resolves once the app has said whether it carries the plugin. */
     ready,
     get present() { return present; },

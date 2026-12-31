@@ -19,7 +19,7 @@ export const OPENING_AFTER_S = 60; // the opening's car after the mission steppe
 export const WARN_S = 20; // "bring it back" comes this long before the end
 export const STOP_SPEED = 1.5; // m/s: slower than this is pulled over
 export const DUE_MAX_S = 25; // s: a car still rolling this long after time is up is handed back anyway
-export const TEST_PRICE_SHARE = 0.03, TEST_PRICE_MIN = 300; // points for a test drive: 3% of the car's price
+export const TEST_PRICE_SHARE = 0.03, TEST_PRICE_MIN = 300, TEST_PRICE_MAX = 1500; // points for a test drive: 3% of the car's price
 export const MAX_FREE = 64;
 
 export const LOAN_OPENING = 'opening', LOAN_TEST = 'test';
@@ -54,7 +54,7 @@ export function sanitizeTestDrives(raw, carIds = null) {
 /** Points for a test drive of a car that costs `carPrice`. */
 export function testPrice(carPrice) {
   if (!isNum(carPrice) || carPrice <= 0) return 0;
-  return Math.max(TEST_PRICE_MIN, Math.round(carPrice * TEST_PRICE_SHARE / 100) * 100);
+  return Math.min(TEST_PRICE_MAX, Math.max(TEST_PRICE_MIN, Math.round(carPrice * TEST_PRICE_SHARE / 100) * 100));
 }
 
 export const TEST_FREE = 'free', TEST_VIDEO = 'video', TEST_POINTS = 'points';
