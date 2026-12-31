@@ -15,7 +15,7 @@ import { MAX_TEXT } from '../src/core/mission.js';
 import { MISSIONS } from '../src/world/sbstory.js';
 import { resolvePlace, frontDoor, STORY_PLACES, storyAlias } from '../src/world/storyplaces.js';
 import { FIRST_KEYS, FIRST_KEYS_SPEC } from '../src/core/story.js';
-import { sliceLines, homePlace, rampPlace, lapPlace, inZones, LAP_R, A2_DROPS, CAKE_HITS, ODA } from '../src/world/sbslice.js';
+import { sliceLines, homePlace, rampPlace, lapPlace, inZones, LAP_R, A2_DROPS, CAKE_HITS, ODA, COP_BEHIND_M, COP_BEHIND_S, COP_SEND_S } from '../src/world/sbslice.js';
 import { createStorySystem } from '../src/systems/story.js';
 import { createStorySlice } from '../src/systems/storyslice.js';
 import { createJobs } from '../src/systems/jobs.js';
@@ -306,6 +306,47 @@ test('A1 never holds the jobs: their offers show while it runs, START steps it a
   assert.ok(jobs.active, 'the taxi job runs');
   assert.ok(!g.progress.story.done.A1 && f.story.ready('A1'), 'A1 kept for later');
   assert.equal(g.coldOpen.yieldTo(), false, 'nothing to step aside now');
+});
+
+test('A1 lap: the first police car is sent up the player\'s own street from behind, and from a block over only when no spot there is free', () => {
+  // (2026-12-31: sent to Collins it drove north round the one-way block while the player went
+  // south on Ocean Drive, never nearer than 280 ft: a slow player was told "Cops!" and saw none.)
+  const run = (behindFree) => {
+    const f = fakeGame();
+    const g = f.game;
+    const asked = [];
+    let sent = 0;
+    g.police.sendUnit = (x, z) => {
+      const v = g.player.vehicle;
+      const back = (v.x - x) * Math.cos(v.heading) + (v.z - z) * Math.sin(v.heading), side = -(v.x - x) * Math.sin(v.heading) + (v.z - z) * Math.cos(v.heading);
+      const behind = Math.abs(back - COP_BEHIND_M) < 1 && Math.abs(side) < 1;
+      asked.push({ behind, t: g.time });
+      if (behind && !behindFree) return null;
+      sent++;
+      return {};
+    };
+    assert.ok(g.coldOpen.begin());
+    const v = g.player.vehicle;
+    place(g, v.x, v.z, 15); step(f, 40);
+    g.flow.passes += 2; step(f, 2);
+    v.air = { on: true, spot: f.slice.rampSpot }; step(f, 2);
+    v.air.on = false; step(f, 4);
+    assert.equal(f.story.stage.key, 'lap1');
+    g.police.heat.level = 1;
+    const t0 = g.time;
+    step(f, Math.round(6 / DT));
+    return { asked, sent, t0 };
+  };
+  const a = run(true);
+  assert.equal(a.sent, 1, 'one car, once');
+  assert.equal(a.asked.length, 1);
+  assert.equal(a.asked[0].behind, true, `${COP_BEHIND_M} m behind the player, on the player's line`);
+  const b = run(false);
+  assert.equal(b.sent, 1, 'no spot behind: the car comes from a block over');
+  const far = b.asked.filter((q) => !q.behind);
+  assert.equal(far.length, 1);
+  assert.ok(far[0].t - b.t0 >= COP_BEHIND_S - 0.1, 'only after the spot behind was tried for a while');
+  assert.ok(b.asked.every((q) => q.t - b.t0 <= COP_SEND_S + 0.1), 'and never late into the lap');
 });
 
 test('A1 stepping aside in the star stage takes back the star it raised', () => {

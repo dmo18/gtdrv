@@ -16,7 +16,7 @@
 // the rules run with a fake game in node (test/storyslice.test.js).
 import { resolvePlace } from '../world/storyplaces.js';
 import {
-  ODA, a1Stages, a2Stages, a3Stages, rampPlace, homePlace, lapPlace, inZones, RAMP, A1_SKIP_KEY, COP_SEND_S,
+  ODA, a1Stages, a2Stages, a3Stages, rampPlace, homePlace, lapPlace, inZones, RAMP, A1_SKIP_KEY, COP_SEND_S, COP_BEHIND_M, COP_BEHIND_S,
   FLOOR_SPEED, SKIM_NEED, SKIM_GIVE_M, RAMP_PAST_M, STAR_GIVE_S, MAP_GIVE_S, HIDEOUT_R,
   CAKE_HITS, CAKE_HIT_SPEED, CAKE_HIT_GAP, VAN_AHEAD, A2_DROPS, SPORTS_AHEAD, A3_STARS,
   ESCAPE_FAR_M, ESCAPE_CLEAR_M, ESCAPE_MET_M, ESCAPE_GIVE_S, WRECK_LINE, A1_PAR, A2_PAR, A3_PAR, BOARD_R, BAY_R,
@@ -183,7 +183,12 @@ export function createStorySlice(game) {
       // The star stays one star; a stop by the police only takes it (the lap goes on).
       if (h) { h.ceiling = 1; if (h.level > 0) starSeen = true; }
       // The first police car, once the star is up: from a block over (LAP.cop).
-      if (k === 'lap1' && !copSent && h && h.level > 0 && stageT < COP_SEND_S && game.police.sendUnit) copSent = !!game.police.sendUnit(lap.cop.x, lap.cop.z);
+      if (k === 'lap1' && !copSent && h && h.level > 0 && stageT < COP_SEND_S && game.police.sendUnit) {
+        // From behind on the player's own street first (world/sbslice.js COP_BEHIND_M), else from a block over.
+        const hd = v ? v.heading : p.heading || 0;
+        copSent = !!game.police.sendUnit(p.x - Math.cos(hd) * COP_BEHIND_M, p.z - Math.sin(hd) * COP_BEHIND_M) ||
+          (stageT >= COP_BEHIND_S && !!game.police.sendUnit(lap.cop.x, lap.cop.z));
+      }
     } else if (k === 'again') {
       if (h) { h.ceiling = 1; if (h.level > 0) starSeen = true; }
       if (v && v.air && v.air.on && v.air.spot === rampSpot && rampSpot) jumped = true;
