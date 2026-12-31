@@ -41,6 +41,88 @@ export function seatPoint(eye, roofY, out) {
   return out;
 }
 
+// The seat checked against the body itself (occupant audit 2026-12-30): the
+// cockpit eye is fitted to a cabin measured on the center line, and on three
+// authored bodies the figure came through (the Stockman's cab is shorter than
+// its stand-in's, the Ironbark's roof is lower over the seat than at the
+// middle, the Larkfield has a hood where the stand-in had a flat front).
+// Sample points of the seated figure's head and shoulders, from its origin
+// (m: back, up, to the side): each needs body or glass over it.
+const FIT_PTS = [
+  -0.33, 1.22, -0.09, -0.33, 1.22, 0.09, // back of the head (measured on the seated figure, hair included)
+  -0.22, 1.34, -0.08, -0.22, 1.34, 0.08, // crown
+  -0.08, 1.24, -0.08, -0.08, 1.24, 0.08, // brow
+  -0.3, 0.98, -0.19, -0.3, 0.98, 0.19, // shoulders against the seat back
+  0.4, 0.92, -0.16, 0.4, 0.92, 0.16, // hands on the wheel
+];
+export const FIT_CLEAR = 0.03; // the crown under the roof's outer surface
+export const FIT_DROP = 0.3; // sink at most this far (the hips go into the cushion)
+export const FIT_REACH = 1.2; // slide along the car at most this far
+const FIT_STEP = 0.05;
+const FIT_SINK_COST = 2.5;
+
+/**
+ * Move a seat point so the head and shoulders are under the roof (pure).
+ * `over(x, y, z)` the outer surface (the highest body or glass) over a
+ * point, or null when nothing is over it. Tries the seat itself, then steps
+ * along the car; at each place the seat sinks until every point is FIT_CLEAR
+ * under the surface over it, and the place that moves the figure least wins
+ * (a sink counts FIT_SINK_COST times a slide). A seat that already fits is
+ * returned untouched. Returns `seat` (changed in place); unchanged when
+ * nothing fits.
+ */
+export function fitUnderRoof(seat, over) {
+  let bestCost = Infinity, bestDx = 0, bestDrop = 0;
+  for (let i = 0; i <= 2 * FIT_REACH / FIT_STEP; i++) {
+    const dx = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * FIT_STEP; // 0, +step, -step, +2 step, ...
+    if (Math.abs(dx) >= bestCost) break; // no nearer place is left
+    let drop = 0, ok = true;
+    for (let k = 0; k < FIT_PTS.length && ok; k += 3) {
+      const y = seat.y + FIT_PTS[k + 1];
+      const c = over(seat.x + dx + FIT_PTS[k], y - FIT_DROP, seat.z + FIT_PTS[k + 2]);
+      if (c == null) ok = false;
+      else if (y > c) drop = Math.max(drop, y - c + FIT_CLEAR);
+    }
+    if (!ok || drop > FIT_DROP) continue;
+    // Sinking shows more than sliding: a low seat puts the eyes at the door line.
+    const cost = Math.abs(dx) + FIT_SINK_COST * drop;
+    if (cost < bestCost) { bestCost = cost; bestDx = dx; bestDrop = drop; }
+  }
+  if (bestCost === Infinity) return seat;
+  seat.x += bestDx;
+  seat.y -= bestDrop;
+  return seat;
+}
+
+// The highest surface of these geometries over a point, from the triangles in a band along the seat.
+function roofOver(geos, z0) {
+  const tris = [];
+  for (const geo of geos) {
+    if (!geo || !geo.attributes || !geo.attributes.position) continue;
+    const a = geo.attributes.position, idx = geo.index, n = idx ? idx.count : a.count;
+    for (let t = 0; t + 2 < n; t += 3) {
+      const i0 = idx ? idx.getX(t) : t, i1 = idx ? idx.getX(t + 1) : t + 1, i2 = idx ? idx.getX(t + 2) : t + 2;
+      const za = a.getZ(i0), zb = a.getZ(i1), zc = a.getZ(i2);
+      if (Math.max(za, zb, zc) < z0 - 0.25 || Math.min(za, zb, zc) > z0 + 0.25) continue;
+      tris.push(a.getX(i0), a.getY(i0), za, a.getX(i1), a.getY(i1), zb, a.getX(i2), a.getY(i2), zc);
+    }
+  }
+  return (x, y, z) => {
+    let best = null;
+    for (let t = 0; t < tris.length; t += 9) {
+      const x0 = tris[t], z0t = tris[t + 2], x1 = tris[t + 3], z1 = tris[t + 5], x2 = tris[t + 6], z2 = tris[t + 8];
+      const d = (z1 - z2) * (x0 - x2) + (x2 - x1) * (z0t - z2);
+      if (d === 0) continue;
+      const u = ((z1 - z2) * (x - x2) + (x2 - x1) * (z - z2)) / d;
+      const w = ((z2 - z0t) * (x - x2) + (x0 - x2) * (z - z2)) / d;
+      if (u < 0 || w < 0 || u + w > 1) continue;
+      const h = u * tris[t + 1] + w * tris[t + 4] + (1 - u - w) * tris[t + 7];
+      if (h >= y && (best === null || h > best)) best = h;
+    }
+    return best;
+  };
+}
+
 // The driver's seat point of a car (car local, cached per spec and body).
 export function seatFor(v) {
   const ud = v.mesh.userData;
@@ -56,6 +138,7 @@ export function seatFor(v) {
     const open = !!styleFor(spec).open;
     s = seatPoint(eye, open ? null : cab.at(eye.x).roofY, { x: 0, y: 0, z: 0 });
     if (open) s.y += SEAT_OPEN_LIFT;
+    else if (geo.body) fitUnderRoof(s, roofOver([geo.body, geo.glass], s.z));
     seats.set(key, s);
   }
   return s;

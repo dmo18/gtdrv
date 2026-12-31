@@ -95,3 +95,21 @@ test('driver arms: the two-bone reach lands the palm on the grip, elbows bent', 
   armReach(2, 0, out);
   assert.ok(Number.isFinite(out.a) && out.e < 0.05);
 });
+
+test('a seat under no roof slides to the nearest place under one, and sinks under a low one', async () => {
+  const { fitUnderRoof, FIT_CLEAR, FIT_DROP } = await import('../src/render/seatdriver.js');
+  // A flat roof at 1.6 m from x = 0 to 2: a seat inside is left alone.
+  const roof = (lo, hi, h) => (x, y) => (x >= lo && x <= hi && h >= y ? h : null); // nothing over a point above the roof
+  let s = fitUnderRoof({ x: 1, y: 0.1, z: -0.4 }, roof(0, 2, 1.6));
+  assert.deepEqual(s, { x: 1, y: 0.1, z: -0.4 });
+  // The roof starts ahead of the head (a short cab): the seat slides forward, no further than needed.
+  s = fitUnderRoof({ x: 0.2, y: 0.1, z: -0.4 }, roof(0, 2, 1.6));
+  assert.ok(s.x > 0.32 && s.x < 0.41, `slid under the roof (${s.x})`);
+  assert.equal(s.y, 0.1);
+  // A roof lower than the crown: the seat sinks until the crown clears it.
+  s = fitUnderRoof({ x: 1, y: 0.3, z: -0.4 }, roof(0, 2, 1.6));
+  assert.ok(Math.abs(s.y + 1.34 - (1.6 - FIT_CLEAR)) < 1e-9, "the crown (1.34 m over the seat) just under the roof");
+  // Nothing fits (no roof within reach, or far too low): the seat stays as asked.
+  assert.deepEqual(fitUnderRoof({ x: 5, y: 0.1, z: 0 }, roof(0, 2, 1.6)), { x: 5, y: 0.1, z: 0 });
+  assert.deepEqual(fitUnderRoof({ x: 1, y: 0.3 + FIT_DROP, z: 0 }, roof(0, 2, 1.6)), { x: 1, y: 0.3 + FIT_DROP, z: 0 });
+});

@@ -17,6 +17,8 @@ const steps = [
   ['build', node, ['scripts/build.mjs', '--clean']],
   ['release:check', node, ['scripts/release-check.mjs']],
   ['smoke --extra', node, ['scripts/smoke.mjs', '--extra']],
+  // the seated driver inside every car, as drawn, on every graphics level (scripts/occupant-audit.mjs)
+  ['occupants', node, ['scripts/occupant-audit.mjs']],
   // multi-touch steering at the owner's phone sizes: no lost, stolen, reversed or stuck steer (docs/UI.md)
   ['touch-test', node, ['scripts/touch-test.mjs']],
 ];
