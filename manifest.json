@@ -14,16 +14,16 @@
    "previous": "32f15e1e79190730e3e810f2898109c1dcf965119280fe76560a92078dd32600"
   },
   "low/hud-drive.png": {
-   "pixels": "fd371b93b3ffe80cae0e89a3c38d54db2fa264065a7951f16494a0597a1f77ea",
-   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
-   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
+   "pixels": "b3715a04f2be2596c065d6cbb10a88df4109139b3cd4c5a6ec872df7c204fd19",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-30T16:49:16.315Z",
-   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
-   "version": "0.58.117",
+   "at": "2026-12-31T15:38:54.800Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "f71cf9140ac71ba5e8640d6147a30ff013ea06a1c9edf3b528b0c1bbbf34815a"
+   "previous": "fd371b93b3ffe80cae0e89a3c38d54db2fa264065a7951f16494a0597a1f77ea"
   },
   "low/menu-pause.png": {
    "pixels": "aa0c90c638c5c48e20aeeb36ceabb69a870c1e5965b52acb6e28fe28d897aaf0",
@@ -194,40 +194,40 @@
    "previous": "84795baae927aa66d5e36c4322c25cfd3f044315c6643d42a7901df6cb125718"
   },
   "low/street-day.png": {
-   "pixels": "e59b85faf90c469f400bfa5e814821530e32cefe2567b39e8877565ccb6370b3",
-   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
-   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
+   "pixels": "bdffcf24d2f2ddf92c0bbad4081cf865ad6ccf875fd32e2a0f109091da819920",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-30T16:49:16.338Z",
-   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
-   "version": "0.58.117",
+   "at": "2026-12-31T15:38:54.824Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "b55ec19bfd3ec6d4b334a723df31ed8f38f86e4044ba306f4bd247d3282d4559"
+   "previous": "e59b85faf90c469f400bfa5e814821530e32cefe2567b39e8877565ccb6370b3"
   },
   "low/street-night.png": {
-   "pixels": "bd662bea89fc474beb95eea3b14c1e7c7095ac9cfe0320cf619d864689858178",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "On Low the nearest curb cars get their own paint, tinted glass and wheels instead of the plain far body (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "5d28731b14f8bb1c074a947790f6549cf5377e8b2a70c47c8b0c61f7ee9f822b",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-29T15:05:57.989Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-31T15:38:54.845Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "d7e510f559c2b2182620385b127f560870abb8c6c07895985e8d6ecfcb3f3cca"
+   "previous": "bd662bea89fc474beb95eea3b14c1e7c7095ac9cfe0320cf619d864689858178"
   },
   "low/street-sunset.png": {
-   "pixels": "495056abbf2b6af853e57afd983f9cab42a891e15e1658ffd2be94a57d68180c",
-   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
-   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
+   "pixels": "6d2aa750ad5162babd4149edbf05fa1eefc478bbf1bef65efa9349ec3937dac0",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-30T16:49:16.361Z",
-   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
-   "version": "0.58.117",
+   "at": "2026-12-31T15:38:54.868Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "160a29af8d7de2f6a29dc6b0902f7416d8df88ad02b175392ff00f0346eaaf24"
+   "previous": "495056abbf2b6af853e57afd983f9cab42a891e15e1658ffd2be94a57d68180c"
   },
   "normal/cockpit.png": {
    "pixels": "ea34e2ba9b24b85fe5d9fc9833603021520ef3d550e3feec40d7defe5a43afd7",
@@ -242,16 +242,16 @@
    "previous": "120d7cc3e9577b6a95b5790ef9f7b0aa18dcd47f713222a5e8dbc1df2c21eb53"
   },
   "normal/hud-drive.png": {
-   "pixels": "75c4ad2e389b7c0cd6f36a167da9056196c8e957db56b866c55d506565260ae2",
-   "review": "https://github.com/dmo18/gtdrv/pull/483",
-   "reason": "Owner approved the busier driving screen 2026-12-30 15:20 UTC (PR 483): moving cars in the distance and their map dots. Normal and High show the same change; High was not compared on the PR (targeted run, Low and Normal)",
+   "pixels": "fd5838b17f1a42fb249ac088370684f3083854d49e2c324d21fdb95eb64235c0",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-30T18:50:52.663Z",
-   "commit": "94278a8db43f1d7ecb6aa7ead877b17504e159ed",
-   "version": "0.58.117",
+   "at": "2026-12-31T15:38:54.891Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "3872a495450a1fde5a8de3b25ff34c7a636098c9d66cf54930d52ccf9ad2e385"
+   "previous": "75c4ad2e389b7c0cd6f36a167da9056196c8e957db56b866c55d506565260ae2"
   },
   "normal/menu-pause.png": {
    "pixels": "7ac4a2e71212d8934c73010102a2285c357527b1ba3d635aea1dae561981172d",
@@ -422,40 +422,40 @@
    "previous": "e293ed3b50f7bc2930b63099a3f07f7d9680830dad6446c64e3c0ce359d708eb"
   },
   "normal/street-day.png": {
-   "pixels": "65b0e9b6aa262f8e7d2aac7fdc45d9ab29b01d98847918fabab7fe3a6ebf2e7b",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "fd7c520c5b3ba445b903daefd44f175e7009bf1fee4eaafb77743d9ac2d36452",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.879Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-31T15:38:54.913Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "d84095b5d8d4066d8742885fb06a4a9b9e5bbc0925c937424d4bdd3f27222ac3"
+   "previous": "65b0e9b6aa262f8e7d2aac7fdc45d9ab29b01d98847918fabab7fe3a6ebf2e7b"
   },
   "normal/street-night.png": {
-   "pixels": "a6db5c62f525fd766ed7eb07b66ac81558527c664a230ccd9ed5e32ec9eb3e89",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "90007e3dc95a27eaf51357057163e8f95b4ed372edaeea24951a0451af77050f",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.910Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-31T15:38:54.935Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "6e80f53104fa686d9be2f509659ec094a0f0c2c79643436295bc433b789c7da3"
+   "previous": "a6db5c62f525fd766ed7eb07b66ac81558527c664a230ccd9ed5e32ec9eb3e89"
   },
   "normal/street-sunset.png": {
-   "pixels": "5ce5f074b42b9dce0050330633d34008e4f5f72bdfac70686bfc65c30cdf8ee4",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "da8a22b4a73dd297006832ba2a6e11709ebb96a0c5c7c8f4524ec846119e1b2a",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.941Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-31T15:38:54.957Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "2710075cd700ac007c7db87417c45ebf5801189d2bf9d2b825b8781365d62022"
+   "previous": "5ce5f074b42b9dce0050330633d34008e4f5f72bdfac70686bfc65c30cdf8ee4"
   },
   "high/cockpit.png": {
    "pixels": "918f9ce24da090515af85118f38cd8a7d7939169331fce997d4d54625be5504f",
@@ -470,16 +470,16 @@
    "previous": "36f6cdbc735eae207bb14feb79f1ac2270a04e6d632c89b409ee550401696081"
   },
   "high/hud-drive.png": {
-   "pixels": "164418d8a6daaab88e3371d1a91c8f959707f958106aabbc5d69ef1d1cf58dcf",
-   "review": "https://github.com/dmo18/gtdrv/pull/483",
-   "reason": "Owner approved the busier driving screen 2026-12-30 15:20 UTC (PR 483): moving cars in the distance and their map dots. Normal and High show the same change; High was not compared on the PR (targeted run, Low and Normal)",
+   "pixels": "3ca0e74eb71c73d2bc49174698bef630d0d03d62b9bdb36992a94bbf0910f21a",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-30T18:50:52.690Z",
-   "commit": "94278a8db43f1d7ecb6aa7ead877b17504e159ed",
-   "version": "0.58.117",
+   "at": "2026-12-31T15:38:54.979Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "5c8234575f5ded2eb3ed6691651e74a1a26b009a850568a0bbccb97dc6c35f94"
+   "previous": "164418d8a6daaab88e3371d1a91c8f959707f958106aabbc5d69ef1d1cf58dcf"
   },
   "high/menu-pause.png": {
    "pixels": "5be6a78ffcae64626e3ba0030787c012c5c888277f7c51ee21f82301b737f1d4",
@@ -650,41 +650,41 @@
    "previous": "4aa4047b0ef6e92bbddc61385dd92bbec417c8c11f475ae74288579db71269b8"
   },
   "high/street-day.png": {
-   "pixels": "a47b86a873f5fa114f85cc1f00f64359b936af37b9c8916a31c4494c5ea39481",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "e4f09a7a732773501176944b50d9930d76fbffda4eda50f546bb8be7abe3a370",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:50.442Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-31T15:38:55.001Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "44f1f0123497c43bd72f125395995aad5ac7c3ac16eb9d21040d3c11bbd2ff72"
+   "previous": "a47b86a873f5fa114f85cc1f00f64359b936af37b9c8916a31c4494c5ea39481"
   },
   "high/street-night.png": {
-   "pixels": "f15adaa3badf0b19176acba8cfa485ddc3965c93723f57bb7cda6214fcaf8b54",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "007919c78205f3708547cc30df828dfc0b99ba5954a56f6e5f7d80c49a2f18ac",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:50.474Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-31T15:38:55.023Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "ecc06d4b8c5f4c510e63ade31a4d2907154a0de94afbffcd6fd530a302b9eccf"
+   "previous": "f15adaa3badf0b19176acba8cfa485ddc3965c93723f57bb7cda6214fcaf8b54"
   },
   "high/street-sunset.png": {
-   "pixels": "99f4145f51ceac170f4bd8a1d115bd5ac43008c5fe9d06691a10ed05dcca081b",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "575ebda54f7e47370737ce8c20ab7dc48f1c7c027b823f330fe42128108fe59f",
+   "review": "https://github.com/dmo18/gtdrv/pull/506",
+   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:50.505Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2026-12-31T15:38:55.045Z",
+   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
+   "version": "0.58.119",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "4edaa698c17abc6afc97ff0f1c609250d4b137938d39ccd76f6b30bb8bb26142"
+   "previous": "99f4145f51ceac170f4bd8a1d115bd5ac43008c5fe9d06691a10ed05dcca081b"
   }
  },
- "source": "v0.58.118 175f99d"
+ "source": "v0.58.119 a5a00ff"
 }
