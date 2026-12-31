@@ -27,8 +27,8 @@ export const SPOT_ORIGIN = 8192; // m: x and z from -8192 to 8190
 export const SPOT_FACINGS = 8;
 // Append only: the number of a map is its place in this list.
 export const SPOT_MAPS = Object.freeze(['south-beach', 'miami-downtown', 'miami-beach', 'miami-north', 'miami-west', 'miami-south', 'island', 'miami']);
-// The one permanent test site (docs/PROJECT_MEMORY.md 1). A link opens the game there with the spot waiting.
-export const SPOT_URL = 'https://dmo18.github.io/gtdrv/';
+// The player-facing site (D 2026-12-31: palmjacked.com). A link opens the game there with the spot waiting.
+export const SPOT_URL = 'https://palmjacked.com/';
 export const SPOT_PARAM = 'go';
 // A spot this close to the edge of the map (m) is not taken: the landing search must stay inside.
 export const SPOT_EDGE = 40;
