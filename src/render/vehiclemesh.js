@@ -444,7 +444,6 @@ export const LAB_STATS = { built: 0, ms: 0 };
 let caliperStill = true;
 export function setCaliperStill(on) { caliperStill = !!on; }
 const caliperCache = new WeakMap(); // wheel geometry -> { wheel, caliper } | 0
-let noCaliper = null;
 function splitWheel(g) {
   if (!g || !g.index || !g.attributes.color) return null;
   const had = caliperCache.get(g);
@@ -464,29 +463,34 @@ function splitWheel(g) {
   return out;
 }
 function fitWheel(ud, geo) {
-  const sp = ud.caliper ? splitWheel(geo) : null;
+  const sp = ud.caliperOk ? splitWheel(geo) : null;
   ud.wheelLevels[0].geometry = sp ? sp.wheel : geo;
+  ud.hasCaliper = !!sp;
+  // The caliper's mesh is made with the first caliper there is to draw, and keeps a real caliper as its
+  // geometry from then on: a mesh without one was still compiled by the boot warm-up, flat shaded for want
+  // of normals, which was one shader program more than the Low budget has (scripts/smoke.mjs).
+  if (sp && !ud.caliper) {
+    const w = ud.wheelLevels[0];
+    const c = new THREE.InstancedMesh(sp.caliper, w.material, 4);
+    c.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    c.boundingSphere = w.boundingSphere;
+    c.castShadow = false; // inside the rim: its shadow is the wheel's, and a shadow pass draw is saved
+    c.receiveShadow = w.receiveShadow;
+    c.layers.mask = w.layers.mask;
+    ud.caliperMesh.add(c);
+    ud.caliper = c;
+  }
   if (ud.caliper) {
-    ud.caliper.geometry = sp ? sp.caliper : noCaliper;
-    ud.hasCaliper = !!sp;
+    if (sp) ud.caliper.geometry = sp.caliper;
     ud.caliper.visible = false; // shown by writeWheels with the near wheels
   }
 }
 function addCaliper(mesh, ud) {
-  ud.caliper = null;
   const w = ud.wheelLevels && ud.wheelLevels[0];
-  if (!caliperStill || !w || !w.isInstancedMesh || (ud.anchors && ud.anchors.bike)) return;
-  if (!noCaliper) noCaliper = new THREE.BufferGeometry();
-  const c = new THREE.InstancedMesh(noCaliper, w.material, 4);
-  c.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  c.boundingSphere = w.boundingSphere;
-  c.castShadow = false; // inside the rim: its shadow is the wheel's, and a shadow pass draw is saved
-  c.receiveShadow = w.receiveShadow;
-  c.layers.mask = w.layers.mask;
-  c.visible = false;
-  mesh.add(c);
-  ud.caliper = c;
-  fitWheel(ud, w.geometry);
+  ud.caliperOk = !!(caliperStill && w && w.isInstancedMesh && !(ud.anchors && ud.anchors.bike));
+  ud.caliper = null;
+  ud.caliperMesh = mesh;
+  if (ud.caliperOk) fitWheel(ud, w.geometry);
 }
 
 function applyHero(ud, on) {
@@ -966,6 +970,11 @@ function writeWheels(ud, steer, spin, roll, pitch, gDy = null) {
     const near = ud.hasCaliper && ud.wheelLevels[0].visible && ud.wheels[0].visible;
     if (cal.visible !== near) cal.visible = near;
     if (near) {
+      // The wheel's own material and shadow flag as they are now (the graphics module sets them after the
+      // mesh is made): anything else is one more shader program, and Low has none to spare.
+      const w = ud.wheelLevels[0];
+      if (cal.material !== w.material) cal.material = w.material;
+      if (cal.receiveShadow !== w.receiveShadow) cal.receiveShadow = w.receiveShadow;
       const c = cal.instanceMatrix.array;
       for (let i = 0; i < 4; i++) {
         const o = i * 16;
@@ -1209,7 +1218,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // stands still or runs backward under its turning tire (core/wheelspin.js).
   const steer = v.steerAngle != null ? v.steerAngle : (v.steer || 0) * (v.spec.steerMax || 0.6);
   const spinNow = v.wheelSpin || 0;
-  if (ud.caliper === undefined) addCaliper(mesh, ud);
+  if (ud.caliperOk === undefined) addCaliper(mesh, ud);
   if (ud.spinCap === undefined) {
     const ws = ud.fleet || ud.bike || hasAuthored(modelKey(v.spec)) ? null : wheelStyle(v.spec);
     ud.spinCap = spinCap(ws ? (ws.kind === 'twin' ? ws.spokes * 2 : ws.spokes) : 0);
