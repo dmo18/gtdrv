@@ -134,7 +134,7 @@ import { outfitLook, CAR_IDS } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
 import { createSeatDriver, boardSeat } from './render/seatdriver.js';
 import { createCarDoor } from './render/cardoor.js';
-import { createRealDoor } from './render/realdoor.js';
+import { createRealDoor, carHasRealDoor } from './render/realdoor.js';
 import { BOARD, BOARD_IN, BOARD_OUT, createBoarding, makeBoardPose, planEnter, planExit, moveOutside, stepBoarding, stopBoarding, boardingPose } from './core/boarding.js';
 import { createOccupants } from './render/occupants.js';
 // Police helicopter pilots and the fighter's shock ring (task 33).
@@ -594,7 +594,9 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   // Off for players (D 2026-12-31, on the clip: the look is rejected: a flap under a closed
   // window, a flat black opening, the body through the glass). The press cuts as it did
   // before. `?boarding=1` turns the seen move on for the lab and for showing D the next
-  // version; nothing else may turn it on until D approves the look.
+  // version. For players it plays only on a car whose model has real doors
+  // (render/realdoor.js carHasRealDoor), each approved by D car by car: the Kestrel,
+  // D 2026-12-31 19:40 UTC. Every other craft cuts.
   game.boardSeen = /[?&]boarding=1(?:&|$)/.test((typeof location !== 'undefined' && location.search) || '');
   const BOARD_CAM_S = 0.4, BOARD_STEP = 1 / 60;
   function boardCam() {
@@ -610,7 +612,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // no mesh any more: driving it would break every draw.
     if (!v || v.removed || !v.mesh) return false;
     const w = p.walker;
-    const from = seen && game.boardSeen && !p.vehicle && w && (!w.life || w.life === 'ok');
+    const from = seen && (game.boardSeen || carHasRealDoor(v)) && !p.vehicle && w && (!w.life || w.life === 'ok');
     v.driver = 'player';
     v.asleep = false;
     v.parked = false;
@@ -757,7 +759,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     game.setPlayerMode('foot');
     stopBoarding(board);
     holdDoorCar(null);
-    if (seen && game.boardSeen && v.mesh && v.spec) {
+    if (seen && (game.boardSeen || carHasRealDoor(v)) && v.mesh && v.spec) {
       boardSeat(v, BSEAT);
       const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = w.x - v.x, dz = w.z - v.z;
       if (planExit(board, v, dx * c + dz * s, dz * c - dx * s, BSEAT.x, BSEAT.y, BSEAT.z, v.spec.width / 2, v.spec.length / 2, BSEAT.door, BSEAT.sit)) {
@@ -1655,7 +1657,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     if (board.mode && board.door) {
       if (!p.vehicle) boardingPose(board, board.t + alpha * BOARD_STEP, boardPose); // at eye level the foot branch did not ask
       if (realDoor.show(board.car, boardPose.side, boardPose.door)) { if (carDoor.shown) carDoor.hide(); }
-      else carDoor.show(board.car, board.sx, boardPose.side, boardPose.door);
+      else if (game.boardSeen) carDoor.show(board.car, board.sx, boardPose.side, boardPose.door); // the rejected overlay: lab only
     } else {
       // A carjack pulls the driver's door open before anybody moves through it (systems/carjack.js).
       const jk = game.carjack && game.carjack.jack, jc = jk && jk.doorSide ? jk.car : null;

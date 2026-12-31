@@ -41,7 +41,7 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   South Beach yard rail fence (`soft`), which D's option kept as a light fence.
 - Audit record after the planters: floors 1,770 (was 5,301), bodies 254. Judged on those two sums.
 
-## Getting in and out: REAL DOORS, Kestrel pilot waiting on D (thread "Animate getting in and out", 2026-12-31 19:25 UTC)
+## Getting in and out: REAL DOORS, Kestrel APPROVED by D and installed (thread "Animate getting in and out", 2026-12-31 20:40 UTC)
 - D 2026-12-31: rejected the overlay door ("Looks like shit"), chose "Build real doors", then on the pilot chose
   "Dress the inside first" and reported the character passing through the open door. Both are done in the
   branch; D has NOT approved the Kestrel yet. Silence is never approval (docs/OWNER_COMMUNICATION.md).
@@ -53,11 +53,13 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - Game: `render/realdoor.js` (shared-buffer geometries, only during the move, no new program; Low stays 48 of 48),
   `game.js` holds the left car's full body until the door shuts (`v.doorHeld`, read in `vehiclemesh.js` beside
   `ud.own`), `core/boarding.js setVia` leads the figure round the open door.
-- NOT done on purpose: `src/render/models/kestrel.gen.js` is still production. The candidate (local bpy 5.3.1) and
-  D's pictures are in project files `enter-exit-animation/real-doors/`. Replacing the model needs D's yes on the
-  before and after, then one Coupe Lab dispatch for the authoritative build (release owner allowed one).
-- Still off for players: `game.boardSeen` is false unless `?boarding=1`. Turn on only for cars with real doors,
-  after D approves. `render/cardoor.js` (the rejected overlay) remains only as the fallback under the flag.
+- D 2026-12-31 19:40 UTC: "Approve this door" on the Kestrel's before and after (project files
+  `enter-exit-animation/real-doors/kestrel-before-after-shut.jpg`, `kestrel-door-open.jpg`). `kestrel.gen.js` is the
+  Coupe Lab build (run 53027139551), byte-identical to the candidate D saw. Redtail, Marlow: data unchanged.
+- For players the seen move plays ONLY on a car whose loaded model has real doors (`realdoor.js carHasRealDoor`,
+  today the Kestrel); every other craft cuts. `?boarding=1` still forces it everywhere (lab). The rejected overlay
+  `render/cardoor.js` draws only under that flag. `test/authored.test.js` lists the approved cars: add one only
+  with D's yes.
 - Next: Redtail and Marlow (same builder, add the `'door'` key), then the Asset Lab cars (D's starter Keyrunner
   is a closed painted shell from another pipeline and needs its own door and cabin work).
 - Kept from PR 501: a motorcycle plays no door latch or slam; the exit door sound plays at the press.

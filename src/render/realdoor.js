@@ -20,6 +20,18 @@
 // and the move is a cut, as it was.
 import * as THREE from 'three';
 import { BOARD } from '../core/boarding.js';
+import { authoredParts } from './authored.js';
+import { modelKey } from './carentry.js';
+
+/**
+ * Does car `v`'s own model, as loaded now, have real doors? Only such a car plays the seen
+ * move for players (D approves each car's door; the door drawn over a closed shell was rejected).
+ */
+export function carHasRealDoor(v) {
+  if (!v || v.kind !== 'car' || !v.spec || v.spec.body === 'bike' || v.wrecked) return false;
+  const m = authoredParts(modelKey(v.spec));
+  return !!(m && m.body && doorsOf(m.body));
+}
 
 const views = new WeakMap(); // geometry -> { shell, leaves: [geometry per door] }
 
