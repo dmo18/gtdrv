@@ -130,7 +130,9 @@ import { createArmor } from './systems/armor.js';
 import { eyeBody, createPersonMesh, updatePersonMesh, dressPerson } from './render/personmesh.js';
 import { outfitLook, CAR_IDS } from './core/shopstock.js';
 import { heroLand } from './core/pedanim.js';
-import { createSeatDriver } from './render/seatdriver.js';
+import { createSeatDriver, boardSeat } from './render/seatdriver.js';
+import { createCarDoor } from './render/cardoor.js';
+import { BOARD, BOARD_IN, BOARD_OUT, createBoarding, makeBoardPose, planEnter, planExit, moveOutside, stepBoarding, stopBoarding, boardingPose } from './core/boarding.js';
 import { createOccupants } from './render/occupants.js';
 // Police helicopter pilots and the fighter's shock ring (task 33).
 import { createHeliPilots } from './systems/helipilot.js';
@@ -566,16 +568,48 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     personMesh.visible = mode === 'foot';
     events.emit('mode', mode);
   };
-  game.enterVehicle = (v) => {
+  // Getting in and out, seen (core/boarding.js): the rule is instant as ever, the figure
+  // and the camera take a fraction of a second to follow. Only a press of the player
+  // plays it (`seen`); a scene that seats or stands the player cuts as before.
+  const board = createBoarding();
+  const boardPose = makeBoardPose();
+  const BSEAT = { x: 0, y: 0, z: 0, fig: false, door: false, sit: 1 };
+  const camFrom = new THREE.Vector3(), camFromQ = new THREE.Quaternion();
+  let camFromFov = 0, camT0 = 0, camDur = 0, ghostOn = false, jackDoor = 0;
+  game.boarding = board;
+  const carDoor = createCarDoor();
+  game.carDoor = carDoor;
+  const BOARD_CAM_S = 0.4, BOARD_STEP = 1 / 60;
+  function boardCam() {
+    camFrom.copy(camera.position);
+    camFromQ.copy(camera.quaternion);
+    camFromFov = camera.fov;
+    camT0 = game.time;
+    camDur = BOARD_CAM_S;
+  }
+  game.enterVehicle = (v, seen = false) => {
     const p = game.player;
     // A craft already taken off the map (swept, towed in, a hull gone) has
     // no mesh any more: driving it would break every draw.
     if (!v || v.removed || !v.mesh) return false;
+    const w = p.walker;
+    const from = seen && !p.vehicle && w && (!w.life || w.life === 'ok');
     v.driver = 'player';
     v.asleep = false;
     v.parked = false;
     p.vehicle = v;
     game.setPlayerMode(v.kind);
+    stopBoarding(board);
+    if (from && v.spec) {
+      boardSeat(v, BSEAT);
+      const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = w.x - v.x, dz = w.z - v.z;
+      if (planEnter(board, v, dx * c + dz * s, dz * c - dx * s, angleDiff(w.heading, v.heading), BSEAT.x, BSEAT.y, BSEAT.z, v.spec.width / 2, BSEAT.door, BSEAT.sit)) {
+        board.fig = BSEAT.fig;
+        board.pre = board.door && v.doorOpen > 0; // a carjack left it open
+        board.oy = (w.up || w.ramp ? w.y : 0) - v.mesh.position.y;
+        boardCam();
+      }
+    }
     events.emit('enter', v);
     return true;
   };
@@ -594,7 +628,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       return false;
     }
     if (v.driver && v.driver !== 'player' && game.carjack) return game.carjack.start(v);
-    game.enterVehicle(v);
+    game.enterVehicle(v, true);
     return true;
   };
   // Test hook: put a fresh car on the map and keep it from being swept away.
@@ -663,7 +697,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       return v;
     },
   };
-  game.exitVehicle = () => {
+  game.exitVehicle = (seen = false) => {
     const p = game.player;
     const v = p.vehicle;
     if (!v) return false;
@@ -703,7 +737,17 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     }
     p.vehicle = null;
     game.setPlayerMode('foot');
-    heroLand(personMesh.userData.person.anim, rolling ? 0.8 : 0.45); // the hop down out of the seat
+    stopBoarding(board);
+    if (seen && v.mesh && v.spec) {
+      boardSeat(v, BSEAT);
+      const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = w.x - v.x, dz = w.z - v.z;
+      if (planExit(board, v, dx * c + dz * s, dz * c - dx * s, BSEAT.x, BSEAT.y, BSEAT.z, v.spec.width / 2, v.spec.length / 2, BSEAT.door, BSEAT.sit)) {
+        board.oy = -v.mesh.position.y;
+        boardCam();
+      }
+    }
+    // The hop down out of the seat: at once when nothing is shown, else as the feet reach the street.
+    if (!board.mode || rolling) heroLand(personMesh.userData.person.anim, rolling ? 0.8 : 0.45);
     events.emit('exit', v);
     return true;
   };
@@ -1264,6 +1308,12 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // Pairs of crafts that can touch (broad phase: PAIR_REACH), see collidePairs.
     collidePairs(vs, dt);
 
+    if (board.mode) {
+      // The seen part of getting in or out: ends with its craft, or when the player is knocked down.
+      const bc = board.car, bw = p.walker;
+      if (!bc || bc.removed || !bc.mesh || (board.mode === BOARD_IN ? p.vehicle !== bc : !!p.vehicle || (bw.life && bw.life !== 'ok'))) stopBoarding(board);
+      else if (stepBoarding(board, dt) && !p.vehicle) heroLand(personMesh.userData.person.anim, 0.3);
+    }
     if (p.vehicle) {
       p.x = p.vehicle.x;
       p.z = p.vehicle.z;
@@ -1276,7 +1326,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         events.emit('progress');
       }
       wasFlying = flying;
-      if (input.consume('enter')) game.exitVehicle();
+      if (input.consume('enter')) game.exitVehicle(true);
     } else {
       const w = p.walker;
       w.px = w.x;
@@ -1475,7 +1525,24 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     } else {
       const w = p.walker;
       const replaying = !!(game.replay && game.replay.active); // a replay poses the body from its record (systems/replay.js)
+      const out = !replaying && board.mode === BOARD_OUT && (!w.life || w.life === 'ok') && !chase.isFirstPerson();
+      if (out) {
+        // Getting out: the body starts in the seat and reaches the player's own spot.
+        boardingPose(board, board.t + alpha * BOARD_STEP, boardPose);
+        const S = personMesh.userData.person.anim;
+        S.sit = boardPose.sit;
+        S.getin = boardPose.crouch;
+      }
       if (!replaying) updatePersonMesh(personMesh, w, alpha);
+      if (out) {
+        const bm = board.car.mesh, bh = board.car.heading, c = Math.cos(bh), s = Math.sin(bh);
+        const dx = personMesh.position.x - bm.position.x, dz = personMesh.position.z - bm.position.z;
+        moveOutside(board, dx * c + dz * s, dz * c - dx * s);
+        board.oy = personMesh.position.y - bm.position.y;
+        boardingPose(board, board.t + alpha * BOARD_STEP, boardPose);
+        personMesh.position.set(bm.position.x + c * boardPose.x - s * boardPose.z, bm.position.y + boardPose.y, bm.position.z + s * boardPose.x + c * boardPose.z);
+        personMesh.rotation.y -= angleDiff(bh, -personMesh.rotation.y) * boardPose.face;
+      }
       if (replaying) personMesh.visible = true;
       else if (w.life && w.life !== 'ok') layDown(personMesh, w);
       else if (personMesh.rotation.z !== 0 || !personMesh.visible) {
@@ -1503,6 +1570,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     const camCol = (game.interiors && game.interiors.world && game.interiors.world.collision) || collision; // SB:D2 inside a room its walls hold the camera
     if (snapCam) {
       snapCam = false;
+      camDur = 0;
       chase.snap(camTarget, camCol); // the cut is placed in the world it is in now (out of a shop: the street's walls)
       const st = cityMesh.userData.stream;
       if (st && !titleCam.active) {
@@ -1512,6 +1580,46 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       }
     }
     chase.update(camTarget, dt, input, camCol);
+    if (camDur > 0) {
+      // Getting in or out: the view travels from where it was instead of cutting.
+      const k = (game.time + alpha * BOARD_STEP - camT0) / camDur;
+      if (k >= 1 || k < 0) {
+        camDur = 0;
+        camera.updateProjectionMatrix();
+      } else {
+        const e = k * k * (3 - 2 * k);
+        camera.position.lerpVectors(camFrom, camera.position, e);
+        camera.quaternion.slerpQuaternions(camFromQ, camera.quaternion, e);
+        camera.fov = camFromFov + (camera.fov - camFromFov) * e;
+        camera.updateProjectionMatrix();
+      }
+    }
+    let bp = null, byaw = 0;
+    if (p.vehicle && board.mode === BOARD_IN && board.car === p.vehicle) {
+      boardingPose(board, board.t + alpha * BOARD_STEP, boardPose);
+      byaw = board.yaw * (1 - boardPose.face);
+      if (board.fig) bp = boardPose;
+      else if (!chase.isFirstPerson() && boardPose.w < 0.85) {
+        // No figure of the player is drawn in this craft (an aircraft, a tank): the
+        // player's own body runs to the cabin and is gone into it.
+        const bm = p.vehicle.mesh, bh = p.vehicle.heading, c = Math.cos(bh), s = Math.sin(bh);
+        const S = personMesh.userData.person.anim;
+        S.sit = 0;
+        S.getin = boardPose.crouch;
+        updatePersonMesh(personMesh, p.walker, 1);
+        personMesh.position.set(bm.position.x + c * boardPose.x - s * boardPose.z, bm.position.y + boardPose.y, bm.position.z + s * boardPose.x + c * boardPose.z);
+        personMesh.rotation.y = -(bh + byaw);
+        personMesh.rotation.z = 0;
+        personMesh.visible = true;
+        ghostOn = true;
+      } else if (ghostOn) {
+        ghostOn = false;
+        personMesh.visible = false;
+      }
+    } else if (ghostOn) {
+      ghostOn = false;
+      if (p.vehicle) personMesh.visible = false;
+    }
     if (!p.vehicle) {
       // At eye level the player's own body is drawn without its head (render/personmesh.js eyeBody);
       // knocked down, or as a replay's figure, it is as before (hidden at eye level).
@@ -1520,7 +1628,21 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
       eyeBody(personMesh, own, own ? chase.viewYaw() : 0);
       personMesh.visible = personMesh.visible && (!first || own);
     }
-    seatDriver.update(p.vehicle, chase.isFirstPerson(), cityMesh.userData.tier === 0);
+    seatDriver.update(p.vehicle, chase.isFirstPerson(), cityMesh.userData.tier === 0, bp, byaw);
+    if (board.mode && board.door) {
+      if (!p.vehicle) boardingPose(board, board.t + alpha * BOARD_STEP, boardPose); // at eye level the foot branch did not ask
+      carDoor.show(board.car, board.sx, boardPose.side, boardPose.door);
+    } else {
+      // A carjack pulls the driver's door open before anybody moves through it (systems/carjack.js).
+      const jk = game.carjack && game.carjack.jack, jc = jk && jk.doorSide ? jk.car : null;
+      if (jc && jc.doorOpen > 0 && jc.kind === 'car' && jc.mesh && !(jc.spec && jc.spec.body === 'bike')) {
+        jackDoor = Math.min(1, jackDoor + dt / BOARD.DOOR_T);
+        carDoor.show(jc, boardSeat(jc, BSEAT).x, jk.doorSide, jackDoor * jackDoor * (3 - 2 * jackDoor));
+      } else {
+        jackDoor = 0;
+        if (carDoor.shown) carDoor.hide();
+      }
+    }
     occupants.update(camera);
     if (titleCam.active) titleCam.apply(game.time, dt);
     // In the Hood and Cockpit views the camera sits ahead of the car's center: use where it looks.
