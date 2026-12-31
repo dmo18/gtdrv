@@ -16,6 +16,18 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Police (thread "Make police chases fun", 2026-12-31 21:20 UTC)
+- F6 rework (PR 486) is in the default branch since 0.58.119: `src/core/heat.js` "The stop", card in
+  `ui/bustprompt.js`, proofs `test/police-pullover.test.js`, `scripts/stop-card.mjs`. Not played on a phone.
+- Cold open (branch `claude/project-thread-qdlnyo`, new PR): the detail review still saw no police car in A1's
+  one star lap (never nearer than 86 m for 36 s). Cause: the staged car was sent to Collins (`LAP.cop`) and went
+  north round the one-way block while a slow player went south on Ocean Drive, then was replaced. Now
+  `storyslice.js` sends it `COP_BEHIND_M` (90) m behind the player on the player's own street, `LAP.cop` only
+  after `COP_BEHIND_S` s without a free spot. Same scripted drive: alongside within 10 s and round the turn into
+  6th Street. `test/storyslice.test.js`; play-slice numbers unchanged.
+- Seen while there, not mine, on the default branch before this change: `scripts/seen.mjs play-slice --upto=door`
+  reports `helloFirst` 0 and `skipClear` 0.
+
 ## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
 - Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a
   seen move: `src/core/boarding.js` (timeline), `render/seatdriver.js update(..., bp, yaw)`, `render/cardoor.js`
