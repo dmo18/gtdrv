@@ -163,6 +163,9 @@ export function createCarjack(game) {
     }
     const sx = v.x + (dx - v.x) * 0.3, sz = v.z + (dz - v.z) * 0.3;
     jack = createJack(v, px, pz, sx, sz, lx, lz);
+    // Which door is pulled open (render/cardoor.js): -1 left, 1 right, 0 none (out over an end).
+    const off = (dz - v.z) * c - (dx - v.x) * s;
+    jack.doorSide = Math.abs(off) > v.spec.width / 2 ? (off < 0 ? -1 : 1) : 0;
     jack.team = occupantTeam(v);
     jack.dist = Math.hypot(px - w.x, pz - w.z);
     victim = null;
@@ -225,8 +228,8 @@ export function createCarjack(game) {
 
   function finish(entered) {
     const v = jack.car;
+    if (entered) game.enterVehicle(v, true); // seen: from the open door into the seat (core/boarding.js)
     v.doorOpen = 0;
-    if (entered) game.enterVehicle(v);
     if (victim && victim.cj.phase === 'drag') victim.cj.phase = 'down';
     jack = null;
     victim = null;

@@ -171,6 +171,16 @@ export function registerExploreScreens(game) {
         st.dataset.role = 'store';
         if (full) st.disabled = true;
         acts.appendChild(st);
+        // A damaged car driven in: the garage mends it (systems/repair.js, the same price as Pause > Repair).
+        const rep = game.repair;
+        if (rep && arrived === game.player.vehicle) {
+          const vw = rep.view();
+          if (vw.car && vw.blocked !== 'fine' && vw.blocked !== 'mission' && vw.blocked !== 'wrecked') {
+            const fix = button(vw.free ? 'Repair: free' : 'Repair: ' + Math.floor(vw.price).toLocaleString('en-US') + ' pts', '', () => api.go('repair'), 'Repair this car, condition ' + vw.condition + ' percent');
+            fix.dataset.role = 'garage-repair';
+            acts.appendChild(fix);
+          }
+        }
       } else {
         const tk = button('Take out', 'rw-menu-primary', () => {
           const r = G.takeOut(sel);

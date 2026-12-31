@@ -23,6 +23,7 @@ import { CITY_U } from '../render/citypatch.js';
 import { setHazeGlow } from '../render/hazeglow.js';
 import { buildCloudField, CLOUD_FIELD_SIZE } from '../render/cloudfield.js';
 import { SKY_PHOTOS, SKY_WEATHER, skyPhotoMix, skyPhotoTurn } from '../core/skyphotos.js';
+import { brakeAsk } from '../core/brakelight.js';
 
 // ---- keyframes --------------------------------------------------------------
 // sky = zenith, horizon = sky just above the horizon, fog = fog color
@@ -1849,7 +1850,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     if (v.kind === 'car' && V.ud.lampLightBaked && CL.n < CL.max) {
       const o = CL.n * 8, d = CL.data;
       d[o] = ax; d[o + 1] = az; d[o + 2] = ch; d[o + 3] = sh;
-      d[o + 4] = f; d[o + 5] = f * ((v.brake || 0) > 0.1 ? 2.6 : 0.9); d[o + 6] = L / 2;
+      d[o + 4] = f; d[o + 5] = f * (brakeAsk(v) > 0.1 ? 2.6 : 0.9); d[o + 6] = L / 2;
       CL.n++;
       skip = true;
     }
@@ -1864,7 +1865,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
     V.carPools.setMatrixAt(2 * k, V.m4);
     V.carPools.instanceColor.setXYZ(2 * k, f, f, f);
     // Tail glow: cars only (none on the water or in the air).
-    const tf = v.kind === 'car' && !skip ? f * ((v.brake || 0) > 0.1 ? 1.9 : 0.7) : 0;
+    const tf = v.kind === 'car' && !skip ? f * (brakeAsk(v) > 0.1 ? 1.9 : 0.7) : 0;
     V.p.x = ax - ch * (L / 2 + 1.2);
     V.p.z = az - sh * (L / 2 + 1.2);
     V.p.y = gy;
@@ -1890,7 +1891,7 @@ export function createDayNight(game, { dayMinutes = 14, seed = 90731 } = {}) {
       b++;
     }
     const rx = V.p.x - ch * (L / 2 + 0.05), rz = V.p.z - sh * (L / 2 + 0.05);
-    const brake = (v.brake || 0) > 0.1;
+    const brake = brakeAsk(v) > 0.1;
     const tk = brake ? 0.75 : 0.45;
     for (let s = -1; s <= 1; s += 2) {
       const o = Wd * 0.38 * s;

@@ -19,7 +19,7 @@ import { copBlips, COP_RED, COP_BLUE, COP_BLIPS_MAX } from '../src/systems/mapui
 import { generateCity } from '../src/world/citygen.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { createVehicle } from '../src/entities/vehicle.js';
-import { createPolice, CONTACT_LINE } from '../src/systems/police.js';
+import { createPolice, CONTACT_LINE, HAIL_LINE } from '../src/systems/police.js';
 
 const DT = 1 / 60;
 const city = regionCity('south-beach');
@@ -293,18 +293,19 @@ test('chase call-out: the first police car to get eyes on a wanted player says s
   run(240);
   const cop = vehicles.find((v) => v.police);
   assert.ok(cop, 'a unit was sent');
-  assert.ok(!toasts.some((t) => t[0] === CONTACT_LINE), 'it is still out of sight: nothing yet');
+  assert.ok(!toasts.some((t) => t[0] === CONTACT_LINE || t[0] === HAIL_LINE), 'it is still out of sight: nothing yet');
   // It comes round the corner (this small game moves no cars by itself).
   cop.x = cop.px = car.x + 15; cop.z = cop.pz = car.z;
   run(120);
   const said = toasts.map((t) => t[0]);
-  const star = said.indexOf('The police want a word!'), eyes = said.indexOf(CONTACT_LINE);
+  const star = said.indexOf('The police want a word!'), eyes = said.indexOf(HAIL_LINE); // at one star the call-out is the pull-over call (core/heat.js "The stop")
   assert.ok(star >= 0, said.join(' | '));
   assert.ok(eyes > star, 'the call-out follows the star: ' + said.join(' | '));
-  assert.equal(said.filter((t) => t === CONTACT_LINE).length, 1, 'once a chase');
+  assert.equal(said.filter((t) => t === CONTACT_LINE || t === HAIL_LINE).length, 1, 'once a chase');
   assert.equal(toasts[eyes][1], 'police', 'on the police row');
   assert.deepEqual(calls, [1]);
   assert.ok(CONTACT_LINE.length <= 30 && /^The police/.test(CONTACT_LINE), 'short, and read as a police line by older callers');
+  assert.ok(HAIL_LINE.length <= 30, 'short');
 });
 
 test('A3: with a police car on the way the two stars are not shaken until it has found you, or 30 s have gone', () => {

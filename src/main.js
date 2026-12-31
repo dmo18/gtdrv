@@ -26,6 +26,7 @@ import { applyPendingReset } from './core/reset.js';
 import { applyPending } from './core/cloudsave.js';
 import { nativeCloud, createCloudSave } from './systems/cloudsave.js';
 import { registerCloudScreen } from './ui/cloudsync.js';
+import { setCullWasm } from './render/cullwasm.js';
 
 // How long the first picture waits for the start car's model (loading, not simulation).
 const STARTER_MODEL_WAIT_MS = 4000;
@@ -202,6 +203,8 @@ function chosenMap() {
 
 // Test runs (scripts/seen.mjs): draw-time work counted, not timed (game.js fixedWork).
 const FIXED_WORK = new URLSearchParams(location.search).has('fixedwork');
+// ?wasm=off: the visibility math stays in JavaScript (render/cullwasm.js; the on and off measurements).
+if (new URLSearchParams(location.search).get('wasm') === 'off') setCullWasm(false);
 // ?tileworker=off: every street tile filled on the page (the picture captures:
 // what a worker has delivered by a given draw follows the runner's speed).
 const NO_TILE_WORKER = FIXED_WORK || new URLSearchParams(location.search).get('tileworker') === 'off';

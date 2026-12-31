@@ -1667,17 +1667,21 @@ export function createAudio(game) {
     const crank = !!v && (v.kind === 'car' || v.kind === 'boat' || (v.kind === 'plane' && !isJet(v)));
     enterT = now;
     enterCrank = crank;
+    // A motorcycle has no door: no latch, no slam (the seen move, core/boarding.js).
+    const door = !(v && v.spec && v.spec.body === 'bike');
     voices.play(bus.effects, 0.7, 0, (vc, t) => {
-      vc.add('doorOpen', t, 0.8, 1);
-      vc.add('doorClose', t + 0.5, 1, v && v.kind === 'boat' ? 1.3 : 1);
+      if (door) vc.add('doorOpen', t, 0.8, 1);
+      if (door) vc.add('doorClose', t + 0.5, 1, v && v.kind === 'boat' ? 1.3 : 1);
       if (crank) vc.add('crank', t + 0.8, 0.55, v.kind === 'boat' ? 1.2 : v.kind === 'plane' ? 0.85 : 1);
     });
   }
   function onExit(v) {
     if (!ready) return;
+    if (v && v.spec && v.spec.body === 'bike') return;
+    // With the door as it is seen (core/boarding.js): open at the press, shut as the player walks off.
     voices.play(bus.effects, 0.7, 0, (vc, t) => {
-      vc.add('doorOpen', t + 0.25, 0.8, 1);
-      vc.add('doorClose', t + 0.75, 0.9, v && v.kind === 'boat' ? 1.3 : 1);
+      vc.add('doorOpen', t + 0.02, 0.8, 1);
+      vc.add('doorClose', t + 0.44, 0.9, v && v.kind === 'boat' ? 1.3 : 1);
     });
   }
   // A menu press (ui/press.js). The pause menu shuts the master gain, so this short tick goes

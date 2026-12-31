@@ -182,8 +182,17 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   Judge mix changes with it, not with buffer tables alone.
 
 ## 8. Gameplay and progression
+- [decision] Car damage stays and is repaired for points (D 2026-12-30; `src/core/wear.js`,
+  `src/systems/repair.js`, prices chosen by D on the card 23:15 UTC: damage is saved per owned model
+  (`progress.wear`), so Respawn, a new delivery, a garage, a reload or another car of the model never mends
+  it; cars not owned, lent cars and story missions are not billed. Power falls up to a quarter, never a stop.
+  Pause > Repair: 800 to 2,400 points for a full repair by the car's price, first repair free, optional
+  `repair` video, free patch-up to half when the player cannot pay.
 - [decision] One shared fuel reserve for owned and stolen cars; emergency fuel
   recovery; offline refills always available. Free starter cars.
+- [fact] Police (F6, 2026-12-30): `src/core/heat.js` "The stop". One star is a pull-over with a card (stay,
+  talk, drive off; ticket 75 points on a repeat); running makes two stars, more needs ramming or violence;
+  45 s left alone after a chase and in the quiet opening; arrest with bail only from four stars (D 2026-12-18).
 - [decision] Points (D 2026-12-29 review): the only currency, no real money.
   A new game starts with 2,500 welcome points (`START_POINTS`, spendable only,
   new saves only). Banked points never expire; an unbanked Flow run loses a
@@ -278,6 +287,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Glitch Lab (`scripts/glitch-lab.mjs`, `glitch-lab.yml`): title pacing, paint, glass, pops; detail in
   ENGINEERING_NOTES.
 
+- [fact] Occupant audit (`npm run occupants`, `scripts/occupant-audit.mjs`, job `occupants` in `pages.yml`, blocks
+  publishing; 2026-12-30): the player seated in every car spec through Play on Low, Normal and High, three states,
+  measured from the figure as the renderer skinned it (never a forced matrix update). Cause it was written for: the
+  scene walk kept stale bone matrices after an outfit rebind (0.58.117, fixed in `markers.js`). Its `KNOWN` list is
+  for open faults only and fails the run when a listed car passes; `seatdriver.js fitUnderRoof` fits seats to the body.
 - [fact] Visual regression (`scripts/visual-regress/`, `visual-regress.yml`,
   `docs/VISUAL_REGRESSION.md`, 2026-12-20, D's spec 15A): ImageMagick (pinned
   in `imagemagick.json`, runner ubuntu-24.04) compares 19 deterministic scenes
@@ -311,6 +325,21 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   frames late for the main thread pace the loop to the next even rate of the screen (40 at 120 Hz,
   30 at 60 Hz, then 30) and `adaptres` takes that as its budget (`setBudget`); 60 returns when the
   work would fit. Measured frames only; a fast phone stays at 60. A1 still says steady 60.
+- [fact] 2026-12-30, renderer levers measured in that mode with on/off pairs (lab, High, about 6 ms a
+  picture): drawing street meshes outside three.js's per-object work (two prototypes, identical
+  picture, `/mnt/project-files/speed/`) saves 0.3 to 0.8 ms; the whole shadow pass is 1.2 ms; every
+  still street mesh at no cost at all is 2.1 ms; the cell visibility math is about 0.8 ms. None
+  reaches 2 ms, so none was built. The lab does not reproduce the phones' 14 to 21 ms of drawing:
+  steer by the report's `of the final draw` and `outside the game's JavaScript` lines (shadow pass,
+  picture, effects; GPU time only where the browser has a timer, else `unknown`) and the
+  `in WebAssembly` speed line, not by lab profiles. A profiler in that mode inflates call-heavy code.
+- [decision] D 2026-12-30: both of D's phones have Android's Advanced Protection on (it turns off
+  Chrome's JavaScript optimizer; WebAssembly stays fast: report 0.58.117, the same loop 12.3 ms in
+  JavaScript, 1.8 ms in WebAssembly). These phones as they are set up are the target: never treat
+  the mode as a special case, never suggest changing the phone. Hot math moves to WebAssembly in
+  small slices: C in `scripts/wasm/` built by `build.sh` (clang, wasm32) into committed bytes, the
+  JavaScript kept as the fallback and proved equal to the bit by a test, `?wasm=off` for on/off
+  pairs. Slice 1: cell visibility (`src/render/cullwasm.js`, 0.82 to 0.04 ms a picture in the lab).
 - [decision] D 2026-12-29: Low's 48 shader programs counts programs compiled for a game that
   starts on Low; a High game stepped down to Low is counted by the programs a frame draws with
   (it keeps High's compiled, 63, and draws with 16 to 33; freeing them would hitch). The spots job
@@ -393,6 +422,10 @@ detail, start time and window glass, car shadows).
   launch, never once the game is on screen (`pwa.js watchForUpdate`).
 - Body kits: anything fitted to a car body must skip its contact shadow and refit per geometry
   (`src/render/kitfit.js`; ENGINEERING_NOTES).
+
+- Getting in and out is seen but never waits (D 2026-12-30): the rule stays instant, the picture follows
+  (`core/boarding.js`, `render/cardoor.js` cuts a door from the closed shell's own skin for the move only).
+  Only a press plays it: `enterVehicle(v, true)`, `exitVehicle(true)`; scenes cut.
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque

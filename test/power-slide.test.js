@@ -135,3 +135,31 @@ test('a held power slide scores as a drift, also a partial one (0.30.x)', async 
   assert.ok(!(run1(0.15, false) > 0), 'the same slip without the power slide does not');
   assert.ok(!(run1(0.08, true) > 0), 'a small one does not');
 });
+
+test('power slide: it eases in, so the turn builds evenly past two thirds of the wheel (no one-frame snap of the nose)', () => {
+  // Owner 2026-12-31. At the flat psRate a small slide arrived in one step: at 65 mph the turn read
+  // 17, then 94, then 31 degrees a second on three steps running at 70 percent of the wheel.
+  for (const id of ['kestrel', 'sedan', 'sports']) {
+    for (const mph of [65, 80]) {
+      let before = 0;
+      for (const wheel of [0.65, 0.7, 0.75, 0.8]) {
+        const v = V.createVehicle(id, 0, 0, 0);
+        const c = { steer: 0, throttle: 1, brake: 0, handbrake: false, steerShape: true };
+        for (let i = 0; i < 6000 && v.speed * MPH < mph; i++) V.stepVehicle(v, c, DT, {});
+        c.steer = wheel;
+        let peak = 0, jump = 0, last = 0;
+        for (let i = 0; i < 90; i++) {
+          V.stepVehicle(v, c, DT, {});
+          const r = Math.abs(v.yawRate) * 180 / Math.PI;
+          if (r > peak) peak = r;
+          if (i > 0 && Math.abs(r - last) > jump) jump = Math.abs(r - last);
+          last = r;
+        }
+        assert.ok(jump < 40, `${id} at ${mph} mph, wheel ${wheel}: the turn changed ${jump.toFixed(0)} deg/s in one step`);
+        assert.ok(peak >= before, `${id} at ${mph} mph: more wheel, more turn (${peak.toFixed(0)} after ${before.toFixed(0)})`);
+        if (before > 0) assert.ok(peak < before * 1.5, `${id} at ${mph} mph, wheel ${wheel}: ${peak.toFixed(0)} deg/s after ${before.toFixed(0)} a notch below`);
+        before = peak;
+      }
+    }
+  }
+});

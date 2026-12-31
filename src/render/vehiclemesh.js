@@ -31,6 +31,7 @@ import { craftFor, graftCraft, craftFar } from './craftmodels.js';
 import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
 import { CLS, shellPaint, paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
+import { brakeLit } from '../core/brakelight.js';
 
 import { specEntry, hasEntry, modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry, withTire } from './carentry.js';
 export { modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry };
@@ -934,6 +935,31 @@ export function noteVehicleHit(mesh, lx, ly, lz, strength) {
   ud.hitDirty = true;
 }
 
+// A repaired car (systems/repair.js): the dents and the crumple go.
+export function clearVehicleHits(mesh) {
+  const ud = mesh && mesh.userData;
+  if (!ud || !ud.hits) return;
+  ud.hits[0].w = 0;
+  ud.hits[1].w = 0;
+  ud.crushF = 0;
+  ud.crushR = 0;
+  ud.hitDirty = true;
+}
+
+// A car that arrives already damaged (systems/repair.js: damage `d` 0..1 kept
+// from earlier crashes): dents front and rear and a crumpled nose by that
+// damage, never less than the hits it already shows.
+export function showVehicleWear(mesh, d) {
+  const ud = mesh && mesh.userData;
+  if (!ud || !ud.hits || !(d > 0)) return;
+  const k = Math.min(1, d);
+  if (ud.hits[0].w < k) ud.hits[0].set(1, 0, 0, k);
+  if (ud.hits[1].w < k) ud.hits[1].set(-1, 0, 0, k); // the tail is what the driver sees
+  ud.crushF = Math.max(ud.crushF, Math.min(0.32, k * 0.3));
+  ud.crushR = Math.max(ud.crushR, Math.min(0.32, k * 0.25));
+  ud.hitDirty = true;
+}
+
 // Drop the car's private damage material (call when the car is removed).
 export function releaseVehicleMesh(mesh) {
   const ud = mesh && mesh.userData;
@@ -1155,7 +1181,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
     ud.hitDirty = false;
     applyDamage(ud, v);
   }
-  ud.brakeOn = (v.brake || 0) > 0.1 || !!v.handbrake;
+  ud.brakeOn = brakeLit(v);
   ud.reverseOn = (v.speed || 0) < -0.4 && !!(v.driver || v.controls);
   applyLamps(ud, time);
 }
