@@ -109,7 +109,7 @@ for something a player would hit.
 | C2 | Signed Android bundle | signed build installs, upgrades and resumes offline | signed-build proof run 52531875367 green on a test key (release owner); real key still needed, yes |
 | C3 | Privacy, Data Safety, rating, rights | store forms match what the build really does; map and asset credits verified | review |
 | C4 | Store listing | screenshots and video are from the real game | D approved the eight retaken screenshots (19:15 UTC); listing text on ads and points still to update |
-| C5 | Rewarded ads | launch with test-proven ads, or launch without and add later | decision, AdMob account |
+| C5 | Rewarded ads | real ads in the first public release, test-proven first | D chose this 12-31; AdMob account and ids, live build yes |
 | C6 | Cloud saves | on with D's Play Games id, or off at launch | decision, id |
 | C7 | Test profile | developer privileges restricted in the store build | done in 0.58.112 (store build switch); verify on the signed store build |
 | C8 | Internal testing | build uploaded to the Play internal track | explicit yes |
@@ -181,6 +181,11 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2026-12-31 17:53 UTC: **D: real ads in the first release** ("B and we'll
+  setup addmob before or after release"), C5. PM reading: the first public
+  release carries them; internal testing does not wait. Needs D's AdMob ids,
+  consent screen, matching Ads, Data safety, privacy and listing answers, and
+  D's explicit yes before any live build.
 - 2026-12-30 22:03 UTC: A1 plan: a steady 40 is the first milestone on D's
   phones (no picture change), 60 stays the goal and the "Done when". Physics
   is about 0.8 ms a step and is not ported to WebAssembly. 60 needs about 8 ms
