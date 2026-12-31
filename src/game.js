@@ -65,7 +65,8 @@ import { createAmmo } from './systems/ammo.js';
 import { registerOfferScreens } from './ui/offers.js';
 import { createTraffic } from './systems/traffic.js';
 import { createDayNight, nightAt } from './systems/daynight.js';
-import { planFronts, frontSolids } from './world/sbfronts.js';
+import { frontSolids } from './world/sbfronts.js';
+import { dressForTiles } from './world/tilecity.js';
 import { createFrontMesh } from './render/frontmesh.js';
 import { planPlaces, walkReach, markShopFronts } from './world/sbplaces.js';
 import { DAY_MINUTES } from './core/realfeel.js'; // SB:A1
@@ -147,7 +148,6 @@ import { createSession } from './systems/session.js';
 import { createSecrets } from './systems/secrets.js';
 import { createHiddenSpots } from './systems/hiddenspots.js';
 // Garages, adventures and exploring on the Miami map (docs/REVAMP.md 6.6).
-import { attachExplore } from './world/adventures.js';
 import { createAdventures } from './systems/adventures.js';
 import { createGarages, favoriteCar } from './systems/garages.js';
 import { registerExploreScreens } from './ui/explore.js';
@@ -243,10 +243,10 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   scene.add(hemi, sun);
   // Garages, adventures and locked routes go on a real map before its
   // tiles are dressed (lot dressing skips the garage rects).
-  attachExplore(city);
   // SB:B3 street fronts: planned before any tile is built (buildings.js leaves the fronted boxes plain).
+  // Both in world/tilecity.js, which the street tiles' worker runs on its own copy of the map.
   const tFronts = performance.now();
-  city.fronts = planFronts(city);
+  dressForTiles(city);
   for (const b of frontSolids(city.fronts)) collision.addBox(b[0], b[1], b[2], b[3], b[4], 'front');
   city.frontsPlanMs = performance.now() - tFronts; // a load number for scripts/seen/b3.mjs, not used by any logic
   yield { label: 'Painting textures', pct: 8 };

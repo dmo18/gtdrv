@@ -93,7 +93,8 @@ test('table: every entry has a mode, and solid / break entries a shape, a height
   assert.equal(PROP_SOLIDS.hydrant.spray, 6);
   for (const t of ['tree', 'palm', 'signal', 'bollard', 'wall', 'planter', 'rock', 'cabin', 'stack', 'boat', 'lifeguard']) assert.equal(PROP_SOLIDS[t].mode, 'solid', t);
   // The owner's rule (2026-12-04): no bush, hedge or bed of shrubs stops a walker or a car.
-  // They stand, and are passed through.
+  // They stand, and are passed through. (D 2026-12-31: a bed in a concrete curb, a planter
+  // box, is solid: test/planter-box.test.js; the kind itself stays soft.)
   for (const t of ['hedge', 'shrub', 'bed']) assert.equal(PROP_SOLIDS[t].mode, 'soft', t);
   // Beach umbrellas, lounge chairs and coolers (owner 2026-12-10, "drive into and through all
   // the umbrellas"): a car knocks them flying at any speed, a walker still passes them.
@@ -109,7 +110,7 @@ const LOT_FEAT = {
   wall: { l: 6, w: 0.3, h: 2 }, hedge: { l: 6, w: 0.9, h: 1.6 }, fence: { l: 6, w: 0.12, h: 1.5 }, gate: { l: 6, w: 0.15, h: 1.6 },
   pallet: { l: 1.2, w: 1.2, h: 1 }, cabin: { l: 6, w: 2.5, h: 2.6 }, stack: { l: 12.2, w: 2.5, h: 2.6 },
   rock: { r: 1.1, h: 0.9 }, pile: { r: 2.5, h: 2.2 }, boat: { r: 2.2, h: 3 }, shrub: { r: 0.8, h: 1.4 },
-  bed: { l: 8, w: 1.6, h: 0.9 }, lounger: { l: 1.9, w: 0.65, h: 0.5 }, lifeguard: { l: 3.4, w: 3.2, h: 3.7 },
+  bed: { l: 8, w: 1.6, h: 0 }, lounger: { l: 1.9, w: 0.65, h: 0.5 }, lifeguard: { l: 3.4, w: 3.2, h: 3.7 },
 };
 function oneProp(type, heading) {
   const col = createCollisionWorld();
