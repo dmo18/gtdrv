@@ -72,6 +72,14 @@ Third pass (2026-12-30 23:55 UTC, same PR 499):
 - Seen, not fixed: with the opening mission's hint up, "Hold GAS. Floor it!" lies over the store's own hint
   inside a store; ENTER shows a car icon at a store counter.
 
+Fourth pass (2026-12-31 16:10 UTC): brake calipers stand still. D approved on a card 2026-12-31 15:37 UTC
+("Hold the caliper still"). render/calipersplit.js takes the caliper's triangles (brake red) out of the near
+wheel at load; vehiclemesh.js draws them with a second instanced mesh, same place and steer, no spin, no
+shadow draw. 27 of the Blender car models have one; the models are not changed. Cost on the opening street
+(headless, 240 frames): 95.0 draws a frame against 92.3, triangles unchanged. Not measured on a phone.
+Pictures: /mnt/project-files/detail-review/caliper/. Street pictures that show a wheel will differ on purpose
+(needs a baseline proposal). `setCaliperStill(false)` draws the wheels as before.
+
 ## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-31 15:45 UTC)
 - Live and automatic: palmjacked.com serves the published release (0.58.118, commit 094bd495, verified
   02:50 UTC). Mechanism and hosting facts: `docs/PROJECT_MEMORY.md` section 14. Never edit the branch
