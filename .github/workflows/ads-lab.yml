@@ -70,6 +70,18 @@ jobs:
           PALMJACKED_ADMOB_APP_ID='ca-app-pub-0000000000000000~0000000000' \
           PALMJACKED_ADMOB_UNIT_ID='ca-app-pub-0000000000000000/0000000000' \
             ./gradlew compileReleaseJavaWithJavac -PpalmjackedAds=live --no-daemon
+      - name: A sample ads bundle for the Play test track can never carry the owner's ids
+        working-directory: android/native
+        run: |
+          # Even with ids in the environment, 'sample' compiles a release with Google's sample ids only.
+          PALMJACKED_ADMOB_APP_ID='ca-app-pub-0000000000000000~0000000000' \
+          PALMJACKED_ADMOB_UNIT_ID='ca-app-pub-0000000000000000/0000000000' \
+            ./gradlew compileReleaseJavaWithJavac -PpalmjackedAds=sample --no-daemon --console=plain
+          vals=app/build/generated/res/resValues/release/values/gradleResValues.xml
+          grep -q 'ca-app-pub-3940256099942544~3347511713' "$vals"
+          grep -q 'ca-app-pub-3940256099942544/5224354917' "$vals"
+          grep -q '<string name="ads_mode" translatable="false">test</string>' "$vals"
+          if grep -q 'ca-app-pub-0000000000000000' "$vals"; then echo '::error::a sample ads build took ids from the environment'; exit 1; fi
       - name: The default app has no ads in it
         run: bash scripts/ads-lab/apk-check.sh default.apk app-debug.apk
       - name: Test ads cannot be packaged for release

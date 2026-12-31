@@ -19,11 +19,14 @@ def sign = { String envName, String propName ->
     System.getenv(envName) ?: signingProps.getProperty(propName)
 }
 // Optional rewarded videos (docs/ADS.md). Off unless asked for: the default app
-// has no ad library and no ad permissions. "test" is Google's sample ads.
+// has no ad library and no ad permissions. "test" is Google's sample ads in a
+// debug app only. "sample" is the same sample ads in a release bundle, for the
+// Play internal test track (D 2026-12-31: people at home test it, and nobody
+// may be able to tap a real ad): it never reads the owner's ids.
 // "live" shows real ads: it takes the owner's AdMob ids at build time (none
 // are in the repository) and is built only on the owner's explicit yes.
 def adsMode = findProperty('palmjackedAds') ?: 'off'
-if (!(adsMode in ['off', 'test', 'live'])) throw new GradleException("palmjackedAds must be 'off', 'test' or 'live', not '${adsMode}'")
+if (!(adsMode in ['off', 'test', 'sample', 'live'])) throw new GradleException("palmjackedAds must be 'off', 'test', 'sample' or 'live', not '${adsMode}'")
 // Google's public sample ids (developers.google.com/admob/android/test-ads).
 def SAMPLE = 'ca-app-pub-3940256099942544'
 def adsAppId = SAMPLE + '~3347511713'
@@ -36,6 +39,7 @@ if (adsMode == 'live') {
         throw new GradleException('palmjackedAds=live needs your own PALMJACKED_ADMOB_APP_ID and PALMJACKED_ADMOB_UNIT_ID (docs/ADS.md)')
     }
 }
+if (adsMode != 'live' && !(adsAppId.startsWith(SAMPLE) && adsUnitId.startsWith(SAMPLE))) throw new GradleException('only palmjackedAds=live may carry ids other than Google\'s sample ids')
 def storePath = sign('PALMJACKED_KEYSTORE_FILE', 'storeFile')
 
 android {
@@ -49,7 +53,8 @@ android {
         versionName System.getenv('PALMJACKED_VERSION_NAME') ?: versionProps.getProperty('VERSION_NAME')
         resValue 'string', 'game_services_project_id', System.getenv('PALMJACKED_PLAY_GAMES_ID') ?: playGames.getProperty('PROJECT_ID', '').trim()
         if (adsMode != 'off') {
-            resValue 'string', 'ads_mode', adsMode
+            // The app knows two kinds: 'live', and 'test' for anything that plays Google's sample ads.
+            resValue 'string', 'ads_mode', adsMode == 'live' ? 'live' : 'test'
             resValue 'string', 'ads_app_id', adsAppId
             resValue 'string', 'ads_unit_id', adsUnitId
         }

@@ -63,6 +63,17 @@ Test mode disables the release variant. Omit `-PpalmjackedAds=test` to build
 the ad-free release bundle with `./gradlew bundleRelease`. Never upload the
 test APK to a store.
 
+## A Play test track bundle that cannot show a real ad (D, 2026-12-31)
+D's household tests through the Play internal track, and tapping a real ad in
+your own app can close the AdMob account. `./gradlew bundleRelease
+-PpalmjackedAds=sample` makes a signed release bundle that plays Google's
+sample ads only. It never reads `PALMJACKED_ADMOB_*`, the build fails if any
+other id reaches it, and the app calls itself a test version under About. Use
+it for every internal or closed test upload; `live` is for the public build
+only. A sample bundle must never be promoted to production: it earns nothing.
+Ads Lab proves the ids on every run. Second guard: D registers each household
+phone under AdMob, Settings, Test devices.
+
 ## Before going live (all need D's explicit approval)
 1. D: an AdMob account, the app registered there, one rewarded ad unit (all
    placements share it), and a consent message under Privacy and messaging (without one,
