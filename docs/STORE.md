@@ -116,8 +116,8 @@ Street and place names are real; everything else is invented.
 
 **Contact details (required):**
 - Email: play.google.com@solutionssquad.com (owner: replace with a public contact email)
-- Website: https://dmo18.github.io/gtdrv/ (or your own page)
-- Privacy policy URL: https://dmo18.github.io/gtdrv/privacy.html
+- Website: https://palmjacked.com/
+- Privacy policy URL: https://palmjacked.com/privacy.html
   (this page is `public/privacy.html`; it goes live when the site is published.
   Put the real contact address inside it first.)
 
@@ -152,9 +152,10 @@ It contains no code from advertising or social networks and sets no cookies.
 Daily Three. The daily challenges use the date on your phone to pick the day's
 events. The date is not sent anywhere.
 
-Web version hosting. If you play the web version, the website host (GitHub
-Pages) delivers the files and, like any web host, may keep ordinary server logs
-such as your IP address. We do not receive or use those logs. GitHub's own
+Web version hosting. If you play the web version, the website host
+(Cloudways behind Cloudflare for palmjacked.com, GitHub Pages for the test
+site) delivers the files and, like any web host, may keep ordinary server logs
+such as your IP address. We do not receive or use those logs. Each host's own
 privacy statement applies to that hosting.
 
 Map data. The map is built from OpenStreetMap data, (c) OpenStreetMap

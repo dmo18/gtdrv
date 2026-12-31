@@ -140,7 +140,14 @@ test('the Android build: ads off by default, live only with the owner\'s ids, no
   const root = new URL('../android/native/app/', import.meta.url);
   const gradle = readFileSync(new URL('build.gradle', root), 'utf8');
   assert.match(gradle, /findProperty\('palmjackedAds'\) \?: 'off'/);
-  assert.match(gradle, /in \['off', 'test', 'live'\]/);
+  assert.match(gradle, /in \['off', 'test', 'sample', 'live'\]/);
+  // 'sample' (a release bundle for Play test tracks) can never carry the owner's ids: only 'live' reads them,
+  // any other build fails on an id that is not Google's sample, and the app is told it is a test.
+  assert.equal((gradle.match(/System\.getenv\('PALMJACKED_ADMOB_/g) || []).length, 2);
+  assert.match(gradle, /if \(adsMode == 'live'\) \{\s+adsAppId = System\.getenv\('PALMJACKED_ADMOB_APP_ID'\)/);
+  assert.match(gradle, /adsMode != 'live' && !\(adsAppId\.startsWith\(SAMPLE\) && adsUnitId\.startsWith\(SAMPLE\)\)\) throw new GradleException/);
+  assert.match(gradle, /resValue 'string', 'ads_mode', adsMode == 'live' \? 'live' : 'test'/);
+  assert.match(gradle, /if \(adsMode == 'test'\) \{\s+variant\.enable = false/); // the debug test mode still has no release
   assert.match(gradle, /live needs your own PALMJACKED_ADMOB_APP_ID/);
   const ids = gradle.match(/ca-app-pub-\d+/g) || [];
   for (const f of readdirSync(new URL('src/', root), { recursive: true })) {

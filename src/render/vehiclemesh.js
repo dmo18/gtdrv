@@ -32,6 +32,7 @@ import { LAB_FLEET } from '../entities/labfleet.js';
 import { reduceFleet } from './lablod.js';
 import { CLS, shellPaint, paintMaterial, ownPaintMaterial, releaseMaterial, farMaterial, wheelMaterial, lampMaterial, carGlassMaterial, LAMP, fadeMaterial, fadeBase, FADE_STEPS } from './vehiclemats.js';
 import { brakeLit } from '../core/brakelight.js';
+import { splitCaliper } from './calipersplit.js';
 
 import { specEntry, hasEntry, modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry, withTire } from './carentry.js';
 export { modelKey, fleetShell, FLEET_NEAR_FIT, FLEET_TRIM, entryPack, adoptEntry };
@@ -436,6 +437,62 @@ export const labLevels = (spec) => (spec && isFleetModel(spec) && labCache.get(m
 // Load-time cost of the reductions (tools: the gameplay lab reports it).
 export const LAB_STATS = { built: 0, ms: 0 };
 
+// Brake calipers stand still (render/calipersplit.js): the caliper's triangles leave the near wheel and are
+// drawn by a second instanced mesh that steers with the wheel but does not spin. Approved by D 2026-12-31
+// (card "Hold the red brake calipers still while the wheels turn?": "Hold the caliper still");
+// setCaliperStill(false) draws the wheels as modeled, for a comparison.
+let caliperStill = true;
+export function setCaliperStill(on) { caliperStill = !!on; }
+const caliperCache = new WeakMap(); // wheel geometry -> { wheel, caliper } | 0
+function splitWheel(g) {
+  if (!g || !g.index || !g.attributes.color) return null;
+  const had = caliperCache.get(g);
+  if (had !== undefined) return had || null;
+  const sp = splitCaliper(g.attributes.color.array, g.index.array);
+  if (!sp) { caliperCache.set(g, 0); return null; }
+  const mk = (idx) => {
+    const n = new THREE.BufferGeometry();
+    for (const k in g.attributes) n.setAttribute(k, g.attributes[k]);
+    n.setIndex(new THREE.BufferAttribute(idx, 1));
+    n.boundingSphere = g.boundingSphere;
+    n.boundingBox = g.boundingBox;
+    return n;
+  };
+  const out = { wheel: mk(sp.wheel), caliper: mk(sp.caliper) };
+  caliperCache.set(g, out);
+  return out;
+}
+function fitWheel(ud, geo) {
+  const sp = ud.caliperOk ? splitWheel(geo) : null;
+  ud.wheelLevels[0].geometry = sp ? sp.wheel : geo;
+  ud.hasCaliper = !!sp;
+  // The caliper's mesh is made with the first caliper there is to draw, and keeps a real caliper as its
+  // geometry from then on: a mesh without one was still compiled by the boot warm-up, flat shaded for want
+  // of normals, which was one shader program more than the Low budget has (scripts/smoke.mjs).
+  if (sp && !ud.caliper) {
+    const w = ud.wheelLevels[0];
+    const c = new THREE.InstancedMesh(sp.caliper, w.material, 4);
+    c.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    c.boundingSphere = w.boundingSphere;
+    c.castShadow = false; // inside the rim: its shadow is the wheel's, and a shadow pass draw is saved
+    c.receiveShadow = w.receiveShadow;
+    c.layers.mask = w.layers.mask;
+    ud.caliperMesh.add(c);
+    ud.caliper = c;
+  }
+  if (ud.caliper) {
+    if (sp) ud.caliper.geometry = sp.caliper;
+    ud.caliper.visible = false; // shown by writeWheels with the near wheels
+  }
+}
+function addCaliper(mesh, ud) {
+  const w = ud.wheelLevels && ud.wheelLevels[0];
+  ud.caliperOk = !!(caliperStill && w && w.isInstancedMesh && !(ud.anchors && ud.anchors.bike));
+  ud.caliper = null;
+  ud.caliperMesh = mesh;
+  if (ud.caliperOk) fitWheel(ud, w.geometry);
+}
+
 function applyHero(ud, on) {
   if (ud.labSpec && streaming && !labCache.has(modelKey(ud.spec))) return;
   if (on && (ud.bike || ud.spec.body === 'bike')) return;
@@ -449,7 +506,7 @@ function applyHero(ud, on) {
   const lab = ud.labSpec && !ud.svcNear ? labEntry(ud.spec) : null;
   const l0 = on ? h : lab;
   ud.body.geometry = l0 ? (on ? h.body : lab.near) : off.body;
-  ud.wheelLevels[0].geometry = l0 ? l0.wheel : ud.craftWheel || e.wheel;
+  fitWheel(ud, l0 ? l0.wheel : ud.craftWheel || e.wheel);
   ud.glassLevels[0].geometry = l0 ? l0.glass : e.glass;
   ud.lampLevels[0].geometry = l0 ? l0.lamps : off.lamps;
   if (ud.labSpec && ud.fleet) {
@@ -907,6 +964,29 @@ function writeWheels(ud, steer, spin, roll, pitch, gDy = null) {
     m[o + 12] = px; m[o + 13] = py; m[o + 14] = pz; m[o + 15] = 1;
   }
   ud.wheelMatrix.needsUpdate = true;
+  // The calipers: the same place and steer, no spin.
+  const cal = ud.caliper;
+  if (cal) {
+    const near = ud.hasCaliper && ud.wheelLevels[0].visible && ud.wheels[0].visible;
+    if (cal.visible !== near) cal.visible = near;
+    if (near) {
+      // The wheel's own material and shadow flag as they are now (the graphics module sets them after the
+      // mesh is made): anything else is one more shader program, and Low has none to spare.
+      const w = ud.wheelLevels[0];
+      if (cal.material !== w.material) cal.material = w.material;
+      if (cal.receiveShadow !== w.receiveShadow) cal.receiveShadow = w.receiveShadow;
+      const c = cal.instanceMatrix.array;
+      for (let i = 0; i < 4; i++) {
+        const o = i * 16;
+        const cy = m[o + 10], sy = m[o + 8];
+        c[o] = cy; c[o + 1] = 0; c[o + 2] = -sy; c[o + 3] = 0;
+        c[o + 4] = 0; c[o + 5] = 1; c[o + 6] = 0; c[o + 7] = 0;
+        c[o + 8] = sy; c[o + 9] = 0; c[o + 10] = cy; c[o + 11] = 0;
+        c[o + 12] = m[o + 12]; c[o + 13] = m[o + 13]; c[o + 14] = m[o + 14]; c[o + 15] = 1;
+      }
+      cal.instanceMatrix.needsUpdate = true;
+    }
+  }
 }
 
 // Remember a hit for damage decals. (lx, ly, lz) is the direction from
@@ -1138,6 +1218,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
   // stands still or runs backward under its turning tire (core/wheelspin.js).
   const steer = v.steerAngle != null ? v.steerAngle : (v.steer || 0) * (v.spec.steerMax || 0.6);
   const spinNow = v.wheelSpin || 0;
+  if (ud.caliperOk === undefined) addCaliper(mesh, ud);
   if (ud.spinCap === undefined) {
     const ws = ud.fleet || ud.bike || hasAuthored(modelKey(v.spec)) ? null : wheelStyle(v.spec);
     ud.spinCap = spinCap(ws ? (ws.kind === 'twin' ? ws.spokes * 2 : ws.spokes) : 0);
