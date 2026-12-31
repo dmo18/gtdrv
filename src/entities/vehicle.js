@@ -553,6 +553,11 @@ export const ARCADE_PUNCH = Object.freeze({ force: 1.7, grip: 1.7, steer: 0.8 })
 // down to `v` m/s: the player's Arcade car only, forward, not on the handbrake. A bench that measures the
 // turn at a held speed switches it off with controls.cornerHold === false.
 export const CORNER_HOLD = { from: 0.6, v: 11.5, g: 0.85, ease: 4 };
+// The power slide's way in (owner 2026-12-31, the card "Smooth the sudden jump in turning past two thirds of
+// the wheel?": "Smooth the jump"). The slide still grows at up to the handling table's psRate, but no faster
+// than `k` a second of what is left to its ask plus `min` rad/s, nor than `kIn` a second of what it has
+// grown plus `in` rad/s, so it starts and arrives without a step in the turn. The slide's size, and so the full-wheel turn, are unchanged.
+export const PS_EASE = Object.freeze({ k: 12, min: 0.1, kIn: 30, in: 0.25 });
 export function cornerHoldShare(as) {
   const C = CORNER_HOLD;
   if (as <= C.from) return 0;
@@ -1586,7 +1591,12 @@ export function stepVehicle(v, controls, dt, world) {
           // The power slide: out toward the ask, back toward it (no snap)
           // when the thumb eases off part way.
           const grow = (psAsk < 0 ? -psAsk : psAsk) > as;
-          next = approach(v.slide, psAsk, (grow ? H.psRate : Math.max(as / hbRec, H.hbRecMin)) * h);
+          // Growing, it eases in to the ask (PS_EASE): at the flat psRate a small slide was reached in one
+          // step, and the nose, which turns in by the slide's rate, snapped over a degree in that one frame
+          // each time the wheel passed psIn, and the turn dropped by as much the step a big slide arrived.
+          const left = (psAsk < 0 ? -psAsk : psAsk) - as;
+          const growRate = grow ? Math.min(H.psRate, PS_EASE.k * left + PS_EASE.min, PS_EASE.kIn * as + PS_EASE.in) : 0;
+          next = approach(v.slide, psAsk, (grow ? growRate : Math.max(as / hbRec, H.hbRecMin)) * h);
           // The slide tightens the line, by its share of the full slide.
           const k = 1 + (H.psCourse - 1) * Math.min(1, as / H.psSlide);
           rRef = clamp(nf * kGeo * k, -rLim * k, rLim * k);
