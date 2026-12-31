@@ -14,7 +14,7 @@
 // A second table ("body" groups): a drawn thing at a car's body height (crossing
 // 0.5 and 0.9 m up, not plant green, not see-through) where a car's corner
 // meets no solid: a car drives into what is drawn (the lifeguard tower's ramp).
-// Judged against a kept record of open patches (see the end): never more.
+// Judged against a kept record of open area (see the end): never more.
 //   node scripts/floor-audit.mjs [--json out.json] [--step 100] [--no-build] [--write-baseline]
 //        [--x0 x --x1 x --z0 z --z1 z] [--map x,z]
 import fs from 'node:fs';
@@ -246,31 +246,32 @@ for (let si = 0; si < spots.length; si++) {
   if (si % 20 === 19) console.log(`${si + 1}/${spots.length} spots, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
 // Judged against the kept record (scripts/floor-audit.baseline.json: open
-// patches by group, first written at 0.58.121): the floors together and the
-// bodies together may never be more than their record. (By the two sums, not
-// by group: a patch is named after the mesh most of it lies in, and a fix in
-// one mesh hands a shared patch to its neighbor.) The record only ever goes
-// down (--write-baseline after a fix; never raise it to pass).
+// square m by group, first written at 0.58.121): the floors together and the
+// bodies together may never be more than their record. (By area and by the
+// two sums, not by patch or group: a new solid in the middle of an open
+// patch splits it in two, and a patch is named after the mesh most of it
+// lies in.) The record only ever goes down (--write-baseline after a fix;
+// never raise it to pass).
 const BASE = new URL('./floor-audit.baseline.json', import.meta.url);
 const base = fs.existsSync(BASE) ? JSON.parse(fs.readFileSync(BASE, 'utf8')) : null;
 const rows = Object.entries(total).sort((a, b) => b[1].area - a[1].area).map(([k, v]) => ({ group: k, patches: v.patches, area: +v.area.toFixed(1), record: base ? base[k] ?? 0 : null, examples: examples[k] || [] }));
 for (const r of rows) console.log(JSON.stringify(r));
-const sums = (o) => { let floors = 0, bodies = 0; for (const [k, n] of Object.entries(o)) { if (k.startsWith('body ')) bodies += n; else floors += n; } return { floors, bodies }; };
-const now = sums(Object.fromEntries(rows.map((r) => [r.group, r.patches]))), rec = base ? sums(base) : null;
+const sums = (o) => { let floors = 0, bodies = 0; for (const [k, n] of Object.entries(o)) { if (k.startsWith('body ')) bodies += n; else floors += n; } return { floors: +floors.toFixed(1), bodies: +bodies.toFixed(1) }; };
+const now = sums(Object.fromEntries(rows.map((r) => [r.group, r.area]))), rec = base ? sums(base) : null;
 const whole = box[0] === null && STEP === 100;
 const bad = [];
 if (whole && rec) {
-  if (now.floors > rec.floors) bad.push(`floors ${now.floors} (record ${rec.floors})`);
-  if (now.bodies > rec.bodies) bad.push(`bodies ${now.bodies} (record ${rec.bodies})`);
+  if (now.floors > rec.floors) bad.push(`floors ${now.floors} square m (record ${rec.floors})`);
+  if (now.bodies > rec.bodies) bad.push(`bodies ${now.bodies} square m (record ${rec.bodies})`);
 }
 if (process.argv.includes('--write-baseline') && whole && !bad.length) {
-  fs.writeFileSync(BASE, JSON.stringify(Object.fromEntries(rows.map((r) => [r.group, r.patches])), null, 1) + '\n');
+  fs.writeFileSync(BASE, JSON.stringify(Object.fromEntries(rows.map((r) => [r.group, r.area])), null, 1) + '\n');
   console.log('record written');
 }
 const jsonOut = arg('--json');
 if (jsonOut) fs.writeFileSync(jsonOut, JSON.stringify({ spots: spots.length, step: STEP, rows, errors, fail: bad.length > 0 }, null, 1));
 console.log('groups: a drawn floor nothing stands on (by mesh), and "body": drawn at car height with nothing solid');
-console.log(bad.length ? `FAIL: more open than the record: ${bad.join(', ')}` : !whole ? 'part of the map: not judged' : rec ? `not over the record: floors ${now.floors} (record ${rec.floors}), bodies ${now.bodies} (record ${rec.bodies})` : 'no record yet');
+console.log(bad.length ? `FAIL: more open than the record: ${bad.join(', ')}` : !whole ? 'part of the map: not judged' : rec ? `not over the record: floors ${now.floors} square m (record ${rec.floors}), bodies ${now.bodies} square m (record ${rec.bodies})` : 'no record yet');
 console.log(`open patches ${rows.reduce((n, r) => n + r.patches, 0)}; examples are [x, z, drawn height, ground height, square m] or [x, z, cells]; page errors ${errors.length}`);
 await browser.close();
 process.exit(bad.length || errors.length ? 1 : 0);

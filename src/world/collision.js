@@ -1039,7 +1039,7 @@ export function addLotSolids(collision, feats, n, list = null) {
   for (let q = 0; q < n; q++) {
     const f = feats[q];
     const e = PROP_SOLIDS[f.kind];
-    // (A planter box, a bed in its curb, is solid as tall as the curb: propsolid.js curbSolid.)
+    // (A planter box, a bed in its curb, is solid: propsolid.js curbSolid.)
     const curb = curbSolid(e, f);
     if (e ? e.mode === 'flat' || (e.mode === 'soft' && !curb) : !f.solid) continue;
     // A soft fence (South Beach, world/lots.js): a shape SOFT_H tall that
