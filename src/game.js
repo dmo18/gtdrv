@@ -121,6 +121,7 @@ import { createMenu } from './ui/menu.js';
 import { createBoat, stepBoat, collideBoats } from './entities/boat.js';
 import { createBoatMesh, updateBoatMesh } from './render/boatmesh.js';
 import { createWater, createWakeTrail, setFoamLight } from './render/water.js';
+import { floatWake } from './core/floatwake.js';
 import { createAircraft, stepAircraft, collideAircraft, collideGrounded } from './entities/aircraft.js';
 import { createAircraftMesh, updateAircraftMesh } from './render/aircraftmesh.js';
 import { createWalker, stepWalker, findEnterable, exitPosition } from './entities/onfoot.js';
@@ -1465,6 +1466,13 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
         if (v.wake > 0.15 && (wakeTick + v.id) % 4 === 0) {
           wakeLast = game.time;
           wake.emit(v.x - Math.cos(v.heading) * v.spec.length * 0.45, v.z - Math.sin(v.heading) * v.spec.length * 0.45, v.heading, v.wake);
+        }
+      } else if (v.kind === 'plane' && v.onWater && v.spec.floats && (wakeTick + v.id) % 4 === 0) {
+        // A seaplane on its floats leaves a wake too (core/floatwake.js).
+        const fw = floatWake(v.speed || 0);
+        if (fw > 0.15) {
+          wakeLast = game.time;
+          wake.emit(v.x - Math.cos(v.heading) * v.spec.length * 0.3, v.z - Math.sin(v.heading) * v.spec.length * 0.3, v.heading, fw);
         }
       }
       v.meshDirty = false;
