@@ -186,6 +186,13 @@ press the button.
    `palmjacked-release-aab`. It contains `app-release.aab`. It is kept for 14
    days.
 
+**Ads choice.** The **ads** box is `off` by default: the bundle has no ad
+library and no internet permission. Choose `sample` for a Play internal or
+closed test track: the bundle plays Google's sample ads only and can never
+carry your own AdMob ids; its artifact is `palmjacked-release-aab-sample-ads`.
+Real ads are not offered by this button; they need your explicit yes
+(docs/ADS.md).
+
 **Proof run (no secrets needed).** Tick **proof** when you run the workflow:
 it builds the same bundle with the same Gradle task, signed with a throwaway
 key made inside the job, checks the signature and that the game inside is the
