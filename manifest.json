@@ -26,16 +26,16 @@
    "previous": "f71cf9140ac71ba5e8640d6147a30ff013ea06a1c9edf3b528b0c1bbbf34815a"
   },
   "low/menu-pause.png": {
-   "pixels": "0a6c037f96f4d731d4df2b25c9333a438953a3c207d9ee0339fe3da84462b53e",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "aa0c90c638c5c48e20aeeb36ceabb69a870c1e5965b52acb6e28fe28d897aaf0",
+   "review": "https://github.com/dmo18/gtdrv/pull/493",
+   "reason": "New 3D glow pause menu (PR 462); D approved on a card 2026-12-30 16:47 UTC (Yes, ship it)",
    "by": "dmo18",
-   "at": "2026-12-29T15:01:53.479Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-31T00:30:45.031Z",
+   "commit": "175f99d8ce7dd06d67e475d284fd638215b4860c",
+   "version": "0.58.118",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "1daa7b7e0b8a7afefef256a705b7b252245364251a77a1c832d8f2473242b1b9"
+   "previous": "0a6c037f96f4d731d4df2b25c9333a438953a3c207d9ee0339fe3da84462b53e"
   },
   "low/on-foot.png": {
    "pixels": "363f6373676a32afae6f3b6614f2ac9177d4dada4e7a6a43f0654e9026348731",
@@ -254,16 +254,16 @@
    "previous": "3872a495450a1fde5a8de3b25ff34c7a636098c9d66cf54930d52ccf9ad2e385"
   },
   "normal/menu-pause.png": {
-   "pixels": "74c0d4c7ce52e5da4f63a18f79ac2619ac150d379f682144d38ccc5c3aa42b13",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "7ac4a2e71212d8934c73010102a2285c357527b1ba3d635aea1dae561981172d",
+   "review": "https://github.com/dmo18/gtdrv/pull/493",
+   "reason": "New 3D glow pause menu (PR 462); D approved on a card 2026-12-30 16:47 UTC (Yes, ship it)",
    "by": "dmo18",
-   "at": "2026-12-29T15:01:53.539Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-31T00:30:45.056Z",
+   "commit": "175f99d8ce7dd06d67e475d284fd638215b4860c",
+   "version": "0.58.118",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "8680ef118600ca06de213864446a4a63efce0aeb8090e4a158be1911eaacdd10"
+   "previous": "74c0d4c7ce52e5da4f63a18f79ac2619ac150d379f682144d38ccc5c3aa42b13"
   },
   "normal/on-foot.png": {
    "pixels": "0555ab7699d0252e067ee1275d6134fe72cec4f4070f52d2df77b6dbbc205710",
@@ -482,16 +482,16 @@
    "previous": "5c8234575f5ded2eb3ed6691651e74a1a26b009a850568a0bbccb97dc6c35f94"
   },
   "high/menu-pause.png": {
-   "pixels": "f4873acc75281af218710e5bc9113d606fda73f69abd4b2b242654d2d8f84aad",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "A new game starts with 2,500 points: the points number on hud-drive and menu-pause reads 2,500 instead of 0 on all three levels (D approved by card 2026-12-29 14:14 UTC). Low hud-drive also shows the nearest curb cars with paint, glass and wheels (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "5be6a78ffcae64626e3ba0030787c012c5c888277f7c51ee21f82301b737f1d4",
+   "review": "https://github.com/dmo18/gtdrv/pull/493",
+   "reason": "New 3D glow pause menu (PR 462); D approved on a card 2026-12-30 16:47 UTC (Yes, ship it)",
    "by": "dmo18",
-   "at": "2026-12-29T15:01:53.599Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-31T00:30:45.077Z",
+   "commit": "175f99d8ce7dd06d67e475d284fd638215b4860c",
+   "version": "0.58.118",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "1936b7f4b0d1b4d25ebdfbd1859af5a880079bfc4182f117e14cd228211673c3"
+   "previous": "f4873acc75281af218710e5bc9113d606fda73f69abd4b2b242654d2d8f84aad"
   },
   "high/on-foot.png": {
    "pixels": "d657736971dac104ffae0e539d38db6ab3f1b21a045e9993061b01c90a701a15",
@@ -686,5 +686,5 @@
    "previous": "4edaa698c17abc6afc97ff0f1c609250d4b137938d39ccd76f6b30bb8bb26142"
   }
  },
- "source": "v0.58.117 94278a8"
+ "source": "v0.58.118 175f99d"
 }
