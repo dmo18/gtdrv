@@ -84,7 +84,7 @@ export const PROP_SOLIDS = {
   loading: { mode: 'flat' },
   // A bed of low shrubs: soft (it stopped a car until 2026-12-04). On
   // paving it stands in a 45 cm concrete curb (the feature's h; lotmesh.js
-  // draws the box): that planter is solid, as tall as its curb, for a car
+  // draws the box): that planter is solid, 0.9 m tall with its shrubs, for a car
   // and a walker (D 2026-12-31: "Planters and yard walls solid"; hedges and
   // the shrubs of a lawn bed stay soft). `curb`: see curbSolid.
   bed: { box: 'feat', h: 0.9, mode: 'soft', curb: true },
@@ -118,10 +118,15 @@ export const SOFT_FENCE = { mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'chu
 export const SOFT_H = 0.01, SOFT_Y = 0.02;
 // No collision shape: flat paint, or a soft plant.
 export const noShape = (e) => e.mode === 'flat' || e.mode === 'soft';
-// A soft kind that stands in a hard curb (a planter box): the curb's
-// height when feature `f` has one, else 0. Its shape is that tall.
+// A soft kind that stands in a hard curb (a planter box): the height of
+// its shape when feature `f` has a curb, else 0. The shape is as tall as
+// the kind (the bed's 0.9 m: the box with its shrubs, as drawn), not the
+// 0.45 m of the curb alone: every check that asks whether a spot is clear
+// asks 0.5 m up (spawns, scripts/building-sweep.mjs), and a car set down
+// on a 0.45 m box was thrown 4 m out of it in one step, through a wall
+// (the buildings sweep, shard 2, at 5252.9, -2656.2).
 export const CURB_MIN = 0.05;
-export const curbSolid = (e, f) => (e && e.curb && f && f.h > CURB_MIN ? f.h : 0);
+export const curbSolid = (e, f) => (e && e.curb && f && f.h > CURB_MIN ? e.h : 0);
 
 // ---- Miami avenue and seawall palms (moved here from render/props.js) ----
 // Which Miami streets get palms (the rest get round shade trees).

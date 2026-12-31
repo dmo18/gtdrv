@@ -22,10 +22,12 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - Dock, cause found and fixed: the street tiles' worker built its own map without `attachExplore` and `planFronts`,
   so a tile it filled had no region pier deck (the car stood over water at Lummus Landing), whole buildings behind
   street fronts and garage lots dressed. 15 of 350 South Beach tiles differed; 0 now. `src/world/tilecity.js`.
-- Car against car: the capsule was rounder than the drawn bodies (drawn corner 0.27 to 0.43 m in, capsule 0.36 to
-  0.40). Now the box with 0.7 m corners (`vehicle.js BODY_ROUND`). A square box (0.3 m) was tried and dropped: the
-  survival driver hung on bumpers. In a 60 s live drive the only overlap over 0.45 m was the player in a parked car
-  it had just shoved awake (0.56 m for 0.6 s): NOT fixed, next to look at (`systems/parked.js` shoveStatic).
+- Car against car: NOT changed. A rounded box (0.7 m corners, then 0.3) was tried and taken out again: the drawn
+  bodies' corners stand 0.27 to 0.43 m in from their box and the capsule's 0.36 to 0.40, so the gain was 0.2 m at
+  most, and the played race (`npm run seen -- d5 --only=race`) ran out of time with 5 hits where the base makes
+  118 s with 2 (squeezing past traffic snags on square corners). In a 60 s live drive the only overlap over 0.45 m
+  was the player in a parked car it had just shoved awake (0.56 m for 0.6 s): next to look at
+  (`systems/parked.js` shoveStatic). That, not the capsule, is the lead for "cars rub on each others parts".
 - Lifeguard tower ramp had no shape (propsolid.js `more`, both shape makers).
 - New `scripts/floor-audit.mjs` (Stream audit job `floors`), record `scripts/floor-audit.baseline.json`: 5,555 open
   patches at the start; 5,003 were planter and plant tops. Open and worth a look, with places:
@@ -35,8 +37,10 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - Wall audit: building fronts all stop a car. Its other "open" rows are thin boards that do stop a car (probe 0.6 m
   behind the face misses a thin solid).
 - D 2026-12-31 20:17 UTC, on the card: "Planters and yard walls solid" (hedges stay soft, light fences still
-  break). Done: a bed in its 45 cm concrete curb is solid as tall as the curb for a car and a walker
-  (`propsolid.js curbSolid`, both shape makers; `test/planter-box.test.js`). Lawn beds, hedges, shrubs unchanged.
+  break). Done: a bed in its 45 cm concrete curb is solid for a car and a walker
+  (`propsolid.js curbSolid`, both shape makers; `test/planter-box.test.js`). The shape is 0.9 m tall (box and
+  shrubs): at 0.45 m the buildings sweep set a car down on a box (its clear check asks 0.5 m up) and the car was
+  thrown 4 m into a landmark (shard 2, 5252.9,-2656.2). Any solid under 0.5 m has that trap. Lawn beds, hedges, shrubs unchanged.
   Yard walls (`wall`) and street-front court walls were solid already. Still open by that choice: a walker passes a
   South Beach yard rail fence (`soft`), which D's option kept as a light fence.
 - Audit record after the planters: floors 1,770 (was 5,301), bodies 254. Judged on those two sums.

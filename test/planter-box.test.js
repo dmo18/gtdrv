@@ -45,13 +45,17 @@ test('a person is stopped by a planter box and walks through a lawn bed', () => 
   }
 });
 
-test('the shape is the curb, in both shape makers; hedges, shrubs and soft fences are as they were', () => {
-  assert.equal(curbSolid(PROP_SOLIDS.bed, bed(0.45)), 0.45);
+test('the shape is the box with its shrubs, in both shape makers; hedges, shrubs and soft fences are as they were', () => {
+  assert.equal(curbSolid(PROP_SOLIDS.bed, bed(0.45)), 0.9);
   assert.equal(curbSolid(PROP_SOLIDS.bed, bed(0)), 0);
   assert.equal(curbSolid(PROP_SOLIDS.hedge, { h: 1.6 }), 0);
   const list = [];
   assert.equal(propShapes('bed', 0, 0, 0, 0, list, bed(0.45)), 1);
-  assert.equal(list[0].h, 0.45);
+  // As tall as the box with its shrubs: a clear-spot check 0.5 m up must see it (scripts/building-sweep.mjs).
+  assert.equal(list[0].h, 0.9);
+  const col = createCollisionWorld();
+  addLotSolids(col, [bed(0.45)], 1);
+  assert.ok(col.resolveCircle(0, 0, 1, 0.5).hit, 'seen 0.5 m up');
   assert.equal(propShapes('bed', 0, 0, 0, 0, [], bed(0)), 0);
   for (const k of ['hedge', 'shrub', 'bed']) assert.equal(PROP_SOLIDS[k].mode, 'soft');
   assert.equal(PROP_SOLIDS.fence.mode, 'break');

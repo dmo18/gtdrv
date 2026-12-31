@@ -2297,18 +2297,10 @@ export function wheelBottomY(v, i) {
   return y + Math.tan(v.gPitch || 0) * lo - Math.tan(v.gRoll || 0) * la + dy;
 }
 
-// Vehicle-vs-vehicle contact. Each body is its drawn box with the corners
-// rounded off by BODY_ROUND: the rectangle length - 2r by width - 2r, grown
-// by r all round (a body narrower than 2r is a capsule on its spine).
-// Until 0.58.121 every body was a capsule of radius width / 2: its nose and
-// tail were rounder than the drawn cars, whose corners stand 0.27 to 0.43 m
-// in from their box (measured in the running game on six models, 0.25 to
-// 1 m up; the capsule's stood 0.36 to 0.40 m in), so two cars met corner
-// to corner drew up to 0.2 m into each other (D 2026-12-31: "cars can rub
-// on each others parts"). BODY_ROUND 0.7 m puts the corner 0.29 m in. A
-// square box (0.3 m tried) is worse: it touches 0.2 m before the drawn
-// corners do and a clumsy driver hangs on every bumper (scripts/survival.mjs:
-// 110 to 745 steps in contact for 11 to 17).
+// Vehicle-vs-vehicle contact. Each body is a capsule: the spine from the
+// front circle to the rear circle (circleOffset) with radius width / 2,
+// the same outline the static circles trace, without the gaps between
+// them (three circles let a motorbike through the middle of a bus).
 // Separates the pair by inverse mass and applies an impulse.
 //
 // With `col` (the static collision world) the separation moves each car
@@ -2316,73 +2308,33 @@ export function wheelBottomY(v, i) {
 // into a wall stays out of it; whatever share of the push the wall takes
 // from one car goes to the other, so a car pinned to a wall pushes the
 // rammer back instead of the two staying inside each other.
-export const BODY_ROUND = 0.7; // m, the corner radius of a body against another
-export const bodyRound = (spec) => Math.min(BODY_ROUND, spec.width / 2);
-let CP_AX = 0, CP_AZ = 0, CP_BX = 0, CP_BZ = 0; // the touching points (offsets from each center)
-let GAP_NX = 1, GAP_NZ = 0; // the way from a to b at the touching points
-// The distance between two rectangles (center, heading, half length, half
-// width), negative when they overlap (then: how far to move one out by the
-// shortest way). Sets CP_* and GAP_N*. Separating axes first; apart, the
-// nearest pair of points always has a corner of one of them.
-function rectGap(ax, az, ah, hla, hwa, bx, bz, bh, hlb, hwb) {
-  const uax = Math.cos(ah), uaz = Math.sin(ah), ubx = Math.cos(bh), ubz = Math.sin(bh);
-  const dx = bx - ax, dz = bz - az;
-  // b's axes on a's (and so a's on b's): |cos|, |sin| of the turn between them.
-  const cc = Math.abs(uax * ubx + uaz * ubz), ss = Math.abs(uax * ubz - uaz * ubx);
-  // Along a's length, a's width, b's length, b's width (the width axis of u is (-uz, ux)).
-  const d0 = dx * uax + dz * uaz, d1 = -dx * uaz + dz * uax, d2 = dx * ubx + dz * ubz, d3 = -dx * ubz + dz * ubx;
-  const s0 = Math.abs(d0) - hla - (hlb * cc + hwb * ss), s1 = Math.abs(d1) - hwa - (hlb * ss + hwb * cc);
-  const s2 = Math.abs(d2) - hlb - (hla * cc + hwa * ss), s3 = Math.abs(d3) - hwb - (hla * ss + hwa * cc);
-  let ax_ = 0, sm = s0;
-  if (s1 > sm) { sm = s1; ax_ = 1; }
-  if (s2 > sm) { sm = s2; ax_ = 2; }
-  if (s3 > sm) { sm = s3; ax_ = 3; }
-  let nx = ax_ === 0 ? uax : ax_ === 1 ? -uaz : ax_ === 2 ? ubx : -ubz, nz = ax_ === 0 ? uaz : ax_ === 1 ? uax : ax_ === 2 ? ubz : ubx;
-  if ((ax_ === 0 ? d0 : ax_ === 1 ? d1 : ax_ === 2 ? d2 : d3) < 0) { nx = -nx; nz = -nz; }
-  if (sm > 0) {
-    // Apart: each corner of one against the other's rectangle.
-    let best = Infinity;
-    for (let k = 0; k < 8; k++) {
-      const ofB = k < 4; // a corner of b against a, then a corner of a against b
-      const sl = k & 1 ? -1 : 1, sw = k & 2 ? -1 : 1;
-      const ux = ofB ? ubx : uax, uz = ofB ? ubz : uaz, hl = ofB ? hlb : hla, hw = ofB ? hwb : hwa;
-      const px = (ofB ? bx : ax) + ux * hl * sl - uz * hw * sw, pz = (ofB ? bz : az) + uz * hl * sl + ux * hw * sw;
-      // In the other's frame, clamped to its rectangle.
-      const ox = ofB ? ax : bx, oz = ofB ? az : bz, vx = ofB ? uax : ubx, vz = ofB ? uaz : ubz, ol = ofB ? hla : hlb, ow = ofB ? hwa : hwb;
-      const lx = (px - ox) * vx + (pz - oz) * vz, lz = -(px - ox) * vz + (pz - oz) * vx;
-      const cx = lx < -ol ? -ol : lx > ol ? ol : lx, cz = lz < -ow ? -ow : lz > ow ? ow : lz;
-      const d2_ = (lx - cx) * (lx - cx) + (lz - cz) * (lz - cz);
-      if (d2_ >= best) continue;
-      best = d2_;
-      const qx = ox + vx * cx - vz * cz, qz = oz + vz * cx + vx * cz; // the point on the other
-      if (ofB) { CP_BX = px - bx; CP_BZ = pz - bz; CP_AX = qx - ax; CP_AZ = qz - az; } else { CP_AX = px - ax; CP_AZ = pz - az; CP_BX = qx - bx; CP_BZ = qz - bz; }
+let CP_AX = 0, CP_AZ = 0, CP_BX = 0, CP_BZ = 0; // closest spine points (offsets from each center)
+// Squared distance between the two spines (sets CP_*), Ericson's
+// segment-segment closest points.
+function spineGap2(ax, az, ah, ha, bx, bz, bh, hb) {
+  const ux = Math.cos(ah) * ha, uz = Math.sin(ah) * ha; // a's spine from a - u to a + u
+  const wx = Math.cos(bh) * hb, wz = Math.sin(bh) * hb;
+  const d1x = -2 * ux, d1z = -2 * uz, d2x = -2 * wx, d2z = -2 * wz; // front to rear
+  const rx = ax + ux - (bx + wx), rz = az + uz - (bz + wz);
+  const A = d1x * d1x + d1z * d1z, E = d2x * d2x + d2z * d2z, F = d2x * rx + d2z * rz;
+  let s = 0, t = 0;
+  if (A < 1e-9 && E < 1e-9) { s = 0; t = 0; } else if (A < 1e-9) {
+    t = clamp(F / E, 0, 1);
+  } else {
+    const C = d1x * rx + d1z * rz;
+    if (E < 1e-9) s = clamp(-C / A, 0, 1); else {
+      const B = d1x * d2x + d1z * d2z, den = A * E - B * B;
+      s = den > 1e-9 ? clamp((B * F - C * E) / den, 0, 1) : 0;
+      t = (B * s + F) / E;
+      if (t < 0) { t = 0; s = clamp(-C / A, 0, 1); } else if (t > 1) { t = 1; s = clamp((B - C) / A, 0, 1); }
     }
-    const gap = Math.sqrt(best);
-    if (gap > 1e-6) {
-      GAP_NX = (bx + CP_BX - ax - CP_AX) / gap;
-      GAP_NZ = (bz + CP_BZ - az - CP_AZ) / gap;
-    } else { GAP_NX = nx; GAP_NZ = nz; }
-    return gap;
   }
-  // Overlapping: out by the axis of least overlap; they touch at the corner
-  // of the other body deepest along it.
-  GAP_NX = nx; GAP_NZ = nz;
-  const ofB = ax_ < 2; // a's face: b's corner furthest against the way out
-  const ux = ofB ? ubx : uax, uz = ofB ? ubz : uaz, hl = ofB ? hlb : hla, hw = ofB ? hwb : hwa, sgn = ofB ? -1 : 1;
-  const sl = (ux * nx + uz * nz) * sgn >= 0 ? 1 : -1, sw = (-uz * nx + ux * nz) * sgn >= 0 ? 1 : -1;
-  const px = (ofB ? bx : ax) + ux * hl * sl - uz * hw * sw, pz = (ofB ? bz : az) + uz * hl * sl + ux * hw * sw;
-  CP_AX = px - ax; CP_AZ = pz - az; CP_BX = px - bx; CP_BZ = pz - bz;
-  return sm;
+  CP_AX = ux + d1x * s; CP_AZ = uz + d1z * s;
+  CP_BX = wx + d2x * t; CP_BZ = wz + d2z * t;
+  const dx = bx + CP_BX - (ax + CP_AX), dz = bz + CP_BZ - (az + CP_AZ);
+  return dx * dx + dz * dz;
 }
-// How far apart two bodies are (negative: into each other). Sets CP_*, GAP_N*.
-function bodyGap(ax, az, ah, sa, bx, bz, bh, sb) {
-  const ra = bodyRound(sa), rb = bodyRound(sb);
-  return rectGap(ax, az, ah, sa.length / 2 - ra, sa.width / 2 - ra, bx, bz, bh, sb.length / 2 - rb, sb.width / 2 - rb) - ra - rb;
-}
-// For tests and audits: the gap between two cars as they stand.
-export function vehicleGap(a, b) {
-  return bodyGap(a.x, a.z, a.heading, a.spec, b.x, b.z, b.heading, b.spec);
-}
+const spineHalf = (s) => Math.max(0, s.length / 2 - s.width / 2);
 
 // Moves v by (dx, dz) in steps of at most MAX_SUBSTEP_MOVE, resolving the
 // static shapes after each, so a push never carries it through a wall.
@@ -2403,15 +2355,20 @@ export function collideVehicles(a, b, col = null) {
   const rr = a.radius + b.radius;
   if (dx0 * dx0 + dz0 * dz0 >= rr * rr) return false;
   const sa = a.spec, sb = b.spec;
-  const gap = bodyGap(a.x, a.z, a.heading, sa, b.x, b.z, b.heading, sb);
-  if (gap >= 0) return false;
+  const rs = sa.width / 2 + sb.width / 2;
+  const g2 = spineGap2(a.x, a.z, a.heading, spineHalf(sa), b.x, b.z, b.heading, spineHalf(sb));
+  if (g2 >= rs * rs) return false;
   const boax = CP_AX, boaz = CP_AZ, bobx = CP_BX, bobz = CP_BZ;
-  let bnx = GAP_NX, bnz = GAP_NZ;
-  if (!(bnx * bnx + bnz * bnz > 0.5)) {
+  const d = Math.sqrt(g2);
+  let bnx, bnz;
+  if (d > 1e-6) {
+    bnx = (b.x + bobx - a.x - boax) / d;
+    bnz = (b.z + bobz - a.z - boaz) / d;
+  } else {
     const dc = Math.hypot(dx0, dz0);
     if (dc > 1e-6) { bnx = dx0 / dc; bnz = dz0 / dc; } else { bnx = 1; bnz = 0; }
   }
-  const best = -gap;
+  const best = rs - d;
   const ima = 1 / sa.mass, imb = 1 / sb.mass;
   const sum = ima + imb;
   // Positional separation, mass weighted (and kept for the unsticking).
@@ -2504,13 +2461,14 @@ export function sweepVehicles(a, b, dt, col = null) {
   const tc = clamp(-(r0x * rmx + r0z * rmz) / rel2, 0, 1);
   const cx = r0x + rmx * tc, cz = r0z + rmz * tc, rr = a.radius + b.radius;
   if (cx * cx + cz * cz >= rr * rr) return false;
+  const rs = sa.width / 2 + sb.width / 2, ha = spineHalf(sa), hb = spineHalf(sb);
   const ah0 = !a.asleep && Number.isFinite(a.pheading) ? a.pheading : a.heading, bh0 = !b.asleep && Number.isFinite(b.pheading) ? b.pheading : b.heading;
   const ahd = angleDiff(a.heading, ah0), bhd = angleDiff(b.heading, bh0);
   const n = Math.min(SWEEP_MAX, Math.ceil(Math.sqrt(rel2) / thin));
   for (let k = 1; k < n; k++) {
     const f = k / n;
     const axf = ax0 + amx * f, azf = az0 + amz * f, bxf = bx0 + bmx * f, bzf = bz0 + bmz * f;
-    if (bodyGap(axf, azf, ah0 + ahd * f, sa, bxf, bzf, bh0 + bhd * f, sb) >= 0) continue;
+    if (spineGap2(axf, azf, ah0 + ahd * f, ha, bxf, bzf, bh0 + bhd * f, hb) >= rs * rs) continue;
     a.x = axf; a.z = azf; a.heading = ah0 + ahd * f;
     b.x = bxf; b.z = bzf; b.heading = bh0 + bhd * f;
     if (col) { collideStatic(a, col); collideStatic(b, col); }
