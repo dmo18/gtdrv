@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import { createMiamiCity } from '../src/world/miami.js';
 import { createCollisionWorld } from '../src/world/collision.js';
 import { buildRealCity } from '../src/render/realcity.js';
-import { fillAndPack, makeCity } from '../src/render/tileworker.js';
+import { fillAndPack } from '../src/render/tileworker.js';
 import { tileWorkerFits } from '../src/render/tilefetch.js';
 
 const data = fs.readFileSync(new URL('../src/world/data/south-beach.json', import.meta.url), 'utf8');
@@ -101,26 +101,4 @@ test('the worker is only for devices with the memory and a core for a second map
   assert.equal(tileWorkerFits({ memory: 2, cores: 8 }), false);
   assert.equal(tileWorkerFits({ memory: 8, cores: 2 }), false);
   assert.equal(tileWorkerFits(null), true);
-});
-
-// D 2026-12-31 ("the dock sinks if you drive over it"): the worker's copy of
-// the map had no region pier, no garages and no street fronts, so a tile it
-// filled drew no deck at Lummus Landing (the car stood over open water) and
-// 15 of South Beach's 350 tiles differed from what the page builds and from
-// what is solid.
-test("the worker's own map carries the docks, garages and street fronts the page's map does", () => {
-  const c = quiet(() => makeCity('south-beach', JSON.parse(data)));
-  const pier = c.piers.find((p) => p.label === 'Lummus Landing');
-  assert.ok(pier, 'the region pier');
-  assert.ok(c.fronts, 'the street fronts are planned');
-  assert.ok(c.garages && c.garages.length > 0, 'the garages');
-  const core = quiet(() => buildRealCity(c, null, { fillOnly: true, rects: { R: rects, DR: rects } }));
-  const k = core.tileOf((pier.x0 + pier.x1) / 2, (pier.z0 + pier.z1) / 2);
-  const { msg } = fillAndPack(core, k, 0);
-  assert.ok(msg.tris.wood >= 2, `the pier's deck is in its tile (${msg.tris.wood} wood triangles)`);
-  // One place makes a map ready for tiles, and both sides use it.
-  const src = (f) => fs.readFileSync(new URL(f, import.meta.url), 'utf8');
-  const game = src('../src/game.js');
-  assert.ok(/dressForTiles\(city\)/.test(game) && !/\battachExplore\(|\bplanFronts\(/.test(game), 'game.js readies its map through world/tilecity.js alone');
-  assert.ok(/dressForTiles\(/.test(src('../src/render/tileworker.js')), 'and so does the worker');
 });

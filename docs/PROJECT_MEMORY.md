@@ -162,17 +162,6 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `tilefetch.js`) on phones with 4 cores and 4 GB or more; the page uploads the
   packed arrays and keeps `fillTile`/`packTile` as the fallback. Worker tiles
   must equal page tiles (`test/tilefill.test.js`). `?fixedwork` keeps it off.
-  The worker builds its own map: whatever changes what a tile draws goes in
-  `src/world/tilecity.js dressForTiles` (docks, garages, street fronts), which
-  both sides run. Without it 15 of 350 South Beach tiles differed (no deck on
-  the Lummus Landing dock: D 2026-12-31, "the dock sinks").
-- [fact] Solid audits, three ways: `wall-audit` (a drawn wall stops a car),
-  `solid-audit` (a solid has something drawn), `floor-audit` (a drawn floor
-  carries, a drawn thing at car height is solid; record in
-  `scripts/floor-audit.baseline.json`, only ever lowered). Car against car is
-  the drawn box with 0.7 m corners (`vehicle.js BODY_ROUND`), not a capsule.
-- [decision] D 2026-12-31: planter boxes (a bed in a concrete curb) and yard walls are solid for cars and
-  people; hedges, shrubs and lawn beds stay soft (rule of 2026-12-04), light fences still break (`propsolid.js`).
 - [fact] Smoke's 80 m/s street check counts work, not time, and starts each drive cold: the same numbers on
   every machine, little headroom (detail in ENGINEERING_NOTES).
 

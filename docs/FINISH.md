@@ -175,7 +175,7 @@ integration owner trims it to current work.
 | 2026-12-29 | 0.58.108: falls to Low and stays | open | replay of this report (G2) |
 | 2026-12-29 | 0.58.108: parked cars close by drawn as crude blocks | open | picture scene with a parked car at 10 feet on a stepped-down game |
 | 2026-12-29 | 0.58.108: 1,514 audio dropouts | open | to be chosen with the cause |
-| 2026-12-29 | 0.58.108: car sinks through the dock deck (flags 31 to 34); 12-31: "the dock sinks if you drive over it" | ground: PR 451; deck not drawn by the tile worker: PR "Make solid things actually solid" (open) | `test/pierdeck.test.js`, `test/tilefill.test.js` (worker map has the dock) |
+| 2026-12-29 | 0.58.108: car sinks through the dock deck (flags 31 to 34) | open | drive along the dock in the collision audit |
 | 2026-12-29 | 0.58.108: night ground glare blows out to white (flags 41, 42) | open | night scene at the Coral Motors front |
 | 2026-12-29 | 0.58.108: detached pieces in the sky near palms and street lamps (flags 1, 13) | open, cause unconfirmed | picture scene once the cause is known |
 

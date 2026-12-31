@@ -2,9 +2,6 @@ name: Stream audit
 # Campaign 3, Agent 8 (world streaming, invisible obstacles):
 #   solids  every collision solid of South Beach against what is drawn
 #           (scripts/solid-audit.mjs; reports, does not fail on suspects);
-#   floors  every drawn floor and every drawn thing at car height against the
-#           ground and the solids (scripts/floor-audit.mjs; fails when a group
-#           has more open patches than scripts/floor-audit.baseline.json);
 #   drive   the street stream on a 25 m/s drive with the CPU slowed 4x,
 #           Normal and Low (scripts/stream-drive.mjs): stream time per
 #           frame, slow steps by system, bare tiles, undrawn solids near the car.
@@ -15,12 +12,6 @@ on:
     paths:
       - '.github/workflows/stream-audit.yml'
       - 'scripts/solid-audit.mjs'
-      - 'scripts/floor-audit.mjs'
-      - 'scripts/floor-audit.baseline.json'
-      - 'src/render/tileworker.js'
-      - 'src/world/tilecity.js'
-      - 'src/world/propsolid.js'
-      - 'src/world/ground.js'
       - 'scripts/stream-drive.mjs'
       - 'src/render/realcity.js'
       - 'src/render/parkedfield.js'
@@ -55,27 +46,6 @@ jobs:
         with:
           name: stream-audit-solids
           path: solids.json
-          retention-days: 14
-  floors:
-    if: github.event_name != 'pull_request' || github.head_ref != 'claude/project-thread-aw6maj' || contains(github.event.pull_request.labels.*.name, 'audit')
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: |
-          set -o pipefail
-          node scripts/floor-audit.mjs --json floors.json | tail -n 24 | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: stream-audit-floors
-          path: floors.json
           retention-days: 14
   drive:
     # Scenarios (all 4x CPU, 60 s): ordinary (the AI driver at each street's

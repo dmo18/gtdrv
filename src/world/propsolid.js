@@ -82,18 +82,10 @@ export const PROP_SOLIDS = {
   // 0.11.0 lot kinds (docs/PLAN_V3.md 13, LOTS).
   sign: { r: 0.1, h: 2.3, mode: 'break', breakSpeed: 0, slow: 0.03, fall: 'pole' },
   loading: { mode: 'flat' },
-  // A bed of low shrubs: soft (it stopped a car until 2026-12-04). On
-  // paving it stands in a 45 cm concrete curb (the feature's h; lotmesh.js
-  // draws the box): that planter is solid, as tall as its curb, for a car
-  // and a walker (D 2026-12-31: "Planters and yard walls solid"; hedges and
-  // the shrubs of a lawn bed stay soft). `curb`: see curbSolid.
-  bed: { box: 'feat', h: 0.9, mode: 'soft', curb: true },
+  // A bed of low shrubs: soft (it stopped a car until 2026-12-04).
+  bed: { box: 'feat', h: 0.9, mode: 'soft' },
   // The beach strip (world/sbbeach.js): a lifeguard tower, a lounge chair.
-  // `more`: further boxes [along, across, length, width, height] from the
-  // prop's point in its own facing. The tower's ramp behind it (render/
-  // beachmesh.js drawTower: 1.45 to 5.9 m back, 1.2 m wide with its rails)
-  // had no shape: a car drove up into the cabin (D 2026-12-31).
-  lifeguard: { box: [3.4, 3.2], h: 3.7, mode: 'solid', more: [[-3.675, 0, 4.45, 1.2, 1]] },
+  lifeguard: { box: [3.4, 3.2], h: 3.7, mode: 'solid' },
   lounger: { r: 0.55, h: 0.5, mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'chunk', walk: true },
   rack: { box: 'feat', h: 1.0, mode: 'break', breakSpeed: 0, slow: 0.04, fall: 'chunk' },
   flagpole: { r: 0.12, h: 9, mode: 'break', breakSpeed: 8, slow: 0.1, fall: 'pole' },
@@ -118,10 +110,6 @@ export const SOFT_FENCE = { mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'chu
 export const SOFT_H = 0.01, SOFT_Y = 0.02;
 // No collision shape: flat paint, or a soft plant.
 export const noShape = (e) => e.mode === 'flat' || e.mode === 'soft';
-// A soft kind that stands in a hard curb (a planter box): the curb's
-// height when feature `f` has one, else 0. Its shape is that tall.
-export const CURB_MIN = 0.05;
-export const curbSolid = (e, f) => (e && e.curb && f && f.h > CURB_MIN ? f.h : 0);
 
 // ---- Miami avenue and seawall palms (moved here from render/props.js) ----
 // Which Miami streets get palms (the rest get round shade trees).
@@ -277,11 +265,10 @@ export function propShapes(type, x, z, rot, hIn, list, feat = null, tagIn = null
   const e = PROP_SOLIDS[type];
   // (soft: also the footprint of a soft prop, which no collision world
   // holds: the tests that keep hedges and beds off the road ask for it.)
-  const curb = curbSolid(e, feat);
-  if (!e || e.mode === 'flat' || (e.mode === 'soft' && !curb && !(soft && (e.r || e.box)))) return 0;
+  if (!e || e.mode === 'flat' || (e.mode === 'soft' && !(soft && (e.r || e.box)))) return 0;
   const n0 = list.length;
   const tag = tagIn || (feat ? 'lot' : TAGS[type] || 'prop');
-  const h = curb ? curb : e.walk ? SOFT_H : e.h === 'feat' ? (feat && feat.h) || 1.5 : hIn > 0 && (type === 'tree' || type === 'palm' || type === 'lamp') ? hIn : e.h;
+  const h = e.walk ? SOFT_H : e.h === 'feat' ? (feat && feat.h) || 1.5 : hIn > 0 && (type === 'tree' || type === 'palm' || type === 'lamp') ? hIn : e.h;
   if (e.box) {
     let l, w, hd;
     if (e.box === 'feat') {
@@ -290,10 +277,6 @@ export function propShapes(type, x, z, rot, hIn, list, feat = null, tagIn = null
       l = e.box[0]; w = e.box[1]; hd = feat ? feat.heading || 0 : rot + (e.turn || 0);
     }
     orientedBox(list, x, z, hd, l / 2, w / 2, h, tag);
-    if (e.more) {
-      const c = Math.cos(hd), sn = Math.sin(hd);
-      for (const m of e.more) orientedBox(list, x + c * m[0] - sn * m[1], z + sn * m[0] + c * m[1], hd, m[2] / 2, m[3] / 2, m[4], tag);
-    }
   } else {
     let r = e.r;
     if (r === 'feat') r = (feat && feat.r) || 0.5;

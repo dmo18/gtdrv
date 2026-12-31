@@ -10,14 +10,7 @@ import { regionFor } from '../world/regions.js';
 import { lockTravel } from '../world/maps.js';
 import { addScan } from '../world/homes.js';
 import { groundOf } from '../world/ground.js';
-import { dressForTiles } from '../world/tilecity.js';
 import { buildRealCity } from './realcity.js';
-
-// The worker's own copy of the map, made ready as the page makes its own
-// (world/tilecity.js): the same docks, garages and street fronts.
-export function makeCity(id, data) {
-  return dressForTiles(lockTravel(id, createMiamiCity(data, { region: regionFor(id) })));
-}
 
 let city = null, core = null;
 const sentLots = new Set();
@@ -91,7 +84,7 @@ if (typeof globalThis.postMessage === 'function' && typeof globalThis.document =
     try {
       if (data.type === 'city') {
         if (data.data.scan) addScan(data.data.scan, data.data.scan); // the mainland's buildings (world/maps.js loadScan)
-        city = makeCity(data.id, data.data);
+        city = lockTravel(data.id, createMiamiCity(data.data, { region: regionFor(data.id) }));
         if (data.net) groundOf(city).usePack(data.net);
         if (rectsHeld) start(rectsHeld.rects, rectsHeld.o);
       } else if (data.type === 'rects') {
