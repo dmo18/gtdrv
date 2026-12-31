@@ -14,6 +14,7 @@ import { createPersonMesh, updatePersonMesh, releasePersonMesh, personPose, setP
 import { ZONE_SHARE } from '../render/personlooks.js';
 import { createCrowd } from '../render/crowd.js';
 import { tierFor, drawnQuality } from '../core/tiers.js';
+import { aheadOf } from '../core/viewside.js';
 import { inView } from '../core/viewcheck.js';
 import { asideNeed, collectSirens, ASIDE_WALK, ASIDE_HOLD } from '../core/yield.js';
 import { initActor, resetActor, addActor, removeActor, layDown } from './combat.js';
@@ -1389,8 +1390,11 @@ export function createPeds(game, { max = 30 } = {}) {
   let crowd = null; // made at the first draw: nothing is built while the system is made
   const NEAR_MAX = 25, NEAR_MIN = 12, NEAR_MIN_LOW = 8; // m: the skinned ring around the camera
   let nearR = NEAR_MAX;
-  const drawn = { skinned: 0, crowd: 0 };
+  const drawn = { skinned: 0, crowd: 0, behind: 0 };
   let drawLow = false, drawX = 0, drawZ = 0, drawR2 = 0, skinned = 0, far = 0;
+  // The camera of this picture, for the people behind it (core/viewside.js); null: every near person is posed.
+  const BEHIND_M = 3; // m: a body lying down reaches 2.5 m from its place
+  let viewPos = null, viewQ = null;
   const staged = []; // figures placed by stage(): drawn, never simulated (proof scripts, previews)
   function drawOne(s, alpha) {
     const ped = s.ped;
@@ -1398,8 +1402,16 @@ export function createPeds(game, { max = 30 } = {}) {
     // A seated person is drawn on the bench itself (the logic keeps the body beside its solid box).
     const seat = ped.seat && ped.act === 'sit' && ped.life === 'ok' ? ped.seat : null;
     const near = !crowd || dx * dx + dz * dz < drawR2 || ped.life !== 'ok' || ped.hitT > 0 || ped.fade > 0;
+    // Behind the camera (people cast no shadow of their own): not posed and
+    // not drawn, near or far. Still counted, so the near ring is the size it was.
+    const behind = viewPos !== null && aheadOf(viewPos, viewQ, seat ? seat.x : ped.x, ped.y || 0, seat ? seat.z : ped.z) < -BEHIND_M;
     if (near) {
       skinned++;
+      if (behind) {
+        s.mesh.visible = false;
+        drawn.behind++;
+        return;
+      }
       s.mesh.visible = true;
       setPersonCheap(s.mesh, drawLow);
       updatePersonMesh(s.mesh, ped, alpha);
@@ -1413,6 +1425,10 @@ export function createPeds(game, { max = 30 } = {}) {
     } else {
       far++;
       s.mesh.visible = false;
+      if (behind) {
+        drawn.behind++;
+        return;
+      }
       const x = seat ? seat.x : ped.px + (ped.x - ped.px) * alpha, z = seat ? seat.z : ped.pz + (ped.z - ped.pz) * alpha;
       const h = seat ? seat.h : ped.pheading + angleDiff(ped.heading, ped.pheading) * alpha;
       crowd.add(x, ped.y || 0, z, h, personPose(s.mesh, ped), s.mesh.userData.person.look);
@@ -2122,6 +2138,10 @@ export function createPeds(game, { max = 30 } = {}) {
       drawR2 = nearR * nearR;
       skinned = 0;
       far = 0;
+      drawn.behind = 0;
+      const c3 = game.camera && game.camera.quaternion && game.camera.position ? game.camera : null;
+      viewPos = c3 ? c3.position : null;
+      viewQ = c3 ? c3.quaternion : null;
       if (crowd) crowd.begin();
       for (let i = 0; i < slots.length; i++) if (slots[i].ped.active) drawOne(slots[i], alpha);
       for (let i = 0; i < staged.length; i++) {
