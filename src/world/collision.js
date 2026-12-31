@@ -20,7 +20,7 @@ import { dressLot, clearWalkways, eachBay, lotDressCache, lotFill, FILL_MAX, blo
 import { LOT_MIX_IDX, bayPose, BAY_SIDE, BAY_REACH } from './baycars.js';
 import { eachLandmarkSolid, landmarkShapesOf } from './landmarkshapes.js';
 import { homesOf, eachHomeSolid } from './homes.js';
-import { PROP_SOLIDS, PROP_KEEP_SHAPES, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H } from './propsolid.js';
+import { PROP_SOLIDS, PROP_KEEP_SHAPES, createPropLayer, setBreakGroup, SOFT_FENCE, SOFT_H, curbSolid } from './propsolid.js';
 import { createEdgeLayer, EDGE_KEEP_SHAPES } from './edgelines.js';
 import { attachGround, groundOf } from './ground.js';
 import { deadEnds } from './deadends.js';
@@ -1039,12 +1039,14 @@ export function addLotSolids(collision, feats, n, list = null) {
   for (let q = 0; q < n; q++) {
     const f = feats[q];
     const e = PROP_SOLIDS[f.kind];
-    if (e ? e.mode === 'flat' || e.mode === 'soft' : !f.solid) continue;
+    // (A planter box, a bed in its curb, is solid as tall as the curb: propsolid.js curbSolid.)
+    const curb = curbSolid(e, f);
+    if (e ? e.mode === 'flat' || (e.mode === 'soft' && !curb) : !f.solid) continue;
     // A soft fence (South Beach, world/lots.js): a shape SOFT_H tall that
     // any car knocks flat without stopping (SOFT_FENCE) and a walker
     // passes (entities/onfoot.js resolves from SOFT_Y up).
     const softF = !!f.soft && !!e;
-    const hgt = softF || (e && e.walk) ? SOFT_H : e && Number.isFinite(e.h) ? e.h : f.h || 1.5;
+    const hgt = curb ? curb : softF || (e && e.walk) ? SOFT_H : e && Number.isFinite(e.h) ? e.h : f.h || 1.5;
     const first = made;
     const round = e ? !!e.r : f.r > 0;
     if (round) {
@@ -1062,6 +1064,16 @@ export function addLotSolids(collision, feats, n, list = null) {
         // apart before 0.31.3: a 20 m fence was 68 shapes, most of a long
         // drive's memory and of a query's list near a fenced lot).
         put(collision.addSegment(f.x - c * hl, f.z - s * hl, f.x + c * hl, f.z + s * hl, hw, hgt, 'lot'));
+      }
+      // The prop's further boxes (propsolid.js `more`: the lifeguard tower's ramp), in its facing.
+      if (e && e.more) {
+        for (const m of e.more) {
+          const mx = f.x + c * m[0] - s * m[1], mz = f.z + s * m[0] + c * m[1], ml = m[2] / 2, mw = Math.max(0.15, m[3] / 2);
+          if (Math.abs(s) < 0.02 || Math.abs(c) < 0.02) {
+            const ex = Math.abs(c) * ml + Math.abs(s) * mw, ez = Math.abs(s) * ml + Math.abs(c) * mw;
+            put(collision.addBox(mx - ex, mz - ez, mx + ex, mz + ez, m[4], 'lot'));
+          } else put(collision.addSegment(mx - c * ml, mz - s * ml, mx + c * ml, mz + s * ml, mw, m[4], 'lot'));
+        }
       }
     }
     if (list && e) {
