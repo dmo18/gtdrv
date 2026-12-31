@@ -209,7 +209,7 @@ safety, replace each tag with its full commit hash.
    Accept the declarations.
 2. **Dashboard, Set up your app.** Complete every task in the list. The answers
    are in `docs/STORE.md`:
-   - Privacy policy: https://dmo18.github.io/gtdrv/privacy.html (put your email
+   - Privacy policy: https://palmjacked.com/privacy.html (put your email
      into `public/privacy.html` first and publish the site).
    - App access: all functionality available without restrictions.
    - Ads: No.
