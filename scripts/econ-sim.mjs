@@ -26,6 +26,7 @@ import { PRICES, VIDEO_UNLOCK, VIDEO_KEYS, STARTER_CARS, balance, buy, spend, ea
 import { REWARD_CAR_KEYS } from '../src/core/rewardcars.js';
 import { CAR_IDS } from '../src/core/shopstock.js';
 import { burn, isEmpty, refillPrice, fillUp, useCan, LIMP_SPEED } from '../src/core/fuel.js';
+import { wearOf, setWear, stepWear, repairPrice, patchReady, MAX_WEAR, PATCH_TO, PATCH_COOLDOWN_S } from '../src/core/wear.js';
 import { takeForReload, refillAllCost, fillAll, stepAmmo, GUN_IDS } from '../src/core/ammo.js';
 import { createFakeAds, createRewardLedger, watchForReward, stepAds, LIMITS, AD_REWARDED } from '../src/core/rewarded.js';
 import { defaultProgress, sanitizeProgress } from '../src/core/save.js';
@@ -66,10 +67,17 @@ export const TYPES = {
   noAds: { label: 'Never watches a video', skill: 0.5, day: 40, mix: { spirited: 0.45, job: 0.3, fares: 0.1, encounter: 0.15 }, ads: '', buys: [...WEAPONS.slice(0, 1), ...CARS, ...LOOKS] },
   adUser: { label: 'Takes every optional video (same play as above)', skill: 0.5, day: 40, mix: { spirited: 0.45, job: 0.3, fares: 0.1, encounter: 0.15 }, ads: 'all', buys: [...WEAPONS.slice(0, 1), ...CARS, ...LOOKS] },
   completionist: { label: 'Owns everything, then tunes', skill: 0.8, day: 120, mix: { job: 0.5, fares: 0.3, encounter: 0.2 }, ads: 'some', buys: CATALOG, tunes: true },
+  careless: { label: 'Careless driver: crashes four times as much, never watches a video', skill: 0.5, day: 40, mix: { spirited: 0.45, job: 0.3, fares: 0.1, encounter: 0.15 }, ads: '', crash: 4, buys: [...WEAPONS.slice(0, 1), ...CARS, ...LOOKS] },
   canOnly: { label: 'Probe: never pays for fuel, lives on the free can', skill: 0, day: 30, mix: { cruise: 1 }, ads: '', buys: [...CARS], noRefill: true },
   daily: { label: 'Daily player: 15 min a day, the Daily Three first, then events', skill: 0.5, day: 15, daily: true, mix: { events: 0.6, spirited: 0.4 }, ads: '', buys: [...CARS, ...LOOKS] },
   trapFarm: { label: 'Probe: repeats one speed trap gold with RETRY', skill: 1, day: 30, mix: { trapFarm: 1 }, ads: '', buys: CATALOG },
 };
+// Car damage a minute of driving (core/wear.js: a share of the car's health). A hard hit at 60 mph costs a sedan
+// 27 percent and bumps under 20 mph under 1 percent (entities/vehicle.js impactDamage); D's log of 2026-12-30 had
+// 54 contacts in under 4 minutes, nearly all of them light. Ordinary spirited play: one hard hit every 7 minutes;
+// the careless type (crash: 4) is at the worst damage in about 5 minutes of it. The player repairs at half damage.
+export const WEAR_PER_MIN = { cruise: 0.01, spirited: 0.04 };
+export const REPAIR_AT = 0.5;
 export const CHECKPOINTS_MIN = [15, 60, 300, 1200, 3600]; // 15 minutes, 1 hour, 5 hours, 20 hours, 60 hours
 
 const median = (a) => { const b = a.slice().sort((x, y) => x - y); const n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : NaN; };
@@ -85,10 +93,10 @@ export async function simulatePlayer(type, seed, minutes) {
   const provider = createFakeAds([AD_REWARDED]);
   const ledger = createRewardLedger();
   const violations = [], cps = [];
-  const spentOn = { car: 0, weapon: 0, outfit: 0, look: 0, tuning: 0, fuel: 0, ammo: 0 };
-  const videos = { 'fuel-refill': 0, 'ammo-refill': 0, unlock: 0, 'double-reward': 0 };
-  const videoValue = { fuel: 0, ammo: 0, unlock: 0, double: 0 };
-  const st = { limpS: 0, limpRun: 0, maxLimpRun: 0, cans: 0, refills: 0, refillsPoints: 0, poorAtEmpty: 0, emptyEvents: 0, buys: 0, lastBuyMin: 0, maxGapMin: 0, firstBuyMin: -1, allOwnedMin: -1, dailyAll: 0, unlockedByVideo: 0, tuned: 0, switches: 0, discoveries: 0, ammoEmptyS: 0 };
+  const spentOn = { car: 0, weapon: 0, outfit: 0, look: 0, tuning: 0, fuel: 0, ammo: 0, repair: 0 };
+  const videos = { 'fuel-refill': 0, 'ammo-refill': 0, unlock: 0, 'double-reward': 0, repair: 0 };
+  const videoValue = { fuel: 0, ammo: 0, unlock: 0, double: 0, repair: 0 };
+  const st = { limpS: 0, limpRun: 0, maxLimpRun: 0, cans: 0, refills: 0, refillsPoints: 0, poorAtEmpty: 0, emptyEvents: 0, buys: 0, lastBuyMin: 0, maxGapMin: 0, firstBuyMin: -1, allOwnedMin: -1, dailyAll: 0, unlockedByVideo: 0, tuned: 0, switches: 0, discoveries: 0, ammoEmptyS: 0, repairs: 0, repairsFree: 0, patches: 0, damagedS: 0 };
   let day = 20270101, dayIdx = 0, playedS = 0, sessionS = 0, cpI = 0;
   let disc = 0, doubleN = 0;
   const wish = T.buys.slice();
@@ -161,6 +169,25 @@ export async function simulatePlayer(type, seed, minutes) {
     if (bal() - cost >= reserve() && spend(p.wallet, total(), cost)) { fillAll(p.ammo, guns); spentOn.ammo += cost; }
   }
 
+  // The car the player drives: the dearest one owned (the dearest repair), else the starter.
+  const myCar = () => { let best = 'car-keyrunner'; for (const k of CARS) if (owns(p.wallet, k) && PRICES[k] > PRICES[best]) best = k; return best; };
+  // Damage (core/wear.js): repair at half damage with points when the player has them (the first is free), the
+  // optional video for those who take them, the free patch-up for a player who cannot pay, else drive on damaged.
+  async function wearSecond(mps) {
+    const w = p.wear, key = myCar(), id = key.slice(4);
+    stepWear(w, 1);
+    const style = mps > DRIVE.cruise.metersPerMin / 60 + 0.01 ? 'spirited' : 'cruise';
+    const d = Math.min(MAX_WEAR, wearOf(w, id) + WEAR_PER_MIN[style] * (T.crash || 1) / 60);
+    setWear(w, id, d);
+    if (d > PATCH_TO) st.damagedS++;
+    if (d < REPAIR_AT) return;
+    const price = repairPrice(d, PRICES[key]);
+    if (w.free > 0) { w.free--; setWear(w, id, 0); st.repairs++; st.repairsFree++; return; }
+    if (T.ads === 'all' && await video('repair', () => { videoValue.repair += price; setWear(w, id, 0); })) { st.repairs++; return; }
+    if (spend(p.wallet, total(), price)) { setWear(w, id, 0); spentOn.repair += price; st.repairs++; return; }
+    if (patchReady(w, d, false)) { w.patchT = PATCH_COOLDOWN_S; setWear(w, id, PATCH_TO); st.patches++; }
+  }
+
   // One second of driving at `mps`, earning `pps`. The fuel rules: refill at
   // 10% when the player can, the free can when empty, else limp.
   async function second(mps, pps, firing = 0) {
@@ -176,6 +203,7 @@ export async function simulatePlayer(type, seed, minutes) {
     } else st.limpRun = 0;
     if (f.level <= 10 && f.level > 0 && !T.noRefill && refillPrice(f) <= bal() - 0) await refuel();
     burn(f, speed, 1, true);
+    await wearSecond(speed);
     if (isEmpty(f) && before > 0 && !T.noRefill && bal() < refillPrice(f)) st.poorAtEmpty++;
     score(rate);
     stepAds(ads(), 1);
@@ -197,7 +225,8 @@ export async function simulatePlayer(type, seed, minutes) {
     const owned = CATALOG.filter((k) => owns(p.wallet, k)).length;
     cps.push({
       minutes: CHECKPOINTS_MIN[cpI++], earned: p.score.total + (p.wallet.grant), balance: bal(), owned, cars: CARS.filter((k) => owns(p.wallet, k)).length,
-      spent: { ...spentOn }, videos: { ...videos }, videoValue: Math.round(videoValue.fuel + videoValue.ammo + videoValue.unlock + videoValue.double),
+      spent: { ...spentOn }, videos: { ...videos }, videoValue: Math.round(videoValue.fuel + videoValue.ammo + videoValue.unlock + videoValue.double + videoValue.repair),
+      repairs: st.repairs, patches: st.patches, damagedMin: +(st.damagedS / 60).toFixed(1),
       limpMin: +(st.limpS / 60).toFixed(1), cans: st.cans, maxGapMin: Math.round(Math.max(st.maxGapMin, playedS / 60 - st.lastBuyMin)),
     });
   }
@@ -283,9 +312,9 @@ export async function simulatePlayer(type, seed, minutes) {
     sessionS = 0;
     if (T.daily) await dailyThree();
     while (sessionS < T.day * 60 && playedS < playS) { await activity(choose()); await shop(); }
-    const keep = JSON.stringify({ w: p.wallet, f: p.fuel, a: p.ads, m: p.ammo, s: p.score.total });
+    const keep = JSON.stringify({ w: p.wallet, f: p.fuel, a: p.ads, m: p.ammo, s: p.score.total, d: p.wear });
     p = sanitizeProgress(JSON.parse(JSON.stringify(p)));
-    const back = JSON.stringify({ w: p.wallet, f: p.fuel, a: p.ads, m: p.ammo, s: p.score.total });
+    const back = JSON.stringify({ w: p.wallet, f: p.fuel, a: p.ads, m: p.ammo, s: p.score.total, d: p.wear });
     if (keep !== back) violations.push(`save round trip changed the economy on day ${dayIdx}`);
     dayIdx++;
     const away = T.gap && dayIdx === T.gap.after ? T.gap.days : 1;
@@ -314,7 +343,7 @@ export async function simulate({ seeds = 12, hours = 60 } = {}) {
     const at = CHECKPOINTS_MIN.filter((m) => m <= minutes).map((m, i) => {
       const c = runs.map((r) => r.checkpoints[i]);
       const med = (f) => Math.round(median(c.map(f)));
-      return { minutes: m, earned: med((x) => x.earned), balance: med((x) => x.balance), cars: med((x) => x.cars), owned: med((x) => x.owned), videos: med((x) => Object.values(x.videos).reduce((a, b) => a + b, 0)), videoValue: med((x) => x.videoValue), fuelSpent: med((x) => x.spent.fuel), limpMin: +median(c.map((x) => x.limpMin)).toFixed(1), maxGapMin: med((x) => x.maxGapMin), cans: med((x) => x.cans) };
+      return { minutes: m, earned: med((x) => x.earned), balance: med((x) => x.balance), cars: med((x) => x.cars), owned: med((x) => x.owned), videos: med((x) => Object.values(x.videos).reduce((a, b) => a + b, 0)), videoValue: med((x) => x.videoValue), fuelSpent: med((x) => x.spent.fuel), repairSpent: med((x) => x.spent.repair), repairs: med((x) => x.repairs), patches: med((x) => x.patches), damagedMin: +median(c.map((x) => x.damagedMin)).toFixed(1), limpMin: +median(c.map((x) => x.limpMin)).toFixed(1), maxGapMin: med((x) => x.maxGapMin), cans: med((x) => x.cans) };
     });
     const sm = (f) => +median(runs.map(f)).toFixed(1);
     out.types[type] = {
@@ -330,9 +359,9 @@ export async function simulate({ seeds = 12, hours = 60 } = {}) {
 
 function markdown(r) {
   const L = [`Seeds: ${r.seeds} per type, ${r.hours} hours of play each. Catalog: ${r.catalog} items for ${r.catalogCost} points; full tuning ${r.tuneAllPerCar} points per car.`, ''];
-  L.push('| Player type | Play time | Earned | Balance | Cars owned | Items owned | Videos | Video value | Fuel spent | Limping (min) | Longest wait for a buy (min) |', '|---|---|---|---|---|---|---|---|---|---|---|');
+  L.push('| Player type | Play time | Earned | Balance | Cars owned | Items owned | Videos | Video value | Fuel spent | Repairs | Repairs spent | Free patch-ups | Badly damaged (min) | Limping (min) | Longest wait for a buy (min) |', '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|');
   const hm = (m) => (m < 60 ? m + ' min' : m / 60 + ' h');
-  for (const [k, t] of Object.entries(r.types)) for (const a of t.at) L.push(`| ${k} | ${hm(a.minutes)} | ${a.earned} | ${a.balance} | ${a.cars}/${CARS.length} | ${a.owned}/${r.catalog} | ${a.videos} | ${a.videoValue} | ${a.fuelSpent} | ${a.limpMin} | ${a.maxGapMin} |`);
+  for (const [k, t] of Object.entries(r.types)) for (const a of t.at) L.push(`| ${k} | ${hm(a.minutes)} | ${a.earned} | ${a.balance} | ${a.cars}/${CARS.length} | ${a.owned}/${r.catalog} | ${a.videos} | ${a.videoValue} | ${a.fuelSpent} | ${a.repairs} | ${a.repairSpent} | ${a.patches} | ${a.damagedMin} | ${a.limpMin} | ${a.maxGapMin} |`);
   L.push('', '| Player type | First buy (min) | Wishlist done (h) | Longest limp (s) | Video unlocks | Days played |', '|---|---|---|---|---|---|');
   for (const [k, t] of Object.entries(r.types)) L.push(`| ${k} | ${t.firstBuyMin} | ${t.allOwnedHours ?? 'not reached'} | ${t.maxLimpRunS} | ${t.unlockedByVideo} | ${t.days} |`);
   L.push('', r.violations.length ? `Violations (${r.violations.length}):\n` + r.violations.slice(0, 30).map((v) => '- ' + v).join('\n') : 'Violations: none.');

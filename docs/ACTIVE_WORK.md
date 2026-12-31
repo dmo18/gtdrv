@@ -86,6 +86,24 @@ Third pass (2026-12-30 23:55 UTC, same PR 499):
   drawn calls while driving on Low need its measurement. Sound thread reads `game.peds.slots`: shape unchanged.
 - Next in this thread: behavior (F2, F3): people reacting to the player, cars honking and pulling out.
 
+## Car damage and paid repairs (thread "Add car damage and paid repairs", 2026-12-30 22:45 UTC)
+- Branch `claude/project-thread-6612ws`, base 0.58.117. D: "Your car needs to get damaged, so you have to pay to
+  repair it". New `src/core/wear.js`, `src/systems/repair.js`, `test/wear.test.js`; small edits in
+  `entities/vehicle.js` (power by damage, was one step under 30 percent), `render/vehiclemesh.js` (clear and
+  show dents), `game.js`, `core/save.js` (`progress.wear`), `ui/menu.js`, `core/menuhub.js`, `scripts/econ-sim.mjs`
+  (repairs and a careless driver type).
+- Proof: lint, `npm test` (3,033 pass), smoke, economy sim 12 seeds x 60 h with no violations. Careless driver
+  pays 17 percent of earnings for repairs, a player who never watches a video 4 percent; the wishlist takes
+  11.8 hours for that player (was 11.3 without repairs). Pictures: project files `car-damage/`.
+- D chose "Make repairs dearer" on the card 23:15 UTC: 800 to 2,400 points (was 400 to 1,200). Open: the points
+  thread's PR 462 touches `core/wallet.js`, `rewarded.js` and the pause menu (expect a small merge; repair prices
+  read the car prices, so they follow 462). Not seen on a phone. Repair is a pause menu screen, not yet a place
+  on the map. Version untouched: the release owner publishes.
+- 23:05 UTC, same PR: a badly damaged car is scraped all over (`render/vehiclemats.js`, the damage branch only,
+  no new material or draw call) and its tail shows the kept damage; the Garage screen offers Repair for the car
+  driven in (`ui/explore.js`, not yet seen in a run). Visual regression decides on the shader change. After PR 462:
+  read `listPrice` in `systems/repair.js` so the weekly special does not lower repair prices (economy thread).
+
 ## Points review before the store (thread "Fix points and rewards system", 2026-12-29 13:40 UTC)
 - Branch `claude/project-thread-ywoamf`, base 0.58.111. D chose on cards 13:11 and 13:12 UTC: 2,500 welcome
   points for new games; a wreck loses half an unbanked run, not all.
