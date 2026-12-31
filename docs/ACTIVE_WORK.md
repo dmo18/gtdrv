@@ -58,17 +58,16 @@ Third pass (2026-12-30 23:55 UTC, same PR 499):
 - Seen, not fixed: with the opening mission's hint up, "Hold GAS. Floor it!" lies over the store's own hint
   inside a store; ENTER shows a car icon at a store counter.
 
-## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-31 03:10 UTC)
+## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-31 15:45 UTC)
 - Live and automatic: palmjacked.com serves the published release (0.58.118, commit 094bd495, verified
   02:50 UTC). Mechanism and hosting facts: `docs/PROJECT_MEMORY.md` section 14. Never edit the branch
   `palmjacked-com` by hand. PRs 487, 492, 494 merged.
 - Verified on the live site with real reloads (`scripts/continue-check.mjs`, 8 of 8): Start shows, Continue
   during and after the opening. Not seen on a phone.
-- Waiting on D (asked 2026-12-31 03:05 UTC, card A or B): a Cloudflare Response Header Transform Rule setting
-  `Cache-Control: no-cache, no-transform` for the host. Until then a browser that does not register the
-  service worker (Android WebView user agents, `src/pwa.js shouldRegister`) reuses a stored `game.js` for up
-  to a year: Cloudways sends `max-age=31536000` on every .js and .html file it serves itself. Measured on
-  the live site; browsers with the service worker re-ask the server (`cache: 'reload'`, also measured).
+- Done 2026-12-31 15:40 UTC: D added the Cloudflare Response Header Transform Rule (`Cache-Control:
+  no-cache, no-transform` for the host). Verified on the live site: every file carries it, and a second
+  visit without the service worker re-asks the server for `game.js` (304 when unchanged). Not yet seen
+  across a real release in such a browser; the first release after 0.58.118 shows it.
 - Open, D decides: share links (`SPOT_URL`, src/core/spotcode.js) still point at the test site. Saves are
   per web address (nothing carries over from the test link or from www).
 

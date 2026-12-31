@@ -384,8 +384,10 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] palmjacked.com hosting limits: Cloudways serves every named file (.js, .html, pictures) itself
   with `max-age=31536000`; `.htaccess` only reaches directory addresses (`/`, `/?x`, `/minyan/`), so its
   headers and the www to bare-domain redirect apply there only. Cloudflare must not store or alter the
-  site: Cache Rule "Bypass cache" for the host, Web Analytics off (its injected script once hid Start;
-  the boot guard now ignores scripts from other origins, `test/launch.test.js`).
+  site: Cache Rule "Bypass cache" for the host, a Response Header Transform Rule setting
+  `Cache-Control: no-cache, no-transform` (overrides the one-year header, so browsers without the
+  service worker still get new releases), Web Analytics off (its injected script once hid Start; the
+  boot guard now ignores scripts from other origins, `test/launch.test.js`).
 
 ## 15. Proven solutions
 Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compact people
