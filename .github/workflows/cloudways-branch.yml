@@ -94,6 +94,8 @@ jobs:
           fi
           cp -R ../src/dist/. .
           cp ../cfg/deploy/cloudways/.htaccess .htaccess
+          # Google's seller file for the ad space (D's yes, 2026-12-31): site root only.
+          cp ../cfg/deploy/cloudways/app-ads.txt app-ads.txt
           printf '{"version":"%s","commit":"%s"}\n' "$v" "$sha" > release.json
           git add -A
           if git diff --cached --quiet; then echo "branch already holds v$v"; exit 0; fi
