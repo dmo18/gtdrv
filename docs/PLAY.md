@@ -205,6 +205,61 @@ it (`src/core/storebuild.js`, `test/storebuild.test.js`). The web test site
 keeps them. A bundle built by hand for Play must set the same variable:
 `PALMJACKED_STORE=1 npm run aab` in `android/`.
 
+### Part 5b. Automatic upload to internal testing (optional, one-time setup)
+
+Tick **play_upload** when you run the workflow and it also uploads the bundle to
+the Play **internal testing** track. It can reach no other track from here: the
+track name is fixed in `scripts/play-upload-internal.sh`, the run must use
+`ads = sample`, and it must start from the main branch. A closed, open or public
+release stays a button D presses in Play Console.
+
+No key file exists anywhere. GitHub proves to Google which repository, branch and
+environment is asking (workload identity federation), and Google returns a token
+that lasts ten minutes.
+
+One-time setup, done by D:
+
+1. **Google Cloud.** Open https://console.cloud.google.com, sign in with the Play
+   Console owner account, open **Cloud Shell** (the `>_` button, top right) and
+   paste this block. It makes a project, turns on the Play API, makes a robot
+   account with no Cloud rights, and lets only this repository's main branch in
+   the `play-internal` environment act as it.
+
+   ```
+   P=palmjacked-play-$RANDOM
+   gcloud projects create $P --name="Palmjacked Play upload"
+   gcloud config set project $P
+   gcloud services enable androidpublisher.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+   gcloud iam service-accounts create play-internal-upload --display-name="Play internal testing upload"
+   gcloud iam workload-identity-pools create github --location=global
+   gcloud iam workload-identity-pools providers create-oidc gtdrv --location=global \
+     --workload-identity-pool=github --issuer-uri=https://token.actions.githubusercontent.com \
+     --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
+     --attribute-condition="assertion.repository_id=='1464812960' && assertion.repository_owner_id=='111906640' && assertion.sub=='repo:dmo18/gtdrv:environment:play-internal' && assertion.ref=='refs/heads/ccr-ab955321-f0bcru'"
+   N=$(gcloud projects describe $P --format='value(projectNumber)')
+   gcloud iam service-accounts add-iam-policy-binding play-internal-upload@$P.iam.gserviceaccount.com \
+     --role=roles/iam.workloadIdentityUser \
+     --member="principal://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/subject/repo:dmo18/gtdrv:environment:play-internal"
+   echo; echo "PLAY_SERVICE_ACCOUNT = play-internal-upload@$P.iam.gserviceaccount.com"
+   echo "PLAY_WIF_PROVIDER    = projects/$N/locations/global/workloadIdentityPools/github/providers/gtdrv"
+   ```
+
+   Keep the two lines it prints at the end. They are names, not passwords.
+2. **Play Console.** **Users and permissions**, **Invite new users**, paste the
+   `PLAY_SERVICE_ACCOUNT` address. Under **App permissions** add Palmjacked and
+   tick only **Release apps to testing tracks** (leave "Release to production"
+   and every account permission off). **Invite user.**
+3. **GitHub.** Repository **Settings**, **Environments**, **New environment**,
+   name `play-internal`. Under **Deployment branches and tags** choose
+   **Selected branches** and add the main branch only. Add two **Environment
+   variables**: `PLAY_SERVICE_ACCOUNT` and `PLAY_WIF_PROVIDER` with the two
+   printed values. Optional: add D as a required reviewer, so each upload waits
+   for one click.
+
+While the app has never been published, Play accepts only a draft release from
+the API. The workflow then saves the upload as a draft and says so in its
+summary; D presses the roll out button on the Internal testing page.
+
 The workflow's action versions are pinned to exact version tags (checkout
 4.2.2, setup-node 4.4.0, setup-java 4.7.1, upload-artifact 4.6.2) because full
 commit hashes could not be looked up when it was written. If you want the extra
