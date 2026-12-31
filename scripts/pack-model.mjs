@@ -13,15 +13,27 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const POS_Q = 8000;
 export const PARTS = ['body', 'glass', 'lamps', 'wheel'];
+// A model with real doors (D 2026-12-31) also exports each front door as its own
+// parts: the skin with its frame and inner panel, and its glass. `model.doors`
+// gives each door's hinge line as [x, z] in the game's car frame (x forward, z to
+// the right; the driver's door, L, is at negative z). The game joins them back onto
+// the body and the glass at load (src/render/authored.js joinDoors), so a shut door
+// costs nothing. A model without them packs exactly as before.
+export const DOOR_PARTS = ['doorL', 'doorR', 'doorGlassL', 'doorGlassR'];
 
 export function packParts(model) {
   const chunks = [];
   // Long vehicles (buses) pass 4.09 m from the center: a coarser step keeps
   // every coordinate inside int16 (still under 0.2 mm).
   let far = 0;
-  for (const name of PARTS) for (const v of (model[name] ? model[name].position : [])) far = Math.max(far, Math.abs(v));
+  const names = PARTS.concat(DOOR_PARTS);
+  for (const name of names) for (const v of (model[name] ? model[name].position : [])) far = Math.max(far, Math.abs(v));
   const Q = Math.min(POS_Q, Math.floor(32767 / (far + 0.01)));
   const head = { v: 1, q: Q, parts: {} };
+  if (model.doors) {
+    head.doors = {};
+    for (const k of ['L', 'R']) if (Array.isArray(model.doors[k])) head.doors[k] = [+(+model.doors[k][0]).toFixed(4), +(+model.doors[k][1]).toFixed(4)];
+  }
   let off = 0;
   const push = (buf) => {
     const pad = (4 - (off % 4)) % 4;
@@ -31,7 +43,7 @@ export function packParts(model) {
     off += buf.byteLength;
     return at;
   };
-  for (const name of PARTS) {
+  for (const name of names) {
     const p = model[name];
     if (!p) continue;
     const n = p.cls.length;
