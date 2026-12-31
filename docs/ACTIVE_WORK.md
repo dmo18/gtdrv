@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-31 16:20 UTC, release record 0.58.120 by the integration owner,
+**Last updated:** 2026-12-31 21:00 UTC, solid things section by thread "Make solid things actually solid"; release record 0.58.120 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -15,6 +15,27 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
+
+## Solid things that are not solid (thread "Make solid things actually solid", 2026-12-31 21:00 UTC)
+- Branch `claude/project-thread-48d7n8`, on the live head 0.58.120. D 2026-12-31: "solid surfaces are not solid...
+  the dock sinks if you drive over it. cars can rub on each others parts. you can go through walls."
+- Dock, cause found and fixed: the street tiles' worker built its own map without `attachExplore` and `planFronts`,
+  so a tile it filled had no region pier deck (the car stood over water at Lummus Landing), whole buildings behind
+  street fronts and garage lots dressed. 15 of 350 South Beach tiles differed; 0 now. `src/world/tilecity.js`.
+- Car against car: the capsule was rounder than the drawn bodies (drawn corner 0.27 to 0.43 m in, capsule 0.36 to
+  0.40). Now the box with 0.7 m corners (`vehicle.js BODY_ROUND`). A square box (0.3 m) was tried and dropped: the
+  survival driver hung on bumpers. In a 60 s live drive the only overlap over 0.45 m was the player in a parked car
+  it had just shoved awake (0.56 m for 0.6 s): NOT fixed, next to look at (`systems/parked.js` shoveStatic).
+- Lifeguard tower ramp had no shape (propsolid.js `more`, both shape makers).
+- New `scripts/floor-audit.mjs` (Stream audit job `floors`), record `scripts/floor-audit.baseline.json`: 5,555 open
+  patches at the start. 5,003 are plant tops (soft by D's rule of 2026-12-04). Open and worth a look, with places:
+  `body tile/mesh` 194 (parking decks at 3714,-3542 and 3835,-34; a planter box a car stands in at 3657,-1712),
+  `body tile/facade-shopfront` 1 (3641,-1679), `body mesh` 9 (rocks at 3375,-1242; Ocean Dr 4949..4960,-80..-135),
+  `tile/mesh` 269 (0.15 m slabs where the ground says 0). Stunt ramps and the far beach are known false alarms.
+- Wall audit: building fronts all stop a car. Its other "open" rows are thin boards that do stop a car (probe 0.6 m
+  behind the face misses a thin solid).
+- For D to decide (asked in the thread): planters, hedges and yard fences are soft or break by D's own earlier
+  rule; "you can go through walls" may mean those. Not changed without D's answer.
 
 ## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
 - Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a

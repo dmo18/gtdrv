@@ -85,7 +85,11 @@ export const PROP_SOLIDS = {
   // A bed of low shrubs: soft (it stopped a car until 2026-12-04).
   bed: { box: 'feat', h: 0.9, mode: 'soft' },
   // The beach strip (world/sbbeach.js): a lifeguard tower, a lounge chair.
-  lifeguard: { box: [3.4, 3.2], h: 3.7, mode: 'solid' },
+  // `more`: further boxes [along, across, length, width, height] from the
+  // prop's point in its own facing. The tower's ramp behind it (render/
+  // beachmesh.js drawTower: 1.45 to 5.9 m back, 1.2 m wide with its rails)
+  // had no shape: a car drove up into the cabin (D 2026-12-31).
+  lifeguard: { box: [3.4, 3.2], h: 3.7, mode: 'solid', more: [[-3.675, 0, 4.45, 1.2, 1]] },
   lounger: { r: 0.55, h: 0.5, mode: 'break', breakSpeed: 0, slow: 0.02, fall: 'chunk', walk: true },
   rack: { box: 'feat', h: 1.0, mode: 'break', breakSpeed: 0, slow: 0.04, fall: 'chunk' },
   flagpole: { r: 0.12, h: 9, mode: 'break', breakSpeed: 8, slow: 0.1, fall: 'pole' },
@@ -277,6 +281,10 @@ export function propShapes(type, x, z, rot, hIn, list, feat = null, tagIn = null
       l = e.box[0]; w = e.box[1]; hd = feat ? feat.heading || 0 : rot + (e.turn || 0);
     }
     orientedBox(list, x, z, hd, l / 2, w / 2, h, tag);
+    if (e.more) {
+      const c = Math.cos(hd), sn = Math.sin(hd);
+      for (const m of e.more) orientedBox(list, x + c * m[0] - sn * m[1], z + sn * m[0] + c * m[1], hd, m[2] / 2, m[3] / 2, m[4], tag);
+    }
   } else {
     let r = e.r;
     if (r === 'feat') r = (feat && feat.r) || 0.5;

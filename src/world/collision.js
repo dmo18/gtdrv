@@ -1063,6 +1063,16 @@ export function addLotSolids(collision, feats, n, list = null) {
         // drive's memory and of a query's list near a fenced lot).
         put(collision.addSegment(f.x - c * hl, f.z - s * hl, f.x + c * hl, f.z + s * hl, hw, hgt, 'lot'));
       }
+      // The prop's further boxes (propsolid.js `more`: the lifeguard tower's ramp), in its facing.
+      if (e && e.more) {
+        for (const m of e.more) {
+          const mx = f.x + c * m[0] - s * m[1], mz = f.z + s * m[0] + c * m[1], ml = m[2] / 2, mw = Math.max(0.15, m[3] / 2);
+          if (Math.abs(s) < 0.02 || Math.abs(c) < 0.02) {
+            const ex = Math.abs(c) * ml + Math.abs(s) * mw, ez = Math.abs(s) * ml + Math.abs(c) * mw;
+            put(collision.addBox(mx - ex, mz - ez, mx + ex, mz + ez, m[4], 'lot'));
+          } else put(collision.addSegment(mx - c * ml, mz - s * ml, mx + c * ml, mz + s * ml, mw, m[4], 'lot'));
+        }
+      }
     }
     if (list && e) {
       const grp = e.mode === 'break' || softF ? list.slice(list.length - (made - first)) : null;
