@@ -1150,7 +1150,7 @@ export function updateVehicleMesh(mesh, v, alpha = 1, time = 0) {
 
   // Distance LOD (also driven by game.js through head.visible, and by
   // graphics.js through lodDist: the quality tier's own, nearer limit).
-  ud.own = v.driver === 'player';
+  ud.own = v.driver === 'player' || v.doorHeld === true; // doorHeld: the player is still getting out of it (game.js)
   // The hero level: the player's own car, and the special units (the SWAT
   // truck) once their Blender model is in, so the chase shows the real thing.
   // On High the nearest traffic cars too (graphics.js sets heroNear).

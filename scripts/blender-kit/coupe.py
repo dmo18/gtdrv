@@ -218,8 +218,9 @@ SURF = {'W': W, 'G': G, 'H': H, 'R': Ro}
 class Skin:
     def __init__(self):
         self.p, self.n, self.t, self.m, self.k = [], [], [], [], 0
+        self.s, self.door = [], None        # per triangle: the surface it came from (TAG), and after cut_door: is it door
 
-    def add(self, P, N, T, mat, orient=True):
+    def add(self, P, N, T, mat, orient=True, tags=None):
         P, N, T = np.asarray(P, float), np.asarray(N, float), np.asarray(T, int)
         if not len(T):
             return
@@ -229,17 +230,165 @@ class Skin:
             T = np.where(flip[:, None], T[:, ::-1], T)
         self.p.append(P); self.n.append(N); self.t.append(T + self.k)
         self.m += [mat] * len(T)
+        self.s += list(tags) if tags is not None else [TAG[0]] * len(T)
         self.k += len(P)
 
-    def flip(self, k):
-        """Turn round everything added since len(self.t) was k (the back of a panel)."""
-        self.n[k:] = [-n for n in self.n[k:]]
-        self.t[k:] = [t[:, ::-1] for t in self.t[k:]]
+    def cut_door(self, dr, xf, xr, yp, zf, x0):
+        """A real door (design key 'door'), for a closed car: mark the triangles of the left
+        half that are the door, cutting those that cross its edges, and add what a shut door
+        hides. The mesh is not re-triangulated: a cut triangle is replaced by pieces in its
+        own plane with interpolated normals, so the shut car is the same surface as without
+        a door. `xf(z)`, `xr(z)`: the front and rear shut lines on the body side (the
+        design's seams), held at their end values above and below.
+          the door   the body side between the shut lines above z0; between the planes where
+                     the seams end at the top: the shoulder, the strip under the side window,
+                     the pane (frameless) and its reveal; a rim from the skin's edge in to the
+                     trim plane y = yp all round; the inner trim panel on that plane.
+          the body   the same rim facing the other way (the jamb and the sill), a riser from
+                     the sill up to the floor zf, and the fixed trim behind the door (from
+                     x0 to the rear shut line) in place of the cabin's side card."""
+        P, N, T = [*np.concatenate(self.p)], [*np.concatenate(self.n)], np.concatenate(self.t).tolist()
+        m, sf = list(self.m), list(self.s)
+        z0, yin, hard = dr['z0'], dr.get('yin', 0.55), set(dr.get('keep', ('gap',)))
+        xF, xR = float(xf(9.0)), float(xr(9.0))                 # the planes above the seams' top ends
 
-    def object(self, name, only=None, drop=None):
+        def split(tri, axis, val):
+            """The triangle cut by the plane co[axis] = val: (pieces below, pieces at or above), winding kept."""
+            d = [P[i][axis] - val for i in tri]
+            if min(d) >= -1e-7:
+                return [], [tri]
+            if max(d) <= 1e-7:
+                return [tri], []
+            lo, hi = [], []
+            for a in range(3):
+                i, j, di, dj = tri[a], tri[(a + 1) % 3], d[a], d[(a + 1) % 3]
+                if di >= 0:
+                    hi.append(i)
+                if di <= 0:
+                    lo.append(i)
+                if (di > 0 and dj < 0) or (di < 0 and dj > 0):
+                    if i > j:                                   # the same point from either side of a shared edge
+                        i, j, di, dj = j, i, dj, di
+                    t = di / (di - dj)
+                    P.append(P[i] + (P[j] - P[i]) * t)
+                    n = N[i] + (N[j] - N[i]) * t
+                    N.append(n / max(np.linalg.norm(n), 1e-9))
+                    lo.append(len(P) - 1); hi.append(len(P) - 1)
+            fan = lambda q: [(q[0], q[k], q[k + 1]) for k in range(1, len(q) - 1)]
+            return fan(lo), fan(hi)
+
+        SKIN = ('W', 'H', 'Gb')                                 # the painted outside of the door
+        outT, outM, outS, outD = [], [], [], []
+        for tri, mat, tag in zip(T, m, sf):
+            c = (P[tri[0]] + P[tri[1]] + P[tri[2]]) / 3
+            near = xR - 0.25 < c[0] < xF + 0.25 and c[1] > yin - 0.2
+            if mat in hard or tag not in ('W', 'H', 'Gb', 'Go', 'Gw') or not near:
+                outT.append(tri); outM.append(mat); outS.append(tag); outD.append(False)
+                continue
+            pieces = [tuple(tri)]
+            cuts = [(2, z0)] if tag == 'W' else []
+            if tag != 'W' or max(P[i][2] for i in tri) > dr['top']:    # where no groove bounds the door: the planes
+                cuts += [(0, xF), (0, xR)]
+            for axis, val in cuts:
+                nxt = []
+                for q in pieces:
+                    a, b = split(q, axis, val)
+                    nxt += a + b
+                pieces = nxt
+            for q in pieces:
+                c = (P[q[0]] + P[q[1]] + P[q[2]]) / 3
+                if tag == 'W':
+                    isd = c[2] > z0 and float(xr(c[2])) < c[0] < float(xf(c[2]))
+                else:
+                    isd = xR < c[0] < xF and c[1] > yin
+                outT.append(q); outM.append(mat); outS.append(tag); outD.append(bool(isd))
+
+        # the door's outline: the edges of its painted skin that no second door triangle shares
+        key = lambda i: tuple(np.round(P[i], 4))
+        seen = {}
+        for q, mat, tag, isd in zip(outT, outM, outS, outD):
+            if not isd or tag not in SKIN or mat == 'glass':
+                continue
+            cz = (P[q[0]][2] + P[q[1]][2] + P[q[2]][2]) / 3
+            for a in range(3):
+                i, j = q[a], q[(a + 1) % 3]
+                k = tuple(sorted((key(i), key(j))))
+                seen.setdefault(k, []).append((i, j, tag, cz))
+        rim = []                                                # (a, b, side): 'f' front, 'r' rear, 'b' bottom, 't' top
+        for k, use in seen.items():
+            if len(use) != 1 or k[0] == k[1]:
+                continue
+            i, j, tag, cz = use[0]
+            a, b = P[i], P[j]
+            mid, d = (a + b) / 2, np.abs(b - a)
+            if tag == 'Gb' and d[0] > max(d[1], d[2]) and cz < mid[2]:
+                rim.append((a, b, 't'))                         # under the pane
+            elif d[0] <= max(d[1], d[2]) and abs(mid[0] - float(xf(mid[2]))) < 0.035:
+                rim.append((a, b, 'f'))
+            elif d[0] <= max(d[1], d[2]) and abs(mid[0] - float(xr(mid[2]))) < 0.035:
+                rim.append((a, b, 'r'))
+            elif tag == 'W' and mid[2] < z0 + 0.01:
+                rim.append((a, b, 'b'))
+            # anything else is a seam between two patches of the skin, not an edge of the door
+        if len(rim) < 12:
+            raise RuntimeError('door: no outline found')
+        self.p, self.n, self.t = [np.array(P)], [np.array(N)], [np.array(outT, int)]
+        self.m, self.s, self.k = outM, outS, len(P)
+        door = list(outD)
+
+        def faces(Q, n, mat, isdoor):
+            """Triangles Q (k, 3, 3) with one normal each (k, 3)."""
+            Q, n = np.asarray(Q, float), np.asarray(n, float)
+            k0 = len(self.m)
+            self.add(Q.reshape(-1, 3), np.repeat(n, 3, 0), np.arange(len(Q) * 3).reshape(-1, 3), mat)
+            door.extend([isdoor] * (len(self.m) - k0))
+
+        cen = np.mean([(a + b) / 2 for a, b, _ in rim], 0)
+        RIM = dr.get('rim', 0.012)
+        qd, nd, qt, nt, qb, nb, fan, ris = [], [], [], [], [], [], [], []
+        for a, b, side in rim:
+            a2, b2 = np.array([a[0], yp, a[2]]), np.array([b[0], yp, b[2]])
+            # start under the skin, below the shut line's groove: flush with it, the hidden faces
+            # drew a line along the shut door and fought the groove's wall
+            a, b = a + (a2 - a) * (RIM / max(np.linalg.norm(a2 - a), RIM)), b + (b2 - b) * (RIM / max(np.linalg.norm(b2 - b), RIM))
+            n = np.cross(b - a, a2 - a)
+            L = np.linalg.norm(n)
+            if L < 1e-10:
+                continue
+            n /= L
+            out = ((a + b) / 2 - cen) * [1, 0, 1]
+            if n @ out < 0:
+                n = -n
+            (qt if side == 't' else qd).extend([(a, b, b2), (a, b2, a2)])   # the door's edge, facing out of the door
+            (nt if side == 't' else nd).extend([n, n])
+            if side != 't':
+                qb += [(a, b, b2), (a, b2, a2)]; nb += [-n, -n]  # the jamb, facing into the opening
+            fan.append((np.array([cen[0], yp, cen[2]]), a2, b2))
+            if side == 'b':
+                a3, b3 = np.array([a[0], yp, zf]), np.array([b[0], yp, zf])
+                ris += [(a2, b2, b3), (a2, b3, a3)]
+        faces(qd, nd, dr.get('edge', 'paint'), True)
+        faces(qt, nt, dr.get('trim', 'cabin'), True)             # the top of the trim, seen through the pane
+        faces(qb, nb, dr.get('edge', 'paint'), False)
+        faces(fan, [(0, -1, 0)] * len(fan), dr.get('trim', 'cabin'), True)
+        faces(ris, [(0, 1, 0)] * len(ris), dr.get('trim', 'cabin'), False)
+        # the fixed trim behind the door, on the same plane: from x0 to the rear shut line
+        zs = np.linspace(zf, max(b[2] for a, b, side in rim if side == 'r'), 9)
+        pts = [np.array([float(xr(z)) if z > z0 else float(xr(z0)), yp, z]) for z in zs]
+        hub = np.array([x0, yp, (zs[0] + zs[-1]) / 2])
+        card = [(hub, pts[i], pts[i + 1]) for i in range(len(pts) - 1)]
+        card += [(hub, np.array([x0, yp, zs[0]]), pts[0]), (hub, pts[-1], np.array([x0, yp, zs[-1]]))]
+        faces(card, [(0, -1, 0)] * len(card), dr.get('trim', 'cabin'), False)
+        self.door = np.array(door)
+
+    def object(self, name, only=None, drop=None, door=None, side=0):
+        """`door` None: every triangle; True or False: only the door's, or only the rest (after
+        cut_door). `side` 0: both halves; 1: the built left half only; -1: its mirror only."""
         P, N, T = np.concatenate(self.p), np.concatenate(self.n), np.concatenate(self.t)
         m = np.array(self.m)
         keep = np.isin(m, only) if only else ~np.isin(m, drop or [])
+        if door is not None:
+            keep &= (self.door == door)
         T, m = T[keep], m[keep]
         # smooth across welded borders of two surfaces that meet tangentially
         key = np.round(P * 5000).astype(np.int64)
@@ -251,8 +400,11 @@ class Skin:
         a = acc[inv]
         N = np.where(((a * N).sum(1) > 0.86)[:, None], a, N)
         P2, T2 = P * [1, -1, 1], T[:, ::-1] + len(P)
-        P, N, T = np.concatenate([P, P2]), np.concatenate([N, N * [1, -1, 1]]), np.concatenate([T, T2])
-        m = np.concatenate([m, m])
+        if side == 0:
+            P, N, T = np.concatenate([P, P2]), np.concatenate([N, N * [1, -1, 1]]), np.concatenate([T, T2])
+            m = np.concatenate([m, m])
+        elif side < 0:
+            P, N, T = P2, N * [1, -1, 1], T[:, ::-1]
         used = np.unique(T)
         re = np.zeros(len(P), int); re[used] = np.arange(len(used))
         P, N, T = P[used], N[used], re[T]
@@ -269,6 +421,8 @@ class Skin:
         return kit.new_obj(name, me)
 
 
+TAG = ['']          # the surface the triangles being added belong to (put, tub); '' for anything else
+DOOR = D.get('door')  # a real door: {'front': seam index, 'rear': seam index, 'z0': bottom, 'top': the seams' top, 'yin': ...}
 SK = Skin()
 
 
@@ -372,11 +526,19 @@ def put(sf, v, f, mat, off=0.0, mats=None):
         N *= np.where(((P - c) * N).sum(1) < 0, -1, 1)[:, None]
     P = P + N * off
     P[mid, 1] = 0
+    # which surface each triangle is on (for a real door): the surface itself, an 'o' for a layer
+    # set into it (the glass); on the greenhouse 'Gb' for the strip under the side windows
+    tg = np.full(len(f), sf if off == 0 else sf + 'o', dtype=object)
+    if sf == 'G' and off == 0 and DOOR:
+        tg[v[f][:, :, 1].mean(1) < DOOR.get('sill', 0.10) * GSV] = 'Gb'
+    if TAG[0]:
+        tg[:] = TAG[0]
     if mats is None:
-        SK.add(P, N, f, mat)
+        SK.add(P, N, f, mat, tags=tg)
     else:
         for m in dict.fromkeys(mats):
-            SK.add(P, N, f[np.array([x == m for x in mats])], m)
+            k = np.array([x == m for x in mats])
+            SK.add(P, N, f[k], m, tags=tg[k])
     return P, N
 
 
@@ -593,7 +755,9 @@ def build_skin():
         poly = dens(rounded(p, w.get('r', 0.03)), 0.06, skip=(0, NGH * GSU))   # centre line: long glass triangles, see glass_patch
         win.append(poly)
         fr = w.get('frame', 0.016)
+        TAG[0] = 'Gw'
         walls('G', poly, 0, -th, 'gloss_black')
+        TAG[0] = ''
         glass_patch(poly, w)
     rail = [(v * GSV) for v in (0.03, 0.89, 0.93, 0.97)]      # mesh rows on the centre line above and below the glass
     outer = np.concatenate([np.stack([gg * GSU, 0 * gg], -1), [(ue * GSU, v) for v in rail],
@@ -717,7 +881,7 @@ def cabin():
            block('floor', 'cabin', (x0, -yw, zf - 0.02), (x1, yw, zf)),
            block('bulk', 'cabin', (x0 - 0.03, -yw, zf), (x0, yw, zb - 0.02)),
            block('fire', 'cabin', (x1, -yw, zf), (x1 + 0.03, yw, zb - 0.06))]
-    for s in () if OPEN else (1, -1):
+    for s in () if OPEN or DOOR else (1, -1):                # a real door brings its own trim (Skin.cut_door)
         out.append(block('card', 'cabin', (x0, s * yw - 0.01, zf), (x1, s * yw + 0.01, zb - 0.03)))
     xd = c['dash']
     out.append(block('dash', 'dash', (xd - 0.22, -yw, zb - 0.2), (x1, yw, zb - 0.035), 0.05, 2))
@@ -860,16 +1024,40 @@ def main():
     kit.K._mats.clear()
     build_skin()
     lamp_m = ['head', 'tail', 'amber']
-    body = SK.object('body', drop=['glass'] + lamp_m)
-    glass = SK.object('glass', only=['glass'])
+    doors = {}
+    if DOOR:
+        seam = lambda i: flow(D['seams'][i][2], 0.02)        # (x, z) along the shut line
+        line = lambda q: (lambda z, f=PchipInterpolator(q[np.argsort(q[:, 1]), 1], q[np.argsort(q[:, 1]), 0]), lo=q[:, 1].min(), hi=q[:, 1].max(): f(np.clip(z, lo, hi)))
+        xf, xr = line(seam(DOOR['front'])), line(seam(DOOR['rear']))
+        cb = D['cabin']
+        SK.cut_door(DOOR, xf, xr, cb['w'] - 0.01, 0.3, cb['x0'])
+        body = SK.object('body', drop=['glass'] + lamp_m, door=False)
+        doors = {'L': [SK.object('doorL', drop=['glass'] + lamp_m, door=True, side=1)],
+                 'R': [SK.object('doorR', drop=['glass'] + lamp_m, door=True, side=-1)]}
+        dglass = {'L': SK.object('doorGlassL', only=['glass'], door=True, side=1),
+                  'R': SK.object('doorGlassR', only=['glass'], door=True, side=-1)}
+        glass = SK.object('glass', only=['glass'], door=False)
+    else:
+        body = SK.object('body', drop=['glass'] + lamp_m)
+        dglass = {}
+        glass = SK.object('glass', only=['glass'])
     lamps = SK.object('lamps', only=lamp_m)
     # body and glass together: a mirror root may sit on the side window
     P, F = [], []
-    for o in (body, glass):
+    for o in [body, glass] + [o for k in doors for o in doors[k]] + list(dglass.values()):
         F += [tuple(i + len(P) for i in q.vertices) for q in o.data.polygons]
         P += [v.co.copy() for v in o.data.vertices]
     bvh = BVHTree.FromPolygons(P, F)
-    rest = [body] + cabin() + small_parts(bvh)
+    small = small_parts(bvh)
+    if DOOR:                                                  # what stands on the door goes with it (the mirror)
+        xa, xb = float(xr(9.0)), float(xf(9.0))
+        for o in list(small):
+            c = sum((o.matrix_world @ Vector(b) for b in o.bound_box), Vector()) / 8
+            if o.name.split('.')[0] in DOOR.get('carry', ('mirror',)) and xa < c.x < xb:
+                small.remove(o)
+                doors['L' if c.y > 0 else 'R'].append(o)
+    rest = [body] + cabin() + small
+    main.doors, main.dglass = doors, dglass
     w = wheel()
     corners = []
     for x in (AX, -AX):
@@ -896,12 +1084,25 @@ if __name__ == '__main__':
     print(json.dumps(rep))
     if '--out' in sys.argv:
         dst = sys.argv[sys.argv.index('--out') + 1]
-        bake(rest + [glass, lamps])
+        dl = getattr(main, 'doors', {})
+        dg = getattr(main, 'dglass', {})
+        bake(rest + [glass, lamps] + [o for k in dl for o in dl[k]] + list(dg.values()))   # with the doors shut, as the car stands
         bake([whl])
         for o in corners:
             o.hide_set(True)
-        kit.export({'body': rest, 'glass': [glass], 'lamps': [lamps], 'wheel': [whl]}, dst)
+        parts = {'body': rest, 'glass': [glass], 'lamps': [lamps], 'wheel': [whl]}
+        if dl:
+            parts.update(doorL=dl['L'], doorR=dl['R'], doorGlassL=[dg['L']], doorGlassR=[dg['R']])
+        kit.export(parts, dst)
         model = json.load(open(dst))
+        if dl:
+            # the hinge line of each door, game frame (x forward, z to the right; the built left half is z < 0):
+            # at its front edge, on the skin
+            pl = np.array(model['doorL']['position']).reshape(-1, 3)
+            hx = float(pl[:, 0].max())
+            hz = float(np.abs(pl[pl[:, 0] > hx - 0.08][:, 2]).max())
+            model['doors'] = {'L': [round(hx, 4), round(-hz, 4)], 'R': [round(hx, 4), round(hz, 4)]}
+            rep['triangles'].update(doorL=tri(dl['L']), doorR=tri(dl['R']))
         model['glassOpacity'] = D.get('glassOpacity', 0.78)
         json.dump(model, open(dst, 'w'))
         json.dump(rep, open(os.path.splitext(dst)[0] + '.measure.json', 'w'), indent=1)

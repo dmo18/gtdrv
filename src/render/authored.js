@@ -173,7 +173,10 @@ export function joinDoors(parts, head) {
     if (d) d.dispose();
     if (dg) dg.dispose();
   }
-  if (doors.length) parts.body.userData.doors = doors;
+  if (doors.length) {
+    parts.body.userData.doors = doors;
+    if (parts.glass) parts.glass.userData.doors = doors; // the same list: the panes' ranges are in the glass's index
+  }
   return parts;
 }
 
@@ -224,8 +227,10 @@ function* decodeParts(head, data) {
       : new Uint16Array(buf.slice(bytes.byteOffset + p.x, bytes.byteOffset + p.x + p.i * 2));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     // Negative U encodes a clear screen's opacity. Zero keeps stock glass.
-    if (name === 'glass' && p.opacity > 0 && p.opacity <= 1) {
-      for (let i = 0; i < n; i++) g.attributes.uv.setX(i, -p.opacity);
+    // A door's pane (real doors, below) is the same glass as the rest.
+    const op = name === 'glass' ? p.opacity : name === 'doorGlassL' || name === 'doorGlassR' ? head.parts.glass && head.parts.glass.opacity : 0;
+    if (op > 0 && op <= 1) {
+      for (let i = 0; i < n; i++) g.attributes.uv.setX(i, -op);
     }
     if (name === 'lamps') lampCells(g);
     g.computeBoundingSphere();
@@ -606,5 +611,6 @@ export function withShadow(glass, procGlass) {
   for (let i = 0; i < keep.length; i++) I[gi.length + i] = remap.get(keep[i]);
   g.setIndex(new THREE.BufferAttribute(n > 65535 ? I : new Uint16Array(I), 1));
   g.computeBoundingSphere();
+  if (glass.userData.doors) g.userData.doors = glass.userData.doors; // the glass's own triangles come first, so the panes' ranges hold
   return g;
 }
