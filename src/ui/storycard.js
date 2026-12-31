@@ -15,7 +15,7 @@ const CSS = `
   color: #f6efe6; box-sizing: border-box; -webkit-user-select: none; user-select: none;
 }
 .rw-story-off { display: none !important; }
-.rw-story-brief { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 172px); top: calc(var(--rw-st) + 120px); z-index: 23; pointer-events: auto;
+.rw-story-brief { position: absolute; left: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 172px); top: calc(var(--rw-st) + 120px); z-index: 23; pointer-events: auto;
   display: flex; align-items: center; gap: 10px; width: min(400px, calc(100vw - 172px - 280px)); min-width: 250px; padding: 8px 10px 8px 10px; border-radius: 16px;
   background: rgba(24, 18, 15, 0.9); border: 1px solid rgba(246, 239, 230, 0.25); border-top: 4px solid #ffc83d; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
 .rw-story-face { flex: none; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
@@ -38,7 +38,7 @@ const CSS = `
 /* The compact medal while the car moves (QA report 0.48.2, PJ-0482-01): the medal and the mission's
    name in SKIP's place under the points pill, clear of the road ahead, the stack and every control.
    Time and what you got wait for the full card (the car still). A tap closes it. */
-.rw-story-result.rw-story-mini { left: auto; top: calc(var(--rw-st) + 44px); right: calc(env(safe-area-inset-right, 0px) + 84px); transform: none;
+.rw-story-result.rw-story-mini { left: auto; top: calc(var(--rw-st) + 44px); right: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 84px); transform: none;
   width: auto; max-width: 108px; padding: 4px 8px 5px; border-radius: 12px; border-top-width: 3px; text-align: right; }
 .rw-story-mini h2 { margin: 0; font-size: 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rw-story-mini .rw-story-medal { font-size: 14px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -46,7 +46,7 @@ const CSS = `
 /* Full HUD mode shows the ammo panel in that place: the medal goes under it. */
 .rw-touch.rw-full ~ .rw-story-result.rw-story-mini { top: calc(var(--rw-st) + 106px); }
 /* SKIP sits under the points pill, clear of the road ahead and of every control (docs/PLAYTEST.md 2). */
-.rw-story-skip { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 84px); top: calc(var(--rw-st) + 44px); z-index: 23; pointer-events: auto; cursor: pointer; white-space: nowrap;
+.rw-story-skip { position: absolute; right: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 84px); top: calc(var(--rw-st) + 44px); z-index: 23; pointer-events: auto; cursor: pointer; white-space: nowrap;
   min-width: 72px; min-height: 48px; padding: 0 14px; border-radius: 12px; touch-action: manipulation;
   font: 800 13px/1 system-ui, sans-serif; letter-spacing: 0.06em; color: #f6efe6; background: rgba(24, 18, 15, 0.82); border: 1px solid rgba(246, 239, 230, 0.4); }
 /* The open More fan reaches up into this corner on small phones (568x320: SKIP sat on VIEW, so taps on

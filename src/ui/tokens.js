@@ -11,7 +11,7 @@ export const UI_FONT = '"Outfit", system-ui, -apple-system, "Segoe UI", Roboto, 
 const CSS = `
 :root {
   --ui-font: ${UI_FONT};
-  --ui-sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)); --ui-sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px));
+  --ui-sl: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px)); --ui-sr: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px));
   --ui-st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)); --ui-sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px));
   --ui-shadow: 0 2px 6px rgba(0, 0, 0, 0.28), 0 18px 44px rgba(0, 0, 0, 0.42);
   --ui-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px rgba(0, 0, 0, 0.22);

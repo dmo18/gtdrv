@@ -75,6 +75,27 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - Next: Redtail and Marlow (same builder, add the `'door'` key), then the Asset Lab cars (D's starter Keyrunner
   is a closed painted shell from another pipeline and needs its own door and cabin work).
 - Kept from PR 501: a motorcycle plays no door latch or slam; the exit door sound plays at the press.
+## Screen centered on phones with a camera cut-out (thread "Center menus and controls on phone", 2026-12-31 23:20 UTC)
+- Branch `claude/project-thread-7zx1k6`. D on the Play build 0.58.121: "Screen is off center" (menus and HUD pushed right by the
+  left camera margin only). Fix: every side inset is now the larger of the left and right ones on both sides (`ui/styles.js`,
+  `ui/tokens.js`, `index.html`, story, job, activity and intro cards), so menus are centered and controls balanced whichever way
+  the phone is turned. The score block (`.rw-tr`) narrows (never under 120 px) so it does not run under the top center stack.
+- Checked at 855x384 with a 58 px margin (D's phone), 915x412, 780x360: `scripts/ui-test.mjs` has the same failures as the base
+  (old ones, the script is stale), unit tests and lint green. Not yet seen on D's phone. For a release after 0.58.122.
+
+## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
+- Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a
+  seen move: `src/core/boarding.js` (timeline), `render/seatdriver.js update(..., bp, yaw)`, `render/cardoor.js`
+  (a door cut from the closed shell's own skin, drawn only during the move), a 0.4 s camera blend in `game.js`.
+- D 2026-12-31 16:02 UTC, on the clip: "Looks like shit". Right on the evidence: the door is a flap under a closed
+  window, the opening a flat black patch, the body passes through the glass. A door drawn over a closed shell
+  cannot make a real opening; a real door needs door parts in the car models (D's yes, promotion rule).
+- Off for players: `game.boardSeen` (src/game.js) is false unless the URL has `?boarding=1` (lab and review only).
+  A press of ENTER or EXIT cuts as it did in 0.58.118. Nothing may turn it on until D approves the look.
+- Kept from PR 501 because they are right either way: a motorcycle plays no door latch or slam, and the door
+  sound on the way out plays at the press (`systems/audio.js` onEnter, onExit).
+- Waiting on D: a decision card in the thread (real doors in the models, recommended; polish the overlay; or drop
+  it). Do not start model changes before D answers. Silence is never approval (docs/OWNER_COMMUNICATION.md).
 
 ## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 22:55 UTC)
 - Branch `claude/project-thread-e1a702`, PR 499, base the release branch at 0.58.118; rebase on the live head once 0.58.118 is out.

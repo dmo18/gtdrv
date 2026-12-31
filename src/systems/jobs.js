@@ -741,7 +741,7 @@ const CSS = `
 .rw-job-line { font-size: 13px; color: rgba(246, 239, 230, 0.88); margin-top: 2px; }
 .rw-job-btns { display: flex; justify-content: center; gap: 10px; margin-top: 8px; }
 .rw-job-btn.rw-job-main { color: #1c2a14; background: #a5e58a; border: 2px solid #e6ffd8; font-weight: 900; font-size: 15px; min-width: 104px; }
-.rw-job-offer { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 172px); top: var(--rw-job-y); z-index: 22; pointer-events: auto; display: flex; align-items: center; gap: 12px;
+.rw-job-offer { position: absolute; left: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 172px); top: var(--rw-job-y); z-index: 22; pointer-events: auto; display: flex; align-items: center; gap: 12px;
   width: min(380px, calc(100vw - 172px - 300px)); padding: 8px 10px 8px 14px; border-radius: 16px; background: rgba(24, 18, 15, 0.88);
   border: 1px solid rgba(246, 239, 230, 0.25); border-top: 4px solid #8bd66f; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); }
 .rw-job-info { flex: 1; min-width: 0; text-align: left; }
