@@ -43,7 +43,7 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   thrown 4 m into a landmark (shard 2, 5252.9,-2656.2). Any solid under 0.5 m has that trap. Lawn beds, hedges, shrubs unchanged.
   Yard walls (`wall`) and street-front court walls were solid already. Still open by that choice: a walker passes a
   South Beach yard rail fence (`soft`), which D's option kept as a light fence.
-- Audit record after the planters: floors 1,770 (was 5,301), bodies 254. Judged on those two sums.
+- Audit record after the planters, in open square m: floors 19,116 (30,000 sq ft less than before them), bodies 2,275. Judged on those two sums of area (a patch count rises when a new solid splits a patch).
 
 ## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
 - Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a
