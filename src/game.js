@@ -580,6 +580,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.boarding = board;
   const carDoor = createCarDoor();
   game.carDoor = carDoor;
+  // Off for players (D 2026-12-31, on the clip: the look is rejected: a flap under a closed
+  // window, a flat black opening, the body through the glass). The press cuts as it did
+  // before. `?boarding=1` turns the seen move on for the lab and for showing D the next
+  // version; nothing else may turn it on until D approves the look.
+  game.boardSeen = /[?&]boarding=1(?:&|$)/.test((typeof location !== 'undefined' && location.search) || '');
   const BOARD_CAM_S = 0.4, BOARD_STEP = 1 / 60;
   function boardCam() {
     camFrom.copy(camera.position);
@@ -594,7 +599,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     // no mesh any more: driving it would break every draw.
     if (!v || v.removed || !v.mesh) return false;
     const w = p.walker;
-    const from = seen && !p.vehicle && w && (!w.life || w.life === 'ok');
+    const from = seen && game.boardSeen && !p.vehicle && w && (!w.life || w.life === 'ok');
     v.driver = 'player';
     v.asleep = false;
     v.parked = false;
@@ -739,7 +744,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     p.vehicle = null;
     game.setPlayerMode('foot');
     stopBoarding(board);
-    if (seen && v.mesh && v.spec) {
+    if (seen && game.boardSeen && v.mesh && v.spec) {
       boardSeat(v, BSEAT);
       const c = Math.cos(v.heading), s = Math.sin(v.heading), dx = w.x - v.x, dz = w.z - v.z;
       if (planExit(board, v, dx * c + dz * s, dz * c - dx * s, BSEAT.x, BSEAT.y, BSEAT.z, v.spec.width / 2, v.spec.length / 2, BSEAT.door, BSEAT.sit)) {
@@ -1638,7 +1643,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     } else {
       // A carjack pulls the driver's door open before anybody moves through it (systems/carjack.js).
       const jk = game.carjack && game.carjack.jack, jc = jk && jk.doorSide ? jk.car : null;
-      if (jc && jc.doorOpen > 0 && jc.kind === 'car' && jc.mesh && !(jc.spec && jc.spec.body === 'bike')) {
+      if (game.boardSeen && jc && jc.doorOpen > 0 && jc.kind === 'car' && jc.mesh && !(jc.spec && jc.spec.body === 'bike')) {
         jackDoor = Math.min(1, jackDoor + dt / BOARD.DOOR_T);
         carDoor.show(jc, boardSeat(jc, BSEAT).x, jk.doorSide, jackDoor * jackDoor * (3 - 2 * jackDoor));
       } else {

@@ -16,6 +16,20 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
+- Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a
+  seen move: `src/core/boarding.js` (timeline), `render/seatdriver.js update(..., bp, yaw)`, `render/cardoor.js`
+  (a door cut from the closed shell's own skin, drawn only during the move), a 0.4 s camera blend in `game.js`.
+- D 2026-12-31 16:02 UTC, on the clip: "Looks like shit". Right on the evidence: the door is a flap under a closed
+  window, the opening a flat black patch, the body passes through the glass. A door drawn over a closed shell
+  cannot make a real opening; a real door needs door parts in the car models (D's yes, promotion rule).
+- Off for players: `game.boardSeen` (src/game.js) is false unless the URL has `?boarding=1` (lab and review only).
+  A press of ENTER or EXIT cuts as it did in 0.58.118. Nothing may turn it on until D approves the look.
+- Kept from PR 501 because they are right either way: a motorcycle plays no door latch or slam, and the door
+  sound on the way out plays at the press (`systems/audio.js` onEnter, onExit).
+- Waiting on D: a decision card in the thread (real doors in the models, recommended; polish the overlay; or drop
+  it). Do not start model changes before D answers. Silence is never approval (docs/OWNER_COMMUNICATION.md).
+
 ## Detail review of the running game (thread "Find small details that look wrong", 2026-12-30 22:55 UTC)
 - Branch `claude/project-thread-e1a702`, PR 499, base the release branch at 0.58.118; rebase on the live head once 0.58.118 is out.
 - Method: play in headless Chromium at phone size and judge pictures and frame sequences. Trap: a free camera re-render
