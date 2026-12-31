@@ -49,7 +49,7 @@ import { horizonLife, beachLife } from '../world/beachlife.js';
 import { BEACH_SMASH } from '../world/propsolid.js';
 
 export const TILE = 300; // m, a near-detail tile
-export const SUPER = 2; // tiles per far block side
+export const SUPER = 4; // tiles per far block side (2 until 0.58.118: twice the far draws in a street picture, 11 against 5, for 0.1% fewer triangles)
 export const LOD = { near: 340, mid: 170, build: 520, drop: 860, hyst: 40 };
 // Near-detail distance by quality tier (Low, Normal, High; m to a tile's
 // edge): past it the far level draws the tile. 0.13.8: Normal 340 to 300

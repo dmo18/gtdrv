@@ -58,7 +58,23 @@ test('hero level takes the Blender model once it is loaded, glass keeps the cont
   const m = authoredParts('sports'), h = heroEntry(spec);
   assert.ok(h.authored);
   assert.equal(ud.body.geometry, m.body);
-  assert.equal(ud.wheelLevels[0].geometry, withTire(m.wheel), 'the model wheel, wearing the made tire');
+  // The model wheel, wearing the made tire; its brake caliper is drawn apart so it stands still (calipersplit.js):
+  // the same vertices, and wheel plus caliper hold every triangle of the model once.
+  const mw = withTire(m.wheel), gw = ud.wheelLevels[0].geometry;
+  assert.equal(gw.attributes.position, mw.attributes.position, 'the model wheel, wearing the made tire');
+  assert.ok(ud.caliper && ud.hasCaliper, 'the sports car has a caliper');
+  assert.ok(ud.caliper.geometry.index.count > 0 && gw.index.count + ud.caliper.geometry.index.count === mw.index.count);
+  // The wheel has turned; the caliper has not.
+  v.wheelSpin = 1.2;
+  v.speed = 3;
+  for (let i = 0; i < 30; i++) updateVehicleMesh(mesh, v, 1, i / 60);
+  const wm = ud.wheelMatrix.array, cm = ud.caliper.instanceMatrix.array;
+  assert.ok(Math.abs(wm[1]) > 0.05, 'the wheel is drawn turned');
+  assert.equal(cm[1], 0);
+  assert.equal(cm[5], 1);
+  assert.deepEqual([cm[12], cm[13], cm[14]], [wm[12], wm[13], wm[14]], 'at the wheel');
+  v.wheelSpin = 0;
+  v.speed = 0;
   assert.equal(ud.lampLevels[0].geometry, m.lamps);
   const K = ud.glassLevels[0].geometry.attributes.aCls;
   let shadow = 0;
