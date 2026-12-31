@@ -388,6 +388,15 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `Cache-Control: no-cache, no-transform` (overrides the one-year header, so browsers without the
   service worker still get new releases), Web Analytics off (its injected script once hid Start; the
   boot guard now ignores scripts from other origins, `test/launch.test.js`).
+- [fact] GitHub security (audit 2026-12-31): agents cannot read or change repository settings, secrets,
+  environments or rules (the session proxy refuses them), so D applies those by hand; ready-to-import
+  rule files are in the project folder `github-security/`. Rules meant to stay compatible with
+  publishing: only "no deletion, no force push" on the default branch, `visual-baselines`,
+  `palmjacked-com` and `v*` tags. Never require pull requests or status checks on the default branch:
+  the publish workflow's record job and merges push to it directly. Every workflow declares
+  `permissions:`; none uses `pull_request_target`; secrets are read only by `android-release.yml`
+  (signing) and `cloudways-branch.yml`. Store credentials belong in a GitHub environment limited to the
+  default branch, not in repository secrets. `.gitignore` blocks keystores and service-account files.
 
 ## 15. Proven solutions
 Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compact people

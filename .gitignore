@@ -8,3 +8,12 @@ shots/
 build/
 __pycache__/
 dist-live/
+
+# Signing keys and service credentials never belong in git (GitHub lock-down, 2026-12-31).
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*service-account*.json
+*service_account*.json
