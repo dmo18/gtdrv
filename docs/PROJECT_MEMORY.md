@@ -346,6 +346,17 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] `pages.yml` ignores Markdown-only pushes (memory edits never
   republish). After each deploy its `record` job commits `release/last.json`;
   merge the default branch before the next push there.
+- [fact] palmjacked.com (D 2026-12-30): a Cloudways PHP app (Hybrid stack) behind D's Cloudflare.
+  Cloudways only pulls files, so `.github/workflows/cloudways-branch.yml` runs after each successful
+  publish, rebuilds that commit and commits it with `deploy/cloudways/.htaccess` to the branch
+  `palmjacked-com` (never force pushed, never edited by hand), then asks Cloudways to pull (secrets
+  CLOUDWAYS_API_TOKEN, CLOUDWAYS_SERVER_ID, CLOUDWAYS_APP_ID). A manual run rebuilds the tag of
+  `release/last.json` and pulls again. The test site is unchanged and stays the release gate.
+- [fact] palmjacked.com hosting limits: Cloudways serves every named file (.js, .html, pictures) itself
+  with `max-age=31536000`; `.htaccess` only reaches directory addresses (`/`, `/?x`, `/minyan/`), so its
+  headers and the www to bare-domain redirect apply there only. Cloudflare must not store or alter the
+  site: Cache Rule "Bypass cache" for the host, Web Analytics off (its injected script once hid Start;
+  the boot guard now ignores scripts from other origins, `test/launch.test.js`).
 
 ## 15. Proven solutions
 Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compact people
