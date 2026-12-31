@@ -65,7 +65,11 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/default.apk"
           build -PpalmjackedAds=test
           cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/app-debug.apk"
-          if ./gradlew help -PpalmjackedAds=live >/dev/null 2>&1; then echo '::error::a live ads mode exists'; exit 1; fi
+          if ./gradlew help -PpalmjackedAds=live >/dev/null 2>&1; then echo '::error::live ads built without ids'; exit 1; fi
+          # Compile the live build with made-up ids (never installed or uploaded).
+          PALMJACKED_ADMOB_APP_ID='ca-app-pub-0000000000000000~0000000000' \
+          PALMJACKED_ADMOB_UNIT_ID='ca-app-pub-0000000000000000/0000000000' \
+            ./gradlew compileReleaseJavaWithJavac -PpalmjackedAds=live --no-daemon
       - name: The default app has no ads in it
         run: bash scripts/ads-lab/apk-check.sh default.apk app-debug.apk
       - name: Test ads cannot be packaged for release

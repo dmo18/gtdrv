@@ -20,6 +20,10 @@ import {
 } from '../core/jobs.js';
 
 export const OFFER_SPEED = 2; // m/s: slower than this in a start zone shows the START card
+import { bonusOffered, videoText } from '../ui/offers.js';
+import { adLeft, watchPaused, LOADING } from './adctx.js';
+import { AD_REWARDED, AD_OFF, AD_LIMIT, AD_CLAIMED } from '../core/rewarded.js';
+const LEFT = { left: 0, waitS: 0 };
 export const RESULT_TIME = 10; // seconds a result card stays up
 export const HIT_GAP = 1; // seconds between two counted hits
 export const FARE_WALK = 2.6; // m/s the fare walks to the car
@@ -54,7 +58,7 @@ export function createJobs(game, uiRoot = null) {
   const markers = game.scene && defs.length ? createMarkers(game.scene, { seaY: game.seaY ?? 0, maxStarts: defs.length, slots: 3, colorSafe }) : null;
   const props = game.scene && defs.length ? createJobProps(game.scene) : null;
   const ui = typeof document !== 'undefined' && defs.length
-    ? createPanel(uiRoot, { onStart: () => acceptOffer(), onQuit: () => abort(), onRetry: () => retry(), onClose: () => dismissResult() })
+    ? createPanel(uiRoot, { onStart: () => acceptOffer(), onQuit: () => abort(), onRetry: () => retry(), onClose: () => dismissResult(), bonus: () => doubleOffer(), onDouble: () => doubleIt() })
     : null;
 
   // The list the Jobs panel shows: the shape of an activity course.
@@ -77,6 +81,25 @@ export function createJobs(game, uiRoot = null) {
   let boarded = false;
   let offered = -1, blocked = -1;
   let result = null, resultTimer = 0;
+  // "Double it" on the result card (D 2026-12-30: videos at the moment of need). The points a
+  // video would add to the job just paid, or 0 when there is nothing to offer (no provider,
+  // the testing profile, wanted, the day's limit, already doubled).
+  function doubleOffer() {
+    const b = game.bonus;
+    if (!b || !result || !result.ok || !bonusOffered(game) || (game.player && game.player.wanted > 0)) return 0;
+    return adLeft(game, 'double-reward', LEFT).left > 0 ? b.points : 0;
+  }
+  // The card stays up while the video plays; the game stands still under it.
+  function doubleIt() {
+    const b = game.bonus;
+    if (!b || !doubleOffer()) return Promise.resolve(AD_OFF);
+    resultTimer = 1e9;
+    return watchPaused(game, () => game.wallet.doubleReward(b.claim, b.points)).then((r) => {
+      resultTimer = RESULT_TIME;
+      if (r === AD_REWARDED && result) result.doubled = b.points;
+      return r;
+    });
+  }
   const CAR_SHIFT = [0, 6, -6, 12, -12]; // m along the guest car's line tried for a free place
   let hitGap = 0, busted = false, down = false, pulledOver = false;
   let heatBefore = -1; // the wanted level a heat job found when it forced its own (-1: none forced)
@@ -431,8 +454,8 @@ export function createJobs(game, uiRoot = null) {
     run = null;
     markersDirty = true;
     showIdle();
+    events.emit(ok ? 'jobDone' : 'jobFailed', id, result); // first: the listeners set what the card may offer (game.bonus)
     if (ui) ui.showResult(result);
-    events.emit(ok ? 'jobDone' : 'jobFailed', id, result);
     events.emit('ui');
   }
 
@@ -660,6 +683,8 @@ export function createJobs(game, uiRoot = null) {
     retry,
     acceptOffer,
     dismissResult,
+    doubleOffer,
+    doubleIt,
     inView,
     viewHint,
     onPhoto,
@@ -831,6 +856,32 @@ function createPanel(uiRoot, handlers) {
       el('div', 'rw-job-line', card, r.msg);
     }
     const row = el('div', 'rw-job-btns', card);
+    const extra = r.ok && handlers.bonus ? handlers.bonus() : 0;
+    if (extra > 0) {
+      const big = card.querySelector ? card.querySelector('.rw-job-big') : null;
+      const note = el('div', 'rw-job-line', card, '');
+      note.dataset.role = 'job-double-msg';
+      card.insertBefore(note, row);
+      const dbl = el('button', 'rw-job-btn rw-job-main', row, 'DOUBLE IT  +' + extra.toLocaleString('en-US'));
+      dbl.dataset.role = 'job-double';
+      dbl.setAttribute('aria-label', 'Watch a video to add ' + extra.toLocaleString('en-US') + ' points');
+      note.textContent = 'Optional: watch a video to double it.';
+      press(dbl, () => {
+        if (dbl.disabled) return;
+        dbl.disabled = true;
+        note.textContent = LOADING;
+        handlers.onDouble().then((code) => {
+          if (code === AD_REWARDED) {
+            if (big) big.textContent = '+' + (r.pay + extra).toLocaleString('en-US');
+            note.textContent = 'Doubled. Thanks for watching.';
+            dbl.remove();
+          } else {
+            note.textContent = videoText(code, '');
+            dbl.disabled = code === AD_LIMIT || code === AD_CLAIMED || code === AD_OFF;
+          }
+        });
+      });
+    }
     if (!r.ok) {
       const again = el('button', 'rw-job-btn rw-job-main', row, 'RETRY');
       again.setAttribute('aria-label', 'Retry ' + r.name);

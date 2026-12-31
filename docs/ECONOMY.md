@@ -196,3 +196,31 @@ D asked how points start, relate to money, work with videos and expire. The answ
 Simulation after the change (12 seeds, 60 hours, no violations): first purchase for the lane cruiser 54 to 29
 minutes, mission player 3.5 to 2.5, never watches a video 4.7 to 1. Whole-wishlist times moved by under 10%.
 No price, fuel, video limit or earned-only car rule changed.
+
+## The long middle and the weekly special (D 2026-12-30)
+
+D: players owned every car in a week or two, with nothing left to come back for. Cars above the entry class now cost
+more than their minutes (`core/wallet.js carPrice`, `CAR_TOP = 4.5`): up to a 30 minute car the price is unchanged (the
+first car is still 5,000 points, bought in the first session with the 2,500 welcome points), then the factor grows evenly
+to 4.5 at the dearest car (135,000 points). The showroom's cars sum to 965,100 points (329,100 before).
+
+Simulation (`scripts/econ-sim.mjs`, 12 seeds, 60 hours, no violations): hours until every wanted item is owned.
+
+| Player type | Before | Now |
+|---|---|---|
+| mission | 9.2 | 25.8 |
+| switcher | 10.5 | 30.7 |
+| returning | 10.9 | 31.3 |
+| never watches a video | 11.3 | 31.6 |
+| watches videos | 6.3 | 17.4 |
+| daily three every day | 5.6 | 19.4 |
+| lane cruiser (113 a minute) | 21 of 21 cars at 60 h | 15 of 21 cars at 60 h |
+
+First purchase times did not move. What follows the prices: the street lock line is the price of an 80 minute car
+(`core/carlock.js`, the same models as before); a video stands for 3,000 points up to 15,000 and 5,000 above
+(`videosFor`, the dearest car is 27 videos, at most 5 a day); a test drive is 3% of the price, never above 1,500.
+Owned things stay owned; nothing is refunded or charged again.
+
+Weekly special (`core/special.js`, `systems/special.js`): one car above the entry class is 25% off from Monday to
+Sunday, the same car for everyone, moved on to the next while the player owns it. `core/wallet.js setSpecial` makes
+`priceOf` and `buy` use it; `PRICES` never changes. Missing a week loses nothing: the car stays on sale at list price.

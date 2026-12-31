@@ -9,14 +9,37 @@ shown. Rules and limits: `src/core/rewarded.js`, `docs/ECONOMY.md`.
 - The Android connection exists in a **test build only**, with Google's
   sample video. The website, the default app and the release bundle carry no ad
   library, ad permission or ad id, and never show a video button.
-- There is **no live mode**. Gradle refuses any value but `off` and `test`.
+- A **live mode** is built but has never run: `-PpalmjackedAds=live` refuses to
+  build without the owner's `PALMJACKED_ADMOB_APP_ID` and
+  `PALMJACKED_ADMOB_UNIT_ID`. No owner id is in the repository, and nothing
+  uses it until D says yes.
+
+## The stand-in player (D, 2026-12-30)
+`src/ui/sampleads.js`: on the web test site and lab builds a labeled sample
+panel ("Sample video (test)", 15 s countdown, close early for nothing) plays
+wherever a real video would, so every offer can be tried without an ad
+network. No network, no ad library. Never in the store build
+(`PALMJACKED_STORE=1`), never where the app carries the real plugin, never in
+the testing profile. Off with `?sampleads=0` or About, Sample videos.
+
+## Videos at the moment of need (D, 2026-12-30)
+Offered where the player wants something now, each optional and paid only on the earned result:
+| Offer | Where | Placement, a day | File |
+|---|---|---|---|
+| Double it | the job result card | `double-reward`, 5 | `systems/jobs.js` doubleOffer |
+| Save your run | a card after a wreck took 500 points or more | `save-run`, 5 | `systems/needoffers.js` |
+| Free fill up | a card when the tank runs dry | `fuel-refill`, 6 | `systems/needoffers.js` |
+| Call a lawyer | the Busted prompt | `lawyer`, 3 | `systems/police.js` callLawyer |
+The game stands still under every video (`adctx.js watchPaused`; the Busted prompt already holds it). Cards never
+show while wanted, in the testing profile, without a provider or past the day's limit. Rewards are spendable
+points only; the lifetime score, records and medals stay what play earned.
 
 ## How it works
 | Part | File |
 |---|---|
 | Rules, ledger, fake provider for tests | `src/core/rewarded.js` |
 | Provider over the app's plugin | `src/core/nativeads.js` |
-| Plugin (consent, load, show) | `android/native/app/src/adstest/` |
+| Plugin (consent, load, show) | `android/native/app/src/adson/` (test and live) |
 | Default build, no plugin | `android/native/app/src/adsoff/` |
 | Device check on GitHub | `.github/workflows/ads-lab.yml`, `scripts/ads-lab/` |
 
@@ -41,14 +64,14 @@ the ad-free release bundle with `./gradlew bundleRelease`. Never upload the
 test APK to a store.
 
 ## Before going live (all need D's explicit approval)
-1. D: an AdMob account, the app registered there, one rewarded ad unit per
-   placement, and a consent message under Privacy and messaging (without one,
+1. D: an AdMob account, the app registered there, one rewarded ad unit (all
+   placements share it), and a consent message under Privacy and messaging (without one,
    players in Europe and the UK are never shown a video).
 2. D decides: personalized ads or not, and the treatment of players aged 13 to 17.
    Recommended: keep personalized ads off for everyone.
-3. A reviewed change adds a `live` source folder with the real ids, passed in at
-   build time. Test phones are registered first: tapping live ads can close
-   the account.
+3. Build with the two ids in the environment and `-PpalmjackedAds=live`
+   (`./gradlew bundleRelease -PpalmjackedAds=live`). Register test phones in
+   AdMob first: tapping live ads can close the account.
 4. Publish `app-ads.txt` on the developer website named in the store listing.
 5. In the same release, change every place that says "no ads":
    `public/privacy.html`, `docs/STORE.md` (listing, Ads: Yes, Data safety, Advertising ID: Yes,
@@ -72,3 +95,15 @@ test APK to a store.
 | Diagnostics | Yes | Yes | Advertising, analytics, fraud prevention |
 | Device or other IDs | Yes | Yes | Advertising, analytics, fraud prevention |
 Encrypted in transit: yes. Optional: yes, only when the player asks for a video.
+
+## The seven day gift (D 2026-12-30)
+
+`core/gift.js`, `systems/gift.js`, `ui/giftscreen.js`. One gift per calendar day played, taken in the pause menu (Gift tile, You column): 300, 400, 500, 650, 800, 1,000, then 1,500 points and the Seven Day shirt (`outfit-sevenday`, grant only: never priced, never a video unlock, never a promo reward). A missed day pauses the ladder, it never starts over; after day seven it goes around again. One optional video (placement `daily-gift`, once a day, claim `gift-<day>`) adds the day's points again, only from the earned callback. Gifts are spendable points, never lifetime score. The testing profile gets none.
+
+## The game's own ad board (D 2026-12-30)
+
+Not paid advertising: `core/housead.js`, `systems/housesign.js`, `render/housesign.js`. One board on the roof edge of Coral Motors (beside the fin, two readable faces, one draw call, no collision needed) takes turns every 8 s of game time between the weekly special (`core/special.js`) and the waiting gift, and redraws only when its words change. Real ad network billboards wait until after launch (D agreed). `?day=yyyymmdd` (web test builds only) fixes the calendar day the gift, the special and the video limits read; the picture harness uses it so scenes do not change with the date.
+
+## Four week seasons (D 2026-12-30)
+
+`core/season.js`, `systems/season.js`, `ui/seasonscreen.js`. A free track every player walks by playing: it counts the lifetime score's growth since the season began (no new currency, nothing to buy, no videos) and pays spendable points at 5,000, 15,000, 30,000, 50,000, 80,000 and 120,000 points played (500 to 5,000); the last step hands over the season's car paint (`core/custom.js SEASON_PAINTS`, six in turn, look index after the brand paints, never sold). Steps pay themselves with a short note during play. A new season starts the count again; points and paints stay. The pause menu has one Rewards tile for the gift and the season (the hub keeps four rows). The testing profile has no season.

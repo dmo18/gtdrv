@@ -15,6 +15,8 @@ const CSS = `
 .rw-bp .rw-bp-pay:disabled { background: rgba(255,255,255,0.06); color: rgba(243,245,248,0.45); cursor: default; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.1); }
 .rw-bp .rw-bp-jail { background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.14); color: #f3f5f8; }
 .rw-bp .rw-bp-fight { background: linear-gradient(180deg, #3fd6cf, #1bb5ae); color: #06221f; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+@media (max-width: 700px) { .rw-bp button { font-size: 15px; padding: 6px 4px; } }
+.rw-bp .rw-bp-law { background: linear-gradient(180deg, #ffe072, #ffd23f); color: #1a1330; box-shadow: inset 0 1px 0 rgba(255,255,255,0.3); }
 .rw-bp button:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }
 `;
 
@@ -30,7 +32,7 @@ function button(doc, cls, role, label, sub) {
   return b;
 }
 
-// onChoose(choice): 'pay' | 'jail' | 'fight'.
+// onChoose(choice): 'pay' | 'jail' | 'fight' | 'video' (the lawyer: one optional video clears the stars, offered only when show() is told so).
 export function createBustPrompt(doc, onChoose) {
   if (!doc || !doc.createElement || !doc.body) return null;
   let el = null;
@@ -43,7 +45,7 @@ export function createBustPrompt(doc, onChoose) {
   return {
     isOpen: () => !!el,
     // bail: points it costs; money: the player's balance.
-    show(bail, money) {
+    show(bail, money, video = false, note = '') {
       if (el) return;
       if (!doc.getElementById('rw-bp-style')) {
         const st = doc.createElement('style');
@@ -70,6 +72,12 @@ export function createBustPrompt(doc, onChoose) {
       jail.addEventListener('click', () => pick('jail'));
       fight.addEventListener('click', () => pick('fight'));
       row.append(pay, jail, fight);
+      if (video) {
+        const law = button(doc, 'rw-bp-law', 'bust-video', 'Call a lawyer', 'Video: stars cleared free');
+        law.addEventListener('click', () => pick('video'));
+        row.insertBefore(law, jail);
+      }
+      if (note) p.textContent = note;
       el.append(h, p, row);
       doc.body.appendChild(el);
     },

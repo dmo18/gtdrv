@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-30 17:50 UTC, release record 0.58.117 by the integration owner,
+**Last updated:** 2026-12-30 20:05 UTC, release record 0.58.118 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -50,6 +50,25 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - Done: `START_POINTS = 2500` (core/wallet.js), `WRECK_LOSS = 0.5` (core/flow.js), cloud `isFresh` accepts a
   welcome-only wallet, Points help entry (ui/menu.js). Lint, unit tests, smoke, economy sim pass. Details:
   `docs/ECONOMY.md` last section. No ads, billing, prices or version touched. Project manager thread told.
+
+## Come-back and video features (thread "Fix points and rewards system", D 2026-12-30 04:51 UTC)
+- Branch `claude/project-thread-ywoamf`, PR 462. D: build the stand-in video player, then (PM order) 1 videos at the
+  moment of need, 5 next-goal prompts, 2 seven day gift ladder, 3 slower mid economy plus weekly special, house ads on
+  billboards, 4 four week seasons. No expiry, no streak resets, no forced ads. Real billboard ads wait (D agreed).
+- Done: live ads mode switched off (`-PpalmjackedAds=live`, needs D's AdMob ids, `docs/ADS.md`); stand-in player
+  `src/ui/sampleads.js` (web test builds only, not the store build). Pictures: project files `video-ads/`.
+- Done 2026-12-30: feature 1, videos at the moment of need (table in `docs/ADS.md`): Double it on the job card,
+  Save your run and Free fill up cards (`systems/needoffers.js`, `ui/offercard.js`), the lawyer on the Busted prompt.
+- Done 2026-12-30: feature 5, the next goal in the pause menu head (`core/nextgoal.js`); feature 2, the seven day
+  gift (`core/gift.js`, `systems/gift.js`, `ui/giftscreen.js`, section in `docs/ADS.md`).
+- Done 2026-12-30 (commits after 6c713d89, PM asked for these apart from features 1, 2, 5): feature 3, car prices
+  (`carPrice`, `CAR_TOP`), weekly special (`core/special.js`); `docs/ECONOMY.md` "The long middle".
+- Done 2026-12-30: the game's own ad board over Coral Motors (`core/housead.js`); `?day=` hook, used by
+  `scripts/visual-regress/capture.mjs`. Known and not from here: the shop name signs are cut by a front's center fin.
+- Done 2026-12-30: feature 4, four week seasons (`core/season.js`, season paints in `core/custom.js`), one Rewards
+  tile in the pause hub for gift and season. All five of D's items and the board are built; waiting on checks, D's
+  picture approval (pause menu) through the release owner, and D's try on the test site. Picture changes (pause menu
+  head and Gift tile) go to D through the release owner's combined baseline proposal, not a baseline PR from here.
 
 ## Nine graphics and physics features (thread "Add nine advanced graphics and physics", 2026-12-29 01:10 UTC)
 - Branch `claude/project-thread-d9z6kw`, base 0.58.106, PR 445. D's list audited against the code: in the game are
@@ -152,7 +171,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2026-12-30 11:32 UTC) | **0.58.116**, Android code 282, `93975cd1`, release PR 478: 476 (sharp look lawns) and the rest of 471 (WebAssembly speed test in the report). 39 checks green, no re-runs. **In checks: 0.58.117, code 283**: the player's own car keeps its full model on every tier (D 2026-12-30 14:34 UTC "cars look like they have panels all over": on Low or a stepped-down game it drew the reduced copy; about 14,600 triangles more on Low, no call more; D approved the four Low pictures 16:32 UTC, baselines PR 489), 481 at d924766 (sharp look test link: walls), 483 at 0d7a214 (living streets; D approved normal hud-drive 15:20 UTC, baselines PR 488), 482 at 5ab205d (matrix walk), and three faults the UI sweep found that are also live: testing profile start no longer writes the normal save (main.js), refuel button 44 px, showroom story reward line fits at 568 px. Next: PR 462 at 508033a (D's yes 16:47 UTC, menu-pause baseline from the release head) with PR 480 at 739d290, then PR 486 at 52b001c alone. F5 street life: birds approved by the manager, rule core and mesh drafted in /mnt/project-files/f5-birds/ (not wired, not in the tree). Before: **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that  |
+| Live (verified 2026-12-30 20:01 UTC) | **0.58.117**, Android code 283, `7b5fa205`, release PR 484: the player's own car keeps its full model on every tier (D approved four Low pictures 16:32 UTC, baselines PR 489), 481 (sharp look walls), 483 (living streets; baselines PR 490 holds hud-drive Normal, D approved 15:20 UTC, and High, same change, D asked on a card 20:05 UTC), 482 (matrix walk), testing profile isolation in main.js, refuel button 44 px, showroom story reward line. 63 checks green, compare re-run once after each baseline PR; Android run 52810747727 all six profiles 0 gaps (titles 45 to 99 s); Low spots worst 110k of 120k triangles, 125 of 130 calls. The UI sweep is dispatched with every release since this one. **In checks: 0.58.118, code 284**: PR 462 at 508033a (new pause menu, gift, seasons, weekly special, stand-in video player; D's yes 16:47 UTC) and PR 480 at 739d290 (street voices, venue music), plus D's 20:22 and 20:29 UTC reports: PR 494 at 6a700a4 (boot guard: a blocked foreign script no longer hides Start and Continue; Continue offered in a loaned or mission car; scripts/continue-check.mjs in smoke), PR 497 at 61dadce (seated driver 1.5 ft too high since 482's scene walk in 0.58.117), PR 495 at f77de29 (drawn wheel spin capped per picture so rims are seen turning). Waiting: PR 496 (report timing split). Next: PR 486 at 52b001c (police rework) alone. Then: nearby cars on a lowered game, F5 birds (draft in /mnt/project-files/f5-birds/). Before: **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that  |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
@@ -210,6 +229,16 @@ model is in; not measured on a phone.
 - Checked: lint, unit tests, smoke. The H1 step-time test in `test/spatial.test.js` fails on this container
   with and without the change (wall clock). Not seen on a phone. No version change.
 
+
+## Streets that sound lived in (2026-12-30, D: "a ghost town")
+
+- Branch `claude/project-thread-0sd1rq`, from 0.58.116. Touches `src/systems/audio.js`,
+  `src/audio/streetlife.js`, `test/audio-life.test.js`, docs/AUDIO.md. Walkers speak near a slow player in
+  their own voice, shout back at the horn and cheer a stunt. No new sound memory. Reads
+  `game.peds.slots` and the `stunt` event; the "Make South Beach feel alive" thread owns people and
+  traffic and was asked to emit events for new behaviors that should be heard.
+- Music from the nearest cafe, bar or hotel terrace on Ocean Drive (`city.fronts`), a second radio player on
+  the world bus. Next candidates, not started: venues off Ocean Drive, walkers' footsteps.
 
 ## Sound that holds when frames run late (A8, 2026-12-30)
 

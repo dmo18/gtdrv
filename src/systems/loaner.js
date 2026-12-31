@@ -34,6 +34,7 @@ export function createLoaner(game) {
   const loan = createLoan();
   const OFFER = { mode: '', price: 0 }, FACTS = { onSale: false, owned: false, carPrice: 0, video: false, points: false, busy: false }, LEFT = { left: 0, waitS: 0 };
   const SPOT = { x: 0, z: 0, heading: 0, ok: false };
+  const BY = { x: 0, z: 0, heading: 0 }; // a place standing in for a car (resume)
   let car = null; // the loaned car out now
   let done = null; // the one handed back, parked and locked until the player is away
   let half = false; // the halfway line of a test drive was said
@@ -283,6 +284,38 @@ export function createLoaner(game) {
       startLoan(loan, LOAN_TEST, specId, TEST_DRIVE_S);
       toast('Test drive: ' + clockText(TEST_DRIVE_S) + '. Step out to hand it back', 4, 'hint');
       return v;
+    },
+
+    /**
+     * Continue, at a place saved in a loaned car (systems/session.js): the player stands at (x, z).
+     * The opening's car, if it was never handed back, is lent again where it stood for its last
+     * minute (the mission holds the clock if it is running); it is still never saved or kept. Any
+     * other loan is over: the player's own car is brought beside them. Returns the car, or null.
+     */
+    resume(kind, x, z, heading) {
+      const p = game.player;
+      if (!p || p.vehicle) return null;
+      if (loan.phase !== PH_NONE) {
+        // The car behind the title was the opening's and Continue took it off the map: that loan moves here.
+        if (loan.kind !== LOAN_OPENING || (car && !car.removed)) return null;
+        clearLoan(loan);
+        car = null;
+      }
+      if (kind === LOAN_OPENING && !opened() && VEHICLE_SPECS[LOANER_SPEC] && game.addVehicle && game.enterVehicle) {
+        const v = createVehicle(LOANER_SPEC, x, z, heading, null);
+        v.loan = true;
+        game.addVehicle(v);
+        if (game.enterVehicle(v)) {
+          car = v;
+          startLoan(loan, LOAN_OPENING, LOANER_SPEC, OPENING_AFTER_S);
+          return v;
+        }
+        if (game.removeVehicle) game.removeVehicle(v);
+      }
+      BY.x = x;
+      BY.z = z;
+      BY.heading = heading;
+      return bringOwn(BY);
     },
 
     // Runs while paused too: the title's car of a new game is the opening's (no swap seen at Play).

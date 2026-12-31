@@ -452,3 +452,42 @@ test('mission: busted during a story mission is a miss with the line "Busted" an
   assert.equal(sys.lastBust.moved, false);
   assert.ok(pg.toasts.some((t) => t.startsWith('Busted!')), 'a line, since no card can show during a mission');
 });
+
+test('system: the lawyer video clears the stars free; closed early it gives nothing and the choice comes back', async () => {
+  const { createFakeAds, AD_REWARDED, AD_CANCELED } = await import('../src/core/rewarded.js');
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  // Watched to the end: stars cleared, no points taken, nobody moved, counted once.
+  let game = fakeGame(1000);
+  game.ads = createFakeAds([AD_REWARDED]);
+  game.adDay = () => 20261230;
+  let sys = createPolice(game);
+  sys.autoBust = 'video';
+  const x0 = game.player.vehicle.x;
+  corner(game, sys, 5, 12, CORNER_TIME + 1, () => (sys.bustOpen ? false : undefined)); // the video is still to answer when the corner closes
+  assert.equal(sys.bustOpen, true, 'waiting for the video');
+  await flush();
+  assert.equal(sys.bustOpen, false);
+  assert.equal(sys.heat.level, 0);
+  assert.equal(game.wallet.balance, 1000, 'free');
+  assert.equal(game.player.vehicle.x, x0);
+  assert.equal(sys.lastBust.fine, 0);
+  assert.equal(game.progress.ads.used.lawyer, 1);
+  assert.ok(game.toasts.some((x) => x.startsWith('Your lawyer got you off')), game.toasts.join('|'));
+  // Closed early: nothing given; with no card to ask again, jail (free).
+  game = fakeGame(1000);
+  game.ads = createFakeAds([AD_CANCELED]);
+  game.adDay = () => 20261230;
+  sys = createPolice(game);
+  sys.autoBust = 'video';
+  corner(game, sys, 5, 12, CORNER_TIME + 1, () => (sys.bustOpen ? false : undefined));
+  await flush();
+  assert.equal(game.progress.ads.used.lawyer, 0);
+  assert.equal(sys.lastBust.choice, 'jail');
+  assert.equal(game.wallet.balance, 1000);
+  // No provider or the testing profile: the lawyer is not a choice.
+  game = fakeGame(1000);
+  sys = createPolice(game);
+  sys.autoBust = 'video';
+  assert.ok(corner(game, sys, 5, 12, CORNER_TIME + 1) < Infinity);
+  assert.equal(sys.lastBust.choice, 'jail');
+});
