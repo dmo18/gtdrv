@@ -1620,7 +1620,7 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
     let bp = null, byaw = 0;
     if (p.vehicle && board.mode === BOARD_IN && board.car === p.vehicle) {
       boardingPose(board, board.t + alpha * BOARD_STEP, boardPose);
-      byaw = board.yaw * (1 - boardPose.face);
+      byaw = boardPose.yaw * (1 - boardPose.face);
       if (board.fig) bp = boardPose;
       else if (!chase.isFirstPerson() && boardPose.w < 0.85) {
         // No figure of the player is drawn in this craft (an aircraft, a tank): the
