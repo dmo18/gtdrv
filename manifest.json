@@ -38,16 +38,16 @@
    "previous": "0a6c037f96f4d731d4df2b25c9333a438953a3c207d9ee0339fe3da84462b53e"
   },
   "low/on-foot.png": {
-   "pixels": "363f6373676a32afae6f3b6614f2ac9177d4dada4e7a6a43f0654e9026348731",
-   "review": "https://github.com/dmo18/gtdrv/pull/463",
-   "reason": "On Low the nearest curb cars get their own paint, tinted glass and wheels instead of the plain far body (D approved by card 2026-12-29 12:23 UTC). Nothing else differs.",
+   "pixels": "011a6110ebba533617bb0ab69c124cfa5493830e8c1ebcc091d62a958e484356",
+   "review": "https://github.com/dmo18/gtdrv/pull/493",
+   "reason": "Low on-foot: rim angle (rim spin fix), roof ad board, two people talking in the park; D approved on a card 2026-12-31 02:06 UTC",
    "by": "dmo18",
-   "at": "2026-12-29T15:05:57.893Z",
-   "commit": "44b93a787ab2a8645566eb56a3713cc77eac50b3",
-   "version": "0.58.112",
+   "at": "2026-12-31T02:08:28.367Z",
+   "commit": "175f99d8ce7dd06d67e475d284fd638215b4860c",
+   "version": "0.58.118",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "f194a449497c212ab1bef719a8446dbc9e897bdaf8a70a308f1c342527e64404"
+   "previous": "363f6373676a32afae6f3b6614f2ac9177d4dada4e7a6a43f0654e9026348731"
   },
   "low/overhead-shadows.png": {
    "pixels": "275da4e95dae1870ad4c7a209dfae0c656a061c5869a02f9b5348360a11a0580",
