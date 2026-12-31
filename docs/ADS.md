@@ -78,8 +78,12 @@ phone under AdMob, Settings, Test devices.
 1. D: an AdMob account, the app registered there, one rewarded ad unit (all
    placements share it), and a consent message under Privacy and messaging (without one,
    players in Europe and the UK are never shown a video).
-2. D decides: personalized ads or not, and the treatment of players aged 13 to 17.
-   Recommended: keep personalized ads off for everyone.
+2. Decided (D, 2026-12-31, "ok, A"): ad content capped at Teen, personalized ads off
+   for everyone, no age question. This is what the plugin already does
+   (`RewardedAdsPlugin.java`), so nothing changes. Google's under age of consent
+   setting switches personalized ads off on every request it covers and hides the
+   consent form, so it cannot be combined with personalized ads unless the game
+   asks a player's age; D chose not to ask.
 3. Build with the two ids in the environment and `-PpalmjackedAds=live`
    (`./gradlew bundleRelease -PpalmjackedAds=live`). Register test phones in
    AdMob first: tapping live ads can close the account.
