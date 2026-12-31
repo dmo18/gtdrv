@@ -977,7 +977,8 @@ export function createMenu(root, game, economy) {
     if (game.city && game.city.region && game.session && game.session.travelTo && canChooseMap(currentMap(), true)) tile('travel', 'Travel', 'Other areas', () => go('travel'));
     // The first two belong to Miami (the classic island has no garages or adventures).
     if (game.fuel && screens.has('fuel')) tile('fuel', 'Fuel', game.testMode ? 'Unlimited' : game.fuel.percent + (v2 ? '%' : ' percent'), () => go('fuel'));
-    if (game.repair && screens.has('repair') && game.repair.hasCar) tile('repair', 'Repair', game.repair.condition + (v2 ? '%' : ' percent'), () => go('repair'));
+    // Shown once there is something to repair: a whole car keeps the You column at its four tiles.
+    if (game.repair && screens.has('repair') && game.repair.hasCar && game.repair.condition < 100) tile('repair', 'Repair', game.repair.condition + (v2 ? '%' : ' percent'), () => go('repair'));
     // Ammo and the optional job bonus (ui/offers.js): Ammo once a gun that uses it is owned, Bonus only while a video can double the last job.
     if (game.ammo && screens.has('ammo') && ownedGuns(game, gunsTmp).length) tile('ammo', 'Ammo', game.testMode ? 'Unlimited' : ammoSub(), () => go('ammo'));
     // Rewards: one tile for the seven day gift (systems/gift.js) and the four week season (systems/season.js),

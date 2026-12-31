@@ -220,6 +220,7 @@ async function run() {
           rows.push({ tier, drawnTier: drawn, car: ok.id, label, state, ...m, bad: judge(m, spec) });
         }
       }
+      console.log(`${tier}: ${rows.filter((r) => r.tier === tier).length} checks ran.`); // progress, so a run cut off by a time limit shows how far it got
       await ctx.close();
     }
   } finally {
