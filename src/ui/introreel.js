@@ -7,7 +7,7 @@ const CSS = `
 .rw-reel { position: fixed; inset: 0; z-index: 30; pointer-events: none; visibility: hidden; font-family: inherit; }
 .rw-reel.rw-reel-on { visibility: visible; }
 .rw-reel-skip { position: absolute; pointer-events: auto; touch-action: manipulation; min-width: ${SKIP_MIN_PX}px; min-height: ${SKIP_MIN_PX}px; padding: 0 22px;
-  top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(16px + env(safe-area-inset-right, 0px)); border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 700;
+  top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(16px + max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))); border: 0; border-radius: 999px; font: inherit; font-size: 16px; font-weight: 700;
   letter-spacing: 0.08em; color: #f3f5f8; background: rgba(15,19,26,0.72); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.28); cursor: pointer; }
 .rw-reel-skip:active { background: rgba(60,70,86,0.9); }
 .rw-reel-skip:focus-visible { outline: 2px solid #ffd2b5; outline-offset: 2px; }

@@ -9,8 +9,8 @@ const CSS = `
   /* Palmjacked: deep purple glass, see-through enough to keep the road visible */
   --rw-panel: rgba(16, 9, 32, 0.44);
   --rw-panel-edge: rgba(255, 255, 255, 0.2);
-  --rw-sl: max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px));
-  --rw-sr: max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px));
+  --rw-sl: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px));
+  --rw-sr: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px));
   --rw-st: max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px));
   --rw-sb: max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px));
   position: absolute; inset: 0; overflow: hidden;
@@ -592,7 +592,9 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 @keyframes rw-bustpulse { 50% { background: #ffd24a; } }
 
 /* score and combo: right aligned, left of the pause button */
-.rw-tr { position: absolute; right: calc(var(--rw-sr) + 64px); top: calc(var(--rw-st) + 8px); width: 160px; }
+/* The score block gives way to the top center stack when a camera cut-out margin pushes it inward
+   (the side margins are equal, core rule: the larger cut-out margin on both sides, so the screen stays centered). 238 = 64 + 167.5 + 6.5. */
+.rw-tr { position: absolute; right: calc(var(--rw-sr) + 64px); top: calc(var(--rw-st) + 8px); width: clamp(120px, calc(50vw / var(--rw-ht, 1) - var(--rw-sr) - 238px), 160px); }
 .rw-money { height: 28px; padding: 0 8px; text-align: right; font-size: 17px; font-weight: 600; line-height: 28px; letter-spacing: 0.02em; }
 /* the score is the currency (systems/wallet.js): the word POINTS, and smaller digits from a billion up */
 .rw-score.rw-points::before { content: "POINTS"; float: left; font-size: 8px; font-weight: 700; letter-spacing: 0.08em; opacity: 0.8; }
@@ -737,7 +739,7 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
   .rw-boostbar.rw-hp { top: calc(var(--rw-st) + 68px); }
   .rw-full .rw-boostbar { top: calc(var(--rw-st) + 85px); }
   .rw-clock { top: calc(var(--rw-st) + 68px); }
-  .rw-tr { width: 152px; }
+  .rw-tr { width: clamp(120px, calc(50vw / var(--rw-ht, 1) - var(--rw-sr) - 221px), 152px); }
   .rw-money { height: 26px; line-height: 26px; }
   .rw-stack { width: 300px; margin-left: -150px; }
   .rw-objcell { width: 67px; padding: 0 4px; gap: 3px; font-size: 11px; }
@@ -793,8 +795,8 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
    layout from before). The safe-area insets are divided back out so nothing slides into a cut-out. */
 .rw-touch .rw-btn, .rw-touch .rw-pad, .rw-touch .rw-stick, .rw-touch .rw-mark {
   zoom: var(--rw-hk, 1);
-  --rw-sl: calc(max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)) / var(--rw-hk, 1));
-  --rw-sr: calc(max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)) / var(--rw-hk, 1));
+  --rw-sl: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px)) / var(--rw-hk, 1));
+  --rw-sr: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px)) / var(--rw-hk, 1));
   --rw-st: calc(max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)) / var(--rw-hk, 1));
   --rw-sb: calc(max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) / var(--rw-hk, 1));
 }
@@ -802,8 +804,8 @@ html[data-rw-calm="on"] [class*="rw-hplow"], html[data-rw-calm="on"] .rw-a-deton
 .rw-hud .rw-tr, .rw-hud .rw-stack, .rw-hud .rw-prompt, .rw-hud .rw-street, .rw-hud .rw-snapcam, .rw-hud .rw-hl,
 .rw-story-skip, .rw-story-result.rw-story-mini {
   zoom: var(--rw-ht, 1);
-  --rw-sl: calc(max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)) / var(--rw-ht, 1));
-  --rw-sr: calc(max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)) / var(--rw-ht, 1));
+  --rw-sl: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px)) / var(--rw-ht, 1));
+  --rw-sr: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px)) / var(--rw-ht, 1));
   --rw-st: calc(max(env(safe-area-inset-top, 0px), var(--rw-test-st, 0px)) / var(--rw-ht, 1));
   --rw-sb: calc(max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) / var(--rw-ht, 1));
 }
@@ -832,10 +834,10 @@ html[data-rw-hud-size="small"] .rw-story-skip, html[data-rw-hud-size="medium"] .
    drag reads its rotation (touch.js), not toward the corner. At 1 this is the rule at the top of the sheet. */
 .rw-touch .rw-wheel {
   zoom: var(--rw-hw, 1);
-  left: calc((max(env(safe-area-inset-left, 0px), var(--rw-test-sl, 0px)) + 16px + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2);
+  left: calc((max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px)) + 16px + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2);
   bottom: calc((max(env(safe-area-inset-bottom, 0px), var(--rw-test-sb, 0px)) + var(--sgap) + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2);
 }
-.rw-touch.rw-lefty .rw-wheel { left: auto; right: calc((max(env(safe-area-inset-right, 0px), var(--rw-test-sr, 0px)) + 16px + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2); }
+.rw-touch.rw-lefty .rw-wheel { left: auto; right: calc((max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px), var(--rw-test-sl, 0px), var(--rw-test-sr, 0px)) + 16px + var(--slot) / 2) / var(--rw-hw, 1) - var(--wsize) / 2); }
 /* Smaller sizes: every button's hit box reaches past its face so the smallest (48 px cells) stay 48 px or
    more to the finger (core/hudsize.js MIN_TARGET_PX): 4 px at Medium (44 face, 51 hit), 5 px at Small
    (40 face, 49 hit). Neighbors sit 8 apart, so the margins meet in the gap at most. */

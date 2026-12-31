@@ -16,6 +16,14 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Screen centered on phones with a camera cut-out (thread "Center menus and controls on phone", 2026-12-31 23:20 UTC)
+- Branch `claude/project-thread-7zx1k6`. D on the Play build 0.58.121: "Screen is off center" (menus and HUD pushed right by the
+  left camera margin only). Fix: every side inset is now the larger of the left and right ones on both sides (`ui/styles.js`,
+  `ui/tokens.js`, `index.html`, story, job, activity and intro cards), so menus are centered and controls balanced whichever way
+  the phone is turned. The score block (`.rw-tr`) narrows (never under 120 px) so it does not run under the top center stack.
+- Checked at 855x384 with a 58 px margin (D's phone), 915x412, 780x360: `scripts/ui-test.mjs` has the same failures as the base
+  (old ones, the script is stale), unit tests and lint green. Not yet seen on D's phone. For a release after 0.58.122.
+
 ## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
 - Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a
   seen move: `src/core/boarding.js` (timeline), `render/seatdriver.js update(..., bp, yaw)`, `render/cardoor.js`
