@@ -50,6 +50,13 @@ try {
       if (tries >= 3 || !/has been closed/.test(String(e && e.message))) throw e;
       report.notes.reattached = tries;
       await sleep(3000);
+      // The app itself can be gone, not only its first WebView: on a fresh emulator Play services restarts
+      // (its own update) and Android then kills every app bound to it, this one through the ads library.
+      // Play has not begun yet here, so start the app again; a page that closes after Play is still a failure.
+      if (!/topResumedActivity=.*com\.ssi18\.palmjacked/.test(adb('shell', 'dumpsys', 'activity', 'activities'))) {
+        report.notes.relaunched = tries;
+        adb('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity');
+      }
     }
   }
   page.on('pageerror', (e) => check(false, 'page error: ' + e.message));
