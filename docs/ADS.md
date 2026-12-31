@@ -63,12 +63,27 @@ Test mode disables the release variant. Omit `-PpalmjackedAds=test` to build
 the ad-free release bundle with `./gradlew bundleRelease`. Never upload the
 test APK to a store.
 
+## A Play test track bundle that cannot show a real ad (D, 2026-12-31)
+D's household tests through the Play internal track, and tapping a real ad in
+your own app can close the AdMob account. `./gradlew bundleRelease
+-PpalmjackedAds=sample` makes a signed release bundle that plays Google's
+sample ads only. It never reads `PALMJACKED_ADMOB_*`, the build fails if any
+other id reaches it, and the app calls itself a test version under About. Use
+it for every internal or closed test upload; `live` is for the public build
+only. A sample bundle must never be promoted to production: it earns nothing.
+Ads Lab proves the ids on every run. Second guard: D registers each household
+phone under AdMob, Settings, Test devices.
+
 ## Before going live (all need D's explicit approval)
 1. D: an AdMob account, the app registered there, one rewarded ad unit (all
    placements share it), and a consent message under Privacy and messaging (without one,
    players in Europe and the UK are never shown a video).
-2. D decides: personalized ads or not, and the treatment of players aged 13 to 17.
-   Recommended: keep personalized ads off for everyone.
+2. Decided (D, 2026-12-31, "ok, A"): ad content capped at Teen, personalized ads off
+   for everyone, no age question. This is what the plugin already does
+   (`RewardedAdsPlugin.java`), so nothing changes. Google's under age of consent
+   setting switches personalized ads off on every request it covers and hides the
+   consent form, so it cannot be combined with personalized ads unless the game
+   asks a player's age; D chose not to ask.
 3. Build with the two ids in the environment and `-PpalmjackedAds=live`
    (`./gradlew bundleRelease -PpalmjackedAds=live`). Register test phones in
    AdMob first: tapping live ads can close the account.
