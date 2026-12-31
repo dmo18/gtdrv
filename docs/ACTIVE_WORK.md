@@ -16,16 +16,19 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
-## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-30 16:20 UTC)
-- Branch `claude/project-thread-q33gpl`. D is pointing palmjacked.com at a Cloudways PHP app (Hybrid stack).
-  Cloudways only pulls files, so `.github/workflows/cloudways-branch.yml` rebuilds the published commit after
-  each successful "Check and publish" release and commits the build plus `deploy/cloudways/.htaccess` to the
-  branch `palmjacked-com` (history kept, never force pushed). Manual run rebuilds from `release/last.json`.
-  `pages.yml`, the test site and the version are untouched. Never edit `palmjacked-com` by hand.
-- Optional automatic pull needs D's secrets CLOUDWAYS_API_TOKEN, CLOUDWAYS_SERVER_ID, CLOUDWAYS_APP_ID
-  (never in chat or the repository). Without them D presses Pull in Cloudways.
-- Open: saves are per web address (no carry-over from the test link); share links (`SPOT_URL`,
-  src/core/spotcode.js) still point at the test site; D decides both.
+## palmjacked.com on Cloudways (thread "Put game on palmjacked.com", 2026-12-31 03:10 UTC)
+- Live and automatic: palmjacked.com serves the published release (0.58.118, commit 094bd495, verified
+  02:50 UTC). Mechanism and hosting facts: `docs/PROJECT_MEMORY.md` section 14. Never edit the branch
+  `palmjacked-com` by hand. PRs 487, 492, 494 merged.
+- Verified on the live site with real reloads (`scripts/continue-check.mjs`, 8 of 8): Start shows, Continue
+  during and after the opening. Not seen on a phone.
+- Waiting on D (asked 2026-12-31 03:05 UTC, card A or B): a Cloudflare Response Header Transform Rule setting
+  `Cache-Control: no-cache, no-transform` for the host. Until then a browser that does not register the
+  service worker (Android WebView user agents, `src/pwa.js shouldRegister`) reuses a stored `game.js` for up
+  to a year: Cloudways sends `max-age=31536000` on every .js and .html file it serves itself. Measured on
+  the live site; browsers with the service worker re-ask the server (`cache: 'reload'`, also measured).
+- Open, D decides: share links (`SPOT_URL`, src/core/spotcode.js) still point at the test site. Saves are
+  per web address (nothing carries over from the test link or from www).
 
 ## Living streets: traffic and people where the player looks (thread "Make South Beach feel alive", 2026-12-30 15:20 UTC)
 - Branch `claude/project-thread-9v3mbe`, base 0.58.116. D 14:26 UTC: "driving through a ghost town"; 14:27 UTC:
