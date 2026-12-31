@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Palmjacked">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-y63eB7jhIXpDrwPQCEtQhpuZU+7Co9cBEnVWTARHtew='; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-gZg1xygvz6iqqEzcckruGD00o1IC9qdEAcMW0xuwCAY='; style-src 'self' 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
@@ -110,7 +110,7 @@
     <button id="play" type="button" disabled></button>
   </div>
   <p id="bootcredit">Map data (c) OpenStreetMap contributors, ODbL</p>
-  <p id="bootver" class="rw-ver">v0.58.117+18cdb8d</p>
+  <p id="bootver" class="rw-ver">v0.58.118+094bd49</p>
 </div>
 <div id="rotate">Turn your phone sideways to play</div>
 <script>
@@ -120,7 +120,7 @@
     download: 'The game did not finish downloading. Check your connection and try again.',
     other: 'The game could not start on this device. Try again, or use another browser.'
   };
-  var LIMIT = 25000, FIRST = 90000, failed = false, ready = false, ticked = false, timer = 0, armed = 0;
+  var LIMIT = 25000, FIRST = 90000, failed = false, ready = false, ticked = false, timer = 0, armed = 0, hidCont = false;
   function $(id) { return document.getElementById(id); }
   function arm() {
     clearTimeout(timer);
@@ -141,16 +141,24 @@
     if (m) m.textContent = (MSG[kind] || MSG.other) + (detail ? ' (' + detail + ')' : '');
     if (bar) bar.hidden = true;
     if (play) play.hidden = true;
-    if (cont) cont.hidden = true;
+    if (cont) { hidCont = !cont.hidden; cont.hidden = true; }
     if (retry) { retry.hidden = false; retry.onclick = function () { location.reload(); }; }
+  }
+  // Loading went on after all: everything fail() hid comes back.
+  function recover() {
+    failed = false;
+    var retry = $('bootretry'), play = $('play'), cont = $('continue');
+    if (retry) retry.hidden = true;
+    if (play) play.hidden = false;
+    if (cont && hidCont) cont.hidden = false;
+    hidCont = false;
   }
   window.__rwFail = fail;
   window.__rwTick = function () {
     ticked = true;
     if (failed) {
-      failed = false;
-      var retry = $('bootretry'), bar = $('bootbar');
-      if (retry) retry.hidden = true;
+      recover();
+      var bar = $('bootbar');
       if (bar) bar.hidden = false;
     }
     arm();
@@ -158,16 +166,17 @@
   window.__rwOk = function () {
     ready = true;
     clearTimeout(timer);
-    if (failed) {
-      failed = false;
-      var retry = $('bootretry'), play = $('play');
-      if (retry) retry.hidden = true;
-      if (play) play.hidden = false;
-    }
+    if (failed) recover();
   };
   window.addEventListener('error', function (e) {
     var t = e && e.target;
-    if (t && t.tagName === 'SCRIPT') fail('download');
+    if (!t || t.tagName !== 'SCRIPT') return;
+    // Only the game's own files count. A script that someone else added to
+    // the page (a host's analytics, an extension) is refused by the security
+    // policy above; that is not a failed download of the game.
+    var own = false;
+    try { own = new URL(t.src, location.href).origin === location.origin; } catch (x) { own = false; }
+    if (own) fail('download');
   }, true);
   window.addEventListener('unhandledrejection', function (e) {
     var r = e && e.reason, s = String((r && (r.name + ' ' + r.message)) || r || '').toLowerCase();
