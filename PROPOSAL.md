@@ -1,10 +1,11 @@
 # Baseline proposal
 
-Review: https://github.com/dmo18/gtdrv/pull/483
-Reason: Owner approved the busier driving screen 2026-12-30 15:20 UTC (PR 483): moving cars in the distance and their map dots. Normal and High show the same change; High was not compared on the PR (targeted run, Low and Normal)
+Review: https://github.com/dmo18/gtdrv/pull/493
+Reason: New 3D glow pause menu (PR 462); D approved on a card 2026-12-30 16:47 UTC (Yes, ship it)
 By: dmo18
-From: v0.58.117 94278a8
+From: v0.58.118 175f99d
 
-Pictures (2):
-- normal/hud-drive.png
-- high/hud-drive.png
+Pictures (3):
+- low/menu-pause.png
+- normal/menu-pause.png
+- high/menu-pause.png
