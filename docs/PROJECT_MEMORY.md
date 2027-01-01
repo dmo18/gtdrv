@@ -449,7 +449,7 @@ detail, start time and window glass, car shadows).
 - Getting in and out (D 2026-12-31: overlay door rejected, "Build real doors"): cars get a real door from their
   builder (`coupe.py` key `'door'`, parts `doorL/R` + panes, joined at load, swung by `render/realdoor.js` at no
   steady cost). The move (`core/boarding.js`) plays for players only on cars with real doors, each approved by
-  D on a before and after (Kestrel: D 2026-12-31); all other craft cut. The open door is solid to the player.
+  D on a before and after (Kestrel: D 2026-12-31; Redtail, Marlow and the inner lining: D 2027-01-01); all other craft cut. The open door is solid to the player.
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque
