@@ -14,7 +14,7 @@ import { createEvents } from '../src/core/events.js';
 import { defaultWallet, balance, spend } from '../src/core/wallet.js';
 import {
   createHeat, updateHeat, resetHeat, stopDeal, isFleeing, TICKET_POINTS, BAIL_POINTS, TALK_CHANCE, FLEE_TIME, FLEE_TO,
-  FLEE_SPEED, FLEE_FOOT, LULL, RECORD_S, REPRIEVE, BUST_TIME, STOP_STAY, STOP_TALK, STOP_RUN,
+  FLEE_SPEED, FLEE_FOOT, FLEE_DECAY, DRIVE_MAX, WAVE_S, RAM_POLICE_STOP, STOP_BELOW, blockDue, pursuitOn, BLOCK_AFTER_2, LULL, RECORD_S, REPRIEVE, BUST_TIME, STOP_STAY, STOP_TALK, STOP_RUN,
 } from '../src/core/heat.js';
 import { createPolice } from '../src/systems/police.js';
 import { stopSpec } from '../src/ui/bustprompt.js';
@@ -42,7 +42,7 @@ test('running: stopping in time is no pursuit, an event ceiling holds it, and th
   const heat = createHeat();
   run(heat, DT, { crashedTraffic: true, seenByPolice: true });
   run(heat, FLEE_TIME - 2, { seenByPolice: true, fleeing: true });
-  assert.deepEqual(run(heat, 2 * FLEE_TIME, { seenByPolice: true, fleeing: false }), [], 'pulled over: the clock runs back');
+  assert.deepEqual(run(heat, FLEE_TIME / FLEE_DECAY, { seenByPolice: true, fleeing: false }), [], 'pulled over: the clock runs back');
   assert.deepEqual(run(heat, FLEE_TIME - 2, { seenByPolice: true, fleeing: true }), []);
   assert.equal(heat.level, 1);
   const capped = createHeat();
@@ -216,4 +216,93 @@ test('system: a staged star (a mission holds the ceiling at one, as the cold ope
   assert.equal(sys.lastStop.choice, STOP_STAY);
   assert.equal(game.wallet.balance, 1000, 'no ticket in a staged chase');
   assert.equal(sys.heat.record, 0, 'and no mark on the record');
+});
+
+// 2027-01-01 (the project manager, from the economy run on 0.58.126): a calm lane-keeping drive at
+// about 20 mph was wanted 76 to 409 of 600 s and reached five stars with roadblocks. Driving on
+// at 5 m/s counted as running, the units boxing it in were "rammed", and rams alone climbed to five.
+test('a calm drive cannot reach a heavy response: one bump, then cruising on with the police alongside, is one star, no roadblock, and waved off inside WAVE_S s', () => {
+  const heat = createHeat();
+  run(heat, DT, { crashedTraffic: true, inCar: true, seenByPolice: true });
+  let max = 0, blocks = 0, wantedS = 0, marked = false;
+  const said = [];
+  for (let k = 0; k < 600 * 60; k++) {
+    // 13 to 31 mph, as the drive measured: lane speed with corners.
+    const speed = 10 + 4 * Math.sin(k / 400);
+    const r = updateHeat(heat, DT, { inCar: true, seenByPolice: true, close: true, moving: true, escorted: true, fleeing: isFleeing(speed, true, true) });
+    if (r) said.push(r);
+    if (r === 'waved') marked = heat.record > 0;
+    if (heat.level > max) max = heat.level;
+    if (heat.level > 0) wantedS += DT;
+    if (blockDue(heat.level, heat.chase, pursuitOn(heat))) blocks++;
+  }
+  assert.equal(max, 1, 'cruising on is not running');
+  assert.equal(blocks, 0);
+  assert.deepEqual(said, ['waved'], 'let go with a word, once');
+  assert.ok(wantedS <= WAVE_S[1] + 0.1, `wanted ${wantedS.toFixed(0)} s of 600`);
+  assert.ok(marked, 'a warning on the record');
+});
+
+test('waved off: not a player who stopped (the stop deals with them), who ran, or who keeps offending', () => {
+  const start = () => { const h = createHeat(); run(h, DT, { crashedTraffic: true, inCar: true, seenByPolice: true }); return h; };
+  let h = start();
+  assert.deepEqual(run(h, 120, { inCar: true, seenByPolice: true, close: true, moving: false, escorted: true }), [], 'stopped: no wave');
+  h = start();
+  h.ceiling = 1; // (held at one star, so only the wave could end it)
+  assert.deepEqual(run(h, 120, { inCar: true, seenByPolice: true, moving: true, escorted: true, fleeing: true }), [], 'running: no wave');
+  h = start();
+  h.ceiling = 1;
+  const out = [];
+  for (let k = 0; k < 120 * 60; k++) { const r = updateHeat(h, DT, { inCar: true, seenByPolice: true, moving: true, escorted: true, startledPed: k % 600 === 0 }); if (r) out.push(r); }
+  assert.deepEqual(out, [], 'a scare every 10 s: no wave');
+  // Stars a mission stages (the level set from outside) and stars for violence are pursuits: no wave, roadblocks at two.
+  h = createHeat();
+  h.level = 2; h.ceiling = 2;
+  assert.deepEqual(run(h, 120, { inCar: true, seenByPolice: true, close: true, moving: true, escorted: true }), [], 'a staged star: no wave');
+  assert.equal(blockDue(2, BLOCK_AFTER_2, pursuitOn(h)), true);
+  h = createHeat();
+  run(h, DT, { violence: 1, seenByPolice: true });
+  h.ceiling = 1;
+  assert.deepEqual(run(h, 120, { inCar: true, seenByPolice: true, moving: true, escorted: true }), [], 'a star for a shot: no wave');
+  h = start();
+  assert.deepEqual(run(h, 120, { inCar: true, seenByPolice: true, moving: true, escorted: false }), [], 'called in but not found yet: nobody there to wave');
+  h = start();
+  assert.deepEqual(run(h, WAVE_S[1] - 1, { inCar: true, moving: true }), ['escaped'], 'out of sight it is the escape clock as before');
+});
+
+test('a calm drive cannot reach a heavy response: driving offences alone, however many, stop at DRIVE_MAX stars and bring no roadblock at two unless the player ran', () => {
+  const heat = createHeat();
+  let max = 0;
+  for (let k = 0; k < 600 * 60; k++) {
+    const f = { inCar: true, seenByPolice: true, crashedTraffic: k % 120 === 0, startledPed: k % 90 === 0, passedCop: k % 300 === 0, speeding: 20, fleeing: false };
+    updateHeat(heat, DT, f);
+    if (heat.level > max) max = heat.level;
+    if (heat.level === 2) assert.equal(blockDue(2, 999, pursuitOn(heat)), false, 'two stars from bumps: a stop, not a pursuit');
+  }
+  assert.equal(max, DRIVE_MAX, 'no SWAT, no army, no tank from driving');
+  assert.ok(DRIVE_MAX < 4);
+  assert.equal(blockDue(2, BLOCK_AFTER_2, true), true, 'a player who ran gets the roadblock');
+  // Violence still climbs the whole ladder.
+  for (let k = 0; k < 120 * 60; k++) updateHeat(heat, DT, { seenByPolice: true, violence: k % 60 === 0 ? 1 : 0 });
+  assert.equal(heat.level, 5);
+});
+
+test('a calm drive cannot reach a heavy response: a bump with the police car boxing a slow driver in is no ram while they are making a stop', () => {
+  const ram = (level, strength, autoStop) => {
+    const game = fakeGame(1000);
+    const sys = createPolice(game);
+    if (autoStop) sys.autoStop = autoStop;
+    const pv = game.player.vehicle;
+    const hold = () => { sys.heat.level = level; sys.heat.unseen = 0; sys.heat.points = 0; sys.heat.grace = 0; sys.heat.lull = 0; sys.heat.bust = 0; };
+    hold();
+    const cop = createVehicle('police', pv.x + 5, pv.z, 0);
+    cop.police = true; cop.px = cop.x; cop.pz = cop.z;
+    pv.px = pv.x - strength / 60; pv.pz = pv.z; pv.speed = strength;
+    game.events.emit('vehicleCrash', pv, cop, strength);
+    return sys.causes.ramPolice;
+  };
+  assert.equal(ram(1, RAM_POLICE_STOP - 1), 0, 'one star, 20 mph into the car that cut in: no ram');
+  assert.equal(ram(STOP_BELOW - 1, RAM_POLICE_STOP - 1), 0);
+  assert.equal(ram(1, RAM_POLICE_STOP + 1), 1, 'a hard ram still counts');
+  assert.equal(ram(STOP_BELOW, RAM_POLICE_STOP - 1), 1, 'and any ram once it is a fight');
 });

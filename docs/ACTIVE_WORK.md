@@ -34,17 +34,19 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   governing state and whether the published contact address stays play.google.com@solutionssquad.com.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
 
-## Police (thread "Make police chases fun", 2026-12-31 21:20 UTC)
-- F6 rework (PR 486) is in the default branch since 0.58.119: `src/core/heat.js` "The stop", card in
-  `ui/bustprompt.js`, proofs `test/police-pullover.test.js`, `scripts/stop-card.mjs`. Not played on a phone.
-- Cold open (branch `claude/project-thread-qdlnyo`, new PR): the detail review still saw no police car in A1's
-  one star lap (never nearer than 86 m for 36 s). Cause: the staged car was sent to Collins (`LAP.cop`) and went
-  north round the one-way block while a slow player went south on Ocean Drive, then was replaced. Now
-  `storyslice.js` sends it `COP_BEHIND_M` (90) m behind the player on the player's own street, `LAP.cop` only
-  after `COP_BEHIND_S` s without a free spot. Same scripted drive: alongside within 10 s and round the turn into
-  6th Street. `test/storyslice.test.js`; play-slice numbers unchanged.
-- Seen while there, not mine, on the default branch before this change: `scripts/seen.mjs play-slice --upto=door`
-  reports `helloFirst` 0 and `skipClear` 0.
+## Police (thread "Make police chases fun", 2027-01-01 23:10 UTC)
+- In the default branch: the F6 rework (PR 486, `src/core/heat.js` "The stop") and the cold open's first car from
+  behind (PR 523). Not played on a phone.
+- Calm drive (branch `claude/project-thread-qdlnyo`, new PR; the project manager from the economy run on 0.58.126:
+  `scripts/earn-rate.mjs` cruise, a lane path at about 20 mph, wanted 76 to 409 of 600 s, five stars and
+  roadblocks on seeds 2 and 3). Cause: the autopilot bumps traffic (one star), driving on at over 5 m/s counted
+  as running (two stars, roadblock), and bumping the units boxing it in were rams up to five. Now (`heat.js`):
+  running is over `FLEE_SPEED` 15 m/s; driving offences alone stop at `DRIVE_MAX` 3; a bump with a police car
+  under 10 m/s is no ram below 3 stars; roadblocks at 2 stars only in a pursuit (`pursuitOn`: ran, a staged star
+  or violence); a chase that began as a stop is waved off after `WAVE_S` 30 / 45 s of driving on with a unit on the
+  player. Same drives: seed 2 wanted 102 s, seed 3 39 s, one star at most. `police.causes` tallies what raised the
+  stars (earn-rate prints it). Tests: `test/police-pullover.test.js` "a calm drive cannot reach a heavy response".
+- Open: the car beside a slow driver cannot make it stop (nothing pulls in front); the wave-off covers it.
 
 ## Solid things that are not solid (thread "Make solid things actually solid", 2026-12-31 21:00 UTC)
 - Branch `claude/project-thread-48d7n8`, on the live head 0.58.120. D 2026-12-31: "solid surfaces are not solid...

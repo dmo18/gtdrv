@@ -205,6 +205,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Police (F6, 2026-12-30): `src/core/heat.js` "The stop". One star is a pull-over with a card (stay,
   talk, drive off; ticket 75 points on a repeat); running makes two stars, more needs ramming or violence;
   45 s left alone after a chase and in the quiet opening; arrest with bail only from four stars (D 2026-12-18).
+  Running is over 15 m/s; a calm driver is waved off after 30 s; driving offences alone stop at three stars
+  (SWAT and the army take violence). `scripts/earn-rate.mjs` cruise is the calm-drive check.
 - [decision] Points (D 2026-12-29 review): the only currency, no real money.
   A new game starts with 2,500 welcome points (`START_POINTS`, spendable only,
   new saves only). Banked points never expire; an unbanked Flow run loses a
