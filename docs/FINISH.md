@@ -181,6 +181,12 @@ integration owner trims it to current work.
 
 ## Status log (newest first, one line each)
 
+- 2027-01-01 19:22 UTC check-in: live 0.58.124 (code 290): since 0.58.120,
+  legal pages, the floors audit and real doors on the Redtail and Marlow. An
+  Android release bundle run succeeded 18:21 UTC (signed install and upgrade
+  still to verify for C2). Open: PR 540 (0.58.125: report Save ZIP works in the
+  Android app), PR 520 (solid things), PR 541 (fast reckless driving pays about
+  ten times too much; waits for D's choice). Release stability run in progress.
 - 2026-12-31 19:22 UTC check-in: live 0.58.120 (code 286). Released but not
   yet seen by D in a drive, so not done: E0 to E5 (0.58.118), F1 busy streets
   (0.58.117), F4 voices and music (0.58.118), F6 police and car damage (0.58.120;
