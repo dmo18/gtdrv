@@ -1059,14 +1059,15 @@ def main():
     if DOOR:                                                  # the inside of each door: what a hand finds there
         yp, xa, xb = D['cabin']['w'] - 0.01, float(xr(9.0)), D['cabin']['dash'] - 0.22
         for side, sgn in (('L', 1), ('R', -1)):
-            def trim(name, mat, x0, x1, depth, z0, z1, bev):
+            dz = DOOR.get('trimUp', 0.0)                      # a taller belt line carries the trim higher
+            def trim(name, mat, x0, x1, depth, z0, z1, bev, up=dz):
                 ya, yb = sorted((sgn * (yp - depth), sgn * yp))
-                doors[side].append(block(name, mat, (x0, ya, z0), (x1, yb, z1), bev, 2))
+                doors[side].append(block(name, mat, (x0, ya, z0 + up), (x1, yb, z1 + up), bev, 2))
             trim('dpad', 'seat', xa + 0.04, xb - 0.02, 0.028, 0.63, 0.765, 0.02)       # the padded top roll
             trim('darm', 'seat', xa + 0.06, xb - 0.10, 0.075, 0.50, 0.56, 0.022)       # the armrest
             trim('dpull', 'chrome', xb - 0.30, xb - 0.14, 0.085, 0.562, 0.578, 0.006)  # the pull, on the armrest
             trim('dlever', 'chrome', xb - 0.09, xb - 0.03, 0.04, 0.655, 0.685, 0.008)  # the release lever
-            trim('dbin', 'dash', xa + 0.08, xb + 0.30, 0.035, 0.33, 0.43, 0.015)        # the map pocket
+            trim('dbin', 'dash', xa + 0.08, xb + 0.30, 0.035, 0.33, 0.43, 0.015, 0.0)   # the map pocket
     rest = [body] + cabin() + small
     main.doors, main.dglass = doors, dglass
     w = wheel()

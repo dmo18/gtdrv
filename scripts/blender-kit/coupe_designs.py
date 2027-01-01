@@ -118,6 +118,8 @@ REDTAIL = {
         {'poly': [(6.2, 0.07), (8, 0.07), (8, 0.86), (6.3, 0.86)], 'r': [0.05, 0, 0, 0.05]},
     ],
     'gh_mat': lambda u, v: 'gloss_black' if v < 0.05 else 'paint',
+    # a real door (as the Kestrel's, D 2026-12-31): seams 0 and 1
+    'door': {'front': 0, 'rear': 1, 'z0': 0.26, 'top': 0.885, 'yin': 0.55, 'sill': 0.11, 'trimUp': 0.14},
     'splits': [('W', 'f', [(0, 0.235), (5.1, 0.235)]), ('G', None, [(0, 0.05), (8, 0.05)]),
                ('H', None, [(2.36, 0.235), (0.72, 0.235)]), ('H', None, [(2.36, 0.05), (0.72, 0.05)]),
                ('H', None, [(-1.86, 0.235), (-2.35, 0.235)]), ('H', None, [(-1.86, 0.05), (-2.35, 0.05)])],
@@ -189,6 +191,8 @@ MARLOW = {
         {'poly': [(6.25, 0.07), (8, 0.07), (8, 0.88), (6.35, 0.88)], 'r': [0.06, 0, 0, 0.06]},
     ],
     'gh_mat': lambda u, v: 'gloss_black' if v < 0.05 or (3.84 < u < 4.0 and v < 0.88) else 'paint',
+    # a real front door (as the Kestrel's, D 2026-12-31): seams 0 and 1; the rear doors stay shut
+    'door': {'front': 0, 'rear': 1, 'z0': 0.25, 'top': 0.835, 'yin': 0.50, 'sill': 0.10, 'trimUp': 0.10},
     'splits': [('W', 'f', [(0, 0.225), (4.8, 0.225)]), ('G', None, [(0, 0.05), (8, 0.05)]),
                ('G', None, [(3.84, 0.0), (3.84, 0.88), (4.0, 0.88), (4.0, 0.0)])],
     'seams': [
