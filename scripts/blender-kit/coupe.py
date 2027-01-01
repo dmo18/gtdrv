@@ -233,6 +233,12 @@ class Skin:
         self.s += list(tags) if tags is not None else [TAG[0]] * len(T)
         self.k += len(P)
 
+    def flip(self, k):
+        """Turn every patch added since there were k inside out: its winding and its normals."""
+        for i in range(k, len(self.t)):
+            self.t[i] = self.t[i][:, ::-1].copy()
+            self.n[i] = -self.n[i]
+
     def cut_door(self, dr, xf, xr, yp, zf, x0):
         """A real door (design key 'door'), for a closed car: mark the triangles of the left
         half that are the door, cutting those that cross its edges, and add what a shut door
@@ -766,6 +772,8 @@ def build_skin():
     v, f = cdt(outer, win, gp, 0.014, split['G'])
     c = v[f].mean(1) / [GSU, GSV]
     put('G', v, f, 'paint', mats=[D['gh_mat'](a, b) for a, b in c])
+    if DOOR and not OPEN:                                    # an open door shows the cabin: line the pillars
+        lining('G', v, f)
     if OPEN:                                                 # the frame's inner face and its free edges; no roof
         k = len(SK.t)
         put('G', v, f, OPEN.get('inner', 'gloss_black'), -th)
@@ -779,6 +787,20 @@ def build_skin():
     poly = np.concatenate([r, cl(r[-1, 0], r[0, 0])])
     v, f = cdt(poly, [], grid(poly, 0.12), 0.04)
     put('R', v, f, D.get('roofMat', 'paint'))
+    if DOOR:                                                 # and the roof: a headliner
+        lining('R', v, f)
+
+
+def lining(sf, v, f):
+    """The inside of a skin patch: the same triangles a little under the surface, facing into
+    the cabin (D 2027-01-01, on the open door: "the car is missing pieces": the shell has one
+    side, so from the doorway the roof and the far pillars were not there). It stays with
+    the body when a door is cut (tag 'L')."""
+    k = len(SK.t)
+    TAG[0] = 'L'
+    put(sf, v, f, DOOR.get('lining', 'cabin'), -DOOR.get('liningIn', 0.012))
+    TAG[0] = ''
+    SK.flip(k)
 
 
 def tub(base):
