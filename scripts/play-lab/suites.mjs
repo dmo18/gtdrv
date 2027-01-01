@@ -234,9 +234,12 @@ export const CHECKS = {
       while (stars() > 0 && waitedS < 180) { L.steps(60); waitedS++; }
       const wantedVideo = stars();
       // Video: never offered without a provider; a fake rewarded one refills, a cancel does not.
+      // "Without a provider" is measured with none available and a tank that is not full, so the
+      // answer does not depend on the build's own provider or on fuel the wait above burned.
       const realAds = g.ads;
-      const offeredNone = f.view().video.offered;
       g.progress.fuel.level = 30;
+      g.ads = { id: 'lab-none', available: () => false, show: () => Promise.resolve('unavailable') };
+      const offeredNone = f.view().video.offered;
       g.ads = { id: 'lab-fake', available: () => true, show: () => Promise.resolve('canceled') };
       const cancel = await f.refillWithVideo();
       const afterCancel = f.level;

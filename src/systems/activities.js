@@ -423,7 +423,7 @@ const CSS = `
 .rw-act-tap { margin-top: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; color: #FF8A2B; text-transform: uppercase; }
 .rw-act-offer {
   /* Right of the minimap and clear of the button cluster on the right. */
-  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 172px); top: var(--rw-act-y); z-index: 22; pointer-events: auto;
+  position: absolute; left: calc(max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) + 172px); top: var(--rw-act-y); z-index: 22; pointer-events: auto;
   display: flex; align-items: center; gap: 12px; width: min(380px, calc(100vw - 172px - 300px)); padding: 8px 10px 8px 14px; border-radius: 16px;
   background: rgba(24, 18, 15, 0.88); border: 1px solid rgba(246, 239, 230, 0.25); border-top: 4px solid #FF8A2B;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);

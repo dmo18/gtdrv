@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2026-12-31 19:20 UTC, release record 0.58.121 by the integration owner,
+**Last updated:** 2026-12-31 23:35 UTC, release record 0.58.122 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -15,6 +15,77 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
+
+## Police (thread "Make police chases fun", 2026-12-31 21:20 UTC)
+- F6 rework (PR 486) is in the default branch since 0.58.119: `src/core/heat.js` "The stop", card in
+  `ui/bustprompt.js`, proofs `test/police-pullover.test.js`, `scripts/stop-card.mjs`. Not played on a phone.
+- Cold open (branch `claude/project-thread-qdlnyo`, new PR): the detail review still saw no police car in A1's
+  one star lap (never nearer than 86 m for 36 s). Cause: the staged car was sent to Collins (`LAP.cop`) and went
+  north round the one-way block while a slow player went south on Ocean Drive, then was replaced. Now
+  `storyslice.js` sends it `COP_BEHIND_M` (90) m behind the player on the player's own street, `LAP.cop` only
+  after `COP_BEHIND_S` s without a free spot. Same scripted drive: alongside within 10 s and round the turn into
+  6th Street. `test/storyslice.test.js`; play-slice numbers unchanged.
+- Seen while there, not mine, on the default branch before this change: `scripts/seen.mjs play-slice --upto=door`
+  reports `helloFirst` 0 and `skipClear` 0.
+
+## Solid things that are not solid (thread "Make solid things actually solid", 2026-12-31 21:00 UTC)
+- Branch `claude/project-thread-48d7n8`, on the live head 0.58.120. D 2026-12-31: "solid surfaces are not solid...
+  the dock sinks if you drive over it. cars can rub on each others parts. you can go through walls."
+- Dock, cause found and fixed: the street tiles' worker built its own map without `attachExplore` and `planFronts`,
+  so a tile it filled had no region pier deck (the car stood over water at Lummus Landing), whole buildings behind
+  street fronts and garage lots dressed. 15 of 350 South Beach tiles differed; 0 now. `src/world/tilecity.js`.
+- Car against car: NOT changed. A rounded box (0.7 m corners, then 0.3) was tried and taken out again: the drawn
+  bodies' corners stand 0.27 to 0.43 m in from their box and the capsule's 0.36 to 0.40, so the gain was 0.2 m at
+  most, and the played race (`npm run seen -- d5 --only=race`) ran out of time with 5 hits where the base makes
+  118 s with 2 (squeezing past traffic snags on square corners). In a 60 s live drive the only overlap over 0.45 m
+  was the player in a parked car it had just shoved awake (0.56 m for 0.6 s): next to look at
+  (`systems/parked.js` shoveStatic). That, not the capsule, is the lead for "cars rub on each others parts".
+- Lifeguard tower ramp had no shape (propsolid.js `more`, both shape makers).
+- New `scripts/floor-audit.mjs` (Stream audit job `floors`), record `scripts/floor-audit.baseline.json`: 5,555 open
+  patches at the start; 5,003 were planter and plant tops. Open and worth a look, with places:
+  `body tile/mesh` 194 (parking decks at 3714,-3542 and 3835,-34; a planter box a car stands in at 3657,-1712),
+  `body tile/facade-shopfront` 1 (3641,-1679), `body mesh` 9 (rocks at 3375,-1242; Ocean Dr 4949..4960,-80..-135),
+  `tile/mesh` 269 (0.15 m slabs where the ground says 0). Stunt ramps and the far beach are known false alarms.
+- Wall audit: building fronts all stop a car. Its other "open" rows are thin boards that do stop a car (probe 0.6 m
+  behind the face misses a thin solid).
+- D 2026-12-31 20:17 UTC, on the card: "Planters and yard walls solid" (hedges stay soft, light fences still
+  break). Done: a bed in its 45 cm concrete curb is solid for a car and a walker
+  (`propsolid.js curbSolid`, both shape makers; `test/planter-box.test.js`). The shape is 0.9 m tall (box and
+  shrubs): at 0.45 m the buildings sweep set a car down on a box (its clear check asks 0.5 m up) and the car was
+  thrown 4 m into a landmark (shard 2, 5252.9,-2656.2). Any solid under 0.5 m has that trap. Lawn beds, hedges, shrubs unchanged.
+  Yard walls (`wall`) and street-front court walls were solid already. Still open by that choice: a walker passes a
+  South Beach yard rail fence (`soft`), which D's option kept as a light fence.
+- Audit record after the planters, in open square m: floors 19,116 (30,000 sq ft less than before them), bodies 2,275. Judged on those two sums of area (a patch count rises when a new solid splits a patch).
+
+## Getting in and out: REAL DOORS, Kestrel APPROVED by D and installed (thread "Animate getting in and out", 2026-12-31 20:40 UTC)
+- D 2026-12-31: rejected the overlay door ("Looks like shit"), chose "Build real doors", then on the pilot chose
+  "Dress the inside first" and reported the character passing through the open door. Both are done in the
+  branch; D has NOT approved the Kestrel yet. Silence is never approval (docs/OWNER_COMMUNICATION.md).
+- Branch `claude/project-thread-vxqjga` (restarted from live 0.58.120). Builder: `scripts/blender-kit/coupe.py`
+  design key `'door'` (Kestrel only; Redtail and Marlow rebuild byte-identical): `Skin.cut_door` cuts the door
+  out of the built skin without re-triangulating, adds rim, inner trim, jamb, sill, fixed trim; door trim blocks in
+  `main`. Parts `doorL/R`, `doorGlassL/R` + `model.doors` hinge lines (`scripts/pack-model.mjs`), joined onto the
+  end of the body index and into the glass at load (`render/authored.js joinDoors`): a shut door costs nothing.
+- Game: `render/realdoor.js` (shared-buffer geometries, only during the move, no new program; Low stays 48 of 48),
+  `game.js` holds the left car's full body until the door shuts (`v.doorHeld`, read in `vehiclemesh.js` beside
+  `ud.own`), `core/boarding.js setVia` leads the figure round the open door.
+- D 2026-12-31 19:40 UTC: "Approve this door" on the Kestrel's before and after (project files
+  `enter-exit-animation/real-doors/kestrel-before-after-shut.jpg`, `kestrel-door-open.jpg`). `kestrel.gen.js` is the
+  Coupe Lab build (run 53027139551), byte-identical to the candidate D saw. Redtail, Marlow: data unchanged.
+- For players the seen move plays ONLY on a car whose loaded model has real doors (`realdoor.js carHasRealDoor`,
+  today the Kestrel); every other craft cuts. `?boarding=1` still forces it everywhere (lab). The rejected overlay
+  `render/cardoor.js` draws only under that flag. `test/authored.test.js` lists the approved cars: add one only
+  with D's yes.
+- Next: Redtail and Marlow (same builder, add the `'door'` key), then the Asset Lab cars (D's starter Keyrunner
+  is a closed painted shell from another pipeline and needs its own door and cabin work).
+- Kept from PR 501: a motorcycle plays no door latch or slam; the exit door sound plays at the press.
+## Screen centered on phones with a camera cut-out (thread "Center menus and controls on phone", 2026-12-31 23:20 UTC)
+- Branch `claude/project-thread-7zx1k6`. D on the Play build 0.58.121: "Screen is off center" (menus and HUD pushed right by the
+  left camera margin only). Fix: every side inset is now the larger of the left and right ones on both sides (`ui/styles.js`,
+  `ui/tokens.js`, `index.html`, story, job, activity and intro cards), so menus are centered and controls balanced whichever way
+  the phone is turned. The score block (`.rw-tr`) narrows (never under 120 px) so it does not run under the top center stack.
+- Checked at 855x384 with a 58 px margin (D's phone), 915x412, 780x360: `scripts/ui-test.mjs` has the same failures as the base
+  (old ones, the script is stale), unit tests and lint green. Not yet seen on D's phone. For a release after 0.58.122.
 
 ## Getting in and out: the look is REJECTED and switched off (thread "Animate getting in and out", 2026-12-31 16:20 UTC)
 - Branch `claude/project-thread-vxqjga`. PR 501 (merged in 0.58.119, which was held before publishing) built a
@@ -255,7 +326,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2026-12-31 19:17 UTC) | **0.58.120**, Android code 286, `d4ff99dd`, release PR 513 on top of the merged, never published 0.58.119 (PR 506, `50eff0d8`: 486 police rework, 496, 499, 500 damage and repair, 501, 504 occupant audit; brake light baselines PR 508, D's yes 2026-12-31 15:37 UTC): 512 (seen boarding off by default after D rejected its look 16:02 UTC, `?boarding=1` shows it), 509. In checks: **0.58.121**, code 287, one combined head: 510 (brake caliper held still, D's yes 15:37 UTC, 29012717), 511 (fewer far draws, 9a3218c1), 514 (share link, privacy page and app-ads.txt on palmjacked.com, 89b46092), 516 (palmjackedAds=sample build mode, off by default, aa4381a8). Low boot sits at 48 of 48 shader programs: no room for a new program. Before 0.58.120: 0.58.118, code 284, `094bd495`, release PR 493 (462 new pause menu, 480, 494, 497, 495; baselines PR 502, 503). Before that: 0.58.117, code 283, `7b5fa205`, release PR 484: the player's own car keeps its full model on every tier (D approved four Low pictures 16:32 UTC, baselines PR 489), 481 (sharp look walls), 483 (living streets; baselines PR 490 holds hud-drive Normal, D approved 15:20 UTC, and High, same change, D asked on a card 20:05 UTC), 482 (matrix walk), testing profile isolation in main.js, refuel button 44 px, showroom story reward line. 63 checks green, compare re-run once after each baseline PR; Android run 52810747727 all six profiles 0 gaps (titles 45 to 99 s); Low spots worst 110k of 120k triangles, 125 of 130 calls. The UI sweep is dispatched with every release since this one. **In checks: 0.58.118, code 284**: PR 462 at 508033a (new pause menu, gift, seasons, weekly special, stand-in video player; D's yes 16:47 UTC) and PR 480 at 739d290 (street voices, venue music), plus D's 20:22 and 20:29 UTC reports: PR 494 at 6a700a4 (boot guard: a blocked foreign script no longer hides Start and Continue; Continue offered in a loaned or mission car; scripts/continue-check.mjs in smoke), PR 497 at 61dadce (seated driver 1.5 ft too high since 482's scene walk in 0.58.117), PR 495 at f77de29 (drawn wheel spin capped per picture so rims are seen turning). Waiting: PR 496 (report timing split). Next: PR 486 at 52b001c (police rework) alone. Then: nearby cars on a lowered game, F5 birds (draft in /mnt/project-files/f5-birds/). Before: **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that  |
+| Live (verified 2026-12-31 20:52 UTC) | **0.58.121**, Android code 287, `b8b322f3`, release PR 517: 510 (brake caliper held still, D's yes 15:37 UTC), 511 (fewer far draws), 514 (share link, privacy page and app-ads.txt on palmjacked.com), 516 (palmjackedAds=sample build mode, off by default); no picture changed. PR 522: android-release.yml ads choice (off default, sample; live not offered). In checks: **0.58.122**, code 288, one combined head: 519 (real doors, approved Kestrel model installed, D's yes 19:40 UTC, 69cea76e), 520 (solid docks, car corners, tower ramp), 521 (load parts line in the report). Low boot sits at 48 of 48 shader programs: no room for a new program. Before that: 0.58.120, code 286, `d4ff99dd`, PR 513 on the never published 0.58.119 (PR 506: 486, 496, 499, 500, 501, 504; 512 seen boarding off, 509). Before 0.58.120: 0.58.118, code 284, `094bd495`, release PR 493 (462 new pause menu, 480, 494, 497, 495; baselines PR 502, 503). Before that: 0.58.117, code 283, `7b5fa205`, release PR 484: the player's own car keeps its full model on every tier (D approved four Low pictures 16:32 UTC, baselines PR 489), 481 (sharp look walls), 483 (living streets; baselines PR 490 holds hud-drive Normal, D approved 15:20 UTC, and High, same change, D asked on a card 20:05 UTC), 482 (matrix walk), testing profile isolation in main.js, refuel button 44 px, showroom story reward line. 63 checks green, compare re-run once after each baseline PR; Android run 52810747727 all six profiles 0 gaps (titles 45 to 99 s); Low spots worst 110k of 120k triangles, 125 of 130 calls. The UI sweep is dispatched with every release since this one. **In checks: 0.58.118, code 284**: PR 462 at 508033a (new pause menu, gift, seasons, weekly special, stand-in video player; D's yes 16:47 UTC) and PR 480 at 739d290 (street voices, venue music), plus D's 20:22 and 20:29 UTC reports: PR 494 at 6a700a4 (boot guard: a blocked foreign script no longer hides Start and Continue; Continue offered in a loaned or mission car; scripts/continue-check.mjs in smoke), PR 497 at 61dadce (seated driver 1.5 ft too high since 482's scene walk in 0.58.117), PR 495 at f77de29 (drawn wheel spin capped per picture so rims are seen turning). Waiting: PR 496 (report timing split). Next: PR 486 at 52b001c (police rework) alone. Then: nearby cars on a lowered game, F5 birds (draft in /mnt/project-files/f5-birds/). Before: **0.58.115**, Android code 281, `fbb57dd2`, release PR 473: sound fix 472 at 696f2ff (larger buffer, lighter sound on a slow phone; lab only until D's slower phone reports), streamer fix 6a16501 (above 30 m/s the tile under the car or under 2 s ahead builds without the 2.1 ms cap; cause of the 80 m/s gap at x 3797), play lab: tile drives at the game loop rhythm, 90 s slow instance floor (one re-run, never a pass), opening check asserts the wheel rule in both modes, blackbox launcher and pid fixes. 63 checks green, no re-runs; Android run 52711609714 all six profiles 0 gaps (titles 42 to 81 s). 471's detail shedding was NOT shipped (D 2026-12-30 03:18 UTC). Open: the 35 compact GAS hold that Update 23:35 UTC: two compact phones failed the lab fuel check on f197c703 (the check read the video offer with the build provider in place after an idle wait; fixed in `scripts/play-lab/suites.mjs`), so the head was rebuilt and now also carries 527 (screen centered on phones with a camera cutout, D reported it on the Play build), 526 (dependency audit at 0), 530 (.gitignore for keystores) and 520 again at 3de46f2 (planter shape 0.9 m, car corner shape withdrawn; all four building sweep shards 0 through). Baselines PR 528: Kestrel showroom picture on three tiers, D yes 22:45 UTC. Still version 0.58.122, code 288. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |

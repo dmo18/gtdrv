@@ -389,3 +389,15 @@ test('flight probe: the final draw split, and GPU time only where the browser ca
   probe.frame(1 / 60); probe.whole(1, 5); clock += 16; probe.frame(1 / 60);
   assert.doesNotMatch(probe.report({ version: 't' }), /of the final draw/);
 });
+
+// The start on the owner's phones is 14 to 22 s to the title: the report says
+// which part of it is our own code, stage by stage, and which is waiting.
+test('flight report: the start split into its parts', () => {
+  const rec = createFlightRecorder({ seconds: 5, capacity: 60 });
+  const boot = { scriptMs: 900, cityMs: 2400, stages: { Preparing: 120, 'Painting textures': 1250, 'Building streets': 3100, 'Placing traffic': 30, Lighting: 2000 }, waitMs: 800, modelsMs: 400, firstDrawMs: 650 };
+  const text = formatReport(rec, { version: 't', load: { titleMs: 13700, shadersMs: 10100, playMs: 1, programs: 60, boot } });
+  // (Stages under 0.05 s are left out; "the rest" is what no part names: 13.7 - 11.65.)
+  assert.match(text, /\nload parts \(s\): script began at 0\.9, map 2\.4, Preparing 0\.1, Painting textures 1\.3, Building streets 3\.1, Lighting 2\.0, waits between stages 0\.8, waiting for car models 0\.4, first picture 0\.7, the rest 2\.1(\n|$)/);
+  // Without the parts (an older page, a test page): the load line alone.
+  assert.doesNotMatch(formatReport(rec, { version: 't', load: { titleMs: 5000, shadersMs: 0, playMs: -1, programs: 0 } }), /load parts/);
+});

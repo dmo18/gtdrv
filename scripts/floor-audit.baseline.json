@@ -1,0 +1,14 @@
+{
+ "tile/props": 14630,
+ "tile/mesh": 3543.5,
+ "body tile/mesh": 1812.3,
+ "stunt-ramps/mesh": 566.8,
+ "city/beach-horizon": 298.3,
+ "body city/beach-horizon": 229.5,
+ "body stunt-ramps/mesh": 50.5,
+ "body mesh": 38.5,
+ "body tile/facade-stucco": 29.5,
+ "body tile/facade-shopfront": 29.3,
+ "street-fronts/street-front": 27.5,
+ "body tile/props": 18.5
+}

@@ -123,6 +123,12 @@ export const LAP = {
   cop: { street: 'Collins Avenue', from: '6th Street', to: '7th Street', t: 0.45 },
 };
 export const COP_SEND_S = 4; // s into the lap the first car may still be sent
+// The first car comes up the player's own street from behind, out of the
+// picture (2026-12-31: from LAP.cop on Collins it drove north round the
+// one-way block while the player went south on Ocean Drive, never nearer
+// than 280 ft, and was replaced; a slow player was told "Cops!" and saw
+// none). LAP.cop is the fallback after COP_BEHIND_S s without a free spot.
+export const COP_BEHIND_M = 90, COP_BEHIND_S = 2;
 export const LAP_ZONES = [
   { street: 'Ocean Drive', from: '12th Street', to: '6th Street', r: 45 }, // the lane and the mouths of the cross streets
   { street: '6th Street', from: 'Ocean Drive', to: 'Collins Avenue', r: 9, short: 22 }, // one lane between two parked rows

@@ -57,6 +57,9 @@ KESTREL = {
         ('W', 's', [(-0.24, 0.24), (-0.30, 0.50), (-0.24, 0.735)]),
         ('H', None, [(2.02, 0.004), (1.98, 0.30), (1.80, 0.52), (1.30, 0.60), (0.98, 0.70)]),
     ],
+    # a real door (D 2026-12-31): between seams 0 (front) and 1 (rear), from z0 up over the shoulder to
+    # the cabin opening. The shut car is the same surface; the game joins the door back onto the body.
+    'door': {'front': 0, 'rear': 1, 'z0': 0.24, 'top': 0.72, 'yin': 0.55},
     'pockets': [
         {'at': None, 'sf': 'H', 'poly': [(1.62, 0.20), (1.40, 0.24), (1.46, 0.44), (1.58, 0.46)], 'depth': 0.03, 'r': 0.02},
         {'at': 'f', 'poly': [(0.50, 0.475), (0.98, 0.565), (1.00, 0.605), (0.56, 0.535)], 'depth': 0.02, 'r': 0.012},

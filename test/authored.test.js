@@ -509,3 +509,56 @@ test('Brandwell model (the fire engine): fits the spec, drawn in place of the se
   assert.equal(mesh.userData.svcNear.body, fitted);
   setHeroDetail(true);
 });
+
+test('real doors: door parts pack, decode and join onto the end of the body and the glass', async () => {
+  const { decodeModel, joinDoors } = await import('../src/render/authored.js');
+  // A body of two triangles, a pane of one, and a driver's door of one triangle with a pane of one.
+  const tri = (x, z, cls) => ({ position: [x, 0, z, x + 1, 0, z, x, 1, z], normal: [0, 0, -1, 0, 0, -1, 0, 0, -1], color: [1, 1, 1, 1, 1, 1, 1, 1, 1], cls: [cls, cls, cls] });
+  const two = (a, b) => ({ position: a.position.concat(b.position), normal: a.normal.concat(b.normal), color: a.color.concat(b.color), cls: a.cls.concat(b.cls) });
+  const model = { body: two(tri(-2, 0.5, 0), tri(1, 0.5, 2)), glass: tri(0, 0.4, 4), doorL: tri(-0.4, -0.9, 0), doorGlassL: tri(-0.4, -0.85, 4), doors: { L: [0.88, -0.93] } };
+  const { head, bytes } = packParts(model);
+  assert.deepEqual(head.doors, { L: [0.88, -0.93] });
+  const data = Buffer.from(bytes).toString('base64');
+  const parts = joinDoors(decodeModel(head, data), head);
+  assert.deepEqual(Object.keys(parts).sort(), ['body', 'glass'], 'the door parts are gone: the game sees the usual parts');
+  const doors = parts.body.userData.doors;
+  assert.equal(doors.length, 1);
+  const d = doors[0];
+  assert.equal(d.side, -1);
+  assert.deepEqual([d.start, d.count, d.glassStart, d.glassCount], [6, 3, 3, 3], 'the door is the last range of each index');
+  assert.ok(Math.abs(d.hx - 0.88) < 1e-6 && Math.abs(d.hz + 0.93) < 1e-6);
+  // The body's own triangles are first and unchanged; the door's corners are the door's.
+  const P = parts.body.attributes.position, I = parts.body.index.array;
+  assert.equal(parts.body.index.count, 9);
+  for (let i = 0; i < 6; i++) assert.ok(Math.abs(P.getZ(I[i]) - 0.5) < 1e-3, 'body first');
+  for (let i = d.start; i < d.start + d.count; i++) assert.ok(Math.abs(P.getZ(I[i]) + 0.9) < 1e-3, 'then the door');
+  for (const k of ['position', 'normal', 'color', 'aCls', 'uv']) assert.equal(parts.body.attributes[k].count, P.count, k);
+  const GP = parts.glass.attributes.position, GI = parts.glass.index.array;
+  for (let i = d.glassStart; i < d.glassStart + d.glassCount; i++) assert.ok(Math.abs(GP.getZ(GI[i]) + 0.85) < 1e-3, 'the pane of the door');
+});
+
+test('real doors: a model without door parts is untouched; only the cars D approved carry doors', async () => {
+  const { decodeModel, joinDoors } = await import('../src/render/authored.js');
+  const part = { position: [0, 0, 0, 1, 0, 0, 0, 1, 0], normal: [0, 0, 1, 0, 0, 1, 0, 0, 1], color: [1, 1, 1, 1, 1, 1, 1, 1, 1], cls: [0, 0, 0] };
+  const { head, bytes } = packParts({ body: part });
+  assert.equal(head.doors, undefined);
+  const parts = joinDoors(decodeModel(head, Buffer.from(bytes).toString('base64')), head);
+  assert.equal(parts.body.index.count, 3);
+  assert.equal(parts.body.userData.doors, undefined);
+  // A production model gets doors only with D's approval of its before and after (promotion rule).
+  // The Kestrel: D 2026-12-31 19:40 UTC ("Approve this door"). Add a car here only with D's yes.
+  const APPROVED = { sports: true, muscle: false, compact: false };
+  for (const id in APPROVED) {
+    await loadAuthored(id);
+    const doors = authoredParts(id).body.userData.doors;
+    assert.equal(!!doors, APPROVED[id], `${id}: doors ${APPROVED[id] ? 'expected' : 'not approved'}`);
+    if (!doors) continue;
+    const body = authoredParts(id).body, glass = authoredParts(id).glass;
+    assert.deepEqual(doors.map((d) => d.side), [-1, 1]);
+    // The doors are the end of the body's index (one draw when shut), the hinge lines mirror each other.
+    assert.equal(doors[0].start + doors[0].count, doors[1].start);
+    assert.equal(doors[1].start + doors[1].count, body.index.count);
+    assert.ok(doors[0].hz < -0.5 && Math.abs(doors[0].hz + doors[1].hz) < 1e-3 && doors[0].hx === doors[1].hx);
+    assert.ok(doors[0].glassCount > 0 && doors[0].glassStart + doors[0].glassCount <= glass.index.count, 'the pane goes with the door');
+  }
+});

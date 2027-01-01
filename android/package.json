@@ -1,6 +1,6 @@
 {
   "name": "palmjacked-android",
-  "version": "0.58.121",
+  "version": "0.58.122",
   "private": true,
   "description": "Capacitor wrapper that packages the built Palmjacked game (build/web) as an Android app",
   "license": "UNLICENSED",
@@ -18,6 +18,6 @@
     "@capacitor/cli": "8.6.2"
   },
   "overrides": {
-    "tar": "8.1.9"
+    "tar": "8.2.3"
   }
 }

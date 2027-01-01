@@ -162,6 +162,18 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `tilefetch.js`) on phones with 4 cores and 4 GB or more; the page uploads the
   packed arrays and keeps `fillTile`/`packTile` as the fallback. Worker tiles
   must equal page tiles (`test/tilefill.test.js`). `?fixedwork` keeps it off.
+  The worker builds its own map: whatever changes what a tile draws goes in
+  `src/world/tilecity.js dressForTiles` (docks, garages, street fronts), which
+  both sides run. Without it 15 of 350 South Beach tiles differed (no deck on
+  the Lummus Landing dock: D 2026-12-31, "the dock sinks").
+- [fact] Solid audits, three ways: `wall-audit` (a drawn wall stops a car),
+  `solid-audit` (a solid has something drawn), `floor-audit` (a drawn floor
+  carries, a drawn thing at car height is solid; record in
+  `scripts/floor-audit.baseline.json`, only ever lowered). Car against car stays
+  a capsule: a rounded box was tried 2026-12-31 and failed the played race (d5).
+  A solid lower than 0.5 m is missed by every clear-spot check: keep shapes taller.
+- [decision] D 2026-12-31: planter boxes (a bed in a concrete curb) and yard walls are solid for cars and
+  people; hedges, shrubs and lawn beds stay soft (rule of 2026-12-04), light fences still break (`propsolid.js`).
 - [fact] Smoke's 80 m/s street check counts work, not time, and starts each drive cold: the same numbers on
   every machine, little headroom (detail in ENGINEERING_NOTES).
 
@@ -388,6 +400,15 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   `Cache-Control: no-cache, no-transform` (overrides the one-year header, so browsers without the
   service worker still get new releases), Web Analytics off (its injected script once hid Start; the
   boot guard now ignores scripts from other origins, `test/launch.test.js`).
+- [fact] GitHub security (audit 2026-12-31): agents cannot read or change repository settings, secrets,
+  environments or rules (the session proxy refuses them), so D applies those by hand; ready-to-import
+  rule files are in the project folder `github-security/`. Rules meant to stay compatible with
+  publishing: only "no deletion, no force push" on the default branch, `visual-baselines`,
+  `palmjacked-com` and `v*` tags. Never require pull requests or status checks on the default branch:
+  the publish workflow's record job and merges push to it directly. Every workflow declares
+  `permissions:`; none uses `pull_request_target`; secrets are read only by `android-release.yml`
+  (signing) and `cloudways-branch.yml`. Store credentials belong in a GitHub environment limited to the
+  default branch, not in repository secrets. `.gitignore` blocks keystores and service-account files.
 
 ## 15. Proven solutions
 Detail moved to `docs/ENGINEERING_NOTES.md` (fleet live cap and Exit Lab, compact people
@@ -425,9 +446,10 @@ detail, start time and window glass, car shadows).
 - Body kits: anything fitted to a car body must skip its contact shadow and refit per geometry
   (`src/render/kitfit.js`; ENGINEERING_NOTES).
 
-- Getting in and out (D 2026-12-30 wanted it animated; D 2026-12-31 rejected the first look): the move is
-  built (`core/boarding.js`, `render/cardoor.js`) but OFF for players (`game.boardSeen`, `?boarding=1` in the
-  lab). A door drawn over the closed shell cannot look real; real doors need door parts in the models.
+- Getting in and out (D 2026-12-31: overlay door rejected, "Build real doors"): cars get a real door from their
+  builder (`coupe.py` key `'door'`, parts `doorL/R` + panes, joined at load, swung by `render/realdoor.js` at no
+  steady cost). The move (`core/boarding.js`) plays for players only on cars with real doors, each approved by
+  D on a before and after (Kestrel: D 2026-12-31); all other craft cut. The open door is solid to the player.
 
 ## 16. Outstanding technical issues
 - [open] P0: driving still sluggish. Suspects to measure: gear-change torque

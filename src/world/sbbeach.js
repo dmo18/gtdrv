@@ -140,10 +140,11 @@ export function makeBeachStrip(city) {
 const SMASH_KINDS = new Set(['umbrella', 'lounger', 'cooler']);
 export function stripCensus(city, strip, dress, eachStreetProp, solids) {
   const out = { blocking: 0, trees: 0, soft: 0, smash: 0, byKind: {} };
-  const add = (kind, soft) => {
+  const add = (kind, soft, curb = false) => {
     const e = solids[kind];
     if (!e || e.mode === 'flat') return;
-    if (soft || e.mode === 'soft') { out.soft++; return; }
+    // (A bed in its concrete curb, a planter box, blocks: propsolid.js curbSolid.)
+    if (soft || (e.mode === 'soft' && !curb)) { out.soft++; return; }
     // Umbrellas, lounge chairs and coolers knock flying at any speed (0.38.2): in the way, never blocking.
     if (SMASH_KINDS.has(kind)) { out.smash++; return; }
     out.blocking++;
@@ -156,7 +157,7 @@ export function stripCensus(city, strip, dress, eachStreetProp, solids) {
     if (strip.d(lot.x1, (lot.z0 + lot.z1) / 2) < 0) continue;
     feats.length = 0;
     dress(city, lot, feats);
-    for (const f of feats) if (strip.d(f.x, f.z) >= 0) add(f.kind, f.soft);
+    for (const f of feats) if (strip.d(f.x, f.z) >= 0) add(f.kind, f.soft, !!(solids[f.kind] && solids[f.kind].curb && f.h > 0.05));
   }
   eachStreetProp(city, (type, x, z) => { if (strip.d(x, z) >= 0) add(type, false); });
   return out;
