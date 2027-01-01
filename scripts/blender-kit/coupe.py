@@ -400,11 +400,21 @@ class Skin:
         key = np.round(P * 5000).astype(np.int64)
         _, inv = np.unique(key, axis=0, return_inverse=True)
         inv = inv.ravel()
-        acc = np.zeros((inv.max() + 1, 3))
-        np.add.at(acc, inv, N)
-        acc /= np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-9)
-        a = acc[inv]
-        N = np.where(((a * N).sum(1) > 0.86)[:, None], a, N)
+        # Each corner blends only with the corners at its spot that face nearly its own way
+        # (D 2027-01-01: "look at the wheel wells"). Blending with every corner there let an
+        # edge turn a surface: where the paint meets the rolled lip of a wheel arch its last
+        # row of corners leaned 27 degrees into the arch, and the paint's triangles along the
+        # arch shaded as a stair of dark blocks under a low or grazing sun.
+        order = np.argsort(inv, kind='stable')
+        cuts = np.flatnonzero(np.diff(inv[order])) + 1
+        N0 = N.copy()
+        for grp in np.split(order, cuts):
+            if len(grp) < 2:
+                continue
+            g = N0[grp]
+            near = (g @ g.T) > 0.86
+            a = near.astype(float) @ g
+            N[grp] = a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
         P2, T2 = P * [1, -1, 1], T[:, ::-1] + len(P)
         if side == 0:
             P, N, T = np.concatenate([P, P2]), np.concatenate([N, N * [1, -1, 1]]), np.concatenate([T, T2])
