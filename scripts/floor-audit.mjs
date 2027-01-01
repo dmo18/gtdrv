@@ -114,8 +114,14 @@ for (let si = 0; si < spots.length; si++) {
     };
     g.cityMesh.userData.stream.flush({ position: { x: sx, y: 2, z: sz }, isCamera: false });
     g.scene.updateMatrixWorld(true);
+    // A car is a moving solid, not part of the drawn world: its meshes carry no name, so the
+    // name list below missed them and the record moved with a car model (a parked Kestrel's
+    // new door counted one more cell). Everything under a vehicle's own mesh is left out.
+    const carRoots = new Set();
+    for (const v of g.vehicles || []) if (v && v.mesh) carRoots.add(v.mesh);
+    const ofCar = (o) => { for (let q = o; q; q = q.parent) if (carRoots.has(q)) return true; return false; };
     g.scene.traverse((o) => {
-      if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !shown(o)) return;
+      if (!o.isMesh || o.isSkinnedMesh || o.isBatchedMesh || !shown(o) || ofCar(o)) return;
       const nm = (o.parent && o.parent.name ? o.parent.name + '/' : '') + (o.name || 'mesh');
       if (/sky|cloud|rain|sea|water|fx-|cfx-|pools|reflection|glow|lamp-|player|vehicle|lotcars|curbcars|person|crowd|ped|shadow|marker/i.test(nm)) return;
       // A see-through decal (the shade skirt round a building) is no floor.
