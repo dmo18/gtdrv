@@ -235,14 +235,18 @@ One-time setup, done by D:
    gcloud iam workload-identity-pools providers create-oidc gtdrv --location=global \
      --workload-identity-pool=github --issuer-uri=https://token.actions.githubusercontent.com \
      --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id" \
-     --attribute-condition="assertion.repository_id=='1464812960' && assertion.repository_owner_id=='111906640' && assertion.sub=='repo:dmo18/gtdrv:environment:play-internal' && assertion.ref=='refs/heads/ccr-ab955321-f0bcru'"
+     --attribute-condition="assertion.repository_id=='1464812960' && assertion.repository_owner_id=='111906640' && assertion.environment=='play-internal' && assertion.ref=='refs/heads/ccr-ab955321-f0bcru'"
    N=$(gcloud projects describe $P --format='value(projectNumber)')
    gcloud iam service-accounts add-iam-policy-binding play-internal-upload@$P.iam.gserviceaccount.com \
      --role=roles/iam.workloadIdentityUser \
-     --member="principal://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/subject/repo:dmo18/gtdrv:environment:play-internal"
+     --member="principalSet://iam.googleapis.com/projects/$N/locations/global/workloadIdentityPools/github/attribute.repository_id/1464812960"
    echo; echo "PLAY_SERVICE_ACCOUNT = play-internal-upload@$P.iam.gserviceaccount.com"
    echo "PLAY_WIF_PROVIDER    = projects/$N/locations/global/workloadIdentityPools/github/providers/gtdrv"
    ```
+
+   The rule matches the repository's numeric ids, the environment and the branch,
+   not the subject text, because GitHub writes the subject differently for
+   repositories made after July 2026 (first run 53070964396 was refused for that).
 
    Keep the two lines it prints at the end. They are names, not passwords.
 2. **Play Console.** **Users and permissions**, **Invite new users**, paste the

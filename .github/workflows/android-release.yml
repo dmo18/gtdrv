@@ -47,6 +47,11 @@ jobs:
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    # A real (non proof) build signs with the upload key, so it runs in the play-internal
+    # environment, which only the main branch may use. That lets the four ANDROID_ secrets
+    # live as environment secrets, out of reach of workflows on other branches.
+    # A proof run uses no secret and needs no environment.
+    environment: ${{ !inputs.proof && 'play-internal' || '' }}
     steps:
       - uses: actions/checkout@v4.2.2
         with:
