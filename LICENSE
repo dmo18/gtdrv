@@ -1,0 +1,31 @@
+Palmjacked: Miami Open World
+Copyright (c) 2026-2027 Solutions Squad, Inc. All rights reserved.
+Published by SSI18.
+
+This repository is publicly visible, but it is NOT open source. No license
+is granted to you, by implication or otherwise, except as written below.
+
+The source code, game design, vehicle and character models, art, sound,
+music, text, names, logos and documentation in this repository ("the Work")
+are the property of Solutions Squad, Inc.
+
+You may view the Work on GitHub, and fork it there only as far as GitHub's
+Terms of Service require for a public repository. Without prior written
+permission from Solutions Squad, Inc. you may not copy, modify, merge,
+publish, distribute, sublicense, sell, host, or make other works from the
+Work or any part of it, and you may not use it to train machine learning
+models.
+
+Third-party material: some files were made by others and are included under
+their own licenses (for example OpenStreetMap map data under the ODbL,
+three.js under the MIT license, the Outfit font under the SIL Open Font
+License, and CC0 and public domain data). They are listed in
+THIRD-PARTY-NOTICES.md and docs/ASSET_LICENSES.md. Those licenses continue
+to apply to that material, and this notice does not limit them or claim it.
+
+THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. IN NO EVENT SHALL SOLUTIONS SQUAD, INC. BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY ARISING FROM THE WORK OR ITS USE.
+
+Players: the terms for playing the game are in public/terms.html.
+Contact: play.google.com@solutionssquad.com

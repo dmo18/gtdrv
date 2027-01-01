@@ -16,6 +16,13 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Legal notices (thread "Add legal notices and disclaimers", 2027-01-01 02:00 UTC)
+- Branch `claude/project-thread-kpy40w`, on 0.58.122. Adds `LICENSE`, `THIRD-PARTY-NOTICES.md`, `public/terms.html`,
+  `public/credits.html`, a Legal section in About (`src/ui/title.js`) and `docs/LEGAL.md`. No version change.
+- NOT to merge until D has read the wording (coordinator's note: D reads it before it goes live). Open with D: the
+  governing state and whether the published contact address stays play.google.com@solutionssquad.com.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
+
 ## Police (thread "Make police chases fun", 2026-12-31 21:20 UTC)
 - F6 rework (PR 486) is in the default branch since 0.58.119: `src/core/heat.js` "The stop", card in
   `ui/bustprompt.js`, proofs `test/police-pullover.test.js`, `scripts/stop-card.mjs`. Not played on a phone.

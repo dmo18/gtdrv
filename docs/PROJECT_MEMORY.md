@@ -387,6 +387,9 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] `pages.yml` ignores Markdown-only pushes (memory edits never
   republish). After each deploy its `record` job commits `release/last.json`;
   merge the default branch before the next push there.
+- [fact] Legal text (D 2027-01-01, draft, not yet lawyer-checked): `docs/LEGAL.md` says where it lives (`LICENSE`,
+  `THIRD-PARTY-NOTICES.md`, `public/terms.html`, `public/credits.html`, About `LEGAL_LINES`) and what must stay in step
+  with privacy.html, Data safety and the store text. No trademark registration is claimed. No accept screen before play.
 - [fact] palmjacked.com (D 2026-12-30): a Cloudways PHP app (Hybrid stack) behind D's Cloudflare.
   Cloudways only pulls files, so `.github/workflows/cloudways-branch.yml` runs after each successful
   publish, rebuilds that commit and commits it with `deploy/cloudways/.htaccess` to the branch
