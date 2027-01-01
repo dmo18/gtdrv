@@ -233,6 +233,12 @@ class Skin:
         self.s += list(tags) if tags is not None else [TAG[0]] * len(T)
         self.k += len(P)
 
+    def flip(self, k):
+        """Turn every patch added since there were k inside out: its winding and its normals."""
+        for i in range(k, len(self.t)):
+            self.t[i] = self.t[i][:, ::-1].copy()
+            self.n[i] = -self.n[i]
+
     def cut_door(self, dr, xf, xr, yp, zf, x0):
         """A real door (design key 'door'), for a closed car: mark the triangles of the left
         half that are the door, cutting those that cross its edges, and add what a shut door
@@ -394,11 +400,21 @@ class Skin:
         key = np.round(P * 5000).astype(np.int64)
         _, inv = np.unique(key, axis=0, return_inverse=True)
         inv = inv.ravel()
-        acc = np.zeros((inv.max() + 1, 3))
-        np.add.at(acc, inv, N)
-        acc /= np.maximum(np.linalg.norm(acc, axis=1, keepdims=True), 1e-9)
-        a = acc[inv]
-        N = np.where(((a * N).sum(1) > 0.86)[:, None], a, N)
+        # Each corner blends only with the corners at its spot that face nearly its own way
+        # (D 2027-01-01: "look at the wheel wells"). Blending with every corner there let an
+        # edge turn a surface: where the paint meets the rolled lip of a wheel arch its last
+        # row of corners leaned 27 degrees into the arch, and the paint's triangles along the
+        # arch shaded as a stair of dark blocks under a low or grazing sun.
+        order = np.argsort(inv, kind='stable')
+        cuts = np.flatnonzero(np.diff(inv[order])) + 1
+        N0 = N.copy()
+        for grp in np.split(order, cuts):
+            if len(grp) < 2:
+                continue
+            g = N0[grp]
+            near = (g @ g.T) > 0.86
+            a = near.astype(float) @ g
+            N[grp] = a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
         P2, T2 = P * [1, -1, 1], T[:, ::-1] + len(P)
         if side == 0:
             P, N, T = np.concatenate([P, P2]), np.concatenate([N, N * [1, -1, 1]]), np.concatenate([T, T2])
@@ -766,6 +782,8 @@ def build_skin():
     v, f = cdt(outer, win, gp, 0.014, split['G'])
     c = v[f].mean(1) / [GSU, GSV]
     put('G', v, f, 'paint', mats=[D['gh_mat'](a, b) for a, b in c])
+    if DOOR and not OPEN:                                    # an open door shows the cabin: line the pillars
+        lining('G', v, f)
     if OPEN:                                                 # the frame's inner face and its free edges; no roof
         k = len(SK.t)
         put('G', v, f, OPEN.get('inner', 'gloss_black'), -th)
@@ -779,6 +797,20 @@ def build_skin():
     poly = np.concatenate([r, cl(r[-1, 0], r[0, 0])])
     v, f = cdt(poly, [], grid(poly, 0.12), 0.04)
     put('R', v, f, D.get('roofMat', 'paint'))
+    if DOOR:                                                 # and the roof: a headliner
+        lining('R', v, f)
+
+
+def lining(sf, v, f):
+    """The inside of a skin patch: the same triangles a little under the surface, facing into
+    the cabin (D 2027-01-01, on the open door: "the car is missing pieces": the shell has one
+    side, so from the doorway the roof and the far pillars were not there). It stays with
+    the body when a door is cut (tag 'L')."""
+    k = len(SK.t)
+    TAG[0] = 'L'
+    put(sf, v, f, DOOR.get('lining', 'cabin'), -DOOR.get('liningIn', 0.012))
+    TAG[0] = ''
+    SK.flip(k)
 
 
 def tub(base):
@@ -1059,14 +1091,15 @@ def main():
     if DOOR:                                                  # the inside of each door: what a hand finds there
         yp, xa, xb = D['cabin']['w'] - 0.01, float(xr(9.0)), D['cabin']['dash'] - 0.22
         for side, sgn in (('L', 1), ('R', -1)):
-            def trim(name, mat, x0, x1, depth, z0, z1, bev):
+            dz = DOOR.get('trimUp', 0.0)                      # a taller belt line carries the trim higher
+            def trim(name, mat, x0, x1, depth, z0, z1, bev, up=dz):
                 ya, yb = sorted((sgn * (yp - depth), sgn * yp))
-                doors[side].append(block(name, mat, (x0, ya, z0), (x1, yb, z1), bev, 2))
+                doors[side].append(block(name, mat, (x0, ya, z0 + up), (x1, yb, z1 + up), bev, 2))
             trim('dpad', 'seat', xa + 0.04, xb - 0.02, 0.028, 0.63, 0.765, 0.02)       # the padded top roll
             trim('darm', 'seat', xa + 0.06, xb - 0.10, 0.075, 0.50, 0.56, 0.022)       # the armrest
             trim('dpull', 'chrome', xb - 0.30, xb - 0.14, 0.085, 0.562, 0.578, 0.006)  # the pull, on the armrest
             trim('dlever', 'chrome', xb - 0.09, xb - 0.03, 0.04, 0.655, 0.685, 0.008)  # the release lever
-            trim('dbin', 'dash', xa + 0.08, xb + 0.30, 0.035, 0.33, 0.43, 0.015)        # the map pocket
+            trim('dbin', 'dash', xa + 0.08, xb + 0.30, 0.035, 0.33, 0.43, 0.015, 0.0)   # the map pocket
     rest = [body] + cabin() + small
     main.doors, main.dglass = doors, dglass
     w = wheel()

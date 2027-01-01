@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2027-01-01 02:05 UTC, release record 0.58.122 by the integration owner,
+**Last updated:** 2027-01-01 16:25 UTC, release record 0.58.122 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -79,8 +79,17 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - D 2026-12-31 19:40 UTC: "Approve this door" on the Kestrel's before and after (project files
   `enter-exit-animation/real-doors/kestrel-before-after-shut.jpg`, `kestrel-door-open.jpg`). `kestrel.gen.js` is the
   Coupe Lab build (run 53027139551), byte-identical to the candidate D saw. Redtail, Marlow: data unchanged.
+- PR 534 (2027-01-01): Redtail and Marlow get the same front doors (D 06:54 UTC "both"), all three get a dark
+  inner lining of roof and pillars (D 07:19 UTC "A": approve all three with the lining), and the builder no longer
+  leans the paint's edge into a wheel arch (D 07:19 UTC "look at the wheel wells": `Skin.object` blended every
+  corner at a spot, so the paint beside each arch shaded as a stair of dark blocks under a grazing sun; it now
+  blends only corners facing within 31 degrees). The three models on the branch are Coupe Lab run 53108416627.
+  D 2027-01-01 16:11 UTC: "Approve the fix" on `real-doors/*-wheel-wells-before-after.jpg`, so every change in
+  PR 534 has D's yes and the release owner may take it. Its visual regression is red on purpose (only these
+  three cars are marked): a baseline proposal from run 53110337175 is dispatched. Silence is never approval
+  (docs/OWNER_COMMUNICATION.md). Not done: Marlow rear doors; Asset Lab families (starter Keyrunner and others).
 - For players the seen move plays ONLY on a car whose loaded model has real doors (`realdoor.js carHasRealDoor`,
-  today the Kestrel); every other craft cuts. `?boarding=1` still forces it everywhere (lab). The rejected overlay
+  today the Kestrel; Redtail and Marlow with PR 534); every other craft cuts. `?boarding=1` still forces it everywhere (lab). The rejected overlay
   `render/cardoor.js` draws only under that flag. `test/authored.test.js` lists the approved cars: add one only
   with D's yes.
 - Next: Redtail and Marlow (same builder, add the `'door'` key), then the Asset Lab cars (D's starter Keyrunner
@@ -333,7 +342,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2027-01-01 01:43 UTC) | **0.58.122**, Android code 288, `5f7dc769`, release PR 525 (head a8566a59, 79 checks green): 519 (Kestrel real door, D yes 2026-12-31 19:40 UTC; showroom baselines PR 528, D yes 22:45 UTC), 520 at 3de46f2 (solid docks, planters, tower ramp; floor audit skips cars), 521, 523, 524, 526 (dependency audit at 0), 527 (screen centered on cutout phones), 530. Workflow only, merged without a publish: 522 (ads choice on android-release.yml), 529 (optional Play internal testing upload). In checks: **0.58.123**, code 289: 532 (LICENSE, notices, terms.html, credits.html, Legal in About; D "Yes to all" 2027-01-01 01:56 UTC). PR 531 (signing job in the play-internal environment) waits for the Play thread. |
+| Live (verified 2027-01-01 03:44 UTC, test site and palmjacked.com) | **0.58.123**, Android code 289, `ac696eac`, release PR 533: 532 (LICENSE, notices, terms.html, credits.html, Legal in About; D "Yes to all" 01:56 UTC). Before it 0.58.122 (code 288, PR 525: 519, 520, 521, 523, 524, 526, 527, 530; on Play internal testing, run 53070964396). Workflow only, no publish: 522, 529, 531 (android-release.yml: ads choice, optional Play internal upload, signing in the play-internal environment). In checks: **0.58.124**, code 290: 534 at 1f77f0c (Redtail and Marlow real doors, D yes 06:54 UTC; cabin lining on the three coupes, D yes 07:19 UTC; wheel well shading fix, D yes 16:11 UTC; models from Coupe Lab run 53108416627). Reference pictures showing the three coupes need their own yes from D on one card before any baseline merges. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
