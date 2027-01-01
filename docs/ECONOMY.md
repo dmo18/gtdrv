@@ -235,3 +235,23 @@ Owned things stay owned; nothing is refunded or charged again.
 Weekly special (`core/special.js`, `systems/special.js`): one car above the entry class is 25% off from Monday to
 Sunday, the same car for everyone, moved on to the next while the player owns it. `core/wallet.js setSpecial` makes
 `priceOf` and `buy` use it; `PRICES` never changes. Missing a week loses nothing: the car stays on sale at list price.
+
+## Fast driving paid ten times too much (D 2027-01-01)
+D, after a couple of minutes at an average of 118 mph: "It feels like they're really really cheap to give out."
+Measured in the real game with a reckless autopilot (`scripts/earn-rate.mjs` at 4 times the lane speed, capped
+at 68 m/s, 5 minutes, seeds 1 and 3): 2,403 and 5,777 points a minute, against 374 for the typical player the
+prices were set for. Where it came from: flat awards (a roadblock run, a wrecked cop car, a ram) and 20 points
+a second for simply holding 70 mph, every one of them multiplied by the combo tier (up to 5) and the Heat Wave
+(2), and paid in full however often they repeated inside one chase.
+
+The fix (awaiting D's choice; prices unchanged):
+- The multiplier is for driving skill. Flat awards and the speed source are never multiplied (`FLAT` in
+  `src/core/flow.js`). Speed pays 2 a tick, not 10: it holds the flow, it is not a wage.
+- Repeats thin out (`src/core/repeatpay.js`): the first two of a source pay in full, each one after that 60
+  percent of the one before, never under 10 percent; 45 s without it makes it fresh, 240 s for the two police
+  payouts. Covers near misses, head-on misses, shaves, passes, prop smashes, rams, roadblock runs and cop wipeouts.
+- Same drives after the fix: 1,468 and 1,785 a minute, about what back to back jobs pay. A spirited drive on
+  seed 1 went from 202 to 144, so `docs/economy/model.json` and `sim.md` must be regenerated (Economy rates
+  workflow) before the pacing numbers above are quoted again.
+- `game.flow.fed` counts what each source added, so a measurement can say where points came from.
+
