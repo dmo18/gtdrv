@@ -33,6 +33,11 @@ on:
           - 'off'
           - sample
         default: 'off'
+      play_upload:
+        description: "Also upload the bundle to Google Play INTERNAL TESTING (never another track). Needs ads = sample and the one-time setup in docs/PLAY.md Part 5b."
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -67,6 +72,18 @@ jobs:
           done
       # Only 'off' and 'sample' may be built here. Real ads (palmjackedAds=live) need the owner's
       # explicit yes and their own ids; this workflow does not build them (docs/ADS.md).
+      # A Play upload goes to testers, so it must be the sample-ads bundle from the main branch.
+      - name: Check the Play upload choice
+        if: ${{ inputs.play_upload }}
+        env:
+          ADS: ${{ inputs.ads }}
+          PROOF: ${{ inputs.proof }}
+          REF: ${{ github.ref_name }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          if [ "$PROOF" = true ]; then echo "::error::a proof run cannot be uploaded to Play"; exit 1; fi
+          if [ "$ADS" != sample ]; then echo "::error::a Play test upload must use ads = sample"; exit 1; fi
+          if [ "$REF" != "$MAIN" ]; then echo "::error::a Play upload runs only from the main branch (${MAIN})"; exit 1; fi
       - name: Check the ads choice
         env:
           ADS: ${{ inputs.ads }}
@@ -161,3 +178,43 @@ jobs:
           path: android/native/app/build/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
+  # Uploads the bundle built above to the Play internal testing track, and only there
+  # (the track is fixed in scripts/play-upload-internal.sh). Keyless: GitHub proves to
+  # Google which repository, branch and environment is asking, and Google hands back a
+  # token that lasts minutes. No key file exists. Setup: docs/PLAY.md Part 5b.
+  # The two names below are not secrets; they live as variables of the play-internal
+  # environment, which only the main branch may use.
+  play-internal:
+    needs: bundle
+    if: ${{ inputs.play_upload && !inputs.proof && inputs.ads == 'sample' && github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: play-internal
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/play-upload-internal.sh
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: palmjacked-release-aab-sample-ads
+          path: aab
+      - id: auth
+        uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/androidpublisher
+          access_token_lifetime: 600s
+          create_credentials_file: false
+      - name: Upload to the internal testing track
+        env:
+          PLAY_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CODE: ${{ inputs.version_code }}
+          NAME: ${{ inputs.version_name }}
+        run: bash scripts/play-upload-internal.sh aab/app-release.aab "$CODE" "$NAME"
