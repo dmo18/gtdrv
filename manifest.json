@@ -206,28 +206,28 @@
    "previous": "bdffcf24d2f2ddf92c0bbad4081cf865ad6ccf875fd32e2a0f109091da819920"
   },
   "low/street-night.png": {
-   "pixels": "5d28731b14f8bb1c074a947790f6549cf5377e8b2a70c47c8b0c61f7ee9f822b",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "8c784bea64eb082292a0ac01483e1813de0c22a3ccdea109cf9fde9a8ca88a6c",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534): D approved these 2 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:54.845Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:43:55.660Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "bd662bea89fc474beb95eea3b14c1e7c7095ac9cfe0320cf619d864689858178"
+   "previous": "5d28731b14f8bb1c074a947790f6549cf5377e8b2a70c47c8b0c61f7ee9f822b"
   },
   "low/street-sunset.png": {
-   "pixels": "6d2aa750ad5162babd4149edbf05fa1eefc478bbf1bef65efa9349ec3937dac0",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "62527d0885764ff9f0d14f9839b5a5789b2aa2fb320d9f691c7f0f9be15e1dfa",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534): D approved these 2 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:54.868Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:43:55.692Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "495056abbf2b6af853e57afd983f9cab42a891e15e1658ffd2be94a57d68180c"
+   "previous": "6d2aa750ad5162babd4149edbf05fa1eefc478bbf1bef65efa9349ec3937dac0"
   },
   "normal/cockpit.png": {
    "pixels": "6948ce12a20fc8b44cbd6ad0807f2b566eba44bb18389125076e49a8df00013a",
