@@ -401,3 +401,14 @@ test('flight report: the start split into its parts', () => {
   // Without the parts (an older page, a test page): the load line alone.
   assert.doesNotMatch(formatReport(rec, { version: 't', load: { titleMs: 5000, shadersMs: 0, playMs: -1, programs: 0 } }), /load parts/);
 });
+
+// Owner's app report 0.58.123: a steady 40 with 9.2 ms of own work, and no way
+// to tell from the report whether 60 had been tried. The picker's own numbers.
+test('flight report: the rate picker\'s own numbers', () => {
+  const rec = createFlightRecorder({ seconds: 5, capacity: 60 });
+  const down = { level: 1, downs: 2, workMs: 9.64, frameMs: 25.02, late: 0.004, holding: true, upUnderMs: 10, upHeld: 7.6, upNeeds: 40, downOverMs: 12.5 };
+  assert.match(formatReport(rec, { version: 't', pick: down }), /\nrate picker: own work 9\.6 ms and frame 25\.0 ms \(smoothed\), late frames 0%, stepped down 2 times; back up when own work stays under 10\.0 ms for 40 s \(8 s so far\)\n/);
+  const top = { level: 0, downs: 0, workMs: 6.1, frameMs: 16.7, late: 0, holding: false, upUnderMs: 0, upHeld: 0, upNeeds: 20, downOverMs: 8.33 };
+  assert.match(formatReport(rec, { version: 't', pick: top }), /\nrate picker: own work 6\.1 ms and frame 16\.7 ms \(smoothed\), late frames 0%, stepped down 0 times; steps down when frames come late with own work over 8\.3 ms\n/);
+  assert.doesNotMatch(formatReport(rec, { version: 't' }), /rate picker/);
+});

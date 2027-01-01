@@ -1628,6 +1628,8 @@ export function createGraphics(game) {
     get safeLow() { return safeLow; },
     // What the Settings graphics row shows: the tier drawn now (shed steps
     // drop it to Low), the pixel ratio and whether detail is being shed.
+    /** The rate picker's own numbers (the feedback report only: a new object). */
+    pickNow: () => pick.describe(),
     tierNow() {
       const names = ['Low', 'Normal', 'High'];
       return { name: names[ud.tier == null ? 1 : ud.tier], ratio: renderer.getPixelRatio(), max: res.max, shed: shedApplied, fps: pick.fps, shadowMap: sun.castShadow === true };

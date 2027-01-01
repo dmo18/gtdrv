@@ -283,6 +283,14 @@ export function formatReport(rec, info = {}, seconds = rec.seconds) {
   const s = summarize(rec, seconds), t = rec.total, L = [];
   L.push(`PALMJACKED FEEDBACK v${info.version || '?'}${info.map ? ' ' + info.map : ''}`);
   L.push(`screen ${r0(info.width || 0)}x${r0(info.height || 0)} at ${info.dpr || 1}x, tier ${info.tier || '?'}${info.ratio ? ' drawn at ' + info.ratio + 'x' : ''}${info.shed ? ', shed ' + info.shed : ''}${info.fps ? ', paced at ' + info.fps + ' a second' : ''}${info.mode ? ', in ' + info.mode : ''}`);
+  // Why the picture rate is what it is (core/pacepick.js): the numbers the picker itself goes by.
+  if (info.pick) {
+    const k = info.pick;
+    let line = `rate picker: own work ${r1(k.workMs)} ms and frame ${r1(k.frameMs)} ms (smoothed), late frames ${r0(k.late * 100)}%, stepped down ${k.downs} times`;
+    if (k.level > 0) line += `; back up when own work stays under ${r1(k.upUnderMs)} ms for ${r0(k.upNeeds)} s (${r0(k.upHeld)} s so far)${k.holding ? '' : '; not holding this rate'}`;
+    else line += `; steps down when frames come late with own work over ${r1(k.downOverMs)} ms`;
+    L.push(line);
+  }
   if (info.real) L.push(`real look: ${info.real}`);
   if (!s.frames) {
     L.push('no frames recorded yet');

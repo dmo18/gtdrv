@@ -309,6 +309,7 @@ export function createFlightProbe(game, opts = {}) {
         ratio: tier ? Math.round(tier.ratio * 100) / 100 : 0,
         shed: tier ? tier.shed : 0,
         fps: tier ? tier.fps || 0 : 0,
+        pick: gr && gr.pickNow ? gr.pickNow() : null, // the rate picker's own numbers (core/pacepick.js describe)
         real: game.realLook && game.realLook.describe ? game.realLook.describe() : '',
         mode: game.player ? game.player.mode : '',
         settings: game.progress ? game.progress.settings : null,
