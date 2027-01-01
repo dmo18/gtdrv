@@ -5,44 +5,48 @@
   "styles": [
     {
       "style": "cruise",
-      "banked": 1320,
+      "banked": 740,
       "pending": 0,
       "simS": 600,
-      "m": 5329,
-      "fuelUsed": 44.49,
+      "m": 5235,
+      "fuelUsed": 43.62,
       "recovers": 0,
-      "wantedS": 280,
-      "maxWanted": 1,
+      "wantedS": 76,
+      "maxWanted": 2,
       "by": {
-        "Lost the police": 1000
+        "Explored": 600
       },
       "done": "",
-      "pointsPerMin": 132,
-      "km": 5.33,
-      "avgSpeed": 8.9,
-      "fuelPerMin": 4.45,
-      "tankMinutes": 22.5,
+      "pointsPerMin": 74,
+      "km": 5.24,
+      "avgSpeed": 8.7,
+      "fuelPerMin": 4.36,
+      "tankMinutes": 22.9,
       "errors": []
     },
     {
       "style": "spirited",
-      "banked": 2440,
+      "banked": 3770,
       "pending": 0,
       "simS": 600,
-      "m": 8897,
-      "fuelUsed": 74.14,
+      "m": 7934,
+      "fuelUsed": 66.12,
       "recovers": 0,
-      "wantedS": 122,
-      "maxWanted": 1,
+      "wantedS": 325,
+      "maxWanted": 5,
       "by": {
-        "Lost the police": 1500
+        "Roadblock run": 1653,
+        "Explored": 700,
+        "Cop wiped out": 300,
+        "Close shave": 50,
+        "Head-on miss": 225
       },
       "done": "",
-      "pointsPerMin": 244,
-      "km": 8.9,
-      "avgSpeed": 14.8,
-      "fuelPerMin": 7.41,
-      "tankMinutes": 13.5,
+      "pointsPerMin": 377,
+      "km": 7.93,
+      "avgSpeed": 13.2,
+      "fuelPerMin": 6.61,
+      "tankMinutes": 15.1,
       "errors": []
     }
   ]

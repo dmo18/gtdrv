@@ -255,3 +255,14 @@ The fix (awaiting D's choice; prices unchanged):
   workflow) before the pacing numbers above are quoted again.
 - `game.flow.fed` counts what each source added, so a measurement can say where points came from.
 
+### Rates measured again on 0.58.126 (2027-01-01, Economy rates run 53195910520)
+With the fix in, four seeds, ten minutes each: cruise 258 points a minute (was 113), spirited 446 (was 330);
+player types casual 258, relaxed 260, typical 426, grinder 537. The 60 hour simulation reports no violations.
+- The per minute rate now leaves out "Explored" (50 points for each map square seen for the first time): it
+  is paid once and runs out, and it had added 60 to 125 a minute to every ten minute drive (`scripts/earn-model.mjs`).
+- The calm driver's rate doubled for a reason outside this fix: the lane keeping autopilot at traffic speed
+  was wanted for 76 to 409 of its 600 seconds and reached five stars on two of four seeds, then collected
+  "Lost the police", roadblock runs and cop wipeouts. Before the police rework it was wanted 40 to 280 s and
+  collected 500 to 1,000 points. If calm driving should not draw a chase, that is a police fix, not a price.
+- Casual pacing now: first car inside 15 minutes (was about 45), 7 of 21 cars at 5 hours (was 4).
+

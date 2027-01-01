@@ -30,6 +30,11 @@ const files = String(arg('--rates', '')).split(',').filter(Boolean);
 const drives = { cruise: [], spirited: [] };
 for (const f of files) for (const s of JSON.parse(readFileSync(f, 'utf8')).styles) if (drives[s.style]) drives[s.style].push(s);
 const median = (a) => { const b = a.slice().sort((x, y) => x - y); const n = b.length; return n ? (n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2) : NaN; };
+// Points for a map square seen for the first time ("Explored", systems/adventures.js) are paid once per
+// square and run out; a ten minute drive over new streets is full of them. They are not a rate, so the
+// per minute figure leaves them out (2027-01-01: they had tripled the casual player's measured rate).
+const rate = (s) => Math.max(0, Math.round(((s.banked || 0) - ((s.by && s.by.Explored) || 0)) / ((s.simS || 600) / 60)));
+for (const k of Object.keys(drives)) for (const s of drives[k]) s.pointsPerMin = rate(s);
 const drive = {};
 for (const k of Object.keys(drives)) {
   const a = drives[k];
