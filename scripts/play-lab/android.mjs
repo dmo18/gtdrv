@@ -554,30 +554,18 @@ try {
     await touch('.rw-mark');
     await page.waitForFunction(() => window.__rw.flight.flags.at(-1)?.image, null, { timeout: 30000 });
 
-    await page.evaluate(() => {
-      const urls = new Map();
-      const create = URL.createObjectURL.bind(URL);
-      URL.createObjectURL = blob => {
-        const url = create(blob);
-        urls.set(url, blob);
-        return url;
-      };
-      const click = HTMLAnchorElement.prototype.click;
-      HTMLAnchorElement.prototype.click = function () {
-        if (!this.download.endsWith('.zip') || !this.href.startsWith('blob:')) return click.call(this);
-        // Capture the exact bytes emitted by Save ZIP before Android handles the URL.
-        window.labZip = urls.get(this.href).arrayBuffer().then(buffer => {
-          const bytes = new Uint8Array(buffer);
-          let data = '';
-          for (let i = 0; i < bytes.length; i += 8192) data += String.fromCharCode(...bytes.subarray(i, i + 8192));
-          return btoa(data);
-        });
-      };
-      window.__rw.menu.open('feedback');
-    });
+    await page.evaluate(() => window.__rw.menu.open('feedback'));
     await touch('[data-role="feedback-save"]:enabled');
-    await page.waitForFunction(() => !!window.labZip, null, { timeout: 15000 });
-    const zip = Buffer.from(await page.evaluate(() => window.labZip), 'base64');
+    // The real outcome (D 2027-01-01: the app said "Check Downloads" and no file was there): the panel
+    // must name the saved file, and that file is read back from the phone's own Download/Palmjacked.
+    await page.waitForFunction(() => /Downloads\/Palmjacked: |Could not/.test(document.querySelector('[data-role="feedback-status"]')?.textContent || ''), null, { timeout: 30000 });
+    const saved = await page.evaluate(() => document.querySelector('[data-role="feedback-status"]').textContent);
+    const zipName = (saved.match(/Downloads\/Palmjacked: ([A-Za-z0-9._-]+\.zip)/) || [])[1];
+    let zip = Buffer.alloc(0);
+    if (zipName) {
+      try { zip = execFileSync('adb', ['exec-out', 'cat', '/sdcard/Download/Palmjacked/' + zipName], { maxBuffer: 256 * 1024 * 1024, timeout: 60000 }); } catch { zip = Buffer.alloc(0); }
+    }
+    report.saveZip = { said: saved, file: zipName || null, bytesOnPhone: zip.length }; // an empty file fails the check below
     state.zip = zip;
     await writeFile(dir + '/feedback.zip', zip);
     check(zip.includes('flags.json') && zip.includes('report.txt') && zip.includes('flag-001.jpg'), 'Save ZIP includes report, flag data and screenshot');

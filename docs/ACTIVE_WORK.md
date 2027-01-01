@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2027-01-01 16:25 UTC, release record 0.58.122 by the integration owner,
+**Last updated:** 2027-01-01 18:40 UTC, release record 0.58.122 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -15,6 +15,17 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
+
+## Report ZIP in the app (thread "Fix report ZIP not saving", 2027-01-01 18:50 UTC)
+- Branch `claude/project-thread-9nyrmn`, on 0.58.124, no version change. D's phone (app 0.58.123, Android 17): Save ZIP
+  said "Check Downloads" and no file existed. Cause: `src/ui/feedback.js` clicked a download link, which the app's
+  WebView ignores, and printed the line regardless; the Play Lab read the bytes in the page and never looked on the phone.
+- Fix: the panel uses `ui/fileout.js`; `ClipFilesPlugin.java` takes `application/zip` and writes Download/Palmjacked
+  (MediaStore.Downloads, Android 10+; older opens the share sheet). Share ZIP shows in the app. Status lines are
+  `saveLine`/`shareLine` (feedback.js): "Saved" only when the plugin said so; an app build without the plugin says
+  it failed. `scripts/play-lab/android.mjs` now reads the ZIP back from the phone (`adb exec-out cat`).
+- Needs a new app build to reach D's phone (native change). Not yet tried on a real phone.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
 
 ## Legal notices (thread "Add legal notices and disclaimers", 2027-01-01 02:00 UTC)
 - Branch `claude/project-thread-kpy40w`, on 0.58.122. Adds `LICENSE`, `THIRD-PARTY-NOTICES.md`, `public/terms.html`,
@@ -342,7 +353,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2027-01-01 03:44 UTC, test site and palmjacked.com) | **0.58.123**, Android code 289, `ac696eac`, release PR 533: 532 (LICENSE, notices, terms.html, credits.html, Legal in About; D "Yes to all" 01:56 UTC). Before it 0.58.122 (code 288, PR 525: 519, 520, 521, 523, 524, 526, 527, 530; on Play internal testing, run 53070964396). Workflow only, no publish: 522, 529, 531 (android-release.yml: ads choice, optional Play internal upload, signing in the play-internal environment). In checks: **0.58.124**, code 290: 534 at 1f77f0c (Redtail and Marlow real doors, D yes 06:54 UTC; cabin lining on the three coupes, D yes 07:19 UTC; wheel well shading fix, D yes 16:11 UTC; models from Coupe Lab run 53108416627). Reference pictures showing the three coupes need their own yes from D on one card before any baseline merges. |
+| Live (verified 2027-01-01 18:21 UTC on the test site) | **0.58.124**, Android code 290, `481cd6d5`, release PR 535: 534 at 1f77f0c (Redtail and Marlow real doors, cabin lining and wheel well shading fix on the three coupes; D yes 06:54, 07:19 and 16:11 UTC; baselines PRs 536 and 537, 17 pictures, D yes 17:24 UTC). Before it: 0.58.123 (code 289, PR 533: 532 legal pages), 0.58.122 (code 288, PR 525; on Play internal testing). Workflow only, no publish: 522, 529, 531. In checks: **0.58.125**, code 291: 538 (rate picker line in the feedback report, text only) and 539 at 7bf91ff (Report, Save ZIP really writes Download/Palmjacked in the Android app; native, so it reaches a phone only with a new app build). |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |

@@ -68,6 +68,19 @@ export function createPacePick(opts = {}) {
      * cost more to build and the first minute's drive met unbuilt tiles).
      */
     get holding() { return st.level > 0 && st.holding; },
+    /**
+     * The picker's own numbers, for the feedback report: the smoothed own
+     * work and frame time (ms), the share of late frames, how often it
+     * stepped down, and how a return to the faster rate stands (ms the own
+     * work must stay under, s it has, s it needs). A new object: report time only.
+     */
+    describe() {
+      return {
+        level: st.level, downs: st.downs, workMs: st.js * 1000, frameMs: st.dt * 1000, late: st.late, holding: st.level > 0 && st.holding,
+        upUnderMs: st.level > 0 ? budgetAt(st.level - 1) * o.upAt * 1000 : 0, upHeld: st.under, upNeeds: st.wait,
+        downOverMs: budgetAt(st.level) * o.mine * 1000,
+      };
+    },
     reset() { st.level = 0; st.js = 0; st.dt = 0; st.wait = o.upAfter; st.sinceUp = 1e9; settle(); },
     update(dt, work, vsync) {
       if (!(dt > 0) || !(work >= 0)) return this.pace;
