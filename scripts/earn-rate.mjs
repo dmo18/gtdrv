@@ -162,7 +162,7 @@ async function drive(style) {
     // Pending flow or combo points bank when the drive goes quiet: count them as earned.
     const pend = g.flow && g.flow.pending > 0 ? g.flow.pending : (g.score.pending > 0 ? g.score.pending : 0);
     const fuelUsed = (S.fuel0 - (g.progress.fuel ? g.progress.fuel.level : S.fuel0)) + (S.fuelUsedExtra || 0);
-    return { banked: g.progress.score.total - S.total0, pending: Math.round(pend), simS: S.k / 60, m: Math.round(S.m), fuelUsed: +fuelUsed.toFixed(2), recovers: S.recovers, wantedS: Math.round(S.wantedT), maxWanted: S.maxWanted, by: S.by, done: S.done };
+    return { banked: g.progress.score.total - S.total0, pending: Math.round(pend), simS: S.k / 60, m: Math.round(S.m), fuelUsed: +fuelUsed.toFixed(2), recovers: S.recovers, causes: g.police && g.police.causes ? { ...g.police.causes } : null, wantedS: Math.round(S.wantedT), maxWanted: S.maxWanted, by: S.by, done: S.done };
   });
   await page.close();
   const min = out.simS / 60;

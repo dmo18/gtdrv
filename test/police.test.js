@@ -7,7 +7,7 @@ import { createRng } from '../src/core/rng.js';
 import { createEvents } from '../src/core/events.js';
 import {
   createHeat, updateHeat, updateBust, bustFine, isRam, escapeReward, STEP_GRACE, CHASE_GRACE, BUST_TIME, FOOT_BUST_TIME,
-  createCop, chaseStep, createPolice, COOLDOWN, TANK_DELAY, TANK_REPEAT, startleIsCrime,
+  createCop, chaseStep, createPolice, COOLDOWN, TANK_DELAY, TANK_REPEAT, startleIsCrime, DRIVE_MAX,
 } from '../src/systems/police.js';
 import { createTank, stepTank } from '../src/entities/tank.js';
 import { createTankUnit, tankDrive } from '../src/systems/armor.js';
@@ -64,8 +64,11 @@ test('a minor bump does not count; ramming traffic raises heat one step at a tim
   assert.equal(heat.level, 1, 'still in the grace a step later');
   runHeat(heat, 2, (f) => { f.seenByPolice = true; });
   assert.equal(heat.level, 2);
-  // Never above 5, however many rams.
+  // Never above DRIVE_MAX by ramming alone, however many rams (2027-01-01: SWAT and the army take violence) ...
   runHeat(heat, 60, (f, t) => { f.crashedTraffic = Math.floor(t * 60) % 30 === 0; f.seenByPolice = true; });
+  assert.equal(heat.level, DRIVE_MAX);
+  // ... and never above 5 with violence, however much.
+  runHeat(heat, 90, (f, t) => { f.violence = Math.floor(t * 60) % 30 === 0 ? 1 : 0; f.seenByPolice = true; });
   assert.equal(heat.level, 5);
 });
 
