@@ -16,6 +16,8 @@ export const TAG = {
   mode: 128, // got in or out of a craft
   resume: 256, // first frame after a pause
   spawn: 512, // a car or a person appeared near the player
+  shader: 1024, // the renderer built a new shader program (a first-time material)
+  upload: 2048, // new geometry or a new texture reached the GPU
 };
 export const TAG_NAMES = Object.keys(TAG);
 export const LONG_MS = 50;

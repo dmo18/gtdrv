@@ -412,3 +412,16 @@ test('flight report: the rate picker\'s own numbers', () => {
   assert.match(formatReport(rec, { version: 't', pick: top }), /\nrate picker: own work 6\.1 ms and frame 16\.7 ms \(smoothed\), late frames 0%, stepped down 0 times; steps down when frames come late with own work over 8\.3 ms\n/);
   assert.doesNotMatch(formatReport(rec, { version: 't' }), /rate picker/);
 });
+
+// Owner's app report 0.58.123: one 58 ms draw and one 208 ms frame with no
+// word on the cause. A first-time shader or a GPU upload now tags its frame.
+test('flight report: shader and upload tags name a hitch', () => {
+  assert.equal(tagNames(TAG.shader | TAG.upload | TAG.long), 'long,shader,upload');
+  const rec = createFlightRecorder({ seconds: 5, capacity: 60 });
+  for (let i = 0; i < 30; i++) {
+    if (i === 20) rec.tag(TAG.shader);
+    rec.next.ms = i === 20 ? 208 : 16.7;
+    rec.commit();
+  }
+  assert.match(formatReport(rec, { version: 't' }), /longest frames since start[^\n]*\n [^\n]* long,shader /);
+});
