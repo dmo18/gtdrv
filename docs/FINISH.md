@@ -127,6 +127,7 @@ test build waits for them; it does not. Order: stand-in ad, 1, 5, 2, 3, 4.
 | E3 | Slower middle of the economy, weekly showroom special | simulation green for all six player types; no one loses anything owned | public launch |
 | E4 | Four week seasons with a free reward track | works offline; never gives Sunchaser, Tidewinder or Night Heron | may ship in the first update if it is the last thing open |
 | E5 | Next goal shown when a session ends | HUD and menu sweeps green | public launch |
+| E6 | Come-back reminders in the Android app (D 2027-01-01: "Start shipping it now!"; picks: first public release, ask after the first gift, stop after 30 quiet days). `docs/REMINDERS.md` | unit rules green; Play Lab reminder checks green on all six profiles; one delivery seen on D's phone | public launch; does not hold the internal test build |
 
 Live ads, an AdMob account and the matching store disclosures still need D's
 explicit yes (C5). G1 to G8 apply to every item.

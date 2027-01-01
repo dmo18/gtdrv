@@ -54,6 +54,7 @@ import { createNeedOffers } from './systems/needoffers.js';
 import { createGift } from './systems/gift.js';
 import { createSpecial } from './systems/special.js';
 import { createSeason } from './systems/season.js';
+import { createReminders, nativeReminders } from './systems/reminders.js';
 import { registerSeasonScreen } from './ui/seasonscreen.js';
 import { createHouseSignSystem } from './systems/housesign.js';
 import { createHouseSign } from './render/housesign.js';
@@ -883,6 +884,11 @@ export function* createGameSteps({ canvas, uiRoot, city: givenCity = null, warmB
   game.gift = game.addSystem(createGift(game)); // the seven day gift: taken in the pause menu, never over play
   game.special = createSpecial(game); // the weekly special: one car a quarter off, Monday to Sunday
   game.season = game.addSystem(createSeason(game)); // four week seasons: a free track walked by playing
+  // Come-back reminders: the Android app only, after the player asks for them (core/reminders.js). A no-op in a browser.
+  game.reminders = game.addSystem(createReminders(game, {
+    provider: nativeReminders(typeof window !== 'undefined' ? window : null),
+    atTitle: () => { const boot = typeof document !== 'undefined' && document.getElementById ? document.getElementById('boot') : null; return !!boot && boot.style.display !== 'none'; },
+  }));
   game.houseSign = game.addSystem(createHouseSignSystem(game, { createSign: createHouseSign })); // the game's own ad board over Coral Motors
   game.addSystem(createRepair(game)); // game.repair: after the wallet that pays and the fuel system that steps the video cooldowns
   game.fuelGauge = game.addSystem(createFuelGauge(game, uiRoot)); // hidden until a fuel system offers view()
