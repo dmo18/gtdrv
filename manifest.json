@@ -2,28 +2,28 @@
  "about": "Approved visual regression baselines (docs/VISUAL_REGRESSION.md). Each picture needs a documented review.",
  "images": {
   "low/cockpit.png": {
-   "pixels": "d963ab9dda345e32824d2b9e15552f904abfb3e5e88603bf23448a7b13adc1e0",
-   "review": "https://github.com/dmo18/gtdrv/pull/484#issuecomment-8227207525",
-   "reason": "Owner approved 2026-12-30 16:32 UTC (card in the release thread): the player car draws its full model on Low; four Low pictures differ only at the player car",
+   "pixels": "4cc6f39b3ef1f86c89d6d5687574e903d304f968a9ab4030b850004c855ac1b2",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-30T16:49:16.287Z",
-   "commit": "a2de09399a6098cdc8756b853ca2b307dcf9af17",
-   "version": "0.58.117",
+   "at": "2027-01-01T17:26:59.906Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "32f15e1e79190730e3e810f2898109c1dcf965119280fe76560a92078dd32600"
+   "previous": "d963ab9dda345e32824d2b9e15552f904abfb3e5e88603bf23448a7b13adc1e0"
   },
   "low/hud-drive.png": {
-   "pixels": "b3715a04f2be2596c065d6cbb10a88df4109139b3cd4c5a6ec872df7c204fd19",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "c5342669f45d455c004f046f81b439278126609c3415532740dc083a6f346a52",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:54.800Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:26:59.931Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "fd371b93b3ffe80cae0e89a3c38d54db2fa264065a7951f16494a0597a1f77ea"
+   "previous": "b3715a04f2be2596c065d6cbb10a88df4109139b3cd4c5a6ec872df7c204fd19"
   },
   "low/menu-pause.png": {
    "pixels": "aa0c90c638c5c48e20aeeb36ceabb69a870c1e5965b52acb6e28fe28d897aaf0",
@@ -38,16 +38,16 @@
    "previous": "0a6c037f96f4d731d4df2b25c9333a438953a3c207d9ee0339fe3da84462b53e"
   },
   "low/on-foot.png": {
-   "pixels": "011a6110ebba533617bb0ab69c124cfa5493830e8c1ebcc091d62a958e484356",
-   "review": "https://github.com/dmo18/gtdrv/pull/493",
-   "reason": "Low on-foot: rim angle (rim spin fix), roof ad board, two people talking in the park; D approved on a card 2026-12-31 02:06 UTC",
+   "pixels": "5a86eaeea8782b6bb5c4ec52464b65343b045de7081727017f0450c1d74ac7c9",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T02:08:28.367Z",
-   "commit": "175f99d8ce7dd06d67e475d284fd638215b4860c",
-   "version": "0.58.118",
+   "at": "2027-01-01T17:26:59.953Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "363f6373676a32afae6f3b6614f2ac9177d4dada4e7a6a43f0654e9026348731"
+   "previous": "011a6110ebba533617bb0ab69c124cfa5493830e8c1ebcc091d62a958e484356"
   },
   "low/overhead-shadows.png": {
    "pixels": "275da4e95dae1870ad4c7a209dfae0c656a061c5869a02f9b5348360a11a0580",
@@ -86,16 +86,16 @@
    "previous": "aed0910c14a8a5270d69643bddeb5408df2c79e4512b67fb578d2b5f0c4f741e"
   },
   "low/sports-studio-fq.png": {
-   "pixels": "9421118520d614892e28295b47a89d7fdad529ddd10c72a2e96ee352a8c70692",
-   "review": "https://github.com/dmo18/gtdrv/pull/525",
-   "reason": "Kestrel real door (PR 519): D approved the showroom picture on Low, Normal and High on a decision card, 2026-12-31 22:45 UTC",
+   "pixels": "ed62d30c1d460d269af27d304a2985183ddea22e8c1e42151a8984439fe7c61f",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T23:03:45.807Z",
-   "commit": "d108d034f9d2a63b117ddadcec5184b4025911ca",
-   "version": "0.58.122",
+   "at": "2027-01-01T17:26:59.972Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "407f5ef3db9aeb6a5d13a4dd08f56ed40bbeee26c59112511d085efd321126ae"
+   "previous": "9421118520d614892e28295b47a89d7fdad529ddd10c72a2e96ee352a8c70692"
   },
   "low/starter-day-fq.png": {
    "pixels": "53c357c0e51566014ef8c91fbf10273928a1fef5a030068d0379e4d1bf3af5e8",
@@ -194,16 +194,16 @@
    "previous": "84795baae927aa66d5e36c4322c25cfd3f044315c6643d42a7901df6cb125718"
   },
   "low/street-day.png": {
-   "pixels": "bdffcf24d2f2ddf92c0bbad4081cf865ad6ccf875fd32e2a0f109091da819920",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "67a9fcf34ca613f124463d73f6bff21cee56da65ed08016ba6431216e028e946",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:54.824Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:26:59.994Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "e59b85faf90c469f400bfa5e814821530e32cefe2567b39e8877565ccb6370b3"
+   "previous": "bdffcf24d2f2ddf92c0bbad4081cf865ad6ccf875fd32e2a0f109091da819920"
   },
   "low/street-night.png": {
    "pixels": "5d28731b14f8bb1c074a947790f6549cf5377e8b2a70c47c8b0c61f7ee9f822b",
@@ -230,28 +230,28 @@
    "previous": "495056abbf2b6af853e57afd983f9cab42a891e15e1658ffd2be94a57d68180c"
   },
   "normal/cockpit.png": {
-   "pixels": "ea34e2ba9b24b85fe5d9fc9833603021520ef3d550e3feec40d7defe5a43afd7",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "6948ce12a20fc8b44cbd6ad0807f2b566eba44bb18389125076e49a8df00013a",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.416Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2027-01-01T17:27:00.015Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "120d7cc3e9577b6a95b5790ef9f7b0aa18dcd47f713222a5e8dbc1df2c21eb53"
+   "previous": "ea34e2ba9b24b85fe5d9fc9833603021520ef3d550e3feec40d7defe5a43afd7"
   },
   "normal/hud-drive.png": {
-   "pixels": "fd5838b17f1a42fb249ac088370684f3083854d49e2c324d21fdb95eb64235c0",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "2da1eaaf219d931760ab076e216ed23ad774d4d4f63139099dffe6637ed226a6",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:54.891Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:27:00.037Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "75c4ad2e389b7c0cd6f36a167da9056196c8e957db56b866c55d506565260ae2"
+   "previous": "fd5838b17f1a42fb249ac088370684f3083854d49e2c324d21fdb95eb64235c0"
   },
   "normal/menu-pause.png": {
    "pixels": "7ac4a2e71212d8934c73010102a2285c357527b1ba3d635aea1dae561981172d",
@@ -266,16 +266,16 @@
    "previous": "74c0d4c7ce52e5da4f63a18f79ac2619ac150d379f682144d38ccc5c3aa42b13"
   },
   "normal/on-foot.png": {
-   "pixels": "0555ab7699d0252e067ee1275d6134fe72cec4f4070f52d2df77b6dbbc205710",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "aa362231bebe48dfc06abe03d25cb3dd4206481afec6787a5d9bf20bcec73a00",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.503Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2027-01-01T17:27:00.059Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "b78cf5ef935ddfd356587e9efa0313cf6227f472fc4b987ecbcdf39da9429f05"
+   "previous": "0555ab7699d0252e067ee1275d6134fe72cec4f4070f52d2df77b6dbbc205710"
   },
   "normal/overhead-shadows.png": {
    "pixels": "c7bb8f12cab986b5466fa5c505272044a92ef0707fb47240d0596699d2bcc046",
@@ -314,16 +314,16 @@
    "previous": "d177692f96e96f63fba4802c2331908890e25b50ec13c9ad71fc1ac29201145b"
   },
   "normal/sports-studio-fq.png": {
-   "pixels": "86e7212fc6898b6aa32d519528b97856786717101d40a631767096947e7c125c",
-   "review": "https://github.com/dmo18/gtdrv/pull/525",
-   "reason": "Kestrel real door (PR 519): D approved the showroom picture on Low, Normal and High on a decision card, 2026-12-31 22:45 UTC",
+   "pixels": "6b68796f84f3a636ae33ae120d4ad59af023664a057fe8b21396e5aa9a126d0e",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T23:03:45.829Z",
-   "commit": "d108d034f9d2a63b117ddadcec5184b4025911ca",
-   "version": "0.58.122",
+   "at": "2027-01-01T17:27:00.078Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "8d6c8741529b02e2b604d2be030e8ab6ea116193c2ecea1efda7af437ef4b775"
+   "previous": "86e7212fc6898b6aa32d519528b97856786717101d40a631767096947e7c125c"
   },
   "normal/starter-day-fq.png": {
    "pixels": "f66d507b8e500c6537a9c3a6134c69e708c858e270ba98951fe741a8385fde7f",
@@ -422,16 +422,16 @@
    "previous": "e293ed3b50f7bc2930b63099a3f07f7d9680830dad6446c64e3c0ce359d708eb"
   },
   "normal/street-day.png": {
-   "pixels": "fd7c520c5b3ba445b903daefd44f175e7009bf1fee4eaafb77743d9ac2d36452",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "5b77cdba41cc1cbe0484d0f78c59573782cce816354ba76755cc7b10ce7891c4",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:54.913Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:27:00.100Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "65b0e9b6aa262f8e7d2aac7fdc45d9ab29b01d98847918fabab7fe3a6ebf2e7b"
+   "previous": "fd7c520c5b3ba445b903daefd44f175e7009bf1fee4eaafb77743d9ac2d36452"
   },
   "normal/street-night.png": {
    "pixels": "90007e3dc95a27eaf51357057163e8f95b4ed372edaeea24951a0451af77050f",
@@ -458,28 +458,28 @@
    "previous": "5ce5f074b42b9dce0050330633d34008e4f5f72bdfac70686bfc65c30cdf8ee4"
   },
   "high/cockpit.png": {
-   "pixels": "918f9ce24da090515af85118f38cd8a7d7939169331fce997d4d54625be5504f",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "19fd1586e834ccc3e7edd0db071c1dde5a47fca23d6d684618b91646d1326867",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:49.970Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2027-01-01T17:27:00.121Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "36f6cdbc735eae207bb14feb79f1ac2270a04e6d632c89b409ee550401696081"
+   "previous": "918f9ce24da090515af85118f38cd8a7d7939169331fce997d4d54625be5504f"
   },
   "high/hud-drive.png": {
-   "pixels": "3ca0e74eb71c73d2bc49174698bef630d0d03d62b9bdb36992a94bbf0910f21a",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "5513308b0544b7ef2188f08e216a837f17a44ec2e4d6e3ce77dcbc3e46f6ccce",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:54.979Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:27:00.143Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "164418d8a6daaab88e3371d1a91c8f959707f958106aabbc5d69ef1d1cf58dcf"
+   "previous": "3ca0e74eb71c73d2bc49174698bef630d0d03d62b9bdb36992a94bbf0910f21a"
   },
   "high/menu-pause.png": {
    "pixels": "5be6a78ffcae64626e3ba0030787c012c5c888277f7c51ee21f82301b737f1d4",
@@ -494,16 +494,16 @@
    "previous": "f4873acc75281af218710e5bc9113d606fda73f69abd4b2b242654d2d8f84aad"
   },
   "high/on-foot.png": {
-   "pixels": "d657736971dac104ffae0e539d38db6ab3f1b21a045e9993061b01c90a701a15",
-   "review": "https://github.com/dmo18/gtdrv/pull/441",
-   "reason": "Release 0.58.106: lighter, smaller car ground shadow (D approved 2026-12-28 19:30 UTC) and building fronts with windows to the ground plus far beach plants from PR 440 (D approved 2026-12-28 21:00 UTC). Read on Low, Normal and High: no other change.",
+   "pixels": "644bd5e973cb0acf2cf0bfd86d437f4950ad0135ef72bad1b5e466727e06e76d",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-28T21:37:50.059Z",
-   "commit": "d1f9ff5915f71839ecdf6c1e18b04decdf002715",
-   "version": "0.58.106",
+   "at": "2027-01-01T17:27:00.165Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "4daa5ca7180ede29f91ff24f136094d3df90975c52525561ed3ba5b67e1b0201"
+   "previous": "d657736971dac104ffae0e539d38db6ab3f1b21a045e9993061b01c90a701a15"
   },
   "high/overhead-shadows.png": {
    "pixels": "19a3f977666da01cf3a317c2c98c615f5bc4a267f116c3f699819a1a8fbde66b",
@@ -542,16 +542,16 @@
    "previous": "27d195241e4cdbe5c6fdff5aff039816c48fa9cb82d46a01890ab3b16eeeb20c"
   },
   "high/sports-studio-fq.png": {
-   "pixels": "6009333912a1edf88c5bb9f6a60a157c608a0727781bd3e996f262dafc8333be",
-   "review": "https://github.com/dmo18/gtdrv/pull/525",
-   "reason": "Kestrel real door (PR 519): D approved the showroom picture on Low, Normal and High on a decision card, 2026-12-31 22:45 UTC",
+   "pixels": "4cff553c141d82c714ff4d3392d63ce89dd3c007cc0bd8c2d5ffadfb16eaa418",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T23:03:45.848Z",
-   "commit": "d108d034f9d2a63b117ddadcec5184b4025911ca",
-   "version": "0.58.122",
+   "at": "2027-01-01T17:27:00.183Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "9d4d76c41d1f8c90b3205ba44764c9cabaa4838f734683133a99fdd80bd599de"
+   "previous": "6009333912a1edf88c5bb9f6a60a157c608a0727781bd3e996f262dafc8333be"
   },
   "high/starter-day-fq.png": {
    "pixels": "0f8033f3f93301c2945193ce451cd1458f5d60b2c542e7396953a211dd6c6ccd",
@@ -650,16 +650,16 @@
    "previous": "4aa4047b0ef6e92bbddc61385dd92bbec417c8c11f475ae74288579db71269b8"
   },
   "high/street-day.png": {
-   "pixels": "e4f09a7a732773501176944b50d9930d76fbffda4eda50f546bb8be7abe3a370",
-   "review": "https://github.com/dmo18/gtdrv/pull/506",
-   "reason": "Brake lights, road glow and braking marks off while BRAKE means reverse (PR 499); D approved the 12 pictures on a card 2026-12-31 15:37 UTC",
+   "pixels": "ba720c423d2d644aacd5609dbfa6898faa8efabc7ee02bb515dc2488580d8923",
+   "review": "https://github.com/dmo18/gtdrv/pull/535",
+   "reason": "Three coupes (PR 534: Redtail and Marlow doors, lining, wheel well fix): D approved these 15 of 17 pictures on a decision card, 2027-01-01 17:24 UTC",
    "by": "dmo18",
-   "at": "2026-12-31T15:38:55.001Z",
-   "commit": "a5a00ff6b787126e9c21b41d6e165c4772bd00f3",
-   "version": "0.58.119",
+   "at": "2027-01-01T17:27:00.205Z",
+   "commit": "1c1d323c380d950ae7ec431608dbf0d2ef717259",
+   "version": "0.58.124",
    "chromium": "153.0.8010.12",
    "magick": "6.9.12-98",
-   "previous": "a47b86a873f5fa114f85cc1f00f64359b936af37b9c8916a31c4494c5ea39481"
+   "previous": "e4f09a7a732773501176944b50d9930d76fbffda4eda50f546bb8be7abe3a370"
   },
   "high/street-night.png": {
    "pixels": "007919c78205f3708547cc30df828dfc0b99ba5954a56f6e5f7d80c49a2f18ac",
@@ -686,5 +686,5 @@
    "previous": "99f4145f51ceac170f4bd8a1d115bd5ac43008c5fe9d06691a10ed05dcca081b"
   }
  },
- "source": "v0.58.122 d108d03"
+ "source": "v0.58.124 1c1d323"
 }
