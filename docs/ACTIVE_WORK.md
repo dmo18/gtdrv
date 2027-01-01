@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2027-01-01 20:40 UTC, release record 0.58.122 by the integration owner,
+**Last updated:** 2027-01-01 22:45 UTC, release record 0.58.122 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -355,7 +355,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2027-01-01 20:37 UTC on the test site) | **0.58.125**, Android code 291, `fbb8faf6`, release PR 540: 538 (rate picker line in the feedback report) and 539 (Report, Save ZIP really writes Download/Palmjacked in the Android app; native, reaches a phone only with a new app build). Before it: 0.58.124 (code 290, PR 535: coupe doors, lining, wheel wells), 0.58.123 (code 289, legal pages), 0.58.122 (code 288; on Play internal testing). In checks: **0.58.126**, code 292: 541 at e7c9049e (slower chase payouts; D chose "Slow the chase payouts" 19:47 UTC) and 543 at 2976efd0 (shader and upload frame tags in the feedback report). Economy rates workflow dispatched on the release head for 541. |
+| Live (verified 2027-01-01 22:38 UTC on the test site) | **0.58.126**, Android code 292, `59a6b938`, release PR 544: 541 (slower chase payouts; D chose "Slow the chase payouts" 19:47 UTC) and 543 (shader and upload frame tags in the feedback report). `phone (35, compact)` failed "backgrounding and resuming keeps the same session" once and passed on its one re-run; watch that check. Before it: 0.58.125 (code 291, PR 540, verified about 20:33 UTC: 538, 539 Save ZIP; on Play internal testing), 0.58.124 (code 290, coupe doors), 0.58.123 (code 289, legal pages), 0.58.122 (code 288). PR 546 (economy docs) merged without a publish. In checks: **0.58.127**, code 293: 547 at c4c7b039 (a calm drive cannot reach a heavy police response) and 548 at c3fcaea0 (report load parts line: shader share of the car model wait). Run Economy rates on the release head for 547 and tell the economy thread. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |
