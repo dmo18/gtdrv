@@ -16,6 +16,21 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Come-back reminders (thread "Build daily come-back reminders", 2027-01-01 22:40 UTC)
+- Branch `claude/project-thread-t83ulb`, on 0.58.125, no version change. D 2027-01-01 21:50 UTC: "Start shipping it
+  now!" with the picks first public release, ask after the first gift, stop after 30 quiet days. FINISH.md item E6.
+- Built: `src/core/reminders.js` (rules, pure), `src/systems/reminders.js` (Android bridge, no-op on the web),
+  offer on the gift screen, "Gift reminders" switch in Settings, Game (app only), tapped reminder opens its screen.
+  Android: `@capacitor/local-notifications` 8.3.2 in `android/package.json`, manifest takes out the plugin's exact
+  alarm and wake lock permissions, `res/drawable/ic_stat_palm.xml`. `test/reminders.test.js`; Play Lab core suite
+  has reminder checks (`scripts/play-lab/android.mjs`); Android build check asserts the permissions.
+- Native change: reaches a phone only with a new app build. The website never shows reminders (no visible change
+  there, so no picture baselines move). NOT yet seen on a real phone: battery savers can delay or drop alarms.
+- Not done: the four counters (offered, granted, scheduled, opened) are in the save but not yet in the report screen.
+  Store listing and Data Safety text: `docs/STORE.md` updated for the notification permission; the forms themselves
+  are the release owner's (C3).
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
+
 ## Report ZIP in the app (thread "Fix report ZIP not saving", 2027-01-01 18:50 UTC)
 - Branch `claude/project-thread-9nyrmn`, on 0.58.124, no version change. D's phone (app 0.58.123, Android 17): Save ZIP
   said "Check Downloads" and no file existed. Cause: `src/ui/feedback.js` clicked a download link, which the app's

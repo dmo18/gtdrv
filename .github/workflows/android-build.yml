@@ -45,3 +45,11 @@ jobs:
           test -n "$m"
           ! grep -n "android.permission.INTERNET" "$m"
           ! grep -n "PlayGamesInitProvider" "$m"
+      - name: Reminders ask for the notification permission only, never for exact alarms
+        working-directory: android/native
+        run: |
+          m=$(find app/build/intermediates/merged_manifest/release -name AndroidManifest.xml | head -1)
+          test -n "$m"
+          grep -n "android.permission.POST_NOTIFICATIONS" "$m"
+          ! grep -n "EXACT_ALARM" "$m"
+          ! grep -n "android.permission.WAKE_LOCK" "$m"

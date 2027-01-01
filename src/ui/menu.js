@@ -1301,6 +1301,27 @@ export function createMenu(root, game, economy) {
       if (canChooseMap(currentMap())) body.appendChild(goRow('Map', mapName(currentMap()) || 'Miami', 'map', 'mapchoice'));
       // Only in the Android app with cloud saves built in (systems/cloudsave.js).
       if (game.cloud && game.cloud.available) body.appendChild(goRow('Cloud save', game.cloud.on ? 'On' : 'Off', 'cloud', 'cloud'));
+      // Only in the Android app (systems/reminders.js): one come-back reminder a day at most, off until the player turns it on.
+      const rem = game.reminders;
+      if (rem && rem.available) {
+        const row = h('div', 'rw-menu-setting');
+        const lab = h('span', '', 'Gift reminders');
+        row.appendChild(lab);
+        const on = rem.on;
+        const b = button(on ? 'On' : 'Off', 'rw-menu-switch', () => {
+          b.disabled = true;
+          (on ? rem.disable().then(() => true) : rem.enable()).then((ok) => {
+            render();
+            if (!ok) { const r2 = root.querySelector('[data-role="reminders-note"]'); if (r2) r2.textContent = 'Gift reminders: allow notifications for Palmjacked in Android settings'; }
+          });
+        }, 'Gift reminders: one a day at most');
+        b.setAttribute('role', 'switch');
+        b.setAttribute('aria-checked', String(on));
+        b.dataset.role = 'reminders';
+        lab.dataset.role = 'reminders-note';
+        row.appendChild(b);
+        body.appendChild(row);
+      }
       body.appendChild(goRow('New game', 'Open', 'newgame', 'newgame'));
     } else {
       body.appendChild(segRow('HUD', [['minimal', 'Minimal'], ['full', 'Full']], s.hud, 'hud', (v) => { settings().hud = v; commit(); render(); }));

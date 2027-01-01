@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The status bar picture of a come-back reminder (src/systems/reminders.js): a palm, one color. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M13,22C12.2,17 12.3,13 13.5,9.500"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M13.500,9.500C11.500,6.500 8,5.500 4.500,7M13.500,9.500C10.500,8.800 7.500,10 5.500,13M13.500,9.500C14,6 16.500,3.800 20,3.500M13.500,9.500C16.500,7.500 19.500,8 21.500,10.500M13.500,9.500C16,10 17.800,11.800 18.500,14.500"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

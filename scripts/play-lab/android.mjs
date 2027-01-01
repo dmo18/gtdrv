@@ -570,6 +570,42 @@ try {
     await writeFile(dir + '/feedback.zip', zip);
     check(zip.includes('flags.json') && zip.includes('report.txt') && zip.includes('flag-001.jpg'), 'Save ZIP includes report, flag data and screenshot');
     await page.evaluate(() => window.__rw.menu.close());
+    // Come-back reminders (src/systems/reminders.js; D 2027-01-01): nothing is on the phone before the
+    // player turns them on; then five wait with Android's alarm service, none of them exact; one shown
+    // now carries the game's own icon; turning them off leaves nothing behind. Android's question is
+    // answered ahead of time here (pm grant): the lab cannot tap a system dialog reliably.
+    {
+      const pending = () => page.evaluate(() => window.Capacitor.nativePromise('LocalNotifications', 'getPending', {}).then((r) => (r.notifications || []).map((n) => n.id)).catch(() => null));
+      const rem = { available: await page.evaluate(() => !!(window.__rw.reminders && window.__rw.reminders.available)) };
+      check(rem.available, 'Reminders are available in the app');
+      rem.before = await pending();
+      check(Array.isArray(rem.before) && rem.before.length === 0, 'No reminder is scheduled before the player turns them on');
+      try { adb('shell', 'pm', 'grant', pkg, 'android.permission.POST_NOTIFICATIONS'); } catch { /* before Android 13 there is nothing to grant */ }
+      rem.on = await page.evaluate(() => window.__rw.reminders.enable());
+      rem.after = await pending();
+      check(rem.on === true && Array.isArray(rem.after) && rem.after.length === 5, 'Turning reminders on schedules five (' + JSON.stringify(rem.after) + ')');
+      // grep on the phone: the whole dumps are larger than one adb answer may be
+      const count = (cmd) => { try { return Number(adb('shell', cmd + ' || true').trim()) || 0; } catch { return -1; } };
+      rem.alarms = count('dumpsys alarm | grep -c TimedNotificationPublisher');
+      check(rem.alarms > 0, 'Android holds the reminder alarms (' + rem.alarms + ' lines)');
+      rem.exact = count('dumpsys package ' + pkg + ' | grep -c EXACT_ALARM');
+      check(rem.exact === 0, 'The app holds no exact alarm permission');
+      // One shown now, with the same icon and category as a real one.
+      await page.evaluate(() => window.Capacitor.nativePromise('LocalNotifications', 'schedule', { notifications: [{
+        id: 7199, title: 'Palmjacked lab reminder', body: 'Day 2 gift is ready', channelId: 'daily', smallIcon: 'ic_stat_palm', iconColor: '#19C3C0',
+        isExactNotification: false, schedule: { at: new Date(Date.now() + 3000).toISOString(), allowWhileIdle: true }, extra: { open: 'gift' } }] }).catch(() => null));
+      rem.shown = false;
+      for (let i = 0; i < 60 && !rem.shown; i++) {
+        await sleep(2000);
+        rem.shown = count('dumpsys notification --noredact | grep -c "Palmjacked lab reminder"') > 0;
+      }
+      check(rem.shown, 'A reminder is shown by Android within two minutes of its time');
+      await page.evaluate(() => window.Capacitor.nativePromise('LocalNotifications', 'removeAllDeliveredNotifications', {}).catch(() => null));
+      await page.evaluate(() => window.__rw.reminders.disable());
+      rem.off = await pending();
+      check(Array.isArray(rem.off) && rem.off.length === 0, 'Turning reminders off leaves none on the phone');
+      report.reminders = rem;
+    }
     await page.evaluate(() => {
       const g = window.__rw;
       const { x, z } = g.city.spawn;

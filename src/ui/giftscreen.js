@@ -137,6 +137,22 @@ export function registerGiftScreen(game, menu) {
       sb.dataset.role = 'gift-season';
       acts.appendChild(sb);
     }
+    // Come-back reminders (systems/reminders.js): offered here once, after a first gift was taken, and only in
+    // the Android app. Android's own question appears after this tap, never before it.
+    const rem = game.reminders;
+    if (rem && rem.canOffer && !ready) {
+      const rb = button('', 'rw-menu-btn', () => {
+        rb.disabled = true;
+        rem.enable().then((ok) => {
+          api.rerender();
+          const m = body.querySelector('[data-role="gift-msg"]');
+          if (m) m.textContent = ok ? 'Reminders are on: one a day at most. Turn them off in Settings, Game.' : 'Reminders stay off. You can turn them on in Settings, Game.';
+        });
+      }, 'Remind me when tomorrow\'s gift is ready');
+      withPic(rb, 'clock', 'Remind me tomorrow');
+      rb.dataset.role = 'gift-remind';
+      acts.appendChild(rb);
+    }
     const hint = h('p', 'rw-gift-hint', '');
     hint.innerHTML = pic('loop');
     hint.appendChild(document.createTextNode('Miss a day? The ladder waits. It never starts over.'));

@@ -11,8 +11,11 @@ Technical facts used below:
   about a year of its launch, and API 36 is the level that applies from the
   second half of 2026. Re-check the target API requirement page in Play
   Console help before every upload.
-- Permissions: none. The app asks for no permission at all (checked in the
-  merged manifest: no INTERNET permission, see docs/ANDROID.md).
+- Permissions: notifications only (POST_NOTIFICATIONS, plus RECEIVE_BOOT_COMPLETED so
+  reminders survive a restart), for the come-back reminders a player turns on in the game
+  (docs/REMINDERS.md). Android asks only after the player taps the offer. No INTERNET
+  permission and no exact alarm permission (checked in the merged manifest, see
+  docs/ANDROID.md). Reminders are made on the phone: nothing is collected or sent.
 - The game is bundled inside the app and runs offline.
 - Launch scope (docs/SOUTH_BEACH_LAUNCH.md 1, 2026-12): South Beach is the
   only player-facing map. The other Miami regions and the classic island stay
@@ -292,7 +295,8 @@ The privacy policy URL is required even when you collect nothing.
 
 - Government apps: No. News app: No. COVID-19 app: No. Health features: No.
 - Financial features: None. Advertising ID: the app does not use it (answer
-  "No"). Since the app requests no permissions, there is nothing to justify.
+  "No"). The only permission a player sees is notifications (optional reminders,
+  docs/REMINDERS.md); it is not a sensitive permission and needs no declaration form.
 - Does the app use sensitive permissions (SMS, call log, location in the
   background, all files access): No.
 
