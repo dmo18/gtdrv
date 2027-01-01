@@ -30,6 +30,41 @@ test('privacy page shows the public contact email', () => {
   assert.ok(html.includes('play.google.com@solutionssquad.com'));
 });
 
+// ---- legal notices (docs/LEGAL.md) ----
+test('About carries the copyright line, the disclaimers and links to the terms and credits pages', () => {
+  const root = fakeDoc().createElement('div');
+  fillAbout(fakeDoc(), root, { version: '1' });
+  const text = root.children.map((c) => c.textContent).join('\n');
+  assert.match(text, /\u00a9 2026-2027 Solutions Squad, Inc\. All rights reserved/);
+  assert.match(text, /work of fiction/);
+  assert.match(text, /vehicle maker/);
+  assert.match(text, /Do not copy/);
+  assert.match(text, /seizure/);
+  assert.match(text, /13 and over/);
+  assert.match(text, /no cash value/);
+  assert.doesNotMatch(text, /\u00ae|registered trademark/i, 'no registration is claimed');
+  assert.doesNotMatch(text, /@/, 'no email address in About (scripts/menu-test.mjs)');
+  const hrefs = root.children.filter((c) => c.tag === 'a').map((c) => c.href);
+  assert.deepEqual(hrefs, ['privacy.html', 'terms.html', 'credits.html']);
+});
+
+test('terms and credits pages exist, agree with the privacy page and claim nothing unconfirmed', () => {
+  const read = (f) => readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
+  const terms = read('terms.html'), credits = read('credits.html'), privacy = read('privacy.html');
+  for (const page of [terms, credits]) {
+    assert.match(page, /Solutions Squad, Inc\./);
+    assert.ok(!/<script/.test(page), 'no scripts');
+    assert.doesNotMatch(page, /\u00ae|&reg;|registered trademark/i);
+    assert.ok(page.includes('play.google.com@solutionssquad.com'), 'same contact as the privacy page');
+  }
+  for (const word of ['AS IS', 'fiction', 'no cash value', '13 and over', 'seizures', 'Do not imitate', 'not affiliated']) assert.ok(terms.includes(word), word);
+  assert.ok(privacy.includes('13 and over'));
+  for (const word of ['OpenStreetMap contributors', 'Open Database License', 'three.js authors', 'SIL Open Font License', 'ambientCG', 'Miami-Dade County', 'Overture Maps Foundation', 'Drifty Co.']) assert.ok(credits.includes(word), word);
+  const license = readFileSync(new URL('../LICENSE', import.meta.url), 'utf8');
+  assert.match(license, /All rights reserved/);
+  assert.match(license, /THIRD-PARTY-NOTICES\.md/);
+});
+
 // ---- the hidden full reset ----
 import { isGameKey, wipeGameData, requestFullReset, applyPendingReset, RESET_FLAG } from '../src/core/reset.js';
 import { DEV_KEY } from '../src/core/devtools.js';

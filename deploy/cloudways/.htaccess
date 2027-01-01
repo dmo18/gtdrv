@@ -33,7 +33,7 @@ RedirectMatch 404 /\.git
 <IfModule mod_headers.c>
   # Entry files keep their names between releases: always ask the server.
   # The service worker also fetches every file with cache: 'reload'.
-  <FilesMatch "^(index\.html|privacy\.html|sw\.js|game\.js|carworker\.js|manifest\.webmanifest)$">
+  <FilesMatch "^(index\.html|privacy\.html|terms\.html|credits\.html|sw\.js|game\.js|carworker\.js|manifest\.webmanifest)$">
     # no-transform: Cloudflare must not add its own scripts to the page. Its
     # Web Analytics beacon is blocked by the game's Content-Security-Policy,
     # and the boot guard read the blocked script as a failed download and hid

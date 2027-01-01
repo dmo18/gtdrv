@@ -65,3 +65,10 @@ and the store listing and form answers are in `docs/STORE.md`.
    `android/native/keystore.properties` exist. Never commit a keystore.
 5. The workflow `.github/workflows/android-release.yml` builds the signed
    bundle by hand from repository secrets (names listed in the file).
+
+## Legal
+Copyright (c) 2026-2027 Solutions Squad, Inc. All rights reserved. This
+repository is public to read, not open source: see `LICENSE`. Material made
+by others keeps its own license: see `THIRD-PARTY-NOTICES.md`. Players' terms
+and credits are `public/terms.html` and `public/credits.html`; the notes on
+what must stay in step are in `docs/LEGAL.md`.

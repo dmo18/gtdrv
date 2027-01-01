@@ -25,6 +25,8 @@ A row covers one file, or a whole folder when the path ends in `/`.
 | public/real/ | Asphalt grain and wall plaster for the real-look test (baked by scripts/real-look/bake.py from ambientCG Asphalt031 and PaintedPlaster017) | https://ambientcg.com/view?id=Asphalt031 and https://ambientcg.com/view?id=PaintedPlaster017 | ambientCG (Lennart Demes) | CC0 | 2026-12-25 |
 | public/manifest.webmanifest | Web app manifest | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/privacy.html | Privacy page | this repo | Palmjacked team | Original | 2026-12-08 |
+| public/terms.html | Terms of use and disclaimers | this repo | Palmjacked team | Original | 2027-01-01 |
+| public/credits.html | Credits and third-party licenses | this repo | Palmjacked team | Original | 2027-01-01 |
 | public/sw.js | Offline worker | this repo | Palmjacked team | Original | 2026-12-08 |
 | public/minyan/ | Side page | this repo | Palmjacked team | Original | 2026-12-08 |
 | src/world/data/ | Map: roads, buildings, pools, trees | https://www.openstreetmap.org | OpenStreetMap contributors | ODbL | 2026-12-08 |

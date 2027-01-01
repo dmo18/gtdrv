@@ -93,7 +93,7 @@ test('privacy policy page exists and makes no tracking claims it cannot keep', (
 });
 
 test('no em or en dashes in the packaging files', () => {
-  for (const f of ['manifest.webmanifest', 'privacy.html', 'sw.js']) {
+  for (const f of ['manifest.webmanifest', 'privacy.html', 'terms.html', 'credits.html', 'sw.js']) {
     assert.ok(!/[\u2013\u2014]/.test(readFileSync(join(pub, f), 'utf8')), f);
   }
 });
