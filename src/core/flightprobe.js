@@ -18,7 +18,7 @@ export function createFlightProbe(game, opts = {}) {
   const ev = game.events;
   let steps = 0, frame = 0, wasPaused = false;
   let lastX = 0, lastZ = 0, have = false;
-  let lastQuality = -1, lastRatio = -1, lastShed = -1, lastBuilt = -1;
+  let lastQuality = -1, lastRatio = -1, lastShed = -1, lastBuilt = -1, lastProgs = -1, lastHeld = -1;
   let nearCar = 999, nearPed = 999;
   let contact = null;
   const mine = (v) => !!v && v === game.player.vehicle;
@@ -234,6 +234,16 @@ export function createFlightProbe(game, opts = {}) {
       lastQuality = game.quality;
       lastRatio = ratio;
       lastShed = shed;
+      // What the last draw did for the first time (the renderer's own counters):
+      // a hitch with one of these tags is a shader build or a GPU upload.
+      const inf = rn ? rn.info : null;
+      if (inf && inf.memory) {
+        const progs = inf.programs ? inf.programs.length : 0, held = inf.memory.geometries + inf.memory.textures;
+        if (lastProgs >= 0 && progs > lastProgs) rec.tag(TAG.shader);
+        if (lastHeld >= 0 && held > lastHeld) rec.tag(TAG.upload);
+        lastProgs = progs;
+        lastHeld = held;
+      }
       const st = game.cityMesh && game.cityMesh.userData ? game.cityMesh.userData.stream : null;
       if (st && st.stats) {
         if (lastBuilt >= 0 && st.stats.built !== lastBuilt) rec.tag(TAG.tile);
