@@ -14,6 +14,7 @@
 // BOOST refills and stays full, the edge flash holds in the x5 color
 // (hud.flowPop('wave', on)), every source pays double and the music gets
 // louder (the 'heatWave' event, systems/audio.js), for WAVE_S seconds.
+import { createRepeat, repeatPay } from '../core/repeatpay.js';
 import { createFlow, CRASH_MPS, TIER_MAX } from '../core/flow.js';
 import { loopOf, recordBank, addTotal, noteBest, noteVehicle, addDistance } from '../core/records.js';
 import { regionSlug } from '../world/eventspots.js';
@@ -83,6 +84,8 @@ export function createFlowSystem(game) {
   function onFlow(kind, a, b, c) {
     const h = hud();
     if (kind === 'feed') {
+      // What each source added to runs since the start (scripts/earn-rate.mjs reads it to say where points come from).
+      sys.fed[a] = (sys.fed[a] || 0) + b;
       const j = JUICE[a] || JUICE.other;
       if (a === 'speed') {
         // one callout per burst of speed, not one per tick
@@ -138,6 +141,7 @@ export function createFlowSystem(game) {
     }
   }
   const flow = createFlow(onFlow);
+  const repeats = createRepeat();
 
   // A source from play. `text` replaces the word of the callout; `seconds`
   // is the length of a drift or flight. Returns the points added.
@@ -146,7 +150,8 @@ export function createFlowSystem(game) {
     if (game.phoneCheckRunning) return 0;
     label = text;
     quiet = silent;
-    const got = flow.feed(kind, points, seconds);
+    // The same source again and again pays less each time (core/repeatpay.js).
+    const got = flow.feed(kind, repeatPay(repeats, kind === 'other' ? text : kind, points, now), seconds);
     label = '';
     quiet = false;
     if (got > 0) {
@@ -256,6 +261,7 @@ export function createFlowSystem(game) {
     // Counters the street events read (they only ever grow). headOns: head-on
     // misses; crashes: hard crashes the flow counted (story missions read both).
     passes: 0, smashes: 0, rams: 0, wrecks: 0, headOns: 0, crashes: 0, waves: 0,
+    fed: Object.create(null),
     /** Seconds of Heat Wave left (0: none). */
     get wave() { return flow.wave; },
     get run() { return flow.run; },

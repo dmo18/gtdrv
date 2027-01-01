@@ -20,6 +20,7 @@ export const FILL = { // meter units per source (1.0 is one tier at x1)
   nearMiss: 0.25, oncoming: 0.35, shave: 0.1, overtake: 0.12, drift: 0.2, air: 0.3, jump: 0.3, speed: 0.03,
   takedown: 0.4, chain: 0.6, smash: 0.07, escape: 1, stunt: 0.5, event: 0.5, other: 0.1,
 };
+export const FLAT = Object.freeze({ escape: true, event: true, other: true, speed: true }); // sources the multiplier leaves alone
 export const FILL_PER_SECOND = { drift: 0.2, air: 0.15 }; // extra fill for a long drift or flight (seconds)
 export const FILL_CAP = 0.8; // one source never fills more than this (escape: a whole tier)
 export const TIER_COST = 0.35; // each tier needs this much more meter than the one before
@@ -28,7 +29,9 @@ export const HOLD_S = 3.2, HOLD_STEP = 0.4; // seconds before the drain starts: 
 export const DRAIN = 0.18, DRAIN_STEP = 0.05; // meter per second: 0.18 at x1, 0.38 at x5
 export const FAST_MPS = 22.35; // 50 mph: driving faster halves the drain
 export const SPEED_MPS = 31.3; // 70 mph: faster than this is a source (every SPEED_TICK seconds)
-export const SPEED_TICK = 0.5, SPEED_POINTS = 10;
+// Speed holds the flow; it is not a wage. At 10 a tick times the multiplier it paid up to 12,000 a minute for
+// keeping the pedal down (D 2027-01-01). Now 2 a tick, never multiplied: about 240 a minute.
+export const SPEED_TICK = 0.5, SPEED_POINTS = 2;
 export const DROP_REFILL = 0.5; // meter after losing a tier
 export const COOL_S = 4; // seconds empty at x1 before the run banks by itself
 export const BANK_SPEED = 1, BANK_STILL_S = 0.7; // m/s and seconds standing still to bank
@@ -72,7 +75,9 @@ export function createFlow(emit = null) {
   st.feed = function feed(kind, points, seconds = 0) {
     if (!(points > 0) || !Number.isFinite(points)) return 0;
     const src = Object.hasOwn(FILL, kind) ? kind : 'other';
-    const amount = Math.min(MAX_EVENT, Math.round(points)) * st.tier * (st.wave > 0 ? WAVE_PAY : 1);
+    // The multiplier is for driving skill. A flat award (an escape, an event, a roadblock run: 'other') is
+    // already large: multiplied up to ten times it paid for a car in a minute (D 2027-01-01, docs/ECONOMY.md).
+    const amount = Math.min(MAX_EVENT, Math.round(points)) * (FLAT[src] ? 1 : st.tier * (st.wave > 0 ? WAVE_PAY : 1));
     st.run = Math.min(MAX_RUN, st.run + amount);
     st.count++;
     st.last = src;
