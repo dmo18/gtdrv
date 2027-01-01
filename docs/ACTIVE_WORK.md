@@ -79,8 +79,17 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
 - D 2026-12-31 19:40 UTC: "Approve this door" on the Kestrel's before and after (project files
   `enter-exit-animation/real-doors/kestrel-before-after-shut.jpg`, `kestrel-door-open.jpg`). `kestrel.gen.js` is the
   Coupe Lab build (run 53027139551), byte-identical to the candidate D saw. Redtail, Marlow: data unchanged.
+- PR 534 (2027-01-01): Redtail and Marlow get the same front doors (D 06:54 UTC "both"), all three get a dark
+  inner lining of roof and pillars (D 07:19 UTC "A": approve all three with the lining), and the builder no longer
+  leans the paint's edge into a wheel arch (D 07:19 UTC "look at the wheel wells": `Skin.object` blended every
+  corner at a spot, so the paint beside each arch shaded as a stair of dark blocks under a grazing sun; it now
+  blends only corners facing within 31 degrees). The three models on the branch are Coupe Lab run 53108416627.
+  D 2027-01-01 16:11 UTC: "Approve the fix" on `real-doors/*-wheel-wells-before-after.jpg`, so every change in
+  PR 534 has D's yes and the release owner may take it. Its visual regression is red on purpose (only these
+  three cars are marked): a baseline proposal from run 53110337175 is dispatched. Silence is never approval
+  (docs/OWNER_COMMUNICATION.md). Not done: Marlow rear doors; Asset Lab families (starter Keyrunner and others).
 - For players the seen move plays ONLY on a car whose loaded model has real doors (`realdoor.js carHasRealDoor`,
-  today the Kestrel); every other craft cuts. `?boarding=1` still forces it everywhere (lab). The rejected overlay
+  today the Kestrel; Redtail and Marlow with PR 534); every other craft cuts. `?boarding=1` still forces it everywhere (lab). The rejected overlay
   `render/cardoor.js` draws only under that flag. `test/authored.test.js` lists the approved cars: add one only
   with D's yes.
 - Next: Redtail and Marlow (same builder, add the `'door'` key), then the Asset Lab cars (D's starter Keyrunner

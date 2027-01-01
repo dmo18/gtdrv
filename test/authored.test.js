@@ -547,7 +547,7 @@ test('real doors: a model without door parts is untouched; only the cars D appro
   assert.equal(parts.body.userData.doors, undefined);
   // A production model gets doors only with D's approval of its before and after (promotion rule).
   // The Kestrel: D 2026-12-31 19:40 UTC ("Approve this door"). Add a car here only with D's yes.
-  const APPROVED = { sports: true, muscle: false, compact: false };
+  const APPROVED = { sports: true, muscle: true, compact: true };
   for (const id in APPROVED) {
     await loadAuthored(id);
     const doors = authoredParts(id).body.userData.doors;
