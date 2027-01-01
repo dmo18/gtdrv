@@ -24,11 +24,13 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Photos and replay clips out of the game (src/ui/fileout.js). The WebView
+ * Photos, replay clips and the run report's ZIP out of the game
+ * (src/ui/fileout.js, src/ui/feedback.js). The WebView
  * has no share sheet and ignores download links, so the game copies the
  * file it made into the app's cache (write, in pieces) and then:
  *  - save: into the phone's gallery (Movies/Palmjacked or Pictures/Palmjacked)
- *    through MediaStore, no permission needed on Android 10 and newer;
+ *    through MediaStore, no permission needed on Android 10 and newer; a ZIP
+ *    goes to Download/Palmjacked the same way (it shows in the Files app);
  *  - share: Android's share sheet with the file (read access only for the
  *    app the player picks).
  * Nothing is uploaded by the game.
@@ -53,7 +55,11 @@ public class ClipFilesPlugin extends Plugin {
     }
 
     private static boolean okMime(String mime) {
-        return mime != null && (mime.startsWith("video/") || mime.startsWith("image/"));
+        return mime != null && (mime.startsWith("video/") || mime.startsWith("image/") || isZip(mime));
+    }
+
+    private static boolean isZip(String mime) {
+        return mime != null && mime.split(";")[0].trim().equals("application/zip");
     }
 
     @PluginMethod
@@ -106,14 +112,18 @@ public class ClipFilesPlugin extends Plugin {
             return;
         }
         boolean video = mime.startsWith("video/");
+        boolean zip = isZip(mime);
         ContentResolver cr = getContext().getContentResolver();
-        Uri coll = video
+        Uri coll = zip
+            ? MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            : video
             ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
             : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+        String folder = zip ? Environment.DIRECTORY_DOWNLOADS : video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES;
         ContentValues v = new ContentValues();
         v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
         v.put(MediaStore.MediaColumns.MIME_TYPE, mime.split(";")[0]);
-        v.put(MediaStore.MediaColumns.RELATIVE_PATH, (video ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/" + FOLDER);
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/" + FOLDER);
         v.put(MediaStore.MediaColumns.IS_PENDING, 1);
         Uri item = null;
         try {
@@ -129,7 +139,7 @@ public class ClipFilesPlugin extends Plugin {
             done.put(MediaStore.MediaColumns.IS_PENDING, 0);
             cr.update(item, done, null, null);
             JSObject r = new JSObject();
-            r.put("where", "gallery");
+            r.put("where", zip ? "downloads" : "gallery");
             call.resolve(r);
         } catch (Exception e) {
             if (item != null) {

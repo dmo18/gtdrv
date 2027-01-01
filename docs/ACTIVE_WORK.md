@@ -16,6 +16,17 @@ branch `claude/project-thread-0sfz05` (release record below is the integration o
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
 
+## Report ZIP in the app (thread "Fix report ZIP not saving", 2027-01-01 18:50 UTC)
+- Branch `claude/project-thread-9nyrmn`, on 0.58.124, no version change. D's phone (app 0.58.123, Android 17): Save ZIP
+  said "Check Downloads" and no file existed. Cause: `src/ui/feedback.js` clicked a download link, which the app's
+  WebView ignores, and printed the line regardless; the Play Lab read the bytes in the page and never looked on the phone.
+- Fix: the panel uses `ui/fileout.js`; `ClipFilesPlugin.java` takes `application/zip` and writes Download/Palmjacked
+  (MediaStore.Downloads, Android 10+; older opens the share sheet). Share ZIP shows in the app. Status lines are
+  `saveLine`/`shareLine` (feedback.js): "Saved" only when the plugin said so; an app build without the plugin says
+  it failed. `scripts/play-lab/android.mjs` now reads the ZIP back from the phone (`adb exec-out cat`).
+- Needs a new app build to reach D's phone (native change). Not yet tried on a real phone.
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
+
 ## Legal notices (thread "Add legal notices and disclaimers", 2027-01-01 02:00 UTC)
 - Branch `claude/project-thread-kpy40w`, on 0.58.122. Adds `LICENSE`, `THIRD-PARTY-NOTICES.md`, `public/terms.html`,
   `public/credits.html`, a Legal section in About (`src/ui/title.js`) and `docs/LEGAL.md`. No version change.

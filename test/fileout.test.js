@@ -50,6 +50,35 @@ test('app without the plugin (older build): falls back to the browser routes', a
   assert.equal(await out.share(file()), 'failed', 'no Web Share in a WebView');
   assert.equal(out.isApp, false);
   assert.equal(n, 1, 'never asks the missing plugin again');
+  // The WebView ignores download links: SAVE there must not claim a download.
+  const clicked = [];
+  const doc = { body: null, createElement: () => ({ style: {}, click() { clicked.push(1); } }) };
+  const out2 = createFileOut({ Capacitor: cap, navigator: {}, document: doc });
+  assert.equal(await out2.save(file()), 'failed');
+  assert.equal(await out2.save(file()), 'failed', 'and not on the second tap either');
+  assert.equal(clicked.length, 0);
+});
+
+test('report ZIP: the app writes Downloads through the plugin, and the line says only what happened', async () => {
+  const { saveLine, shareLine } = await import('../src/ui/feedback.js');
+  const seen = [];
+  const cap = { isNativePlatform: () => true, nativePromise: async (p, m, a) => { seen.push([m, a.name, a.mime || '']); return m === 'save' ? { where: 'downloads' } : undefined; } };
+  const out = createFileOut({ Capacitor: cap });
+  const zip = file('Palmjacked-0.58.123-1.zip', 20, 'application/zip');
+  const r = await out.save(zip);
+  assert.equal(r, 'downloads');
+  assert.deepEqual(seen.map((x) => x[0]), ['write', 'save']);
+  assert.deepEqual(seen[1], ['save', 'Palmjacked-0.58.123-1.zip', 'application/zip']);
+  assert.deepEqual(saveLine(r, true, zip.name), ['Saved to Downloads/Palmjacked: Palmjacked-0.58.123-1.zip', false]);
+  // A browser only starts a download: never "saved".
+  assert.doesNotMatch(saveLine('downloads', false, zip.name)[0], /saved/i);
+  // A failure is said as one, and points at what still works.
+  assert.deepEqual(saveLine('failed', true, zip.name, true), ['Could not save the ZIP. Use Share ZIP or Copy text.', true]);
+  assert.equal(saveLine('failed', false, zip.name)[1], true);
+  // An open share sheet is not a share.
+  assert.doesNotMatch(shareLine('opened')[0], /shared/i);
+  assert.equal(shareLine('failed')[1], true);
+  assert.equal(shareLine('closed')[0], '');
 });
 
 test('app on Android 9: SAVE hands the file to the share sheet', async () => {
