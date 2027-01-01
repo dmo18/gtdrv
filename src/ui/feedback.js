@@ -1,6 +1,7 @@
 // One local report per run. Sharing and downloads require a player action.
 import { reportZip } from '../core/reportzip.js';
 import { createFlagShots } from './flagshots.js';
+import { createFileOut } from './fileout.js';
 import { ensureUiTokens } from './tokens.js';
 
 const STYLE_ID = 'rw-feedback-style';
@@ -187,6 +188,28 @@ export function createMarkButton(root, game) {
   return api;
 }
 
+/**
+ * The status line after Save ZIP: [text, bad]. `r` is fileout's save() result,
+ * `app` whether the tap was made in the Android app. In the app 'downloads'
+ * means the file was written (the plugin said so); in a browser it means only
+ * that the download was started, so the line does not say "saved".
+ */
+export function saveLine(r, app, filename, canShare = false) {
+  if (r === 'downloads') return app ? ['Saved to Downloads/Palmjacked: ' + filename, false] : ['Download started: ' + filename, false];
+  if (r === 'gallery') return ['Saved on this phone: ' + filename, false];
+  if (r === 'opened') return ['Pick where to save or send the ZIP.', false];
+  return ['Could not save the ZIP. Use ' + (canShare ? 'Share ZIP or ' : '') + 'Copy text.', true];
+}
+
+/** The status line after Share ZIP: [text, bad]. A share sheet that opened is never called a share. */
+export function shareLine(r) {
+  if (r === 'shared') return ['Report shared.', false];
+  if (r === 'opened') return ['Pick an app to send the ZIP.', false];
+  if (r === 'closed' || r === 'busy') return ['', false];
+  if (r === 'needtap') return ['Tap Share ZIP once more.', false];
+  return ['Sharing unavailable. Use Save ZIP.', true];
+}
+
 /** Pause > Report. Reopening, copying and exporting never clear the flags. */
 export function renderFeedback(body, game, o = {}) {
   const doc = body.ownerDocument || document;
@@ -221,37 +244,34 @@ export function renderFeedback(body, game, o = {}) {
     status.dataset.bad = String(bad);
     status.textContent = value;
   };
-  const filename = 'Palmjacked-' + env.version + '-' + Date.now() + '.zip';
-  const archive = () => reportZip(area.value, flags, pictures);
-  save.addEventListener('click', () => {
-    try {
-      const link = doc.createElement('a');
-      const url = URL.createObjectURL(archive());
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      link.href = url;
-      link.download = filename;
-      box.appendChild(link);
-      link.click();
-      link.remove();
-      message('Check Downloads for ' + filename);
-    } catch { message('Could not save ZIP. Use Copy text.', true); }
-  });
-  share.addEventListener('click', async () => {
-    try {
-      const files = [new File([archive()], filename, { type: 'application/zip' })];
-      if (!navigator.canShare({ files })) { message('This phone cannot share ZIP files. Use Save ZIP.', true); return; }
-      await navigator.share({ files });
-      message('Report shared.');
-    } catch (err) {
-      if (err.name !== 'AbortError') message('Sharing unavailable. Use Save ZIP.', true);
-    }
-  });
+  // A plain name: the app's file plugin takes letters, digits, dot, dash and underscore only.
+  const filename = ('Palmjacked-' + env.version + '-' + Date.now()).replace(/[^A-Za-z0-9._-]/g, '-') + '.zip';
+  const files = game.fileOut || (game.fileOut = createFileOut(typeof window !== 'undefined' ? window : null));
+  const archive = () => new File([reportZip(area.value, flags, pictures)], filename, { type: 'application/zip' });
+  // Where the ZIP goes is ui/fileout.js: the Android app cannot download from a
+  // link (the tap did nothing and the old line still said "Check Downloads"), so
+  // there the app's own file plugin writes Download/Palmjacked or opens the share
+  // sheet. Each line below says only what is known to have happened.
+  let busy = false;
+  const once = async (work) => {
+    if (busy) return;
+    busy = true;
+    try { await work(); } catch { message('Could not make the ZIP. Use Copy text.', true); } finally { busy = false; }
+  };
+  save.addEventListener('click', () => once(async () => {
+    const app = files.isApp;
+    if (app) message('Saving...');
+    message(...saveLine(await files.save(archive()), app, filename, files.canShare));
+  }));
+  share.addEventListener('click', () => once(async () => {
+    message(...shareLine(await files.share(archive(), { title: 'Palmjacked report', text: '' })));
+  }));
   copy.addEventListener('click', async () => {
     const ok = await copyText(area.value, area);
     message(ok ? 'Text copied without pictures.' : 'Select and copy the report text below.', !ok);
   });
   row.appendChild(save);
-  if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare && typeof File !== 'undefined') row.appendChild(share);
+  if (files.canShare && typeof File !== 'undefined') row.appendChild(share);
   row.appendChild(copy);
   box.append(row, status);
   const shown = markShown(game);

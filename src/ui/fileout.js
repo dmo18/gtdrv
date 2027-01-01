@@ -5,8 +5,8 @@
 // In the Android app (the Capacitor wrapper) the WebView has no share sheet
 // and ignores download links, so the file is handed to the app's own
 // ClipFiles plugin (android/native/.../ClipFilesPlugin.java): SAVE puts it in
-// the phone's gallery (Movies/Palmjacked or Pictures/Palmjacked), SHARE opens
-// Android's share sheet. In a browser SHARE is the Web Share API and SAVE is
+// the phone's gallery (Movies/Palmjacked or Pictures/Palmjacked; the run
+// report's ZIP in Download/Palmjacked), SHARE opens Android's share sheet. In a browser SHARE is the Web Share API and SAVE is
 // the browser's download (Chrome on Android: the Downloads folder).
 //
 // share() resolves to 'opened' (the app's share sheet opened: Android does not
@@ -177,6 +177,9 @@ export function createFileOut(win = typeof window !== 'undefined' ? window : nul
           nativeOk = false;
         }
       }
+      // Still the app, only an older build without the plugin: its WebView
+      // ignores download links, so a "saved to downloads" here would be false.
+      if (nativeBridge(win)) return 'failed';
       try {
         return download(file) ? 'downloads' : 'failed';
       } catch {
