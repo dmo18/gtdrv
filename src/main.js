@@ -368,7 +368,7 @@ async function startUp() {
   // Where the start's time goes, for the feedback report (core/flightrec.js
   // "load parts"): when the script began, the map's load, each build stage's
   // own time, the waits between them, the models' wait, the first picture.
-  const boot = (window.__rwBoot = { scriptMs: Math.round(performance.now()), cityMs: 0, stages: {}, waitMs: 0, modelsMs: 0, firstDrawMs: 0 });
+  const boot = (window.__rwBoot = { scriptMs: Math.round(performance.now()), cityMs: 0, stages: {}, waitMs: 0, modelsMs: 0, modelsFromMs: 0, firstDrawMs: 0 });
   const bootT = performance.now();
   const city = await loadCity(baseTextures && Promise.race([baseTextures.ready, new Promise((r) => setTimeout(r, 1500))]));
   boot.cityMs = Math.round(performance.now() - bootT);
@@ -456,6 +456,7 @@ async function startUp() {
   preloadFleetModels(VEHICLE_SPECS);
   window.__rwModelWaitMs = Math.round(performance.now() - waitFrom);
   boot.modelsMs = window.__rwModelWaitMs;
+  boot.modelsFromMs = Math.round(waitFrom); // page time the wait began: the report sets the shader warm-up against it
   const drawT = performance.now();
   game.draw(1, 0);
   boot.firstDrawMs = Math.round(performance.now() - drawT);
