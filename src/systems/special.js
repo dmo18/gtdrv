@@ -32,6 +32,8 @@ export function createSpecial(game, now = () => new Date()) {
     refresh,
     /** The car id on special, '' for none. */
     get id() { return id; },
+    /** The name of the car on special in the week of `d` (systems/reminders.js), '' for none. */
+    nameOn(d) { const c = game.testMode ? '' : weeklySpecial(weekOf(d), has); return c && VEHICLE_SPECS[c] ? VEHICLE_SPECS[c].label : ''; },
     get carName() { return id && VEHICLE_SPECS[id] ? VEHICLE_SPECS[id].label : ''; },
     get price() { return id ? priceOf(carKey(id)) : 0; },
     get was() { return id ? listPrice(carKey(id)) : 0; },

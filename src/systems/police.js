@@ -40,7 +40,7 @@ import {
   heatRules as rulesFor, pursuitCap, wantedStars, nextUnit, unitSpare, heatMessage,
   createHeat, resetHeat, updateHeat, updateCatch, escapeReward, HEAVY_SPEEDING,
   CORNER_DIST, CORNER_TIME, BUST_ARREST, CLOSE_R, BAIL_POINTS, REPRIEVE, canPayBail, blockDue,
-  isFleeing, stopDeal, STOP_STAY, STOP_TALK, STOP_RUN, FLEE_TO, LULL, RECORD_S,
+  isFleeing, stopDeal, STOP_STAY, STOP_TALK, STOP_RUN, FLEE_TO, LULL, RECORD_S, STOP_BELOW, RAM_POLICE_STOP, pursuitOn,
 } from '../core/heat.js';
 import { createBustPrompt, createStopPrompt } from '../ui/bustprompt.js';
 import { videosOn, adLeft, adOpts } from './adctx.js';
@@ -61,6 +61,7 @@ export const STAR_CONTACT = STAR_CONTACT_MPH / 2.23694; // m/s
 export const CONTACT_LINE = 'The police have eyes on you!'; // the first unit sees a wanted player
 export const HAIL_LINE = 'Pull over, or run for it!'; // the same at 1 star: the stop (core/heat.js)
 export const FLED_LINE = 'Running? Now it is a pursuit!';
+export const WAVED_LINE = 'Watch it. You are free to go.';
 export const SIGHT = 90; // police see this far, given a clear line
 let sightNow = SIGHT; // SIGHT shortened by fog (updated each tick)
 // Violence heat (COMBAT.md "Police").
@@ -1521,8 +1522,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
   const facts = {
     speeding: 0, crashedTraffic: false, passedCop: false, startledPed: false, seenByPolice: false,
     inCar: false, atSea: false, airborne: false, enabled: true, violence: 0, spotted: false, close: false, hiding: false,
-    quiet: false, fleeing: false,
+    quiet: false, fleeing: false, moving: false, escorted: false,
   };
+  // What raised the stars, counted since the start (a tally for the measuring scripts: offences seen, level steps by kind).
+  const causes = { ramTraffic: 0, ramPolice: 0, ped: 0, pass: 0, violence: 0, up: 0, fled: 0, waved: 0 };
   let reportT = 0, contact = false; // the call-in window (REPORT_T) and whether a unit has seen the player since
   const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false, units: 0, fighting: false };
   // Busted (4 stars and up, core/heat.js updateCatch): the jail card's lines and where the player is let go.
@@ -1738,13 +1741,18 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const pv = game.player.vehicle;
       if (!pv || pv.kind !== 'car') return;
       const other = a === pv ? b : b === pv ? a : null;
-      if (other && isRam(pv, other, strength)) crashed = true;
+      // (A bump with a police car while they are making a stop is no ram: core/heat.js RAM_POLICE_STOP.)
+      if (other && isRam(pv, other, strength) && !(other.police && heat.level < STOP_BELOW && strength < RAM_POLICE_STOP)) {
+        crashed = true;
+        if (other.police) causes.ramPolice++; else causes.ramTraffic++;
+      }
     });
     ev.on('pedStartled', (ped) => {
       const p = game.player, pv = p.vehicle;
       if (!pv || pv.kind !== 'car' || Math.abs(pv.speed) < STAR_CONTACT || !ped) return;
       if (Math.hypot(ped.x - p.x, ped.z - p.z) < 16 && pedCool <= 0 && startleIsCrime(city, pv, ped)) {
         startled = true;
+        causes.ped++;
         pedCool = 1.5;
       }
     });
@@ -2821,6 +2829,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     autoBust: typeof navigator !== 'undefined' && navigator.webdriver ? 'jail' : '',
     get bustOpen() { return bustOpen || stopOpen; }, // either prompt (ui/backnav.js: Back makes no choice)
     chooseBust,
+    causes,
     lastStop, // the last pull-over: { level, choice, fine, ok, repeat, time } (time -1: none yet)
     // The Pulled over prompt: '' shows it; 'stay', 'talk' or 'run' answers at once (automation).
     autoStop: typeof navigator !== 'undefined' && navigator.webdriver ? STOP_STAY : '',
@@ -2939,6 +2948,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
           if (dx * dx + dz * dz > PASS_NEAR * PASS_NEAR || (col && !col.lineClear(v.x, v.z, p.x, p.z))) continue;
           v.passT = game.time + PASS_COOL;
           facts.passedCop = true;
+          causes.pass++;
         }
       }
 
@@ -2949,7 +2959,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       facts.crashedTraffic = crashed;
       facts.startledPed = startled;
       facts.violence = violence;
-      if (violence > 0) sys.violentAt = game.time;
+      if (violence > 0) { sys.violentAt = game.time; causes.violence++; }
       // The helicopter's beam keeps the escape clock slow; lying low (stopped,
       // out of every unit's sight) runs it faster (core/heat.js).
       facts.spotted = !!(heliPilot && heliPilot.sees);
@@ -2968,6 +2978,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       // and the star then ran out on a player who never slowed down.)
       facts.quiet = quietLeft(game) > 0;
       facts.fleeing = isFleeing(playerSpeedOf(game), facts.inCar, contact);
+      facts.moving = playerSpeedOf(game) > 2;
+      // (Found, not only called in: the report window counts as seen for the escape clock, and a player
+      // no unit had reached was waved off after 30 s by nobody.)
+      facts.escorted = contact && (facts.seenByPolice || close);
       const seenNow = facts.seenByPolice;
       // Hideout (docs/DESIGN_PLAY.md 3.4): stars on, no car, officer or
       // helicopter has the player in sight, slow in a safehouse's bay or at
@@ -2994,6 +3008,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       const res = updateHeat(heat, dt, facts);
       facts.seenByPolice = seenNow;
       if (res === 'up' || res === 'fled') {
+        causes[res]++;
         if (before === 0) {
           reportT = REPORT_T;
           contact = facts.seenByPolice;
@@ -3001,6 +3016,15 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
         if (game.hud && game.hud.toast) game.hud.toast(res === 'fled' ? FLED_LINE : heatMessage(before, heat.level), 2, 'police');
         if (res === 'fled' && ev && ev.emit) ev.emit('policeFled', heat.level);
         for (let i = 0; i < cars.length; i++) if (cars[i].role === 'patrol') toChase(cars[i]);
+      } else if (res === 'waved') {
+        // Let go with a word (core/heat.js WAVE_S): no reward, nothing failed.
+        causes.waved++;
+        if (game.hud && game.hud.toast) game.hud.toast(WAVED_LINE, 3, 'police');
+        if (ev && ev.emit) {
+          ev.emit('policeWaved');
+          ev.emit('progress');
+        }
+        endChase();
       } else if (res === 'escaped') {
         // No reward for stars no unit ever saw (the economy thread, 2026-12-30: a free points loop).
         const r = contact ? escapeReward(heat.escapedLevel) : 0;
@@ -3417,7 +3441,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
       unitCount.military = nMilitary;
       unitCount.total = pursuers;
       const unit = heat.level > 0 && !facts.atSea && !facts.airborne ? nextUnit(heat.level, unitCount, max) : '';
-      const blockNow = blockDue(heat.level, heat.chase) && !unit && blocks === 0 && chasing > 0 && blockCool <= 0 && !facts.atSea && !facts.airborne &&
+      const blockNow = blockDue(heat.level, heat.chase, pursuitOn(heat)) && !unit && blocks === 0 && chasing > 0 && blockCool <= 0 && !facts.atSea && !facts.airborne &&
         pursuers + 2 <= R.cap && !!pv && pv.kind === 'car' && Math.hypot(pv.vx || 0, pv.vz || 0) >= 5;
       if (spawnTimer <= 0 && spawnsLeft(game) >= (blockNow ? 2 : 1)) {
         spawnTimer = R.every;

@@ -2,9 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- No permissions at all: the game is bundled and runs offline. Photos and clips go to
+    <!-- One permission a player can see: notifications, for the come-back reminders the player turns
+         on in the game (src/systems/reminders.js, the local notifications plugin). Android asks only
+         after the player taps the button that offers them. The plugin also brings the permission to
+         put its reminders back after a restart (RECEIVE_BOOT_COMPLETED). Reminders are inexact, so the
+         plugin's exact alarm and wake lock permissions are taken out: a game may not hold them.
+         Still no internet permission: the game is bundled and runs offline. Photos and clips go to
          the gallery through MediaStore (Android 10+, no permission) or the share sheet. -->
-
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
 
     <application
         android:allowBackup="false"

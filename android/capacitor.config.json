@@ -10,5 +10,11 @@
   "server": {
     "androidScheme": "https"
   },
-  "loggingBehavior": "none"
+  "loggingBehavior": "none",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_palm",
+      "iconColor": "#19C3C0"
+    }
+  }
 }

@@ -205,6 +205,8 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
 - [fact] Police (F6, 2026-12-30): `src/core/heat.js` "The stop". One star is a pull-over with a card (stay,
   talk, drive off; ticket 75 points on a repeat); running makes two stars, more needs ramming or violence;
   45 s left alone after a chase and in the quiet opening; arrest with bail only from four stars (D 2026-12-18).
+  Running is over 15 m/s; a calm driver is waved off after 30 s; driving offences alone stop at three stars
+  (SWAT and the army take violence). `scripts/earn-rate.mjs` cruise is the calm-drive check.
 - [decision] Points (D 2026-12-29 review): the only currency, no real money.
   A new game starts with 2,500 welcome points (`START_POINTS`, spendable only,
   new saves only). Banked points never expire; an unbanked Flow run loses a
@@ -217,6 +219,11 @@ See `docs/ENGINEERING_NOTES.md` (Key directories). Docs: `RELEASE.md`,
   a seven day gift that never resets, cars above the entry class dearer (`carPrice`, full garage about 30 h of
   typical play), a weekly special, four week seasons with a free track, the next goal in the pause menu, the game's
   own ad board over Coral Motors. No expiry, no streak resets, no forced ads. `docs/ADS.md`, `docs/ECONOMY.md`.
+- [decision] Come-back reminders (D 2027-01-01, not live until released): Android app only, on the phone itself
+  (local notifications plugin 8.3.2, inexact, no server, no tracking). Off until the player taps the offer on the gift
+  screen after a first gift; at most one a day, 9 AM to 8:30 PM, on days 1, 3, 7, 14 and 30 after the last session,
+  then silence. Words name a real reward; never loss or countdown wording (a test bans it). The website cannot
+  show them. `src/core/reminders.js`, `src/systems/reminders.js`, `docs/REMINDERS.md`.
 - [decision] Sunchaser, Tidewinder and Night Heron are earned by achievement
   only (`src/core/rewardcars.js`): never points, purchases or videos. Show
   locked previews and progress.

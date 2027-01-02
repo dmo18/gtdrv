@@ -1,6 +1,6 @@
 {
   "name": "palmjacked-android",
-  "version": "0.58.126",
+  "version": "0.58.127",
   "private": true,
   "description": "Capacitor wrapper that packages the built Palmjacked game (build/web) as an Android app",
   "license": "UNLICENSED",
@@ -12,7 +12,8 @@
   },
   "dependencies": {
     "@capacitor/android": "8.6.2",
-    "@capacitor/core": "8.6.2"
+    "@capacitor/core": "8.6.2",
+    "@capacitor/local-notifications": "8.3.2"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.2"

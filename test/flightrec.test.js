@@ -398,6 +398,13 @@ test('flight report: the start split into its parts', () => {
   const text = formatReport(rec, { version: 't', load: { titleMs: 13700, shadersMs: 10100, playMs: 1, programs: 60, boot } });
   // (Stages under 0.05 s are left out; "the rest" is what no part names: 13.7 - 11.65.)
   assert.match(text, /\nload parts \(s\): script began at 0\.9, map 2\.4, Preparing 0\.1, Painting textures 1\.3, Building streets 3\.1, Lighting 2\.0, waits between stages 0\.8, waiting for car models 0\.4, first picture 0\.7, the rest 2\.1(\n|$)/);
+  // The lab start of 2027-01-01: each model took 0.15 s, yet the wait was 7 s,
+  // because the thread was held by other work (the shader warm-up for one).
+  // The line says how much of the wait the shaders were still building.
+  const busy = formatReport(rec, { version: 't', load: { titleMs: 19900, shadersMs: 17800, playMs: 1, programs: 60, boot: { ...boot, modelsMs: 7300, modelsFromMs: 12000 } } });
+  assert.match(busy, /waiting for car models 7\.3 \(shaders still building for 5\.8 of it\), first picture/);
+  const free = formatReport(rec, { version: 't', load: { titleMs: 19900, shadersMs: 9000, playMs: 1, programs: 60, boot: { ...boot, modelsMs: 7300, modelsFromMs: 12000 } } });
+  assert.match(free, /waiting for car models 7\.3, first picture/);
   // Without the parts (an older page, a test page): the load line alone.
   assert.doesNotMatch(formatReport(rec, { version: 't', load: { titleMs: 5000, shadersMs: 0, playMs: -1, programs: 0 } }), /load parts/);
 });

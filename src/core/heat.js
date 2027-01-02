@@ -45,6 +45,7 @@ export const ESCAPE_REWARD_PER_LEVEL = 500; // score points (MISSIONS.md)
 //   the ticket, doubled on a repeat) or drive off (a pursuit: FLEE_TO stars).
 //   Running: FLEE_TIME s on the move after the call makes one star
 //   FLEE_TO. Running alone never goes higher; that takes ramming or violence.
+//   Roadblocks at FLEE_TO stars only for a player who ran (blockDue).
 //   Not always after you: for LULL s after any chase ends, and in the quiet
 //   opening (facts.quiet), bumps, scares and speeding raise nothing.
 // TICKET_POINTS: set by the economy thread 2026-12-30 (warning, 75, 150 = bail).
@@ -52,7 +53,24 @@ export const TICKET_POINTS = 75;
 export const RECORD_S = 300;
 export const TALK_CHANCE = [0.7, 0.35]; // first stop, repeat stop
 export const FLEE_TIME = 12, FLEE_TO = 2;
-export const FLEE_SPEED = 5, FLEE_FOOT = 3; // m/s: faster than this after the pull-over call is running
+// Running is making speed, not driving on: a calm 20 mph drive that never noticed the call is
+// boxed in and stopped by the car beside it, not chased (2027-01-01: a lane-keeping autopilot at
+// 20 mph was wanted up to 409 of 600 s and reached five stars; before, 5 m/s counted as running).
+// The clock runs back slowly (FLEE_DECAY a second), so the corners of a real getaway do not clear it.
+export const FLEE_SPEED = 15, FLEE_FOOT = 3; // m/s: faster than this after the pull-over call is running
+export const FLEE_DECAY = 0.25;
+// Driving offences alone (ramming, scaring people, speeding) stop at this many stars: SWAT, the
+// army and the tank take violence (shots, explosions, people hurt, a police car destroyed).
+export const DRIVE_MAX = 3;
+// While the police are making a stop (under this many stars) a bump with a police car slower than
+// RAM_POLICE_STOP m/s is no ram: the car that cuts in to box a slow driver in brakes in front of it.
+export const STOP_BELOW = 3, RAM_POLICE_STOP = 10;
+// Waved off: under STOP_BELOW stars in a chase that began as a stop (heat.hailed), a player who did not run and has done nothing more for
+// WAVE_S s of driving on (facts.moving) with the police on them (facts.escorted) is let go
+// with a word, as after a stop. A player who stops is dealt with by the stop itself.
+// (The car beside a slow driver rides along and cannot make it stop: the same autopilot was
+// escorted for minutes.) Counts as a warning on the record; no reward.
+export const WAVE_S = [0, 30, 45];
 export const LULL = 45;
 /** Is the player running from the police? contact: a unit has had the player in sight this chase (the pull-over call was made). */
 export const isFleeing = (speed, inCar, contact) => !!contact && Math.abs(speed || 0) > (inCar ? FLEE_SPEED : FLEE_FOOT);
@@ -97,7 +115,9 @@ export const LEVEL_RULES = [
   { units: 2, swat: 2, military: 2, block: true, blockEvery: 20, heli: true, tank: true, cap: 10, every: 0.6, launch: 21, pace: 1.16 },
 ];
 /** May this chase have a roadblock yet? chase: seconds since the stars came on (heat.chase). */
-export const blockDue = (level, chase) => { const r = heatRules(level); return !!r.block && chase >= (r.blockAfter || 0); };
+// (At two stars only in a pursuit, `pursuit`: two stars from bumps alone are a stop. pursuitOn(heat) says which.)
+export const pursuitOn = (heat) => !!heat.ran || !heat.hailed;
+export const blockDue = (level, chase, pursuit = true) => { const r = heatRules(level); return !!r.block && chase >= (r.blockAfter || 0) && (level > FLEE_TO || !!pursuit); };
 export const heatRules = (level) => LEVEL_RULES[Math.max(0, Math.min(MAX_HEAT, level | 0))];
 // Patrol cars wanted on the chase at a level (`max`: the system's cap on them).
 export const unitsFor = (level, max = 3) => Math.min(heatRules(level).units, max);
@@ -177,6 +197,8 @@ export function createHeat() {
     chase: 0, // seconds since the stars came on
     reprieve: 0, // seconds left in which the bust meter cannot fill ("keep fighting")
     escapedLevel: 0, // level of the last escape (for the reward)
+    hailed: false, // this chase began as a stop for a driving offence (set by updateHeat; stars a mission stages, and violence, are pursuits)
+    escort: 0, // seconds driven on calmly with the police on the player (WAVE_S: waved off)
     flee: 0, // seconds running with a unit on the player (FLEE_TIME: a pursuit)
     ran: false, // this chase became a pursuit by running or driving off from a stop
     lull: 0, // seconds left in which minor offences raise nothing (after a chase; not cleared by resetHeat)
@@ -196,7 +218,9 @@ export function resetHeat(heat, grace = 0) {
   heat.chase = 0;
   heat.reprieve = 0;
   heat.flee = 0;
+  heat.escort = 0;
   heat.ran = false;
+  heat.hailed = false;
   return heat;
 }
 
@@ -206,8 +230,11 @@ export function resetHeat(heat, grace = 0) {
 //          atSea, airborne, enabled, violence (heat points this step),
 //          spotted (only the helicopter sees the player), hiding (stopped,
 //          out of every unit's sight), quiet (the quiet opening),
-//          fleeing (isFleeing: on the move with a unit on the player) }
-// Also returns 'fled' when running turned the first star into a pursuit.
+//          fleeing (isFleeing: making speed after the pull-over call),
+//          moving (faster than the catch rule's standstill), escorted (a unit
+//          that has found the player sees them or is close by) }
+// Also returns 'fled' when running turned the first star into a pursuit, and
+// 'waved' (once) when the police let a calm player go (WAVE_S).
 export function updateHeat(heat, dt, facts) {
   if (!facts || facts.enabled === false) {
     resetHeat(heat);
@@ -233,7 +260,6 @@ export function updateHeat(heat, dt, facts) {
   // officer as a ram (the slow clock below is for speeding seen from afar).
   if (facts.passedCop) add += RAM_POINTS;
   if (facts.startledPed) add += PED_POINTS;
-  if (facts.violence > 0 && Number.isFinite(facts.violence)) add += facts.violence;
   const speeding = facts.inCar && !away ? +facts.speeding || 0 : 0;
   if (speeding > HEAVY_SPEEDING && seen) {
     heat.speedTime += dt;
@@ -241,6 +267,9 @@ export function updateHeat(heat, dt, facts) {
   } else {
     heat.speedTime = Math.max(0, heat.speedTime - dt * 0.5);
   }
+  // Driving alone (bumps, scares, speeding) never brings the heavy response (DRIVE_MAX).
+  if (heat.level >= DRIVE_MAX) add = 0;
+  if (facts.violence > 0 && Number.isFinite(facts.violence)) add += facts.violence;
   return stepLevel(heat, dt, facts, add, away, seen);
 }
 
@@ -253,7 +282,10 @@ function stepLevel(heat, dt, facts, add, away, seen) {
 
   if (heat.level >= heat.ceiling && heat.points > 0.9) heat.points = 0.9; // at the ceiling: no step up
   if (heat.points >= 1 && heat.grace <= 0 && heat.level < MAX_HEAT) {
-    if (heat.level === 0) heat.chase = 0;
+    if (heat.level === 0) {
+      heat.chase = 0;
+      heat.hailed = !(facts.violence > 0);
+    } else if (facts.violence > 0) heat.hailed = false;
     heat.level++;
     heat.points -= 1;
     heat.grace = STEP_GRACE[heat.level];
@@ -266,7 +298,7 @@ function stepLevel(heat, dt, facts, add, away, seen) {
   // Running from the first star: a pursuit (never higher by running alone).
   if (heat.level > 0 && heat.level < FLEE_TO && heat.level < heat.ceiling) {
     if (facts.fleeing && !away) heat.flee += dt;
-    else heat.flee = Math.max(0, heat.flee - dt * 0.5);
+    else heat.flee = Math.max(0, heat.flee - dt * FLEE_DECAY);
     if (heat.flee >= FLEE_TIME) {
       heat.flee = 0;
       heat.ran = true;
@@ -277,6 +309,17 @@ function stepLevel(heat, dt, facts, add, away, seen) {
       return 'fled';
     }
   } else heat.flee = 0;
+
+  // Waved off (WAVE_S).
+  if (heat.level > 0 && heat.level < STOP_BELOW && heat.hailed && !heat.ran && !away) {
+    if (add > 0 || facts.fleeing) heat.escort = 0;
+    else if (facts.escorted && facts.moving) heat.escort += dt;
+    if (heat.escort >= WAVE_S[heat.level]) {
+      resetHeat(heat, 2);
+      heat.record = RECORD_S;
+      return 'waved';
+    }
+  } else heat.escort = 0;
 
   if (heat.level > 0) {
     heat.chase += dt;

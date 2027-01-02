@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2027-01-01 20:40 UTC, release record 0.58.122 by the integration owner,
+**Last updated:** 2027-01-01 22:45 UTC, release record 0.58.122 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -15,6 +15,21 @@ thread "Inventory and finish all graphics work", branch `claude/project-thread-d
 branch `claude/project-thread-0sfz05` (release record below is the integration owner's, 02:25 UTC).
 
 Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/ACTIVE_WORK-2026-12.md` on 2026-12-29 at the project manager's request (docs/FINISH.md, Housekeeping).
+
+## Come-back reminders (thread "Build daily come-back reminders", 2027-01-01 22:40 UTC)
+- Branch `claude/project-thread-t83ulb`, on 0.58.125, no version change. D 2027-01-01 21:50 UTC: "Start shipping it
+  now!" with the picks first public release, ask after the first gift, stop after 30 quiet days. FINISH.md item E6.
+- Built: `src/core/reminders.js` (rules, pure), `src/systems/reminders.js` (Android bridge, no-op on the web),
+  offer on the gift screen, "Gift reminders" switch in Settings, Game (app only), tapped reminder opens its screen.
+  Android: `@capacitor/local-notifications` 8.3.2 in `android/package.json`, manifest takes out the plugin's exact
+  alarm and wake lock permissions, `res/drawable/ic_stat_palm.xml`. `test/reminders.test.js`; Play Lab core suite
+  has reminder checks (`scripts/play-lab/android.mjs`); Android build check asserts the permissions.
+- Native change: reaches a phone only with a new app build. The website never shows reminders (no visible change
+  there, so no picture baselines move). NOT yet seen on a real phone: battery savers can delay or drop alarms.
+- Not done: the four counters (offered, granted, scheduled, opened) are in the save but not yet in the report screen.
+  Store listing and Data Safety text: `docs/STORE.md` updated for the notification permission; the forms themselves
+  are the release owner's (C3).
+- Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
 
 ## Report ZIP in the app (thread "Fix report ZIP not saving", 2027-01-01 18:50 UTC)
 - Branch `claude/project-thread-9nyrmn`, on 0.58.124, no version change. D's phone (app 0.58.123, Android 17): Save ZIP
@@ -34,17 +49,19 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   governing state and whether the published contact address stays play.google.com@solutionssquad.com.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
 
-## Police (thread "Make police chases fun", 2026-12-31 21:20 UTC)
-- F6 rework (PR 486) is in the default branch since 0.58.119: `src/core/heat.js` "The stop", card in
-  `ui/bustprompt.js`, proofs `test/police-pullover.test.js`, `scripts/stop-card.mjs`. Not played on a phone.
-- Cold open (branch `claude/project-thread-qdlnyo`, new PR): the detail review still saw no police car in A1's
-  one star lap (never nearer than 86 m for 36 s). Cause: the staged car was sent to Collins (`LAP.cop`) and went
-  north round the one-way block while a slow player went south on Ocean Drive, then was replaced. Now
-  `storyslice.js` sends it `COP_BEHIND_M` (90) m behind the player on the player's own street, `LAP.cop` only
-  after `COP_BEHIND_S` s without a free spot. Same scripted drive: alongside within 10 s and round the turn into
-  6th Street. `test/storyslice.test.js`; play-slice numbers unchanged.
-- Seen while there, not mine, on the default branch before this change: `scripts/seen.mjs play-slice --upto=door`
-  reports `helloFirst` 0 and `skipClear` 0.
+## Police (thread "Make police chases fun", 2027-01-01 23:10 UTC)
+- In the default branch: the F6 rework (PR 486, `src/core/heat.js` "The stop") and the cold open's first car from
+  behind (PR 523). Not played on a phone.
+- Calm drive (branch `claude/project-thread-qdlnyo`, new PR; the project manager from the economy run on 0.58.126:
+  `scripts/earn-rate.mjs` cruise, a lane path at about 20 mph, wanted 76 to 409 of 600 s, five stars and
+  roadblocks on seeds 2 and 3). Cause: the autopilot bumps traffic (one star), driving on at over 5 m/s counted
+  as running (two stars, roadblock), and bumping the units boxing it in were rams up to five. Now (`heat.js`):
+  running is over `FLEE_SPEED` 15 m/s; driving offences alone stop at `DRIVE_MAX` 3; a bump with a police car
+  under 10 m/s is no ram below 3 stars; roadblocks at 2 stars only in a pursuit (`pursuitOn`: ran, a staged star
+  or violence); a chase that began as a stop is waved off after `WAVE_S` 30 / 45 s of driving on with a unit on the
+  player. Same drives: seed 2 wanted 102 s, seed 3 39 s, one star at most. `police.causes` tallies what raised the
+  stars (earn-rate prints it). Tests: `test/police-pullover.test.js` "a calm drive cannot reach a heavy response".
+- Open: the car beside a slow driver cannot make it stop (nothing pulls in front); the wave-off covers it.
 
 ## Solid things that are not solid (thread "Make solid things actually solid", 2026-12-31 21:00 UTC)
 - Branch `claude/project-thread-48d7n8`, on the live head 0.58.120. D 2026-12-31: "solid surfaces are not solid...
@@ -353,7 +370,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2027-01-01 20:37 UTC on the test site) | **0.58.125**, Android code 291, `fbb8faf6`, release PR 540: 538 (rate picker line in the feedback report) and 539 (Report, Save ZIP really writes Download/Palmjacked in the Android app; native, reaches a phone only with a new app build). Before it: 0.58.124 (code 290, PR 535: coupe doors, lining, wheel wells), 0.58.123 (code 289, legal pages), 0.58.122 (code 288; on Play internal testing). In checks: **0.58.126**, code 292: 541 at e7c9049e (slower chase payouts; D chose "Slow the chase payouts" 19:47 UTC) and 543 at 2976efd0 (shader and upload frame tags in the feedback report). Economy rates workflow dispatched on the release head for 541. |
+| Live (verified 2027-01-01 22:38 UTC on the test site) | **0.58.126**, Android code 292, `59a6b938`, release PR 544: 541 (slower chase payouts; D chose "Slow the chase payouts" 19:47 UTC) and 543 (shader and upload frame tags in the feedback report). `phone (35, compact)` failed "backgrounding and resuming keeps the same session" once and passed on its one re-run; watch that check. Before it: 0.58.125 (code 291, PR 540, verified about 20:33 UTC: 538, 539 Save ZIP; on Play internal testing), 0.58.124 (code 290, coupe doors), 0.58.123 (code 289, legal pages), 0.58.122 (code 288). PR 546 (economy docs) merged without a publish. In checks: **0.58.127**, code 293: 547 at c4c7b039 (a calm drive cannot reach a heavy police response), 545 at 69dc3091 (come-back reminders in the Android app, E6; D "Start shipping it now!" 21:50 UTC) and 548 at c3fcaea0 (report load parts line: shader share of the car model wait). Run Economy rates on the release head for 547 and tell the economy thread. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |

@@ -88,6 +88,8 @@ export function createDaily(game, opts = {}) {
     name: 'daily',
     get day() { return day; },
     get picks() { return picks; },
+    /** The three of another day (systems/reminders.js names tomorrow's in a reminder). */
+    picksFor: pickFor,
     refresh,
     slotFor,
     go,
