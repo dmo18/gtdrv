@@ -3,6 +3,7 @@
 // limits only move forward in time. Fake providers only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { simulate, simulatePlayer } from '../scripts/econ-sim.mjs';
 import { defaultFuel, canReady, useCan, refillPrice, EMERGENCY_FILL } from '../src/core/fuel.js';
 import {
@@ -25,7 +26,11 @@ test('econ sim: 8 player types for 5 hours keep every invariant; videos speed pr
   const no = at('noAds', 300), yes = at('adUser', 300);
   assert.ok(yes.cars >= no.cars && yes.cars <= no.cars * 2, `${no.cars} vs ${yes.cars}`);
   // Repeating one speed trap gold with RETRY: no longer the fastest way to everything (it was 24 times typical play).
-  assert.ok(at('trapFarm', 60).earned < 4 * 374 * 60, 'trap farm ' + at('trapFarm', 60).earned);
+  // "Typical" is the measured rate in docs/economy/model.json, which the simulation itself runs on (it was the
+  // number 374 copied in here, which went stale when the rates were measured again). The factor stays 4.
+  const typical = JSON.parse(readFileSync(new URL('../docs/economy/model.json', import.meta.url), 'utf8')).types.typical.pointsPerMin;
+  assert.ok(typical > 100 && typical < 1000, 'typical rate ' + typical);
+  assert.ok(at('trapFarm', 60).earned < 4 * typical * 60, 'trap farm ' + at('trapFarm', 60).earned + ' vs typical ' + typical);
   // The Daily Three pays its bonus to a player who plays a short session a day.
   assert.ok(r.types.daily.dailyAllShare > 0.1, 'daily bonus share ' + r.types.daily.dailyAllShare);
   // Nobody who pays for fuel is ever left crawling.
