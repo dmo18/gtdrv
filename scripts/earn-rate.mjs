@@ -87,7 +87,12 @@ async function drive(style) {
     const S = (window.__er = { i: 0, k: 0, m: 0, recovers: 0, done: '', total0: g.progress.score.total, fuel0: g.fuel ? g.fuel.level : 100, by, wantedT: 0, maxWanted: 0, lastX: v.x, lastZ: v.z, trace: [], wl: 0, vmax: 0 });
     // What the police saw (a short trace for reading a drive): each change of stars and each wreck.
     const mark = (what) => { if (S.trace.length < 80) S.trace.push(`${(S.k / 60).toFixed(0)} s ${what} at ${Math.abs(g.player.vehicle ? g.player.vehicle.speed : 0).toFixed(0)} m/s ${g.police && g.police.causes ? JSON.stringify(g.police.causes) : ''}`); };
-    g.events.on('takedown', (t) => mark(`wreck ${t && t.kind} ${t && t.target && t.target.police ? 'police car' : 'car'}`));
+    // (A takedown is a wrecked car or a person put down: say which, and whose.)
+    g.events.on('takedown', (t) => {
+      const a = t && t.target;
+      if (!a) return;
+      mark(a.hp !== undefined ? `person down (${a.team || '?'}) by ${t.kind}` : `wreck ${t.kind} ${a.police || a.team === 'police' ? 'police car' : 'car'}`);
+    });
     const nearest = (x, z) => {
       let bi = S.i, bd = Infinity;
       for (let j = Math.max(0, S.i - 5); j < Math.min(N, S.i + 40); j++) {
