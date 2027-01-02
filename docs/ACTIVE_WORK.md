@@ -65,8 +65,11 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   five and three stars). Two gaps, closed on `claude/project-thread-qdlnyo` (new PR, for the next release): lane
   speed itself tops 19.9 m/s, above `FLEE_SPEED` 15, so keeping up with traffic "ran" (now 22); and a car wrecked
   by bumping into it counted as violence, which lifts `DRIVE_MAX` and ends the stop (now a driving offence,
-  `causes.wreck`; the officers of a police car wrecked that way are knocked out by the crash, also driving, which
-  was the five stars on CI seed 2, found from the PR's own rates run 53225541191). Local after: seed 2 wanted 123 s, two stars at most; seed 3 55 s, one star; no pursuit, no
+  `causes.wreck`; the officers of a police car wrecked that way are knocked out by the crash, also driving).
+  Still open on CI seed 2 (run 53230632671 on the 0.58.128 head: 371 s, five stars): its three violence events
+  are takedowns of kind `ram` that are not car wrecks (`causes.wreck` 0), so the blind driver ran a person down
+  three times at 18 to 29 mph. That is the script's driver, not a police rule; the trace now names the person's
+  team. Local after: seed 2 wanted 123 s, two stars at most; seed 3 55 s, one star; no pursuit, no
   roadblock. earn-rate now writes `trace` (each change of stars, each wreck) and `topSpeed`. The drive is not the
   same on every machine (local seed 2 before the fix: 195 s, three stars), so read the trace, not one number.
 - Open: the car beside a slow driver cannot make it stop (nothing pulls in front); the wave-off covers it.
