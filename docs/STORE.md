@@ -148,12 +148,19 @@ cannot see it. Clearing the app data, or uninstalling the app, deletes it.
 What the game does not do. It has no accounts or sign-in. It contains no
 advertising and no analytics or tracking tools. It has no in-app purchases. It
 does not use your location, camera, microphone, contacts, photos or files. It
-makes no network requests while you play, and the Android app asks for no
-permissions, not even network access. It works offline from the first launch.
+makes no network requests while you play. The only permission the Android app
+asks for is notifications, and only if you turn on the optional reminders. It
+works offline from the first launch.
 It contains no code from advertising or social networks and sets no cookies.
 
 Daily Three. The daily challenges use the date on your phone to pick the day's
 events. The date is not sent anywhere.
+
+Reminders (Android app). The Android app can show an optional reminder, for
+example that a daily gift is ready. Reminders are off until you turn them on,
+and you can turn them off again in Settings or in Android's notification
+settings. They are scheduled on your phone from your own play times. No push
+service is used and nothing is sent to us or anyone else.
 
 Web version hosting. If you play the web version, the website host
 (Cloudways behind Cloudflare for palmjacked.com, GitHub Pages for the test
