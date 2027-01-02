@@ -227,8 +227,8 @@ test('a calm drive cannot reach a heavy response: one bump, then cruising on wit
   let max = 0, blocks = 0, wantedS = 0, marked = false;
   const said = [];
   for (let k = 0; k < 600 * 60; k++) {
-    // 13 to 31 mph, as the drive measured: lane speed with corners.
-    const speed = 10 + 4 * Math.sin(k / 400);
+    // 9 to 45 mph: every lane speed the traffic drives (its top is 19.9 m/s), with corners.
+    const speed = 12 + 8 * Math.sin(k / 400);
     const r = updateHeat(heat, DT, { inCar: true, seenByPolice: true, close: true, moving: true, escorted: true, fleeing: isFleeing(speed, true, true) });
     if (r) said.push(r);
     if (r === 'waved') marked = heat.record > 0;
@@ -305,4 +305,35 @@ test('a calm drive cannot reach a heavy response: a bump with the police car box
   assert.equal(ram(STOP_BELOW - 1, RAM_POLICE_STOP - 1), 0);
   assert.equal(ram(1, RAM_POLICE_STOP + 1), 1, 'a hard ram still counts');
   assert.equal(ram(STOP_BELOW, RAM_POLICE_STOP - 1), 1, 'and any ram once it is a fight');
+});
+
+// 0.58.127 (economy run 53215348021): the calm drive still met roadblocks. Two causes. Lane
+// speed itself reaches 19.9 m/s on the avenues, above the old running speed of 15, so driving
+// on with the traffic "ran"; and a car wrecked by bumping into it counted as violence, which
+// lifts the driving limit and turns a stop into a fight (five stars on seed 2).
+test('a calm drive cannot reach a heavy response: no lane speed is running, and a car wrecked by driving into it is a driving offence, not violence', () => {
+  assert.ok(FLEE_SPEED > 19.9 + 1, 'running is faster than any lane speed the traffic drives');
+  const wreck = (kind) => {
+    const game = fakeGame(1000);
+    const sys = createPolice(game);
+    const pv = game.player.vehicle;
+    const hold = () => { sys.heat.level = 1; sys.heat.unseen = 0; sys.heat.points = 0; sys.heat.grace = 99; sys.heat.lull = 0; sys.heat.bust = 0; sys.heat.chase = 99; };
+    for (let k = 0; k < 60 * 60 && !sys.cars.some((v) => v.role === 'chase'); k++) { hold(); game.time += DT; sys.fixedUpdate(DT); }
+    const cop = sys.cars.find((v) => v.role === 'chase');
+    assert.ok(cop, 'a police car on the chase');
+    // (Sight is checked every fourth step: hold the car beside for a few, so the officer sees what happens next.)
+    for (let k = 0; k < 8; k++) { cop.x = pv.x; cop.z = pv.z + 5; cop.vx = cop.vz = cop.speed = 0; hold(); game.time += DT; sys.fixedUpdate(DT); }
+    const car = createVehicle('sedan', pv.x + 6, pv.z, 0);
+    car.health = 0;
+    game.events.emit('takedown', { target: car, source: pv, kind, depth: 0 });
+    hold(); sys.heat.grace = 0;
+    game.time += DT; sys.fixedUpdate(DT);
+    return { wreck: sys.causes.wreck, violence: sys.causes.violence };
+  };
+  const ram = wreck('ram');
+  assert.equal(ram.wreck, 1, 'seen by the police, counted as a wreck');
+  assert.equal(ram.violence, 0, 'a ram wreck is not violence');
+  const shot = wreck('bullet');
+  assert.equal(shot.wreck, 0);
+  assert.equal(shot.violence, 1, 'a car destroyed with a weapon still is');
 });

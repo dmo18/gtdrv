@@ -84,7 +84,10 @@ async function drive(style) {
     if (g.snapCam) g.snapCam();
     const src = g.input.addSource({ steer: 0, throttle: 0, brake: 0, handbrake: false, moveX: 0, moveY: 0, sprint: false, pitch: 0, boost: false });
     const N = path.length / 3;
-    const S = (window.__er = { i: 0, k: 0, m: 0, recovers: 0, done: '', total0: g.progress.score.total, fuel0: g.fuel ? g.fuel.level : 100, by, wantedT: 0, maxWanted: 0, lastX: v.x, lastZ: v.z });
+    const S = (window.__er = { i: 0, k: 0, m: 0, recovers: 0, done: '', total0: g.progress.score.total, fuel0: g.fuel ? g.fuel.level : 100, by, wantedT: 0, maxWanted: 0, lastX: v.x, lastZ: v.z, trace: [], wl: 0, vmax: 0 });
+    // What the police saw (a short trace for reading a drive): each change of stars and each wreck.
+    const mark = (what) => { if (S.trace.length < 80) S.trace.push(`${(S.k / 60).toFixed(0)} s ${what} at ${Math.abs(g.player.vehicle ? g.player.vehicle.speed : 0).toFixed(0)} m/s ${g.police && g.police.causes ? JSON.stringify(g.police.causes) : ''}`); };
+    g.events.on('takedown', (t) => mark(`wreck ${t && t.kind} ${t && t.target && t.target.police ? 'police car' : 'car'}`));
     const nearest = (x, z) => {
       let bi = S.i, bd = Infinity;
       for (let j = Math.max(0, S.i - 5); j < Math.min(N, S.i + 40); j++) {
@@ -139,6 +142,8 @@ async function drive(style) {
         const wl = g.player.wanted || 0;
         if (wl > 0) S.wantedT += 1 / 60;
         if (wl > S.maxWanted) S.maxWanted = wl;
+        if (wl !== S.wl) { mark(`stars ${S.wl} to ${wl}`); S.wl = wl; }
+        if (Math.abs(v.speed) > S.vmax) S.vmax = Math.abs(v.speed);
         offT = off > 10 ? offT + 1 / 60 : 0;
         slowT = Math.abs(v.speed) < 1 && path[3 * Math.min(N - 1, S.i + 4) + 2] > 3 ? slowT + 1 / 60 : 0;
         if (offT > 3 || slowT > 6) { recover(v); offT = slowT = 0; }
@@ -162,7 +167,7 @@ async function drive(style) {
     // Pending flow or combo points bank when the drive goes quiet: count them as earned.
     const pend = g.flow && g.flow.pending > 0 ? g.flow.pending : (g.score.pending > 0 ? g.score.pending : 0);
     const fuelUsed = (S.fuel0 - (g.progress.fuel ? g.progress.fuel.level : S.fuel0)) + (S.fuelUsedExtra || 0);
-    return { banked: g.progress.score.total - S.total0, pending: Math.round(pend), simS: S.k / 60, m: Math.round(S.m), fuelUsed: +fuelUsed.toFixed(2), recovers: S.recovers, causes: g.police && g.police.causes ? { ...g.police.causes } : null, wantedS: Math.round(S.wantedT), maxWanted: S.maxWanted, by: S.by, done: S.done };
+    return { banked: g.progress.score.total - S.total0, pending: Math.round(pend), simS: S.k / 60, m: Math.round(S.m), fuelUsed: +fuelUsed.toFixed(2), recovers: S.recovers, causes: g.police && g.police.causes ? { ...g.police.causes } : null, wantedS: Math.round(S.wantedT), maxWanted: S.maxWanted, topSpeed: +S.vmax.toFixed(1), trace: S.trace, by: S.by, done: S.done };
   });
   await page.close();
   const min = out.simS / 60;

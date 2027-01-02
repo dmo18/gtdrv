@@ -49,7 +49,7 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   governing state and whether the published contact address stays play.google.com@solutionssquad.com.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
 
-## Police (thread "Make police chases fun", 2027-01-01 23:10 UTC)
+## Police (thread "Make police chases fun", 2027-01-02 01:40 UTC)
 - In the default branch: the F6 rework (PR 486, `src/core/heat.js` "The stop") and the cold open's first car from
   behind (PR 523). Not played on a phone.
 - Calm drive (branch `claude/project-thread-qdlnyo`, new PR; the project manager from the economy run on 0.58.126:
@@ -61,6 +61,13 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   or violence); a chase that began as a stop is waved off after `WAVE_S` 30 / 45 s of driving on with a unit on the
   player. Same drives: seed 2 wanted 102 s, seed 3 39 s, one star at most. `police.causes` tallies what raised the
   stars (earn-rate prints it). Tests: `test/police-pullover.test.js` "a calm drive cannot reach a heavy response".
+- 0.58.127 economy run (53215348021) still showed roadblocks on cruise seeds 2 and 3 (371 and 446 s wanted,
+  five and three stars). Two gaps, closed on `claude/project-thread-qdlnyo` (new PR, for the next release): lane
+  speed itself tops 19.9 m/s, above `FLEE_SPEED` 15, so keeping up with traffic "ran" (now 22); and a car wrecked
+  by bumping into it counted as violence, which lifts `DRIVE_MAX` and ends the stop (now a driving offence,
+  `causes.wreck`). Local after: seed 2 wanted 123 s, two stars at most; seed 3 55 s, one star; no pursuit, no
+  roadblock. earn-rate now writes `trace` (each change of stars, each wreck) and `topSpeed`. The drive is not the
+  same on every machine (local seed 2 before the fix: 195 s, three stars), so read the trace, not one number.
 - Open: the car beside a slow driver cannot make it stop (nothing pulls in front); the wave-off covers it.
 
 ## Solid things that are not solid (thread "Make solid things actually solid", 2026-12-31 21:00 UTC)
