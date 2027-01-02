@@ -310,7 +310,8 @@ test('a calm drive cannot reach a heavy response: a bump with the police car box
 // 0.58.127 (economy run 53215348021): the calm drive still met roadblocks. Two causes. Lane
 // speed itself reaches 19.9 m/s on the avenues, above the old running speed of 15, so driving
 // on with the traffic "ran"; and a car wrecked by bumping into it counted as violence, which
-// lifts the driving limit and turns a stop into a fight (five stars on seed 2).
+// lifts the driving limit and turns a stop into a fight (five stars on seed 2: each wreck there
+// was a police car, and its officers knocked out by the crash counted as officers attacked).
 test('a calm drive cannot reach a heavy response: no lane speed is running, and a car wrecked by driving into it is a driving offence, not violence', () => {
   assert.ok(FLEE_SPEED > 19.9 + 1, 'running is faster than any lane speed the traffic drives');
   const wreck = (kind) => {
@@ -330,6 +331,22 @@ test('a calm drive cannot reach a heavy response: no lane speed is running, and 
     game.time += DT; sys.fixedUpdate(DT);
     return { wreck: sys.causes.wreck, violence: sys.causes.violence };
   };
+  // The officers of a police car wrecked that way are knocked out by the crash, not attacked.
+  const seats = (kind) => {
+    const game = fakeGame(1000);
+    const sys = createPolice(game);
+    const pv = game.player.vehicle;
+    const hold = () => { sys.heat.level = 2; sys.heat.unseen = 0; sys.heat.points = 0; sys.heat.grace = 99; sys.heat.lull = 0; sys.heat.bust = 0; sys.heat.chase = 99; };
+    for (let k = 0; k < 60 * 60 && !sys.cars.some((v) => v.role === 'chase'); k++) { hold(); game.time += DT; sys.fixedUpdate(DT); }
+    const cop = sys.cars.find((v) => v.role === 'chase');
+    assert.ok(cop && cop.occDown, 'a crewed police car on the chase');
+    for (let i = 0; i < cop.occ.length; i++) { cop.occ[i] = 0; cop.occDown(cop, i, pv, kind); }
+    hold(); sys.heat.grace = 0;
+    game.time += DT; sys.fixedUpdate(DT);
+    return sys.causes.violence;
+  };
+  assert.equal(seats('ram'), 0, 'officers knocked out by a ram wreck are not violence');
+  assert.equal(seats('blast'), 1, 'blown up, they are');
   const ram = wreck('ram');
   assert.equal(ram.wreck, 1, 'seen by the police, counted as a wreck');
   assert.equal(ram.violence, 0, 'a ram wreck is not violence');
