@@ -57,7 +57,9 @@ export const FLEE_TIME = 12, FLEE_TO = 2;
 // boxed in and stopped by the car beside it, not chased (2027-01-01: a lane-keeping autopilot at
 // 20 mph was wanted up to 409 of 600 s and reached five stars; before, 5 m/s counted as running).
 // The clock runs back slowly (FLEE_DECAY a second), so the corners of a real getaway do not clear it.
-export const FLEE_SPEED = 15, FLEE_FOOT = 3; // m/s: faster than this after the pull-over call is running
+// 22 m/s is above every lane speed (traffic tops out at 19.9 m/s on South Beach, and the economy
+// drive's calm style is capped at 22): at 15 the calm drive on 0.58.127 still "ran" on the avenues.
+export const FLEE_SPEED = 22, FLEE_FOOT = 3; // m/s: faster than this after the pull-over call is running
 export const FLEE_DECAY = 0.25;
 // Driving offences alone (ramming, scaring people, speeding) stop at this many stars: SWAT, the
 // army and the tank take violence (shots, explosions, people hurt, a police car destroyed).

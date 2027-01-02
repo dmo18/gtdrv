@@ -5,7 +5,7 @@ Replace stale rows during each reconciliation; do not keep history here (the
 previous version of this file is in git history, commit 3fa2e62).
 Verify everything below against GitHub before acting on it.
 
-**Last updated:** 2027-01-01 22:45 UTC, release record 0.58.122 by the integration owner,
+**Last updated:** 2027-01-02 00:58 UTC, release record 0.58.122 by the integration owner,
 branch `claude/project-thread-0sd1rq` (the release record below is the integration owner's).
 
 "Stabilize game for Play testing", branch `claude/project-thread-vr3umm`.
@@ -49,7 +49,7 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   governing state and whether the published contact address stays play.google.com@solutionssquad.com.
 - Owner communication rule applies (docs/OWNER_COMMUNICATION.md).
 
-## Police (thread "Make police chases fun", 2027-01-01 23:10 UTC)
+## Police (thread "Make police chases fun", 2027-01-02 01:40 UTC)
 - In the default branch: the F6 rework (PR 486, `src/core/heat.js` "The stop") and the cold open's first car from
   behind (PR 523). Not played on a phone.
 - Calm drive (branch `claude/project-thread-qdlnyo`, new PR; the project manager from the economy run on 0.58.126:
@@ -61,6 +61,14 @@ Finished sections (2026-12-20 to 2026-12-25) moved unchanged to `docs/archive/AC
   or violence); a chase that began as a stop is waved off after `WAVE_S` 30 / 45 s of driving on with a unit on the
   player. Same drives: seed 2 wanted 102 s, seed 3 39 s, one star at most. `police.causes` tallies what raised the
   stars (earn-rate prints it). Tests: `test/police-pullover.test.js` "a calm drive cannot reach a heavy response".
+- 0.58.127 economy run (53215348021) still showed roadblocks on cruise seeds 2 and 3 (371 and 446 s wanted,
+  five and three stars). Two gaps, closed on `claude/project-thread-qdlnyo` (new PR, for the next release): lane
+  speed itself tops 19.9 m/s, above `FLEE_SPEED` 15, so keeping up with traffic "ran" (now 22); and a car wrecked
+  by bumping into it counted as violence, which lifts `DRIVE_MAX` and ends the stop (now a driving offence,
+  `causes.wreck`; the officers of a police car wrecked that way are knocked out by the crash, also driving, which
+  was the five stars on CI seed 2, found from the PR's own rates run 53225541191). Local after: seed 2 wanted 123 s, two stars at most; seed 3 55 s, one star; no pursuit, no
+  roadblock. earn-rate now writes `trace` (each change of stars, each wreck) and `topSpeed`. The drive is not the
+  same on every machine (local seed 2 before the fix: 195 s, three stars), so read the trace, not one number.
 - Open: the car beside a slow driver cannot make it stop (nothing pulls in front); the wave-off covers it.
 
 ## Solid things that are not solid (thread "Make solid things actually solid", 2026-12-31 21:00 UTC)
@@ -370,7 +378,7 @@ model is in; not measured on a phone.
 ## Release record
 | Field | Value |
 |---|---|
-| Live (verified 2027-01-01 22:38 UTC on the test site) | **0.58.126**, Android code 292, `59a6b938`, release PR 544: 541 (slower chase payouts; D chose "Slow the chase payouts" 19:47 UTC) and 543 (shader and upload frame tags in the feedback report). `phone (35, compact)` failed "backgrounding and resuming keeps the same session" once and passed on its one re-run; watch that check. Before it: 0.58.125 (code 291, PR 540, verified about 20:33 UTC: 538, 539 Save ZIP; on Play internal testing), 0.58.124 (code 290, coupe doors), 0.58.123 (code 289, legal pages), 0.58.122 (code 288). PR 546 (economy docs) merged without a publish. In checks: **0.58.127**, code 293: 547 at c4c7b039 (a calm drive cannot reach a heavy police response), 545 at 69dc3091 (come-back reminders in the Android app, E6; D "Start shipping it now!" 21:50 UTC) and 548 at c3fcaea0 (report load parts line: shader share of the car model wait). Run Economy rates on the release head for 547 and tell the economy thread. |
+| Live (verified 2027-01-02 00:40 UTC on the test site) | **0.58.127**, Android code 293, `93263712`, release PR 549: 547 (calm drive police fix, first part), 545 (come-back reminders in the Android app, E6; D "Start shipping it now!" 2027-01-01 21:50 UTC) and 548 (report load parts line). All six phones green. Play internal build run 53224383604. Before it: 0.58.126 (code 292, PR 544, verified 2027-01-01 22:38 UTC: 541 slower chase payouts, 543 report tags), 0.58.125 (code 291, PR 540, verified about 20:33 UTC: 538, 539 Save ZIP), 0.58.124 (code 290, coupe doors), 0.58.123 (code 289, legal pages). In checks: **0.58.128**, code 294: 552 at add25bd (lane speed is not running, a ram wreck and officers knocked out by a crash are driving offences; closes the two gaps the rates run 53215348021 showed) and 550 at 180237ed (privacy page: reminders section). PR 551 (economy documents from that run) is held: with its model.json the econ sim test fails (trap farm 94,900 against the 89,760 limit), the economy thread decides. Run Economy rates on the release head and read the new police trace and topSpeed per drive. |
 | Publishing branch | `ccr-ab955321-f0bcru` (Check and publish workflow) |
 | Earlier | 0.58.62 (PR 281: PR 280 review studio fix), 0.58.61 (PR 279: visual regression PR 266 + capture determinism fixes + PR 278 noon sun 66 deg, Low palm shadow frames), 0.58.60 (PR 277: PR 276 day sky, road wear), 0.58.59 (PR 270 batch), 0.58.56 (PR 263: Tern, Merlin, Cartway), 0.58.57 (PR 265), 0.58.58 (PR 267, published with the Glitch title test red; D kept it) |
 | Rollback | tags `v0.58.x` |

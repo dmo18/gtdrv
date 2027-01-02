@@ -1525,7 +1525,9 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     quiet: false, fleeing: false, moving: false, escorted: false,
   };
   // What raised the stars, counted since the start (a tally for the measuring scripts: offences seen, level steps by kind).
-  const causes = { ramTraffic: 0, ramPolice: 0, ped: 0, pass: 0, violence: 0, up: 0, fled: 0, waved: 0 };
+  const causes = { ramTraffic: 0, ramPolice: 0, ped: 0, pass: 0, wreck: 0, violence: 0, up: 0, fled: 0, waved: 0 };
+  const DRIVE_WRECK = { ram: true, crash: true, prop: true };
+  let driveWreck = false; // true while a seat of a car wrecked by driving is being put down (occDown)
   let reportT = 0, contact = false; // the call-in window (REPORT_T) and whether a unit has seen the player since
   const bustFacts = { playerSpeed: 0, copDist: Infinity, onFoot: false, inCar: false, units: 0, fighting: false };
   // Busted (4 stars and up, core/heat.js updateCatch): the jail card's lines and where the player is let go.
@@ -1764,6 +1766,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     });
     ev.on('hit', (h) => {
       if (!enabledNow || !h || !h.target || !isPlayerSource(game, h.source)) return;
+      if (driveWreck) { crashed = true; return; }
       const t = h.target;
       if (t.team === 'civ') violence += VIOLENCE.civHit;
       else if (t.team === 'police') violence += VIOLENCE.officerHit;
@@ -1771,6 +1774,7 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     });
     ev.on('down', (d) => {
       if (!enabledNow || !d || !d.target || !isPlayerSource(game, d.source)) return;
+      if (driveWreck) { crashed = true; return; }
       if (d.target.team === 'civ') violence += VIOLENCE.civDown;
       else if (d.target.team === 'police') violence += VIOLENCE.officerDown;
     });
@@ -1784,7 +1788,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     });
     ev.on('takedown', (t) => {
       if (!enabledNow || !t || !isCraft(t.target)) return;
-      if (witnessed(t.target.x, t.target.z)) violence += VIOLENCE.craft;
+      if (!witnessed(t.target.x, t.target.z)) return;
+      // A car wrecked by driving into it is a driving offence (it stops at DRIVE_MAX stars and
+      // keeps a stop a stop); only a weapon, a blast or fire makes a wreck violence.
+      if (DRIVE_WRECK[t.kind]) { crashed = true; causes.wreck++; } else violence += VIOLENCE.craft;
     });
   }
 
@@ -1889,7 +1896,10 @@ export function createPolice(game, { max = 3, seed = 27044 } = {}) {
     const d = Math.hypot(dx, dz) || 1;
     const push = kind === 'blast' ? 7 : 2;
     setPush((dx / d) * push, (dz / d) * push);
+    // (Knocked out by a car driven into theirs: a driving offence, like the wreck itself.)
+    driveWreck = !!DRIVE_WRECK[kind];
     damage(game, b, 999, source, kind === 'ram' ? 'bullet' : kind);
+    driveWreck = false;
   }
   // An officer on foot died: that seat of his car is empty for good.
   function seatLost(o) {
