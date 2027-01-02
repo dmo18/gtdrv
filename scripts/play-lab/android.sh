@@ -12,6 +12,11 @@ esac
 capture_evidence() {
   timeout 15 adb logcat -d -t 2000 >play-lab-results/logcat.txt || true
   timeout 15 adb exec-out screencap -p >play-lab-results/final.png || true
+  # A "not responding" report, with the stacks of the app's threads where Android kept them
+  # (run 53230628877, Android 15 compact: the app did not answer a focus change for 5 s and
+  # the log alone could not say what its main thread was waiting for). Evidence only.
+  timeout 20 adb shell dumpsys activity lastanr >play-lab-results/lastanr.txt || true
+  timeout 30 adb shell dumpsys activity lastanr-traces >play-lab-results/lastanr-traces.txt || true
   timeout 10 adb emu kill || true
 }
 trap capture_evidence EXIT
