@@ -5,36 +5,43 @@
   "styles": [
     {
       "style": "cruise",
-      "banked": 1410,
+      "banked": 1890,
       "pending": 0,
       "simS": 600,
-      "m": 5744,
-      "fuelUsed": 47.87,
+      "m": 5612,
+      "fuelUsed": 46.77,
       "recovers": 0,
       "causes": {
-        "ramTraffic": 6,
-        "ramPolice": 5,
+        "ramTraffic": 4,
+        "ramPolice": 1,
         "ped": 0,
         "pass": 0,
+        "wreck": 0,
         "violence": 0,
         "up": 3,
-        "fled": 1,
-        "waved": 0
+        "fled": 0,
+        "waved": 1
       },
-      "wantedS": 446,
-      "maxWanted": 3,
+      "wantedS": 138,
+      "maxWanted": 1,
+      "topSpeed": 19.1,
+      "trace": [
+        "77 s stars 0 to 1 at 15 m/s {\"ramTraffic\":0,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "92 s stars 1 to 0 at 7 m/s {\"ramTraffic\":0,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "170 s stars 0 to 1 at 14 m/s {\"ramTraffic\":1,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":0}",
+        "233 s stars 1 to 0 at 18 m/s {\"ramTraffic\":1,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":1}",
+        "540 s stars 0 to 1 at 13 m/s {\"ramTraffic\":4,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":3,\"fled\":0,\"waved\":1}"
+      ],
       "by": {
         "Lost the police": 500,
-        "Explored": 750,
-        "Roadblock run": 1753,
-        "Drift": 158
+        "Explored": 750
       },
       "done": "",
-      "pointsPerMin": 141,
-      "km": 5.74,
-      "avgSpeed": 9.6,
-      "fuelPerMin": 4.79,
-      "tankMinutes": 20.9,
+      "pointsPerMin": 189,
+      "km": 5.61,
+      "avgSpeed": 9.4,
+      "fuelPerMin": 4.68,
+      "tankMinutes": 21.4,
       "errors": []
     },
     {
@@ -50,6 +57,7 @@
         "ramPolice": 3,
         "ped": 0,
         "pass": 0,
+        "wreck": 0,
         "violence": 1,
         "up": 5,
         "fled": 0,
@@ -57,6 +65,17 @@
       },
       "wantedS": 246,
       "maxWanted": 4,
+      "topSpeed": 31.7,
+      "trace": [
+        "101 s stars 0 to 1 at 28 m/s {\"ramTraffic\":8,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "109 s stars 1 to 2 at 21 m/s {\"ramTraffic\":10,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":0}",
+        "148 s stars 2 to 3 at 28 m/s {\"ramTraffic\":10,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":3,\"fled\":0,\"waved\":0}",
+        "171 s wreck ram car at 10 m/s {\"ramTraffic\":11,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":3,\"fled\":0,\"waved\":0}",
+        "171 s stars 3 to 4 at 10 m/s {\"ramTraffic\":11,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":1,\"up\":4,\"fled\":0,\"waved\":0}",
+        "314 s stars 4 to 0 at 0 m/s {\"ramTraffic\":15,\"ramPolice\":3,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":1,\"up\":4,\"fled\":0,\"waved\":0}",
+        "362 s stars 0 to 1 at 25 m/s {\"ramTraffic\":18,\"ramPolice\":3,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":1,\"up\":5,\"fled\":0,\"waved\":0}",
+        "395 s stars 1 to 0 at 11 m/s {\"ramTraffic\":18,\"ramPolice\":3,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":1,\"up\":5,\"fled\":0,\"waved\":0}"
+      ],
       "by": {
         "Drift": 48,
         "Near miss": 300,

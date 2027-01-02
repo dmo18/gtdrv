@@ -273,3 +273,10 @@ reports no violations: casual first car inside the first hour and 4 of 21 cars a
 player 12 to 13 cars at 5 hours and 19 to 20 at 20 hours. No price changes. Still open for the police work: the
 calm drive met roadblocks on two of four seeds (wanted 371 and 446 of 600 seconds).
 
+### Rates measured again on 0.58.128 (2027-01-02, Economy rates run 53230632671)
+After the second police fix (PR 552): cruise 119 points a minute, spirited 571 (seeds from 102 to 1,018); player
+types casual 119, relaxed 163, typical 483, grinder 537. Simulation: no violations, no price changes. The
+trap farm probe earns 94,900 in its first hour, 3.3 times typical; its test now reads the typical rate from
+`docs/economy/model.json` instead of a copied 374, factor 4 unchanged. Calm drives still draw the police on every
+seed (wanted 74 to 371 of 600 seconds at under 50 mph, five stars and a roadblock run on seed 2).
+

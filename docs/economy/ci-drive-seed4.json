@@ -16,13 +16,20 @@
         "ramPolice": 0,
         "ped": 0,
         "pass": 0,
+        "wreck": 0,
         "violence": 0,
         "up": 2,
         "fled": 0,
-        "waved": 0
+        "waved": 1
       },
-      "wantedS": 76,
+      "wantedS": 74,
       "maxWanted": 2,
+      "topSpeed": 17.6,
+      "trace": [
+        "524 s stars 0 to 1 at 15 m/s {\"ramTraffic\":1,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "545 s stars 1 to 2 at 15 m/s {\"ramTraffic\":2,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":0}",
+        "597 s stars 2 to 0 at 15 m/s {\"ramTraffic\":2,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":1}"
+      ],
       "by": {
         "Explored": 600
       },
@@ -47,6 +54,7 @@
         "ramPolice": 13,
         "ped": 0,
         "pass": 0,
+        "wreck": 0,
         "violence": 0,
         "up": 3,
         "fled": 0,
@@ -54,6 +62,12 @@
       },
       "wantedS": 504,
       "maxWanted": 3,
+      "topSpeed": 28.1,
+      "trace": [
+        "96 s stars 0 to 1 at 16 m/s {\"ramTraffic\":3,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "104 s stars 1 to 2 at 13 m/s {\"ramTraffic\":4,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":0}",
+        "116 s stars 2 to 3 at 19 m/s {\"ramTraffic\":5,\"ramPolice\":1,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":3,\"fled\":0,\"waved\":0}"
+      ],
       "by": {
         "Roadblock run": 1903,
         "Explored": 700,

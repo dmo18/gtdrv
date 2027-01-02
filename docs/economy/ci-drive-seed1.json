@@ -16,6 +16,7 @@
         "ramPolice": 0,
         "ped": 0,
         "pass": 0,
+        "wreck": 0,
         "violence": 0,
         "up": 4,
         "fled": 0,
@@ -23,6 +24,16 @@
       },
       "wantedS": 136,
       "maxWanted": 2,
+      "topSpeed": 19.8,
+      "trace": [
+        "82 s stars 0 to 1 at 15 m/s {\"ramTraffic\":1,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "117 s stars 1 to 0 at 1 m/s {\"ramTraffic\":1,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "174 s stars 0 to 1 at 14 m/s {\"ramTraffic\":2,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":0}",
+        "214 s stars 1 to 0 at 10 m/s {\"ramTraffic\":2,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":0}",
+        "510 s stars 0 to 1 at 12 m/s {\"ramTraffic\":4,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":3,\"fled\":0,\"waved\":0}",
+        "534 s stars 1 to 2 at 13 m/s {\"ramTraffic\":5,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":4,\"fled\":0,\"waved\":0}",
+        "571 s stars 2 to 0 at 9 m/s {\"ramTraffic\":5,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":4,\"fled\":0,\"waved\":1}"
+      ],
       "by": {
         "Explored": 700,
         "Lost the police": 500
@@ -48,6 +59,7 @@
         "ramPolice": 5,
         "ped": 0,
         "pass": 0,
+        "wreck": 0,
         "violence": 1,
         "up": 4,
         "fled": 0,
@@ -55,6 +67,16 @@
       },
       "wantedS": 483,
       "maxWanted": 4,
+      "topSpeed": 31.6,
+      "trace": [
+        "98 s stars 0 to 1 at 28 m/s {\"ramTraffic\":8,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":1,\"fled\":0,\"waved\":0}",
+        "135 s stars 1 to 2 at 28 m/s {\"ramTraffic\":9,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":2,\"fled\":0,\"waved\":0}",
+        "147 s stars 2 to 3 at 20 m/s {\"ramTraffic\":11,\"ramPolice\":0,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":3,\"fled\":0,\"waved\":0}",
+        "561 s wreck ram car at 15 m/s {\"ramTraffic\":33,\"ramPolice\":5,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":0,\"up\":3,\"fled\":0,\"waved\":0}",
+        "561 s stars 3 to 4 at 15 m/s {\"ramTraffic\":33,\"ramPolice\":5,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":1,\"up\":4,\"fled\":0,\"waved\":0}",
+        "572 s stars 4 to 1 at 20 m/s {\"ramTraffic\":33,\"ramPolice\":5,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":1,\"up\":4,\"fled\":0,\"waved\":0}",
+        "581 s stars 1 to 0 at 19 m/s {\"ramTraffic\":33,\"ramPolice\":5,\"ped\":0,\"pass\":0,\"wreck\":0,\"violence\":1,\"up\":4,\"fled\":0,\"waved\":0}"
+      ],
       "by": {
         "Drift": 42,
         "Explored": 950,
