@@ -266,3 +266,10 @@ player types casual 258, relaxed 260, typical 426, grinder 537. The 60 hour simu
   collected 500 to 1,000 points. If calm driving should not draw a chase, that is a police fix, not a price.
 - Casual pacing now: first car inside 15 minutes (was about 45), 7 of 21 cars at 5 hours (was 4).
 
+### Rates measured again on 0.58.127 (2027-01-02, Economy rates run 53215348021)
+After the police fix for calm drivers (PR 547): cruise 95 points a minute (258 on 0.58.126, 113 when prices were
+set), spirited 571; player types casual 95, relaxed 147, typical 483, grinder 537. The 60 hour simulation
+reports no violations: casual first car inside the first hour and 4 of 21 cars at 5 hours, as priced; an active
+player 12 to 13 cars at 5 hours and 19 to 20 at 20 hours. No price changes. Still open for the police work: the
+calm drive met roadblocks on two of four seeds (wanted 371 and 446 of 600 seconds).
+

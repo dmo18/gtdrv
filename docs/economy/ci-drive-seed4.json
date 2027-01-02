@@ -11,6 +11,16 @@
       "m": 5235,
       "fuelUsed": 43.62,
       "recovers": 0,
+      "causes": {
+        "ramTraffic": 2,
+        "ramPolice": 0,
+        "ped": 0,
+        "pass": 0,
+        "violence": 0,
+        "up": 2,
+        "fled": 0,
+        "waved": 0
+      },
       "wantedS": 76,
       "maxWanted": 2,
       "by": {
@@ -26,27 +36,36 @@
     },
     {
       "style": "spirited",
-      "banked": 3770,
+      "banked": 1722,
       "pending": 0,
       "simS": 600,
-      "m": 7934,
-      "fuelUsed": 66.12,
+      "m": 8229,
+      "fuelUsed": 68.58,
       "recovers": 0,
-      "wantedS": 325,
-      "maxWanted": 5,
+      "causes": {
+        "ramTraffic": 12,
+        "ramPolice": 13,
+        "ped": 0,
+        "pass": 0,
+        "violence": 0,
+        "up": 3,
+        "fled": 0,
+        "waved": 0
+      },
+      "wantedS": 504,
+      "maxWanted": 3,
       "by": {
-        "Roadblock run": 1653,
+        "Roadblock run": 1903,
         "Explored": 700,
-        "Cop wiped out": 300,
-        "Close shave": 50,
-        "Head-on miss": 225
+        "Cop wiped out": 888,
+        "Near miss": 150
       },
       "done": "",
-      "pointsPerMin": 377,
-      "km": 7.93,
-      "avgSpeed": 13.2,
-      "fuelPerMin": 6.61,
-      "tankMinutes": 15.1,
+      "pointsPerMin": 172,
+      "km": 8.23,
+      "avgSpeed": 13.7,
+      "fuelPerMin": 6.86,
+      "tankMinutes": 14.6,
       "errors": []
     }
   ]
